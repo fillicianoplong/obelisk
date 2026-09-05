@@ -141,3 +141,34 @@
   border-radius: var(--radius-xs);
   padding: 0 var(--space-2xs);
 }
+
+/* One em is single spacing, so neighbors touch. A taller line leaves the
+   extra leading blank. A shorter line clamps the paint to that line. */
+.page-sheet .find-match {
+  background-color: transparent;
+  background-image: linear-gradient(var(--color-find-match), var(--color-find-match));
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% min(1em, 1lh);
+  border: 0;
+  box-decoration-break: clone;
+  box-shadow: none;
+  color: var(--color-find-match-text);
+  padding: 0;
+  -webkit-box-decoration-break: clone;
+}
+
+.page-sheet .find-match-current {
+  background-image: linear-gradient(var(--color-find-current), var(--color-find-current));
+  color: var(--color-find-current-text);
+}
+
+@media (forced-colors: active) {
+  .page-sheet .find-match {
+    background-image: linear-gradient(var(--color-find-match), var(--color-find-match));
+  }
+
+  .page-sheet .find-match-current {
+    background-image: linear-gradient(var(--color-find-current), var(--color-find-current));
+  }
+}

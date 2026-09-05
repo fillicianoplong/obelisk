@@ -2,6 +2,62 @@
 
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
+## [0.1.37.6] - 2026-11-20
+
+### Fixed
+
+- The find bubble sits the same distance from the visible scrollbar as it does from the top of the page.
+
+## [0.1.37.5] - 2026-11-20
+
+### Fixed
+
+- A find highlight fills its own line's text. Single spacing touches the next line, wider spacing leaves the extra leading blank, and tighter spacing does not overlap. Underlines and descenders stay covered.
+- The find bubble sits the same distance from the scrollbar as it does from the top of the page.
+
+## [0.1.37.4] - 2026-11-20
+
+### Fixed
+
+- Find highlights sit inside the line, so the same word on the next line no longer touches the highlight above it.
+- In the light theme, other matches are a light yellow and the current match is a slightly stronger yellow. Both keep dark text. The dark theme is unchanged.
+- The space to the left of the find bubble matches the space to the right of it.
+
+## [0.1.37.3] - 2026-11-20
+
+### Fixed
+
+- Find highlights stay inside their own line, so matches on the lines above and below no longer overlap.
+- The space around the find bubble is the same on every side, including beside the chevron and the Close button.
+
+## [0.1.37.2] - 2026-11-20
+
+### Fixed
+
+- The find bubble stays at the top right of the page while I scroll the document, and it stays clear of the scrollbar.
+- Ctrl+F and Ctrl+H move into the Find field and select its text when the bubble is already open. Ctrl+H also shows Replace.
+- Escape in the document closes find and clears the highlights without moving the cursor. An open menu, slash menu, context menu, or dialog takes that Escape instead.
+- Matches are easier to see, and the current match is dark text on a stronger yellow.
+- The bubble padding is 6px on every side.
+
+## [0.1.37.1] - 2026-11-20
+
+### Changed
+
+- Find and replace floats in a bubble at the top right of the page, just under the tabs. Opening it leaves the page where it is.
+
+### Fixed
+
+- Enter in the Replace field replaces the current match and moves to the next one.
+- A focused Find or Replace field shows a thin accent border. Buttons I reach from the keyboard still show the focus ring.
+- The buttons sit next to the fields, and the bubble no longer covers the tab strip.
+
+## [0.1.37.0] - 2026-11-20
+
+### Added
+
+- I can find and replace text in one bar with Match case and Whole word. Every match is highlighted with a count like “2 of 5”, and Replace all is one undo step. ([#208](https://github.com/fillicianoplong/obelisk/pull/208))
+
 ## [0.1.36.4] - 2026-11-18
 
 ### Fixed

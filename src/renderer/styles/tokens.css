@@ -46,7 +46,7 @@
   /* Radii */
   --radius-control: 4px;   /* buttons, inputs, checkboxes, tooltips */
   --radius-tab: 6px;       /* top corners of tabs */
-  --radius-overlay: 8px;   /* menus, dialogs, find bar */
+  --radius-overlay: 8px;   /* menus, dialogs, find bubble */
   --radius-round: 999px;   /* toggles, radio dots, scrollbar thumbs */
 
   /* Shell region sizes */
@@ -54,6 +54,10 @@
   --size-menubar: 32px;
   --size-tabstrip: 40px;
   --size-statusbar: 28px;
+  --size-find-field: 28px;
+  --size-find-field-width: 240px;
+  --size-find-icon: 26px;
+  --size-find-padding: 6px;
   --size-control: 32px;
   --size-control-small: 24px;
   --size-caption-button: 46px;
@@ -62,7 +66,10 @@
   --size-focus-ring: 2px;
   --size-focus-inner: 1px;
   --size-menu-accent: 3px;   /* menu item hover and keyboard bar */
-  --size-scrollbar: 12px;
+  /* Fluent track is 15px. The painted track starts 1px inside that, so the
+     visible edge sits 14px from the window edge. */
+  --size-scrollbar: 15px;
+  --size-scrollbar-inset: 1px;
   --size-scrollbar-thin: 4px;
   --size-block-handle-column: 24px;
   --size-block-handle-hit: 12px;
@@ -70,6 +77,7 @@
   --size-block-hover-inset-spread: 9999px;
   --size-block-drop-indicator: 2px;
   --z-index-block-handle-layer: 2;
+  --z-index-find: 3;
   --size-slash-menu-max-width: 280px;
   --size-slash-menu-max-height: 360px;
 
@@ -100,7 +108,7 @@
   --color-surface-chrome-pressed: #C9D0DA;
   --color-surface-canvas: #EDF0F4;          /* behind pages; also the active tab */
   --color-surface-page: #FFFFFF;
-  --color-surface-raised: #FFFFFF;          /* menus, dialogs, find bar, tooltips */
+  --color-surface-raised: #FFFFFF;          /* menus, dialogs, find bubble, tooltips */
   --color-surface-raised-hover: #E6EAF0;    /* menu item hover */
   --color-surface-raised-pressed: #D3D9E2;
   --color-surface-input: #FFFFFF;
@@ -132,8 +140,10 @@
   --color-focus-inner: #FFFFFF;
   --color-selection: #D3DCEA;               /* text selection on the page */
   --color-selection-text: #1F2630;
-  --color-find-match: #F3E3A1;              /* every match, also outlined */
-  --color-find-current: #E0B83A;            /* current match, also underlined */
+  --color-find-match: #FEF08A;
+  --color-find-match-text: #1F2630;
+  --color-find-current: #FDE047;
+  --color-find-current-text: #1F2630;
 
   --color-success: #0E6B0E;
   --color-warning: #8A5100;
@@ -201,8 +211,10 @@
     --color-focus-inner: #000000;
     --color-selection: #3C4A5E;
     --color-selection-text: #F2F4F7;
-    --color-find-match: #5A4A1A;
-    --color-find-current: #7A5E0E;
+    --color-find-match: rgba(234, 179, 8, 0.30);
+    --color-find-match-text: #E6EAF0;
+    --color-find-current: #FACC15;
+    --color-find-current-text: #1A1A1A;
     --color-success: #6CCB5F;
     --color-warning: #F2C661;
     --color-error: #FF99A4;
@@ -264,8 +276,10 @@
   --color-focus-inner: #000000;
   --color-selection: #3C4A5E;
   --color-selection-text: #F2F4F7;
-  --color-find-match: #5A4A1A;
-  --color-find-current: #7A5E0E;
+  --color-find-match: rgba(234, 179, 8, 0.30);
+  --color-find-match-text: #E6EAF0;
+  --color-find-current: #FACC15;
+  --color-find-current-text: #1A1A1A;
   --color-success: #6CCB5F;
   --color-warning: #F2C661;
   --color-error: #FF99A4;
@@ -340,8 +354,10 @@
     --color-focus-inner: Canvas;
     --color-selection: Highlight;
     --color-selection-text: HighlightText;
-    --color-find-match: Canvas;
+    --color-find-match: Mark;
+    --color-find-match-text: MarkText;
     --color-find-current: Highlight;
+    --color-find-current-text: HighlightText;
     --color-success: CanvasText;
     --color-warning: CanvasText;
     --color-error: CanvasText;
