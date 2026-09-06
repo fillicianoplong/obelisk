@@ -2,6 +2,33 @@
 
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
+## [0.1.37.10] - 2026-11-20
+
+### Fixed
+
+- Backspace at the start of an indented paragraph removes one indent step and leaves the caret there. A first-line indent goes first, then each left indent step. The paragraph joins with the one above only after the indent is gone. Backspace in the middle of a paragraph, or with a selection, is unchanged. Undo puts the indent back in one step.
+
+## [0.1.37.9] - 2026-11-20
+
+### Fixed
+
+- Enter keeps a first-line indent from Tab as a first-line indent on the next paragraph. It does not turn that indent into a left indent, and a paragraph with no indent does not gain one. A left indent set on purpose is kept.
+- The first Tab at the start of a paragraph indents only the first line, by half an inch, and wrapped lines stay at the left margin. Another Tab at the start, and Increase indent or Decrease indent, move the whole paragraph by half an inch. Shift+Tab removes a left indent step before it removes the first-line indent.
+
+## [0.1.37.8] - 2026-11-20
+
+### Fixed
+
+- The smallest-window check reads the document region, which is the part that scrolls. The page area around it stays still. At 640 by 400 the page still scrolls sideways, and scrolling reaches its edges.
+
+## [0.1.37.7] - 2026-11-20
+
+### Fixed
+
+- Highlighted text stays readable in the dark theme. The highlight color is the same in either theme. Text that uses the theme color is drawn dark on a light highlight such as yellow, and an explicit text color stays as it is. The light theme looks the same.
+- The page focus ring no longer appears after Open or Save, from the keyboard or the menu, whether or not a dialog was shown. It still appears for F6, Shift+F6, Tab, and Escape when those keys move focus back to the page. Save leaves the caret and selection where they were.
+- Tab and Shift+Tab, and Increase indent and Decrease indent, move a paragraph by half an inch each step. A file that already uses a quarter-inch indent still opens the same way. In a code block, Tab inserts a tab at the caret, or at the start of each selected line, and Shift+Tab removes one leading tab or up to four leading spaces. Tabs display four spaces wide, and copy and paste keep the tab characters.
+
 ## [0.1.37.6] - 2026-11-20
 
 ### Fixed

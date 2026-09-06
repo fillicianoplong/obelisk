@@ -1,6 +1,7 @@
 import { splitBlockAs } from 'prosemirror-commands';
 import type { Node as ProseNode } from 'prosemirror-model';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
+import { INDENT_FIRST_MAX_IN } from '../../shared/schema/limits.js';
 import {
   ALIGNMENTS,
   INDENT_LEFT_MAX_IN,
@@ -163,27 +164,89 @@ function tabIndentCommand(): Command {
       const node = state.selection.$from.node(depth);
       const currentFirst = Number(node.attrs.indentFirst ?? 0);
       if (currentFirst === 0) {
-        return setFirstLineIndentCommand(INDENT_STEP_IN * 2)(state, dispatch);
+        return setFirstLineIndentCommand(INDENT_STEP_IN)(state, dispatch);
       }
     }
     return stepLeftIndentCommand(1)(state, dispatch);
   };
 }
 
-function shiftTabIndentCommand(): Command {
+function backspaceRemovesIndent(state: EditorState): boolean {
+  const { empty, $from } = state.selection;
+  if (!empty || $from.parentOffset !== 0) {
+    return false;
+  }
+  const depth = paragraphDepth($from);
+  if (depth === null) {
+    return false;
+  }
+  const node = $from.node(depth);
+  return Number(node.attrs.indentFirst ?? 0) > 0 || Number(node.attrs.indentLeft ?? 0) > 0;
+}
+
+function dispatchAsOwnUndo(dispatch: ((tr: Transaction) => void) | undefined) {
+  if (dispatch === undefined) {
+    return undefined;
+  }
+  return (tr: Transaction) => {
+    dispatch(markCloseHistoryGroup(tr));
+  };
+}
+
+// At the start of an indented paragraph, Backspace removes one indent step
+// and stays put. First-line indent goes first, then each left-indent step.
+// Joining with the previous block waits until no indent is left.
+export function backspaceUnindentAtStartCommand(): Command {
   return (state, dispatch) => {
-    if (isAtParagraphFirstLineStart(state)) {
-      const depth = paragraphDepth(state.selection.$from);
-      if (depth === null) {
-        return false;
-      }
-      const node = state.selection.$from.node(depth);
-      const currentFirst = Number(node.attrs.indentFirst ?? 0);
-      if (currentFirst > 0) {
-        return setFirstLineIndentCommand(0)(state, dispatch);
+    if (!backspaceRemovesIndent(state)) {
+      return false;
+    }
+    const node = state.selection.$from.node(paragraphDepth(state.selection.$from) as number);
+    const currentFirst = Number(node.attrs.indentFirst ?? 0);
+    const apply = dispatchAsOwnUndo(dispatch);
+    if (currentFirst > 0) {
+      const next = stepIndentInches(currentFirst, -1, INDENT_LEFT_MIN_IN, INDENT_FIRST_MAX_IN);
+      if (next !== currentFirst) {
+        return setFirstLineIndentCommand(next)(state, apply);
       }
     }
-    return stepLeftIndentCommand(-1)(state, dispatch);
+    return stepLeftIndentCommand(-1)(state, apply);
+  };
+}
+
+function shiftTabIndentCommand(): Command {
+  return (state, dispatch) => {
+    const depth = paragraphDepth(state.selection.$from);
+    if (depth === null) {
+      return false;
+    }
+    const node = state.selection.$from.node(depth);
+    const currentLeft = Number(node.attrs.indentLeft ?? 0);
+    // Undo a whole-paragraph step before the first-line step.
+    if (currentLeft > 0) {
+      return stepLeftIndentCommand(-1)(state, dispatch);
+    }
+    const currentFirst = Number(node.attrs.indentFirst ?? 0);
+    if (currentFirst > 0) {
+      const next = stepIndentInches(currentFirst, -1, INDENT_LEFT_MIN_IN, INDENT_FIRST_MAX_IN);
+      if (next !== currentFirst) {
+        return setFirstLineIndentCommand(next)(state, dispatch);
+      }
+    }
+    return false;
+  };
+}
+
+function paragraphAttrsAfterEnter(node: ProseNode): Record<string, unknown> {
+  // A Tab first-line indent stays a first-line indent. It is not copied
+  // into the left indent. A paragraph with neither indent stays that way.
+  // A left indent that was set on purpose is kept.
+  return {
+    ...node.attrs,
+    blockId: newBlockId(),
+    indentLeft: Number(node.attrs.indentLeft ?? 0),
+    indentFirst: Number(node.attrs.indentFirst ?? 0),
+    indentHanging: Number(node.attrs.indentHanging ?? 0),
   };
 }
 
@@ -194,10 +257,7 @@ export function splitParagraphKeepingFormat(): Command {
     }
     return {
       type: node.type,
-      attrs: {
-        ...node.attrs,
-        blockId: newBlockId(),
-      },
+      attrs: paragraphAttrsAfterEnter(node),
     };
   });
   return (state, dispatch) => {
@@ -250,10 +310,10 @@ export function paragraphMenuCommand(menuId: string): Command | null {
     return setHangingIndentCommand(hanging);
   }
   if (menuId === 'format-indent-increase') {
-    return tabIndentCommand();
+    return stepLeftIndentCommand(1);
   }
   if (menuId === 'format-indent-decrease') {
-    return shiftTabIndentCommand();
+    return stepLeftIndentCommand(-1);
   }
   return null;
 }
