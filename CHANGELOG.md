@@ -2,6 +2,41 @@
 
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
+## [0.1.38.4] - 2026-11-21
+
+### Fixed
+
+- Undo and redo underline a restored misspelling while the caret is still on that word. A spelling suggestion and a paste do the same.
+- The English dictionary is included once in the package.
+- The words ok and okay are not marked as misspelled.
+
+## [0.1.38.3] - 2026-11-21
+
+### Fixed
+
+- Spelling underlines are now drawn by the app from a bundled English dictionary. Misspelled words stay underlined after a suggestion, undo, redo, paste, Enter, or Shift+Enter, including words already in an opened document. The word being typed is checked when the word ends. Code, inline code, URLs, and words with digits are not checked. Add to dictionary saves the word for this app.
+- Choosing a spelling suggestion leaves the caret at the end of the new word.
+
+## [0.1.38.2] - 2026-11-20
+
+### Fixed
+
+- A right-click on a misspelled word waits for the spell checker, then lists up to five suggestions and Add to dictionary. The menu no longer covers the word before the suggestions arrive.
+- Tools > Spell check hides or shows the underlines. The checker stays on, so turning it back on shows the underlines that are already there.
+
+## [0.1.38.1] - 2026-11-20
+
+### Fixed
+
+- Right-clicking a misspelled word lists up to five suggestions and Add to dictionary at the top of the text menu. If the spell checker has no suggestion, the menu shows No suggestions and Add to dictionary.
+- Turning Tools > Spell check back on underlines the words already on the page.
+
+## [0.1.38.0] - 2026-11-20
+
+### Added
+
+- Spell check underlines misspelled words with the operating system's spell checker. A right-click on a misspelled word lists suggestions at the top of the text menu, and Add to dictionary stores the word. Choosing a suggestion replaces that word, and Ctrl+Z restores it. Tools > Spell check turns it on or off and remembers the choice. Code blocks and inline code are not checked. No dictionary is downloaded.
+
 ## [0.1.37.10] - 2026-11-20
 
 ### Fixed

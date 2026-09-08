@@ -6,13 +6,34 @@ import {
   textSelectionForEditorPointer,
   textSelectionFromDocumentCoords,
 } from '../../editor/block-handle-plugin.js';
+import { suggestWord } from '../../editor/spell/client.js';
+import { spanAt, wordSpans } from '../../editor/spell/ranges.js';
+import { spellcheckEnabled } from '../../editor/spellcheck-mode.js';
 import { resetPageFocusToPointer } from '../page-focus.js';
+import type { SpellingTarget } from '../spellcheck/context.js';
 import {
   CONTEXT_MENU_RESTORE_FOCUS,
   dispatchContextMenuRequest,
   type ContextMenuRestoreDetail,
 } from './events.js';
 import { proseBlockType, resolveContextTarget } from './target.js';
+
+export async function publishContextMenu(
+  view: EditorView,
+  detail: Omit<Parameters<typeof dispatchContextMenuRequest>[0], 'spelling'>,
+): Promise<void> {
+  let spelling: SpellingTarget | null = null;
+  if (spellcheckEnabled()) {
+    const span = spanAt(wordSpans(view.state.doc), view.state.selection.head);
+    if (span !== null) {
+      const result = await suggestWord(span.word);
+      if (result !== null && result.status === 'ok' && result.misspelled) {
+        spelling = { word: span.word, suggestions: result.suggestions.slice(0, 5) };
+      }
+    }
+  }
+  dispatchContextMenuRequest({ ...detail, spelling });
+}
 
 function anchorFromKeyboard(view: EditorView): { x: number; y: number } {
   try {
@@ -25,10 +46,12 @@ function anchorFromKeyboard(view: EditorView): { x: number; y: number } {
 }
 
 function restoreEditorAfterContextMenu(view: EditorView, detail: ContextMenuRestoreDetail): void {
-  const { doc } = view.state;
-  const anchor = Math.max(0, Math.min(detail.selectionAnchor, doc.content.size));
-  const head = Math.max(0, Math.min(detail.selectionHead, doc.content.size));
-  view.dispatch(view.state.tr.setSelection(textSelectionFromDocumentCoords(doc, anchor, head)));
+  if (!detail.keepSelection) {
+    const { doc } = view.state;
+    const anchor = Math.max(0, Math.min(detail.selectionAnchor, doc.content.size));
+    const head = Math.max(0, Math.min(detail.selectionHead, doc.content.size));
+    view.dispatch(view.state.tr.setSelection(textSelectionFromDocumentCoords(doc, anchor, head)));
+  }
   const active = view.dom.ownerDocument.activeElement;
   if (active instanceof HTMLElement && active !== view.dom && !view.dom.contains(active)) {
     active.blur();
@@ -80,7 +103,7 @@ export function contextMenuEditorPlugin(tabId: string) {
         const node = view.state.doc.child(blockIndex);
         const rect = handle.getBoundingClientRect();
         const selection = { selectionAnchor: view.state.selection.anchor, selectionHead: view.state.selection.head };
-        dispatchContextMenuRequest({
+        void publishContextMenu(view, {
           tabId,
           kind: 'block',
           blockType: proseBlockType(node),
@@ -99,7 +122,7 @@ export function contextMenuEditorPlugin(tabId: string) {
       ): void {
         try {
           const target = resolveContextTarget(view, clientX, clientY, domTarget, false);
-          dispatchContextMenuRequest({ tabId, ...target });
+          void publishContextMenu(view, { tabId, ...target });
         } catch {
           // Keep the editor alive if targeting fails for an odd hit target.
         }
@@ -136,7 +159,6 @@ export function contextMenuEditorPlugin(tabId: string) {
     props: {
       handleDOMEvents: {
         contextmenu(view, event) {
-          event.preventDefault();
           if (selectedBlockRange(view.state) === null) {
             try {
               view.dispatch(textSelectionForEditorPointer(view, event));
@@ -146,7 +168,7 @@ export function contextMenuEditorPlugin(tabId: string) {
           }
           try {
             const target = resolveContextTarget(view, event.clientX, event.clientY, event.target, false);
-            dispatchContextMenuRequest({ tabId, ...target });
+            void publishContextMenu(view, { tabId, ...target });
           } catch {
             // Ignore bad hit targets so the renderer does not crash.
           }
@@ -162,7 +184,7 @@ export function contextMenuEditorPlugin(tabId: string) {
         event.preventDefault();
         const anchor = anchorFromKeyboard(view);
         const target = resolveContextTarget(view, anchor.x, anchor.y, null, true);
-        dispatchContextMenuRequest({ tabId, ...target });
+        void publishContextMenu(view, { tabId, ...target });
         return true;
       },
     },

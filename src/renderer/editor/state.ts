@@ -4,6 +4,7 @@ import { keymap } from 'prosemirror-keymap';
 import type { Node } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import type { Command, Selection, Transaction } from 'prosemirror-state';
+import { spellingViewPlugin } from './spell/view.js';
 import { editorSchema } from './schema.js';
 import { blockHandleKeymap, blockHandlePlugin } from './block-handle-plugin.js';
 import { editorColorStylesPlugin } from './color-styles-plugin.js';
@@ -55,6 +56,7 @@ export function createTabEditorState(doc?: Node): EditorState {
       findPlugin(),
       typedShortcutInputRulesPlugin(),
       editorColorStylesPlugin(),
+      spellingViewPlugin(),
     ],
   });
 }

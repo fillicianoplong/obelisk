@@ -8,6 +8,7 @@ export function secureWebPreferences(preloadPath: string): WebPreferences {
     nodeIntegrationInWorker: false,
     nodeIntegrationInSubFrames: false,
     sandbox: true,
+    spellcheck: false,
     webviewTag: false,
     webSecurity: true,
     allowRunningInsecureContent: false,

@@ -173,3 +173,9 @@
     background-image: linear-gradient(var(--color-find-current), var(--color-find-current));
   }
 }
+
+::highlight(obk-spelling) {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--color-spelling);
+}

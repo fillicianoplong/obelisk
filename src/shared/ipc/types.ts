@@ -217,6 +217,29 @@ export interface LinkOpenRequest {
 
 export type LinkOpenResult = { status: 'ok' } | { status: 'cancelled' } | RefusedResult | IpcErrorResult;
 
+export interface SpellAddRequest {
+  word: string;
+}
+
+export type SpellAddResult = { status: 'ok' } | IpcErrorResult;
+
+export interface SpellCheckRequest {
+  words: string[];
+}
+
+export type SpellCheckResult = { status: 'ok'; misspelled: string[] } | IpcErrorResult;
+
+export interface SpellSuggestRequest {
+  word: string;
+}
+
+export type SpellSuggestResult = { status: 'ok'; misspelled: boolean; suggestions: string[] } | IpcErrorResult;
+
+export interface SpellContextEvent {
+  misspelledWord: string;
+  suggestions: string[];
+}
+
 export interface RequestMap {
   'file:open': void;
   'file:save': FileSaveRequest;
@@ -235,6 +258,9 @@ export interface RequestMap {
   'recovery:restore': RecoveryRestoreRequest;
   'recovery:drop': RecoveryDropRequest;
   'link:open': LinkOpenRequest;
+  'spell:add': SpellAddRequest;
+  'spell:check': SpellCheckRequest;
+  'spell:suggest': SpellSuggestRequest;
 }
 
 export interface ResultMap {
@@ -255,6 +281,9 @@ export interface ResultMap {
   'recovery:restore': RecoveryRestoreResult;
   'recovery:drop': RecoveryDropResult;
   'link:open': LinkOpenResult;
+  'spell:add': SpellAddResult;
+  'spell:check': SpellCheckResult;
+  'spell:suggest': SpellSuggestResult;
 }
 
 export type IpcDispatchResult = ResultMap[keyof ResultMap];
