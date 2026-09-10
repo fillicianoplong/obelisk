@@ -9,13 +9,13 @@ import { spellingSuggestionAt, spellingWordToAdd, startSpellContextListener } fr
 import type { FileOpenResult, FileSaveAsResult, FileSaveResult, FileStat } from '../../shared/ipc/types.js';
 import { FocusCycle } from './focus/FocusCycle.js';
 import { STATUS_BAR_LABEL } from './focus/regions.js';
-import { liveMenus } from './menus/apply.js';
 import { ContextMenu } from './contextmenu/ContextMenu.js';
 import { MenuBar } from './menus/MenuBar.js';
 import { PageArea } from './PageArea.js';
 import { runActiveEditorMenuCommand } from './run-editor-menu.js';
 import { suppressPageFocusRing } from './page-focus.js';
 import { LinkDialog } from './link/LinkDialog.js';
+import { EDITOR_SHELL_COMMAND, type EditorShellCommandDetail } from '../editor/editor-command-event.js';
 import type { LinkDraft } from '../editor/link/commands.js';
 import { editShellShortcut, linkShellShortcut, shellShortcut } from './shortcuts.js';
 import { FindBar } from './find/FindBar.js';
@@ -626,8 +626,6 @@ export function Shell() {
     };
   }, [activeTab, spellingOn]);
 
-  const menus = useMemo(() => liveMenus(menuContext), [menuContext]);
-
   const updateEditor = useCallback((tabId: string, editor: EditorState) => {
     const apply = () => {
       setTabs((current) => {
@@ -739,6 +737,28 @@ export function Shell() {
     };
   }, [addTab, onMenuCommand, openDocument, openSettings, runSave]);
 
+  useEffect(() => {
+    // The slash menu's Link item and the link bubble's Edit open the same dialog as Ctrl+K.
+    function onEditorCommand(event: Event) {
+      const detail = (event as CustomEvent<EditorShellCommandDetail>).detail;
+      const command = detail?.command;
+      if (command === 'link-open' && typeof detail?.address === 'string') {
+        // The link bubble and Ctrl+click: the main process asks before it opens anything.
+        void window.obelisk['link:open']({ address: detail.address }).catch(() => {
+          // A refused or cancelled open leaves the document unchanged.
+        });
+        return;
+      }
+      if ((command === 'insert-link' || command === 'link-edit') && linkDialogRef.current === null) {
+        onMenuCommand(command);
+      }
+    }
+    window.addEventListener(EDITOR_SHELL_COMMAND, onEditorCommand);
+    return () => {
+      window.removeEventListener(EDITOR_SHELL_COMMAND, onEditorCommand);
+    };
+  }, [onMenuCommand]);
+
   if (!shellReady || activeTab === undefined) {
     return null;
   }
@@ -748,7 +768,7 @@ export function Shell() {
       <ThemeSync />
       <FocusCycle />
       <TitleBar />
-      <MenuBar menus={menus} onCommand={onMenuCommand} />
+      <MenuBar menuContext={menuContext} onCommand={onMenuCommand} />
       {activeTab.kind !== 'settings' ? (
         <ContextMenu tabId={activeTab.id} menuContext={menuContext} onCommand={onMenuCommand} />
       ) : null}

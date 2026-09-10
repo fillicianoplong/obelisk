@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { liveMenuEntries, type LiveMenuContext } from '../menus/apply.js';
+import { noteLiveSelection, withLiveEditor } from '../menus/live-editor.js';
+import { clampedMenuPoint, keepMenuPoint, type MenuPoint } from '../menus/place-menu.js';
+import { watchWindowDisposition } from '../outside-press.js';
 import {
   keyboardOpenContextMenu,
   pointerActivate,
@@ -34,21 +37,9 @@ interface OpenState {
   session: MenuSession;
 }
 
-function clampPosition(host: HTMLElement, clientX: number, clientY: number): void {
-  const margin = 8;
-  const rect = host.getBoundingClientRect();
-  let left = clientX;
-  let top = clientY;
-  const maxLeft = window.innerWidth - rect.width - margin;
-  const maxTop = window.innerHeight - rect.height - margin;
-  if (left > maxLeft) {
-    left = Math.max(margin, maxLeft);
-  }
-  if (top > maxTop) {
-    top = Math.max(margin, maxTop);
-  }
-  host.style.setProperty('--context-menu-left', `${left}px`);
-  host.style.setProperty('--context-menu-top', `${top}px`);
+function applyMenuPoint(host: HTMLElement, point: MenuPoint): void {
+  host.style.setProperty('--context-menu-left', `${point.left}px`);
+  host.style.setProperty('--context-menu-top', `${point.top}px`);
 }
 
 function sessionClosed(session: MenuSession): boolean {
@@ -58,6 +49,10 @@ function sessionClosed(session: MenuSession): boolean {
 function pageEditor(): HTMLElement | null {
   const page = document.querySelector('[data-region="page-editor"]');
   return page instanceof HTMLElement ? page : null;
+}
+
+function keepsEditedSelection(id: string): boolean {
+  return id === 'edit-cut' || id.startsWith('spell-replace:');
 }
 
 function restoreEditorFocus(tabId: string, target: ContextMenuRequestDetail, keepSelection: boolean): void {
@@ -87,24 +82,26 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
   const openRef = useRef(open);
   openRef.current = open;
   const hostRef = useRef<HTMLDivElement>(null);
+  const placedPoint = useRef<MenuPoint | null>(null);
   const flyoutLayerRef = useRef<HTMLDivElement | null>(null);
   const [flyoutLayerReady, setFlyoutLayerReady] = useState(false);
   const onCommandRef = useRef(onCommand);
   onCommandRef.current = onCommand;
 
   const targetKind = open?.target.kind ?? 'text';
+  const shownContext = open === null ? menuContext : withLiveEditor(menuContext);
   const entries = useMemo(() => {
     try {
       const spelling = open?.target.spelling ?? null;
       return liveMenuEntries(
         withSpellingSuggestions(composeContextMenu(targetKind), spelling),
-        menuContext,
+        shownContext,
       );
     } catch (error) {
       console.error('[obelisk:context-menu] failed to compose menu entries', error);
       return [];
     }
-  }, [menuContext, open?.target.spelling, targetKind]);
+  }, [open?.target.spelling, shownContext, targetKind]);
 
   const menus: readonly AppMenu[] = useMemo(() => {
     if (entries.length === 0) {
@@ -135,7 +132,8 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
         ) {
           active.blur();
         }
-        restoreEditorFocus(tabId, current.target, result.command?.startsWith('spell-replace:') === true);
+        const keepSelection = result.command !== null && keepsEditedSelection(result.command);
+        restoreEditorFocus(tabId, current.target, keepSelection);
         finishContextMenuClose();
       }
       setOpen(null);
@@ -155,6 +153,7 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
       if (detail.tabId !== tabId) {
         return;
       }
+      noteLiveSelection();
       rememberSpellingTarget(detail.spelling ?? null);
       const opened = detail.keyboard
         ? keyboardOpenContextMenu(CONTEXT_MENU_ID)
@@ -221,11 +220,33 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
 
   useLayoutEffect(() => {
     if (open === null) {
+      placedPoint.current = null;
+      return;
+    }
+    if (!flyoutLayerReady || placedPoint.current !== null) {
       return;
     }
     const host = hostRef.current;
-    if (host !== null) {
-      clampPosition(host, open.target.clientX, open.target.clientY);
+    if (host === null) {
+      return;
+    }
+    const rect = host.getBoundingClientRect();
+    const next = clampedMenuPoint(
+      open.target.clientX,
+      open.target.clientY,
+      rect.width,
+      rect.height,
+      window.innerWidth,
+      window.innerHeight,
+    );
+    const point = keepMenuPoint(placedPoint.current, next);
+    placedPoint.current = point;
+    applyMenuPoint(host, point);
+  }, [flyoutLayerReady, open]);
+
+  useLayoutEffect(() => {
+    if (open === null) {
+      return;
     }
     const timer = window.setTimeout(() => {
       const current = openRef.current;
@@ -271,12 +292,18 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
       if (current === null) {
         return;
       }
-      event.preventDefault();
       applyRef.current(pointerDismissContextMenu(current.session));
     }
+    const stopWindow = watchWindowDisposition(window, () => openRef.current !== null, () => {
+      const current = openRef.current;
+      if (current !== null) {
+        applyRef.current(pointerDismissContextMenu(current.session));
+      }
+    });
     window.addEventListener('pointerdown', onOutsidePointer, true);
     window.addEventListener('mousedown', onOutsidePointer, true);
     return () => {
+      stopWindow();
       window.removeEventListener('pointerdown', onOutsidePointer, true);
       window.removeEventListener('mousedown', onOutsidePointer, true);
     };

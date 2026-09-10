@@ -28,6 +28,9 @@ import {
   formatMenuCommand,
 } from './format-commands.js';
 import { applyLinkCommand, linkAround, linkDraftFromState, removeLinkCommand } from './link/commands.js';
+import { eventTargetsLink, linkClickAction } from './link/open-on-click.js';
+import { openLinkBubble } from './link/link-bubble-plugin.js';
+import { requestShellCommand } from './editor-command-event.js';
 import { editorMenuCommand } from './menu-commands.js';
 import { replaceSpellingSuggestion } from './spell-replace.js';
 import { splitParagraphKeepingFormat } from './paragraph-format-commands.js';
@@ -42,13 +45,6 @@ interface EditorCoreProps {
   onChange: (tabId: string, state: EditorState) => void;
 }
 
-function eventTargetsLink(event: Event): boolean {
-  const target = event.target;
-  if (!(target instanceof Element)) {
-    return false;
-  }
-  return target.closest('a.editor-link, [data-link], a[data-href]') !== null;
-}
 
 function writeReportedCaret(view: EditorView): void {
   const caret = paragraphCaret(view.state);
@@ -201,7 +197,7 @@ function installEditorCommands(view: EditorView, placeSelection: (editorView: Ed
       runWithSynchronousEditorUpdate(() => {
         const command = editorMenuCommand(menuId);
         if (command !== null) {
-          command(view.state, view.dispatch.bind(view));
+          command(view.state, view.dispatch.bind(view), view);
         }
       });
     },
@@ -392,9 +388,25 @@ export function EditorCore({ tabId, state, onChange }: EditorCoreProps) {
         publish(view, next);
       },
       handleDOMEvents: {
-        click(_view, event) {
-          if (eventTargetsLink(event)) {
-            event.preventDefault();
+        click(clickView, event) {
+          if (!eventTargetsLink(event)) {
+            return false;
+          }
+          event.preventDefault();
+          // A plain click on a link shows the link bubble, like Google Docs.
+          // Ctrl+click goes straight to Open link, which still asks first.
+          // The page's own selection is current here; the editor state may not have caught up yet.
+          const domSelection = clickView.dom.ownerDocument.getSelection();
+          const collapsed = domSelection === null ? clickView.state.selection.empty : domSelection.isCollapsed;
+          const action = linkClickAction(event, collapsed);
+          if (action?.kind === 'open') {
+            requestShellCommand('link-open', clickView.dom.ownerDocument.defaultView, action.address);
+          } else if (action?.kind === 'bubble') {
+            const at = clickView.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+            const tr = openLinkBubble(clickView.state, null, at);
+            if (tr !== null) {
+              clickView.dispatch(tr);
+            }
           }
           return false;
         },
