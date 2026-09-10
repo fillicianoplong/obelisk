@@ -1,10 +1,11 @@
-import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import { SpellHost } from '../spell/utility-host.js';
 import { readInUtilityProcess } from '../codec/utility-host.js';
 import { createFileService } from '../file/service.js';
 import { pickOpenDialogOwner, type OpenDialogOptions } from '../file/openDialog.js';
 import type { ReplacePromptOptions, SaveDialogOptions, SaveDialogResult } from '../file/saveDialog.js';
 import { ipcError } from '../../shared/ipc/errors.js';
+import { openAllowedLink } from '../security/links.js';
 import { readSpellingSetting, writeSpellingSetting } from '../settings.js';
 import { bindIpcHandlers, type IpcMainLike } from './bind.js';
 import { createAppHandlers } from './handlers.js';
@@ -100,6 +101,9 @@ export function installIpc(ipc: IpcMainLike = wrapIpcMain()): ReturnType<typeof 
       return ipcError('NOT_IMPLEMENTED', 'The spelling dictionary is not available.');
     }
   });
+  registry.setHandler('link:open', (request) => openAllowedLink(request.address, {
+    openExternal: (href) => shell.openExternal(href),
+  }));
   registry.setHandler('prefs:get', (request) => {
     if (request.key !== 'spelling') {
       return ipcError('NOT_IMPLEMENTED', 'prefs:get is not available yet.');

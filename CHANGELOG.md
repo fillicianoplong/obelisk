@@ -2,6 +2,66 @@
 
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
+## [0.1.41.3] - 2026-11-23
+
+### Changed
+
+- Open in the link bubble, a click on its address, Ctrl+click, and Open link in the right-click menu open the link right away in my browser or mail app, the way Word and Google Docs do. There is no Open link question anymore. Only http, https, and mailto links can be saved or opened, and anything else is still refused.
+
+### Fixed
+
+- Right-clicking selected text keeps the selection, so Link… fills in the Text field with what I selected, and OK turns exactly that text into the link, even part of a word. If I change the Text field, the new text replaces the selection as the link. Cut and Copy from the right-click menu also act on the selection.
+- Esc in the find bubble closes it and puts me back in the text with my selection, without a focus ring around the page.
+
+## [0.1.41.2] - 2026-11-23
+
+### Changed
+
+- Clicking a link shows a small bubble under it with the address and Open, Edit and Remove, like Google Docs, instead of asking to open it right away. Clicking the address or Open asks before opening, with the full address and Cancel as the default. Edit opens the Link dialog for that link, and Remove keeps the text without the link. Ctrl+click still goes straight to the Open link question.
+- Alt+Enter with the caret on a link opens the bubble with focus on Open. Tab, Shift+Tab and the arrow keys move between the address, Open, Edit and Remove, and Esc closes it and puts the caret back in the text. Pointing at the address or giving it focus shows the full address.
+
+### Fixed
+
+- A click outside the slash menu closes it, on the text, the page margin, the menu bar, or the status bar.
+- The + button opens the slash menu without typing a / into the new block. Typing filters the menu, and Esc or Backspace with nothing typed closes it.
+- The + button and grip stay on their block while the slash menu opened from + or a right-click menu on the block's text is open.
+
+## [0.1.41.1] - 2026-11-23
+
+### Added
+
+- Clicking a link, or Ctrl+clicking it, shows the Open link question with the full address, and Cancel is still the default. Clicking with Shift or Alt, double-clicking, and dragging across a link select text as before, and the keyboard and Edit link work as before.
+- The slash menu has a Link item after Date. It removes what I typed and opens the same Link dialog as Ctrl+K.
+
+### Fixed
+
+- A click anywhere outside the block menu closes it, on the text, the page margin, the menu bar, or the status bar, even when a right-click menu was open over it. Clicking the grip again also closes it.
+- The + button and grip stay on their block, in the active look, while the block menu or the block's right-click menu is open. Esc closes the block menu and puts the caret back in the block's text.
+- Pasting code from an editor into a paragraph keeps each line as its own paragraph and keeps tabs and indentation, the same as Ctrl+Shift+V. Pasting into a code block keeps the text exactly.
+- Pasting a web page keeps its headings, including side headings marked only for screen readers, and its lists. Hidden parts of the page, empty list items, and empty blocks are dropped, and runs of empty paragraphs become one.
+- The Text and Address fields in the Link dialog show the same accent border as the other text fields when they have focus, not a thick white ring, and the dialog buttons show the standard focus ring.
+
+## [0.1.41.0] - 2026-11-23
+
+### Added
+
+- Hovering a block shows a + button and a grip in the left margin, and the text does not move. The + button adds a paragraph below with the slash menu open. Dragging the grip moves the block and shows a line where it will drop. Clicking the grip opens the block menu with a search box and the block type at the top.
+- An empty paragraph shows the hint Press / to insert blocks.
+- The gutter buttons show the hover accent for the mouse and the focus ring for the keyboard, never both, in Light and Dark.
+
+## [0.1.40.0] - 2026-11-23
+
+### Added
+
+- Paste and Ctrl+V clean what I paste from a web page or another app. Headings, paragraphs, lists, quotes, code, and bold, italic, underline, and strikethrough are kept. A table pastes as one line per row with tabs between cells. Scripts, styles, frames, event handlers, fonts, and colors are dropped, and images are never downloaded from the web. An http, https, or mailto link stays a link, and any other link keeps its words without the address.
+- Edit > Paste as plain text and Ctrl+Shift+V paste the words and lines without formatting. Pasting into a code block keeps the text as it is, tabs included.
+
+## [0.1.39.0] - 2026-11-23
+
+### Added
+
+- I can add a link with Ctrl+K or Insert > Link. The dialog takes the text and an http, https, or mailto address up to 2,048 characters, and it refuses javascript:, file:, and network paths such as `\\server` with a message. Right-clicking a link offers Open link, Edit link, and Remove link. Open link shows the full address and asks before it opens the default browser or mail app, and Cancel is the default. Clicking a link does not open it. A file whose link address is not allowed does not open.
+
 ## [0.1.38.4] - 2026-11-21
 
 ### Fixed

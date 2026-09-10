@@ -275,9 +275,9 @@ Formatting applies to text in any block that holds text, including table cells.
 | FR-28 | The system shall apply and clear the character formatting, fonts, and sizes in the [*Formatting reference*](#formatting-reference). | Must | Test: apply each mark, then Clear formatting. |
 | FR-29 | The system shall set alignment, line spacing, and space before and after each paragraph, per the [*Formatting reference*](#formatting-reference). | Must | Test: each value changes the layout on screen and in the PDF. |
 | FR-30 | The system shall set left, first-line, and hanging indents per paragraph, per the [*Formatting reference*](#formatting-reference). | Must | Test: a hanging indent of 0.5 in on a Works Cited entry. |
-| FR-31 | The system shall underline misspelled words and offer suggestions from the Windows spell checker. | Must | Test: misspell a word, pick a suggestion from the text menu; Ctrl+Z restores the word. |
+| FR-31 | The system shall underline misspelled words with app-drawn underlines and offer suggestions from a bundled Hunspell en-US dictionary. | Must | Test: misspell a word, pick a suggestion from the text menu; Ctrl+Z restores the word. |
 
-FR-31 is implemented. Electron uses the Windows spell checker and the languages the operating system already has. A right-click on a misspelled word lists up to five suggestions for that word at the top of the text menu, then Add to dictionary, which stores the word with the spell checker. Choosing a suggestion replaces the word in one undo step. The app does not download a dictionary. Tools > Spell check hides or shows the underlines and remembers the choice. The checker stays on, so turning it back on shows the underlines already on the page. Code blocks and inline code are not checked.
+FR-31 is implemented. The window spell checker is off. Spelling underlines are drawn by the app from a bundled Hunspell en-US dictionary. The dictionary download address stays a local file URL, so a Hunspell dictionary is not fetched. A right-click on a misspelled word lists up to five suggestions for that word at the top of the text menu, then Add to dictionary, which stores the word in the app's user word list. Choosing a suggestion replaces the word in one undo step. Tools > Spell check hides or shows the underlines and remembers the choice. The checker stays on, so turning it back on shows the underlines already on the page. Code blocks and inline code are not checked.
 
 ### 6.6 Blocks and typing
 
@@ -719,7 +719,7 @@ Keyboard, mouse, pen, and touch input; any printer with a Windows driver. No oth
 | Windows Open and Save dialogs | Pick files and folders | Electron dialog API |
 | Windows print dialog and spooler | Print | Electron webContents.print |
 | Windows clipboard | Rich text and plain text | Electron clipboard API |
-| Windows spell checker | Underline and suggestions | Electron spellchecker |
+| Bundled Hunspell en-US dictionary | App-drawn underlines, suggestions, and the user word list | Local files; window spell checker off |
 | DPAPI | Encrypt saved signatures | Electron safeStorage |
 | File Explorer | Open .obk files by double-click | MSIX file-type association |
 
@@ -743,7 +743,7 @@ Keyboard, mouse, pen, and touch input; any printer with a Windows driver. No oth
 
 ### 10.5 Communications
 
-Obelisk makes no network requests itself, and it blocks any request it did not start. Open link hands an http, https, or mailto address to the default browser or mail app after the user confirms; see the [*Links reference*](#links-reference). Store updates are handled by Windows, not by Obelisk.
+Obelisk makes no network requests itself, and it blocks any request it did not start. Open link hands an http, https, or mailto address straight to the default browser or mail app, the same way Word and Google Docs do; see the [*Links reference*](#links-reference). Store updates are handled by Windows, not by Obelisk.
 
 ## 11. Open decisions
 
@@ -770,7 +770,7 @@ Open items use the proposed default until decided. Decided items show the date.
 | OD-17 | Restore tabs on launch | Keep, with a session file; drop from 1.0 | Keep; open paths are stored in session.json (section 9) | Decided 2026-10-23 |
 | OD-18 | Animated GIF and WebP images | Keep the animation; keep only the first frame | Keep the original and play it in the editor; PDF, Word, and print use the first frame; Markdown keeps the original file | Decided 2026-10-23 |
 | OD-19 | Mermaid security level | strict; sandbox; loose | strict, which a diagram cannot change | Decided 2026-10-23 |
-| OD-20 | Open link | Keep, with a scheme allowlist; remove it | Keep; http, https, and mailto only, after a prompt | Decided 2026-10-23 |
+| OD-20 | Open link | Keep, with a scheme allowlist; remove it | Keep; http, https, and mailto only, opened right away with no prompt (the prompt was dropped on 2026-11-23) | Decided 2026-10-23, changed 2026-11-23 |
 | OD-21 | Uncompressed size caps for .obk files | Caps per entry and in total; no caps | document.json 25 MB, each image 20 MB, 250 MB in total | Decided 2026-10-23 |
 
 ## 12. Acceptance criteria
@@ -807,7 +807,7 @@ Each check runs end to end on the reference machine with a packaged build.
 | AC-26 | Should: create each kind of signature, reuse a saved one, set its options, and export to each format. | FR-78, FR-79, FR-80, FR-81, NFR-08, NFR-09 |
 | AC-27 | Should: render a flowchart offline, then break its source; the error shows in place. | FR-82, FR-83 |
 | AC-28 | Pass Store certification; the About page lists every notice; uninstall keeps documents. | NFR-26, NFR-27, NFR-28, NFR-29, NFR-30, NFR-31 |
-| AC-29 | Open link on an https link shows the full address and asks first; file:, javascript:, and network-path links are refused on open and paste. | FR-44, NFR-05, NFR-06 |
+| AC-29 | Open link on an https link opens it in the default browser right away; file:, javascript:, and network-path links are refused on open and paste. | FR-44, NFR-05, NFR-06 |
 | AC-30 | Insert an animated GIF; it plays in the editor and stays still with Windows animations off. PDF, Word, and print show the first frame; Markdown keeps the GIF. | FR-49, FR-62, FR-63, FR-65, NFR-20 |
 | AC-31 | Turn on Restore tabs, open two files, exit, delete one file, and relaunch; the other reopens and one message names the missing file. | FR-05, FR-06 |
 
@@ -1040,7 +1040,7 @@ Composition rule: every block shows the block-handle menu plus its own items. Ev
 | Drawing pad | Block handle | Clear drawing; Reset size |
 | Diagram | Block handle | Edit source; Copy source |
 | Signature | Block handle, minus Turn into | Change signature…; Edit line and labels…; Blank mode; Reset size |
-| Link | Text | Open link (asks first; see the [*Links reference*](#links-reference)); Edit link…; Remove link |
+| Link | Text | Open link (opens right away; see the [*Links reference*](#links-reference)); Edit link…; Remove link |
 | Inline equation | Text | Edit LaTeX; Copy LaTeX |
 | Date and time | Text | Edit date and time…; Change format; Convert to text; Remove |
 
@@ -1332,7 +1332,8 @@ Settings are checked when read; a bad or unknown value falls back to its default
 |---|---|
 | Schemes | http, https, and mailto; any other is refused, including file:, javascript:, and network paths |
 | Checked | On open, paste, and Ctrl+K, and again just before the link is opened |
-| Open link | Shows the full address and asks first; then the default browser or mail app opens it |
+| Open link | Opens right away in the default browser or mail app, from the link bubble's Open button or address, Ctrl+click, or the right-click menu. There is no prompt, because only allowed schemes can be saved or opened |
+| Linking a selection | Ctrl+K or Link… on selected text fills Text with the selection; OK links exactly that text, or replaces it when Text is changed |
 | Length | Up to 2,048 characters |
 
 ### File format reference

@@ -1,6 +1,7 @@
-import { Plugin } from 'prosemirror-state';
+import { Plugin, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
+  lockBlockMenuGutter,
   selectedBlockRange,
   selectBlockByIndex,
   textSelectionForEditorPointer,
@@ -33,6 +34,36 @@ export async function publishContextMenu(
     }
   }
   dispatchContextMenuRequest({ ...detail, spelling });
+}
+
+/**
+ * A right-click inside selected text keeps the selection, as in Word and Google Docs,
+ * so Cut, Copy, and Link act on what was selected.
+ */
+export function pointerInsideTextSelection(view: EditorView, event: MouseEvent): boolean {
+  const { selection } = view.state;
+  if (selection.empty || !(selection instanceof TextSelection)) {
+    return false;
+  }
+  let hit: { pos: number; inside: number } | null;
+  try {
+    hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
+  } catch {
+    hit = null;
+  }
+  if (hit === null || hit.pos < selection.from || hit.pos > selection.to) {
+    return false;
+  }
+  const domSelection = view.dom.ownerDocument.getSelection();
+  if (domSelection === null || domSelection.rangeCount === 0) {
+    return true;
+  }
+  // posAtCoords rounds to the nearest gap, so also check the selected text boxes.
+  const rects = [...domSelection.getRangeAt(0).getClientRects()];
+  return rects.length === 0 || rects.some((rect) => (
+    event.clientX >= rect.left - 1 && event.clientX <= rect.right + 1
+    && event.clientY >= rect.top - 1 && event.clientY <= rect.bottom + 1
+  ));
 }
 
 function anchorFromKeyboard(view: EditorView): { x: number; y: number } {
@@ -69,6 +100,21 @@ function restoreEditorAfterContextMenu(view: EditorView, detail: ContextMenuRest
   });
 }
 
+/**
+ * A right-click menu keeps its block's add and grip controls showing until it closes.
+ * The menu opens under the pointer, so without the lock the editor's mouseleave
+ * would hide them. Only the block menu gives the grip its pressed look.
+ */
+function lockGutterForBlockMenu(
+  view: EditorView,
+  target: { kind: string; blockIndex: number | null; keyboard: boolean },
+): void {
+  // Shift+F10 on text has no pointer on the block, so only its block menu shows the controls.
+  if (target.blockIndex !== null && (target.kind === 'block' || !target.keyboard)) {
+    lockBlockMenuGutter(view, target.blockIndex, 'context', target.kind === 'block' ? 'grip' : null);
+  }
+}
+
 export function contextMenuEditorPlugin(tabId: string) {
   return new Plugin({
     view(view) {
@@ -80,6 +126,7 @@ export function contextMenuEditorPlugin(tabId: string) {
         if (detail.tabId !== tabId) {
           return;
         }
+        lockBlockMenuGutter(view, null, 'context');
         restoreEditorAfterContextMenu(view, detail);
       }
       function onHandleContextMenu(event: MouseEvent) {
@@ -101,6 +148,7 @@ export function contextMenuEditorPlugin(tabId: string) {
           view.dispatch(tr);
         }
         const node = view.state.doc.child(blockIndex);
+        lockBlockMenuGutter(view, blockIndex, 'context');
         const rect = handle.getBoundingClientRect();
         const selection = { selectionAnchor: view.state.selection.anchor, selectionHead: view.state.selection.head };
         void publishContextMenu(view, {
@@ -122,6 +170,7 @@ export function contextMenuEditorPlugin(tabId: string) {
       ): void {
         try {
           const target = resolveContextTarget(view, clientX, clientY, domTarget, false);
+          lockGutterForBlockMenu(view, target);
           void publishContextMenu(view, { tabId, ...target });
         } catch {
           // Keep the editor alive if targeting fails for an odd hit target.
@@ -159,7 +208,7 @@ export function contextMenuEditorPlugin(tabId: string) {
     props: {
       handleDOMEvents: {
         contextmenu(view, event) {
-          if (selectedBlockRange(view.state) === null) {
+          if (selectedBlockRange(view.state) === null && !pointerInsideTextSelection(view, event)) {
             try {
               view.dispatch(textSelectionForEditorPointer(view, event));
             } catch {
@@ -168,6 +217,7 @@ export function contextMenuEditorPlugin(tabId: string) {
           }
           try {
             const target = resolveContextTarget(view, event.clientX, event.clientY, event.target, false);
+            lockGutterForBlockMenu(view, target);
             void publishContextMenu(view, { tabId, ...target });
           } catch {
             // Ignore bad hit targets so the renderer does not crash.
@@ -184,6 +234,7 @@ export function contextMenuEditorPlugin(tabId: string) {
         event.preventDefault();
         const anchor = anchorFromKeyboard(view);
         const target = resolveContextTarget(view, anchor.x, anchor.y, null, true);
+        lockGutterForBlockMenu(view, target);
         void publishContextMenu(view, { tabId, ...target });
         return true;
       },
