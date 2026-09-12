@@ -3,7 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { flushSync } from 'react-dom';
 import { editorUpdatesAreSynchronous } from '../editor/flush.js';
 import { setSpellcheckEnabled } from '../editor/spellcheck-mode.js';
-import { marginsFromUnknown } from '../editor/layout/paginate.js';
+import type { BandEdit } from '../editor/header/PageBands.js';
+import { pageSetupFromUnknown, type PageSetupValue } from './page-setup/model.js';
 import { holdAnchorForZoom, holdCaretAnchor } from '../editor/layout/paginate-plugin.js';
 import { editorText } from '../editor/state.js';
 import { rememberCorrect } from '../editor/spell/client.js';
@@ -17,6 +18,7 @@ import { PageArea } from './PageArea.js';
 import { runActiveEditorMenuCommand } from './run-editor-menu.js';
 import { suppressPageFocusRing } from './page-focus.js';
 import { LinkDialog } from './link/LinkDialog.js';
+import { PageSetupDialog } from './page-setup/PageSetupDialog.js';
 import { EDITOR_SHELL_COMMAND, type EditorShellCommandDetail } from '../editor/editor-command-event.js';
 import type { LinkDraft } from '../editor/link/commands.js';
 import { editShellShortcut, linkShellShortcut, shellShortcut } from './shortcuts.js';
@@ -40,8 +42,11 @@ import {
   createSettingsTab,
   createTab,
   documentView,
+  rememberDocumentView,
   tabHasUnsavedChanges,
+  withBand,
   withDocumentView,
+  withPageSetup,
 } from './tabs/model.js';
 import type { PageTab } from './tabs/model.js';
 import { applyOpenResult } from './tabs/opened.js';
@@ -70,6 +75,7 @@ import { createAutosaveScheduler } from '../autosave/scheduler.js';
 import { syncTabAutosave } from '../autosave/sync.js';
 import './shell.css';
 import './find/find-bar.css';
+import './page-setup/page-setup.css';
 
 type SaveWaitResult = 'saved' | 'cancelled' | 'failed' | 'conflict';
 
@@ -103,6 +109,12 @@ export function Shell() {
   const [linkDialog, setLinkDialog] = useState<LinkDraft | null>(null);
   const linkDialogRef = useRef(linkDialog);
   linkDialogRef.current = linkDialog;
+  const [pageSetupOpen, setPageSetupOpen] = useState(false);
+  const [bandEdit, setBandEdit] = useState<BandEdit | null>(null);
+  const bandEditRef = useRef(bandEdit);
+  bandEditRef.current = bandEdit;
+  const pageSetupOpenRef = useRef(pageSetupOpen);
+  pageSetupOpenRef.current = pageSetupOpen;
   const [spellingOn, setSpellingOn] = useState(true);
   const [zoom, setZoom] = useState<ZoomPreset>(() => zoomFromSaved(window.obeliskZoom));
   const [pageLabel, setPageLabel] = useState(PAGE_LABEL);
@@ -606,8 +618,45 @@ export function Shell() {
         return;
       }
       if (command === 'insert-link' || command === 'link-edit') {
+        if (pageSetupOpenRef.current) {
+          return;
+        }
         const draft = editorPageCommands()?.linkDraft?.() ?? null;
         setLinkDialog(draft);
+        return;
+      }
+      if (command === 'format-header') {
+        const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
+        if (active === undefined || active.kind === 'settings' || documentView(active) === 'pageless') {
+          return;
+        }
+        const page = document.querySelector<HTMLElement>('[data-region="page-editor"]') as HTMLElement & {
+          editorCommands?: { pageSnapshot?: () => { page: number } };
+        } | null;
+        const caretPage = page?.editorCommands?.pageSnapshot?.().page ?? 1;
+        setBandEdit({ part: 'header', page: caretPage });
+        return;
+      }
+      if (
+        command === 'insert-page-count'
+        || command === 'insert-page-number-decimal'
+        || command === 'insert-page-number-roman'
+        || command === 'insert-page-number-page-of-n'
+      ) {
+        if (bandEditRef.current === null) {
+          return;
+        }
+        runActiveEditorMenuCommand(command);
+        return;
+      }
+      if (command === 'format-page-setup') {
+        if (linkDialogRef.current !== null) {
+          return;
+        }
+        const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
+        if (active !== undefined && active.kind !== 'settings' && documentView(active) !== 'pageless') {
+          setPageSetupOpen(true);
+        }
         return;
       }
       if (command === 'link-open') {
@@ -653,11 +702,16 @@ export function Shell() {
         return;
       }
       if (command === 'view-pages' || command === 'view-pageless') {
+        setBandEdit(null);
         const nextView = command === 'view-pageless' ? 'pageless' : 'pages';
         const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
         if (active === undefined || active.kind === 'settings' || documentView(active) === nextView) {
           return;
         }
+        rememberDocumentView(nextView);
+        void window.obelisk['prefs:set']({ key: 'view', value: nextView }).catch(() => {
+          // The page keeps the chosen view when the preference file cannot be written.
+        });
         const page = document.querySelector<HTMLElement>('[data-region="page-editor"]');
         const editorView = (page as HTMLElement & { editorView?: { coordsAtPos: (pos: number) => { top: number }; state: { selection: { head: number } } } } | null)?.editorView;
         if (editorView !== undefined) {
@@ -701,8 +755,9 @@ export function Shell() {
       spelling: spellingOn,
       documentView: documentTab ? documentView(activeTab) : 'pages',
       zoom,
+      bandEditing: documentTab && documentView(activeTab) === 'pages' && bandEdit !== null,
     };
-  }, [activeTab, spellingOn, zoom]);
+  }, [activeTab, spellingOn, zoom, bandEdit]);
 
   const updateEditor = useCallback((tabId: string, editor: EditorState) => {
     const apply = () => {
@@ -875,6 +930,34 @@ export function Shell() {
       {activeTab.kind !== 'settings' ? (
         <ContextMenu tabId={activeTab.id} menuContext={menuContext} onCommand={onMenuCommand} />
       ) : null}
+      {pageSetupOpen && linkDialog === null && conflict === null && closePromptTab === undefined
+        && activeTab.kind !== 'settings' ? (
+        <PageSetupDialog
+          initial={pageSetupFromUnknown(activeTab.baseDocument.page)}
+          onCancel={() => {
+            setPageSetupOpen(false);
+            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+          }}
+          onApply={(page: PageSetupValue) => {
+            setPageSetupOpen(false);
+            setTabs((current) => {
+              const next = current.map((tab) => {
+                if (tab.id !== activeIdRef.current) {
+                  return tab;
+                }
+                const updated = withPageSetup(tab, page);
+                if (updated !== tab) {
+                  syncTabAutosave(autosaveScheduler.current, updated);
+                }
+                return updated;
+              });
+              tabsRef.current = next;
+              return next;
+            });
+            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+          }}
+        />
+      ) : null}
       {linkDialog !== null && conflict === null && closePromptTab === undefined ? (
         <LinkDialog
           draft={linkDialog}
@@ -914,10 +997,50 @@ export function Shell() {
         kind={activeTab.kind}
         state={activeTab.editor}
         viewMode={documentView(activeTab)}
-        margins={marginsFromUnknown(activeTab.baseDocument.page.margins)}
+        orientation={pageSetupFromUnknown(activeTab.baseDocument.page).orientation}
+        margins={pageSetupFromUnknown(activeTab.baseDocument.page).margins}
+        header={activeTab.baseDocument.header}
+        footer={activeTab.baseDocument.footer}
+        bandEdit={documentView(activeTab) === 'pages' ? bandEdit : null}
         zoom={zoom}
         onChange={updateEditor}
         onPageLabel={setPageLabel}
+        onBandEdit={(part, page) => setBandEdit({ part, page })}
+        onBandClose={(reason) => {
+          const editedPage = bandEditRef.current?.page ?? 1;
+          setBandEdit(null);
+          const page = document.querySelector<HTMLElement & {
+            editorCommands?: { focusEditedPage?: (pageNumber: number) => void };
+          }>('[data-region="page-editor"]');
+          if (reason === 'escape') {
+            page?.editorCommands?.focusEditedPage?.(editedPage);
+            return;
+          }
+          page?.focus();
+        }}
+        onBandChange={(part, paragraph) => {
+          setTabs((current) => {
+            const next = current.map((tab) => {
+              if (tab.id !== activeIdRef.current) {
+                return tab;
+              }
+              const updated = withBand(tab, part, paragraph);
+              if (updated !== tab) {
+                syncTabAutosave(autosaveScheduler.current, updated);
+              }
+              return updated;
+            });
+            tabsRef.current = next;
+            return next;
+          });
+        }}
+        onBandMove={() => {
+          setBandEdit((current) => (
+            current === null
+              ? null
+              : { ...current, part: current.part === 'header' ? 'footer' : 'header' }
+          ));
+        }}
         find={activeTab.kind === 'settings' ? null : (
           <FindBar visible={findBarOpen} onVisibilityChange={setFindBarOpen} />
         )}
