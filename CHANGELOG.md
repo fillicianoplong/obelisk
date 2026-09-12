@@ -2,6 +2,52 @@
 
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
+## [0.1.47.4] - 2026-11-26
+
+### Changed
+
+- Light theme: the canvas behind pages is slightly darker (`#D9DBE0`), page sheets keep a stronger shadow, and Pageless uses its own surface so the active tab still meets the edit area with no seam. Control borders and scrollbar thumbs are a touch darker on that canvas so they still read at 3:1.
+
+## [0.1.47.3] - 2026-11-26
+
+### Changed
+
+- The menu bar and the status bar share one hairline, and it runs the full width of the window.
+- In Pageless, the active tab uses the page color and still meets the page with no line under it.
+- Scrollbars are a slim round thumb with no arrows. The track matches the surface behind it.
+
+## [0.1.47.2] - 2026-11-25
+
+### Fixed
+
+- The active tab meets the page. No band, border, or rounded bottom shows under the tab strip.
+
+## [0.1.47.1] - 2026-11-25
+
+### Fixed
+
+- Opening or closing a header or footer no longer moves the band, the dashed box, or the body.
+- The active tab ends at the bottom of the tab strip in Pages and Pageless.
+
+### Changed
+
+- The menu bar order is File, Edit, Insert, Format, Tools, View, Help.
+
+## [0.1.47.0] - 2026-11-25
+
+### Changed
+
+- Header and footer tools float in a bubble above the band. The page padding stays the same.
+- Page setup puts Paper on one row, shows "0.25 to 3 in", uses a one-line preview caption, and places OK and Cancel at the bottom right.
+
+## [0.1.46.1] - 2026-11-25
+
+### Fixed
+
+- In Pages, the body text shows on the sheet. A double-click selects only the word in the body, the header, and the footer, without the space after it. Escape from a header or footer puts the caret in that page's body and does not show the page focus ring.
+- Pages or Pageless is remembered and already applied on the first paint after a restart.
+- Format > Page setup is unavailable in Pageless and available again in Pages.
+
 ## [0.1.46.0] - 2026-11-25
 
 ### Added
