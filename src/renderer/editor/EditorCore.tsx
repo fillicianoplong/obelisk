@@ -1,4 +1,7 @@
 import type { JsonObject } from '../../shared/ipc/types.js';
+import { PageBands, type BandEdit } from './header/PageBands.js';
+import { reservedMarginIn } from './header/page-field.js';
+import './header/header.css';
 import { redo, undo } from 'prosemirror-history';
 import type { EditorState, Selection, Transaction } from 'prosemirror-state';
 import { TextSelection } from 'prosemirror-state';
@@ -7,7 +10,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import 'prosemirror-view/style/prosemirror.css';
 import './editor.css';
 import { DOCUMENT_LABEL } from '../shell/focus/regions.js';
-import { bindPageFocus, pageFocusRestoresCaret } from '../shell/page-focus.js';
+import { bindPageFocus, pageFocusRestoresCaret, suppressPageFocusRing } from '../shell/page-focus.js';
 import { editorSchema } from './schema.js';
 import { runWithSynchronousEditorUpdate } from './flush.js';
 import {
@@ -33,11 +36,9 @@ import {
 } from './layout/paginate-plugin.js';
 import { bindPageOriginScroll } from './layout/page-scroll.js';
 import {
-  selectDoubleClickedWord,
+  createWordClickSession,
   textblockRangeAt,
-  trimDoubleClickedWord,
   watchSelectionDrag,
-  wordRangeAt,
 } from './select-word.js';
 import { isUnpromptedEdgeSelection, paragraphCaret, paragraphPosition } from './state.js';
 import {
@@ -62,9 +63,16 @@ interface EditorCoreProps {
   viewMode: 'pages' | 'pageless';
   orientation?: 'portrait' | 'landscape';
   margins: PageMargins;
+  header?: JsonObject;
+  footer?: JsonObject;
+  bandEdit?: BandEdit | null;
   zoom?: number;
   onChange: (tabId: string, state: EditorState) => void;
   onPageLabel: (label: string) => void;
+  onBandEdit?: (part: 'header' | 'footer', page: number) => void;
+  onBandClose?: (reason?: 'escape') => void;
+  onBandChange?: (part: 'header' | 'footer', paragraph: JsonObject) => void;
+  onBandMove?: (direction: 1 | -1) => void;
 }
 
 
@@ -156,6 +164,23 @@ function installEditorCommands(
         empty,
         text: view.state.doc.textBetween(view.state.selection.from, view.state.selection.to),
       };
+    },
+    focusEditedPage(pageNumber: number) {
+      // Esc in a header sets keyboard focus. Return to this page's body
+      // without the page ring, and keep the caret on that page.
+      suppressPageFocusRing();
+      const frame = view.dom.ownerDocument.querySelector(`.page-frame[data-page="${pageNumber}"]`);
+      if (frame instanceof HTMLElement && !caretInsideFrame(view, frame)) {
+        const pos = firstTextPosInFrame(view, frame);
+        if (pos !== null) {
+          const tr = view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(pos)));
+          tr.setMeta('pointer', true);
+          view.dispatch(tr);
+        }
+      }
+      view.focus();
+      placeSelection(view);
+      view.dom.removeAttribute('data-focus-source');
     },
     replaceText(text: string) {
       runWithSynchronousEditorUpdate(() => {
@@ -324,6 +349,40 @@ function installEditorCommands(
   });
 }
 
+function caretInsideFrame(view: EditorView, frame: HTMLElement): boolean {
+  try {
+    const coords = view.coordsAtPos(view.state.selection.head);
+    const rect = frame.getBoundingClientRect();
+    return coords.top >= rect.top && coords.bottom <= rect.bottom + 1
+      && coords.left >= rect.left && coords.left <= rect.right;
+  } catch {
+    return false;
+  }
+}
+
+function firstTextPosInFrame(view: EditorView, frame: HTMLElement): number | null {
+  const rect = frame.getBoundingClientRect();
+  let found: number | null = null;
+  view.state.doc.descendants((node, pos) => {
+    if (found !== null || !node.isText) {
+      return found === null;
+    }
+    try {
+      const coords = view.coordsAtPos(pos);
+      if (
+        coords.top >= rect.top && coords.top <= rect.bottom
+        && coords.left >= rect.left && coords.left <= rect.right
+      ) {
+        found = pos;
+      }
+    } catch {
+      // A position that is not laid out yet is not on this page.
+    }
+    return false;
+  });
+  return found;
+}
+
 function selectionIsEdge(view: EditorView, selection: Selection): boolean {
   const { doc } = view.state;
   return selection.eq(TextSelection.atStart(doc)) || selection.eq(TextSelection.atEnd(doc));
@@ -335,9 +394,16 @@ export function EditorCore({
   viewMode,
   orientation = 'portrait',
   margins,
+  header,
+  footer,
+  bandEdit = null,
   zoom = 100,
   onChange,
   onPageLabel,
+  onBandEdit,
+  onBandClose,
+  onBandChange,
+  onBandMove,
 }: EditorCoreProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
@@ -346,6 +412,8 @@ export function EditorCore({
   const orientationRef = useRef(orientation);
   const marginsRef = useRef(margins);
   const zoomRef = useRef(zoom);
+  const onBandCloseRef = useRef(onBandClose);
+  const bandEditRef = useRef(bandEdit);
   const viewRef = useRef<EditorView | null>(null);
   onChangeRef.current = onChange;
   onPageLabelRef.current = onPageLabel;
@@ -353,6 +421,11 @@ export function EditorCore({
   orientationRef.current = orientation;
   marginsRef.current = margins;
   zoomRef.current = zoom;
+  onBandCloseRef.current = onBandClose;
+  bandEditRef.current = bandEdit;
+  const [bandPx, setBandPx] = useState({ header: 0, footer: 0 });
+  const bandPxRef = useRef(bandPx);
+  bandPxRef.current = bandPx;
   const [pageCount, setPageCount] = useState(1);
   const [caretPage, setCaretPage] = useState(0);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
@@ -360,10 +433,15 @@ export function EditorCore({
   if (layoutHostRef.current === null) {
     layoutHostRef.current = {
       getMode: () => viewModeRef.current,
-      getBox: () => scalePageBox(
-        pageBoxFromMargins(marginsRef.current, orientationRef.current),
-        zoomRef.current,
-      ),
+      getBox: () => {
+        const current = marginsRef.current;
+        return scalePageBox(pageBoxFromMargins({
+          top: reservedMarginIn(current.top, bandPxRef.current.header, zoomRef.current),
+          right: current.right,
+          bottom: reservedMarginIn(current.bottom, bandPxRef.current.footer, zoomRef.current),
+          left: current.left,
+        }, orientationRef.current), zoomRef.current);
+      },
       onLayout: (report: PageLayoutReport) => {
         setPageCount((current) => (current === report.pageCount ? current : report.pageCount));
         setCaretPage((current) => (current === report.page ? current : report.page));
@@ -432,7 +510,7 @@ export function EditorCore({
     const viewState = state.reconfigure({
       plugins: [...plugins, contextMenuEditorPlugin(ownedTabId), paginationPlugin(layoutHost)],
     });
-    let wordGesture: { drag: boolean } | null = null;
+    const wordClicks = createWordClickSession();
     const view = new EditorView(host, {
       state: viewState,
       attributes: {
@@ -467,19 +545,7 @@ export function EditorCore({
       // paints the space after it. Returning true makes ProseMirror cancel that
       // default. The event still bubbles, so an open menu can close.
       handleDoubleClick(clickView, pos, event) {
-        if (event.button !== 0 || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
-          return false;
-        }
-        const range = wordRangeAt(clickView.state.doc, pos);
-        if (range === null || !selectDoubleClickedWord(clickView, pos)) {
-          return false;
-        }
-        watchSelectionDrag(clickView, event, 'word', range, () => {
-          if (wordGesture !== null) {
-            wordGesture.drag = true;
-          }
-        });
-        return true;
+        return wordClicks.onDoubleClick(clickView, pos, event);
       },
       handleTripleClick(clickView, pos, event) {
         if (event.button !== 0 || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
@@ -497,19 +563,14 @@ export function EditorCore({
       },
       handleDOMEvents: {
         mousedown(_view, event) {
-          if (event.button !== 0 || event.detail !== 2 || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
-            wordGesture = null;
-            return false;
+          if (bandEditRef.current !== null && event.button === 0) {
+            onBandCloseRef.current?.();
           }
-          wordGesture = { drag: false };
+          wordClicks.onPointerDown(event);
           return false;
         },
         mouseup(upView, event) {
-          const gesture = wordGesture;
-          wordGesture = null;
-          if (gesture !== null && !gesture.drag && event.button === 0) {
-            trimDoubleClickedWord(upView);
-          }
+          wordClicks.onPointerUp(upView, event);
           return false;
         },
         click(clickView, event) {
@@ -574,11 +635,8 @@ export function EditorCore({
     placeSelectionInDom(view);
 
     const onSelectionChange = () => {
-      // The browser's word selection includes the space after the word. Drop
-      // that space in this event, before the next paint, if the double-click
-      // handler did not already select the word.
-      if (wordGesture !== null && !wordGesture.drag && !placing) {
-        trimDoubleClickedWord(view);
+      if (!placing) {
+        wordClicks.onSelectionChange(view);
       }
       // Arrow keys move the DOM caret before ProseMirror records them. After
       // the page blurs, ProseMirror drops that event, so copy it into the tab.
@@ -676,9 +734,41 @@ export function EditorCore({
         region.removeAttribute('data-focus-source');
       }
     }
-  }, [viewMode, zoom, orientation, margins.top, margins.right, margins.bottom, margins.left]);
+  }, [viewMode, zoom, orientation, margins.top, margins.right, margins.bottom, margins.left, bandPx.header, bandPx.footer]);
 
-  const box: PageBox = scalePageBox(pageBoxFromMargins(margins, orientation), zoom);
+  useLayoutEffect(() => {
+    const canvas = hostRef.current?.closest('.page-canvas');
+    if (!(canvas instanceof HTMLElement)) {
+      return;
+    }
+    const measure = (part: string) => {
+      let max = 0;
+      canvas.querySelectorAll(`.page-band[data-page-part="${part}"] .page-band-text`).forEach((node) => {
+        if (!(node instanceof HTMLElement)) {
+          return;
+        }
+        if ((node.textContent ?? '').trim().length === 0) {
+          return;
+        }
+        max = Math.max(max, node.getBoundingClientRect().height);
+      });
+      return max;
+    };
+    const next = { header: measure('header'), footer: measure('footer') };
+    setBandPx((current) => (
+      Math.abs(current.header - next.header) < 1 && Math.abs(current.footer - next.footer) < 1
+        ? current
+        : next
+    ));
+  }, [header, footer, bandEdit, pageCount, zoom, orientation]);
+
+  const bodyMargins: PageMargins = {
+    top: reservedMarginIn(margins.top, bandPx.header, zoom),
+    right: margins.right,
+    bottom: reservedMarginIn(margins.bottom, bandPx.footer, zoom),
+    left: margins.left,
+  };
+  const box: PageBox = scalePageBox(pageBoxFromMargins(bodyMargins, orientation), zoom);
   const zoomStyle = pageZoomVars(zoom, orientation) as CSSProperties | undefined;
   const headerOffset = cssPixelsAt96Dpi(PAGE_HEADER_OFFSET_IN) * (zoom / 100);
   const frames = viewMode === 'pages'
@@ -686,9 +776,15 @@ export function EditorCore({
     : [];
 
   return (
-    <div className="page-canvas" data-page-view={viewMode} data-page-orientation={orientation} style={zoomStyle}>
+    <div
+      className="page-canvas"
+      data-page-view={viewMode}
+      data-page-orientation={orientation}
+      data-band-editing={bandEdit !== null ? 'true' : undefined}
+      style={zoomStyle}
+    >
       {viewMode === 'pages' ? (
-        <div className="page-frames" aria-hidden="true">
+        <div className="page-frames">
           {frames.map((index) => (
             <div
               key={index}
@@ -696,22 +792,39 @@ export function EditorCore({
               data-page={index + 1}
               data-caret-focus={keyboardFocus && index === caretPage - 1 ? 'true' : undefined}
               style={{ top: `${index * (box.pageHeight + box.gap)}px` }}
+            />
+          ))}
+        </div>
+      ) : null}
+      <div ref={hostRef} className="editor-host" />
+      {viewMode === 'pages' && header !== undefined && footer !== undefined ? (
+        <div className="page-band-layer">
+          {frames.map((index) => (
+            <div
+              key={index}
+              className="page-band-slot"
+              style={{ top: `${index * (box.pageHeight + box.gap)}px` }}
             >
-              <div
-                className="page-header"
-                style={{
-                  top: `${headerOffset}px`,
-                  height: `${Math.max(0, box.marginTop - headerOffset)}px`,
-                  left: `${box.marginLeft}px`,
-                  right: `${box.marginRight}px`,
-                }}
-                data-page-part="header"
+              <PageBands
+                page={index + 1}
+                pageCount={pageCount}
+                header={header}
+                footer={footer}
+                editing={bandEdit}
+                headerOffsetPx={headerOffset}
+                headerGapPx={Math.max(0, box.marginTop - headerOffset)}
+                footerGapPx={Math.max(0, box.marginBottom - headerOffset)}
+                marginLeftPx={box.marginLeft}
+                marginRightPx={box.marginRight}
+                onEdit={(part, page) => onBandEdit?.(part, page)}
+                onClose={(reason) => onBandClose?.(reason)}
+                onChange={(part, paragraph) => onBandChange?.(part, paragraph)}
+                onMove={(direction) => onBandMove?.(direction)}
               />
             </div>
           ))}
         </div>
       ) : null}
-      <div ref={hostRef} className="editor-host" />
     </div>
   );
 }

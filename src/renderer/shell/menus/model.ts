@@ -255,19 +255,6 @@ export const APP_MENUS: readonly AppMenu[] = [
     ],
   },
   {
-    id: 'view',
-    label: 'View',
-    accessKey: 'v',
-    entries: [
-      item({ id: 'view-pages', label: 'Pages', accessKey: 'p', command: 'view-pages', radio: true }),
-      item({ id: 'view-pageless', label: 'Pageless', accessKey: 'g', command: 'view-pageless', radio: true }),
-      separator('view-sep-1'),
-      item({ id: 'view-zoom-in', label: 'Zoom in', accessKey: 'i', shortcut: 'Ctrl++', command: 'view-zoom-in' }),
-      item({ id: 'view-zoom-out', label: 'Zoom out', accessKey: 'o', accessOccurrence: 2, shortcut: 'Ctrl+-', command: 'view-zoom-out' }),
-      item({ id: 'view-zoom-100', label: 'Zoom to 100%', accessKey: '1', shortcut: 'Ctrl+0', command: 'view-zoom-100' }),
-    ],
-  },
-  {
     id: 'insert',
     label: 'Insert',
     accessKey: 'i',
@@ -304,6 +291,13 @@ export const APP_MENUS: readonly AppMenu[] = [
       separator('insert-sep-6'),
       item({ id: 'insert-horizontal', label: 'Horizontal line', accessKey: 'h', command: 'insert-horizontal' }),
       item({ id: 'insert-page-break', label: 'Page break', accessKey: 'p', shortcut: 'Ctrl+Enter', command: 'insert-page-break' }),
+      separator('insert-sep-7'),
+      submenu('insert-page-number', 'Page number', 'r', [
+        item({ id: 'insert-page-number-decimal', label: '1, 2, 3', accessKey: '1', command: 'insert-page-number-decimal' }),
+        item({ id: 'insert-page-number-roman', label: 'i, ii, iii', accessKey: 'i', command: 'insert-page-number-roman' }),
+        item({ id: 'insert-page-number-page-of-n', label: 'Page 1 of N', accessKey: 'p', command: 'insert-page-number-page-of-n' }),
+      ]),
+      item({ id: 'insert-page-count', label: 'Page count', accessKey: 'o', command: 'insert-page-count' }),
     ],
   },
   {
@@ -320,7 +314,7 @@ export const APP_MENUS: readonly AppMenu[] = [
       formatItem({ id: 'format-clear', label: 'Clear formatting', accessKey: 'c', shortcut: 'Ctrl+Space' }),
       separator('format-sep-1'),
       item({ id: 'format-page-setup', label: 'Page setup', accessKey: 'u', ellipsis: true, command: 'format-page-setup' }),
-      item({ id: 'format-header', label: 'Header and footer', accessKey: 'h' }),
+      item({ id: 'format-header', label: 'Header and footer', accessKey: 'h', command: 'format-header' }),
     ],
   },
   {
@@ -337,6 +331,19 @@ export const APP_MENUS: readonly AppMenu[] = [
         enabled: true,
         command: 'settings',
       }),
+    ],
+  },
+  {
+    id: 'view',
+    label: 'View',
+    accessKey: 'v',
+    entries: [
+      item({ id: 'view-pages', label: 'Pages', accessKey: 'p', command: 'view-pages', radio: true }),
+      item({ id: 'view-pageless', label: 'Pageless', accessKey: 'g', command: 'view-pageless', radio: true }),
+      separator('view-sep-1'),
+      item({ id: 'view-zoom-in', label: 'Zoom in', accessKey: 'i', shortcut: 'Ctrl++', command: 'view-zoom-in' }),
+      item({ id: 'view-zoom-out', label: 'Zoom out', accessKey: 'o', accessOccurrence: 2, shortcut: 'Ctrl+-', command: 'view-zoom-out' }),
+      item({ id: 'view-zoom-100', label: 'Zoom to 100%', accessKey: '1', shortcut: 'Ctrl+0', command: 'view-zoom-100' }),
     ],
   },
   {
