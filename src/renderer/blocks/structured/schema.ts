@@ -1,7 +1,7 @@
 import type { NodeSpec } from 'prosemirror-model';
 import { blockIdAttr } from '../../editor/schema/attrs.js';
 
-export const STRUCTURED_BLOCK_TYPES = new Set(['table', 'formula']);
+export const STRUCTURED_BLOCK_TYPES = new Set(['table', 'formula', 'image']);
 
 export const structuredBlockAttrs = {
   blockId: blockIdAttr,
