@@ -15,6 +15,7 @@ import {
   formulaPayloadEqual,
 } from '../../blocks/equation/commands.js';
 import { formulaPayloadFromBlock } from '../../blocks/equation/document.js';
+import { createImageNode, imageBlockJsonFromAttrs } from '../../blocks/image/commands.js';
 import { createTableNode, tableBlockJsonFromAttrs } from '../../blocks/table/commands.js';
 import { payloadEqual } from '../../blocks/structured/payload.js';
 import { tablePayloadFromBlock } from '../../blocks/table/document.js';
@@ -159,6 +160,9 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
   }
   if (type === 'formula') {
     return createEquationNode(schema, block, blockId);
+  }
+  if (type === 'image') {
+    return createImageNode(schema, block, blockId);
   }
   if (typeof type === 'string') {
     return schema.nodes.foreign_block.create({ blockId, blockType: type });
@@ -378,6 +382,13 @@ function blockJsonFromNode(
         const nextPayload = formulaPayloadFromBlock(next);
         if (base && base.type === 'formula' && base.id === blockId
           && basePayload !== null && formulaPayloadEqual(basePayload, nextPayload)) {
+          return base;
+        }
+        return next;
+      }
+      if (node.attrs.blockType === 'image') {
+        const next = imageBlockJsonFromAttrs(blockId, node.attrs);
+        if (base && base.type === 'image' && base.id === blockId && JSON.stringify(base) === JSON.stringify(next)) {
           return base;
         }
         return next;
