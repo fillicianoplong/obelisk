@@ -2,6 +2,36 @@
 
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
+## [0.1.61.0] - 2026-11-28
+
+### Fixed
+
+- The menu bar closes on an outside press in the capture phase, so a click in the document or elsewhere dismisses an open menu even when the editor stops the event.
+- Escape from a top-level open menu closes it and returns focus in one press, matching Word.
+
+## [0.1.60.0] - 2026-11-28
+
+### Fixed
+
+- The About tab scrolls with the main page scrollbar at the window edge instead of an inset column scrollbar.
+- The Export dialog presents formats as a selectable list with descriptions, with Export and Cancel actions in a footer row aligned to other dialogs and theme tokens.
+
+## [0.1.59.0] - 2026-11-28
+
+### Fixed
+
+- Table blocks draw cell borders with `--color-border-strong` in light, dark, and high-contrast themes; the default header row uses plain cell styling so users format it themselves.
+- Default inserted tables use percentage column widths so they fit the text column without a horizontal scrollbar.
+- Table block hover shows the same inset hover band as text blocks, including in dark theme.
+- Hovering a table block shows the gutter handle and the same hover band as other blocks by resolving the block root DOM for atom blocks.
+- The “Press / to insert blocks” hint on empty blocks lines up with the caret using an inline widget at the text position.
+
+## [0.1.58.0] - 2026-11-28
+
+### Fixed
+
+- In Pages view, clicking blank space below a block (for example under the MLA Title) no longer jumps the caret across a page break onto the next page.
+
 ## [0.1.56.0] - 2026-11-28
 
 ### Added
