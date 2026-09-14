@@ -22,6 +22,7 @@ import { closeFindOnEscape, findPlugin } from './find/find-plugin.js';
 import { editorCopyPlugin } from '../clipboard/editor-copy.js';
 import { editorPastePlugin } from '../clipboard/editor-paste.js';
 import { linkBubbleKeymap, linkBubblePlugin } from './link/link-bubble-plugin.js';
+import { imageSelectionCaretPlugin } from '../blocks/image/selection-caret-plugin.js';
 import { tableSelectionPlugin } from '../blocks/table/selection.js';
 
 function applyCommand(state: EditorState, command: Command): EditorState | null {
@@ -67,6 +68,7 @@ export function createTabEditorState(doc?: Node): EditorState {
       editorPastePlugin(),
       linkBubblePlugin(),
       tableSelectionPlugin(),
+      imageSelectionCaretPlugin(),
     ],
   });
 }

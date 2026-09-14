@@ -1,0 +1,125 @@
+.picture-dialog-backdrop {
+  align-items: center;
+  background: var(--color-surface-overlay);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  position: fixed;
+  z-index: var(--z-index-menu);
+}
+
+.picture-dialog {
+  background: var(--color-surface-raised);
+  border: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
+  border-radius: var(--radius-overlay);
+  box-shadow: var(--shadow-dialog);
+  box-sizing: border-box;
+  color: var(--color-text-primary);
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body);
+  gap: var(--space-m);
+  line-height: var(--line-height-body);
+  max-height: calc(100% - var(--space-xl));
+  max-width: calc(100% - var(--space-l));
+  padding: var(--space-l);
+  width: 28rem;
+}
+
+.picture-dialog-header {
+  align-items: center;
+  display: flex;
+  gap: var(--space-s);
+  justify-content: space-between;
+}
+
+.picture-dialog-title {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-body);
+  margin: 0;
+}
+
+.picture-dialog-close {
+  align-items: center;
+  background: transparent;
+  border: calc(var(--space-2xs) / 2) solid transparent;
+  border-radius: var(--radius-control);
+  box-sizing: border-box;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  height: var(--size-control);
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  width: var(--size-control);
+}
+
+.picture-dialog-close:hover {
+  background: var(--color-subtle-fill-hover);
+  color: var(--color-text-primary);
+}
+
+.picture-dialog-label {
+  font-size: var(--font-size-body-small);
+}
+
+.picture-dialog-field {
+  background: var(--color-surface-input);
+  border: calc(var(--space-2xs) / 2) solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  box-sizing: border-box;
+  color: var(--color-text-primary);
+  font: inherit;
+  line-height: var(--line-height-body);
+  min-height: 6rem;
+  padding: var(--space-s);
+  resize: vertical;
+  width: 100%;
+}
+
+.picture-dialog-field:focus {
+  border-color: var(--color-accent);
+  outline: none;
+}
+
+.picture-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  justify-content: flex-end;
+  margin-top: var(--space-xs);
+}
+
+.picture-dialog-button {
+  background: var(--color-surface-raised);
+  border: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
+  border-radius: var(--radius-control);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  font: inherit;
+  padding: var(--space-xs) var(--space-s);
+}
+
+.picture-dialog-button-primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+.picture-dialog-button-primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+
+.picture-dialog-button-primary:active:not(:disabled) {
+  background: var(--color-accent-pressed);
+  border-color: var(--color-accent-pressed);
+}
+
+.picture-dialog-button:hover:not(:disabled):not(.picture-dialog-button-primary) {
+  background: var(--color-subtle-fill-hover);
+}

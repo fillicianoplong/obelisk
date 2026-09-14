@@ -92,13 +92,13 @@ const TABLE_OWN: readonly MenuEntry[] = [
 ];
 
 const IMAGE_OWN: readonly MenuEntry[] = [
-  item({ id: 'image-alt-text', label: 'Alt text', accessKey: 'a', ellipsis: true }),
-  item({ id: 'image-rotate-left', label: 'Rotate left', accessKey: 'l' }),
-  item({ id: 'image-rotate-right', label: 'Rotate right', accessKey: 'r' }),
-  item({ id: 'image-flip-horizontal', label: 'Flip horizontal', accessKey: 'h' }),
-  item({ id: 'image-flip-vertical', label: 'Flip vertical', accessKey: 'v' }),
+  item({ id: 'image-alt-text', label: 'Alt text', accessKey: 'a', ellipsis: true, command: 'image-alt-text' }),
+  item({ id: 'image-rotate-left', label: 'Rotate left', accessKey: 'l', command: 'image-rotate-left' }),
+  item({ id: 'image-rotate-right', label: 'Rotate right', accessKey: 'r', command: 'image-rotate-right' }),
+  item({ id: 'image-flip-horizontal', label: 'Flip horizontal', accessKey: 'h', command: 'image-flip-horizontal' }),
+  item({ id: 'image-flip-vertical', label: 'Flip vertical', accessKey: 'v', command: 'image-flip-vertical' }),
   item({ id: 'image-draw', label: 'Draw on image', accessKey: 'w' }),
-  item({ id: 'image-reset-size', label: 'Reset size', accessKey: 's' }),
+  item({ id: 'image-reset-size', label: 'Reset size', accessKey: 's', command: 'image-reset-size' }),
   item({ id: 'image-replace', label: 'Replace', accessKey: 'p', ellipsis: true }),
 ];
 
