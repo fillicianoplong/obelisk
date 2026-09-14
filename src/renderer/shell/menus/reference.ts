@@ -67,6 +67,7 @@ export const MENU_REFERENCE_BY_MENU: Readonly<Record<string, readonly string[]>>
     'Increase indent',
     'Decrease indent',
     'Clear formatting',
+    'Picture…',
     'Page setup…',
     'Header and footer',
   ],

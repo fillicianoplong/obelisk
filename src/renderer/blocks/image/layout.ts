@@ -1,0 +1,22 @@
+/** Letter text column width with 1 inch margins (FR-50). */
+export const IMAGE_TEXT_WIDTH_IN = 6.5;
+
+const PX_PER_IN = 96;
+
+export const IMAGE_MIN_WIDTH_IN = 0.25;
+
+export function clampImageWidthInches(inches: number): number {
+  const rounded = Math.round(inches * 1000) / 1000;
+  if (rounded <= 0) {
+    return IMAGE_MIN_WIDTH_IN;
+  }
+  return Math.max(IMAGE_MIN_WIDTH_IN, Math.min(rounded, IMAGE_TEXT_WIDTH_IN));
+}
+
+export function naturalWidthInches(pixelWidth: number): number {
+  return clampImageWidthInches(pixelWidth / PX_PER_IN);
+}
+
+export function pixelsPerInch(): number {
+  return PX_PER_IN;
+}

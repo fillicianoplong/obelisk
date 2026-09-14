@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { NodeSelection } from 'prosemirror-state';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { encodeObk } from '../../../dist/main/codec/encode/index.js';
@@ -18,10 +19,21 @@ import {
 import { IMAGE_MAX_BYTES } from '../../../dist/shared/schema/index.js';
 
 const commandsUrl = new URL('../../../src/renderer/blocks/image/commands.ts', import.meta.url);
+const documentUrl = new URL('../../../src/renderer/blocks/image/document.ts', import.meta.url);
+const layoutUrl = new URL('../../../src/renderer/blocks/image/layout.ts', import.meta.url);
 const assetsUrl = new URL('../../../src/renderer/blocks/image/assets.ts', import.meta.url);
 const mappingUrl = new URL('../../../src/renderer/editor/schema/mapping.ts', import.meta.url);
 const slashUrl = new URL('../../../src/renderer/editor/slash/slash-commands.ts', import.meta.url);
-const { insertImageAssetCommand, applyPickedImage } = await loadRenderer(commandsUrl);
+const {
+  insertImageAssetCommand,
+  applyPickedImage,
+  imageMenuCommand,
+} = await loadRenderer(commandsUrl);
+const {
+  imagePayloadFromBlock,
+  imageBlockFromPayload,
+} = await loadRenderer(documentUrl);
+const { clampImageWidthInches } = await loadRenderer(layoutUrl);
 const assets = await loadRenderer(assetsUrl);
 const mapping = await loadRenderer(mappingUrl);
 const slash = await loadRenderer(slashUrl);
@@ -95,7 +107,7 @@ test('animated GIF bytes round-trip through encode and decode', async () => {
     flipVertical: false,
     alt: 'spin',
   }]);
-  const manifest = buildManifestForSave(document, '0.1.56.0', [{
+  const manifest = buildManifestForSave(document, '0.1.77.0', [{
     sha256: hash,
     type: 'gif',
     bytes,
@@ -157,4 +169,91 @@ test('picked bytes enter the tab store and mapping emits an image block', () => 
   assert.ok(image);
   assert.equal(image.sha256, hash);
   assert.match(IMAGE_INSERT_TOO_LARGE, /not inserted/);
+});
+
+test('image payload serialization clamps width and normalizes rotation', () => {
+  const payload = imagePayloadFromBlock({
+    sha256: 'deadbeef',
+    width: 9,
+    rotation: 45,
+    flipHorizontal: 1,
+    flipVertical: 'true',
+    alt: '  Map  ',
+  });
+  assert.equal(payload.width, 6.5);
+  assert.equal(payload.rotation, 0);
+  assert.equal(payload.flipHorizontal, false);
+  assert.equal(payload.flipVertical, false);
+  assert.equal(payload.alt, '  Map  ');
+  const block = imageBlockFromPayload('blk-1', payload);
+  assert.equal(block.rotation, 0);
+  assert.equal(block.flipHorizontal, false);
+  assert.equal(block.flipVertical, false);
+});
+
+test('clampImageWidthInches keeps aspect sizing within the text column', () => {
+  assert.equal(clampImageWidthInches(6.5), 6.5);
+  assert.equal(clampImageWidthInches(0.01), 0.25);
+  assert.equal(clampImageWidthInches(12), 6.5);
+});
+
+test('rotate flip and alt round-trip through encode and decode', async () => {
+  const bytes = pngHeader(40, 20);
+  const hash = sha256(bytes);
+  const document = minimalDocument([{
+    type: 'image',
+    id: blockId(21),
+    sha256: hash,
+    width: 3,
+    rotation: 90,
+    flipHorizontal: true,
+    flipVertical: false,
+    alt: 'River bend at dawn',
+  }]);
+  const manifest = buildManifestForSave(document, '0.1.77.0', [{
+    sha256: hash,
+    type: 'png',
+    bytes,
+    pixelWidth: 40,
+    pixelHeight: 20,
+    frames: 1,
+  }]);
+  const encoded = await encodeObk(document, manifest, [{ sha256: hash, bytes }]);
+  assert.equal(encoded.ok, true, JSON.stringify(encoded));
+  const dir = await mkdtemp(path.join(tmpdir(), 'obelisk-image-tools-'));
+  const file = path.join(dir, 'oriented.obk');
+  try {
+    await writeFile(file, encoded.bytes);
+    const decoded = await decodeObk(file);
+    assert.equal(decoded.ok, true, JSON.stringify(decoded));
+    const image = decoded.document.blocks.find((block) => block.type === 'image');
+    assert.ok(image);
+    assert.equal(image.rotation, 90);
+    assert.equal(image.flipHorizontal, true);
+    assert.equal(image.flipVertical, false);
+    assert.equal(image.alt, 'River bend at dawn');
+    assert.equal(image.width, 3);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('menu rotate and flip update the selected image block', () => {
+  const bytes = pngHeader(8, 8);
+  assets.setActiveImageTabId('rotate-tab');
+  assets.imageStoreForTab('rotate-tab').put(sampleAsset(bytes, 'png'));
+  let state = createTabEditorState();
+  insertImageAssetCommand(sampleAsset(bytes, 'png'))(state, (tr) => { state = state.apply(tr); });
+  const imageIndex = state.doc.childCount - 1;
+  let pos = 0;
+  for (let i = 0; i < imageIndex; i += 1) {
+    pos += state.doc.child(i).nodeSize;
+  }
+  state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, pos)));
+  imageMenuCommand('image-rotate-right')(state, (tr) => { state = state.apply(tr); });
+  const rotated = JSON.parse(state.doc.child(imageIndex).attrs.payload);
+  assert.equal(rotated.rotation, 90);
+  imageMenuCommand('image-flip-horizontal')(state, (tr) => { state = state.apply(tr); });
+  const flipped = JSON.parse(state.doc.child(imageIndex).attrs.payload);
+  assert.equal(flipped.flipHorizontal, true);
 });
