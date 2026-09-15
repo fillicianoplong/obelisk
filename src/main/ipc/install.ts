@@ -14,6 +14,7 @@ import { bindIpcHandlers, type IpcMainLike } from './bind.js';
 import { createAppHandlers } from './handlers.js';
 import { imageOpenDialogOptions, pickImageFile } from '../images/pick.js';
 import { createIpcRegistry } from './registry.js';
+import { recentsStore } from '../recents/store.js';
 
 function dialogOwner(): { window: BrowserWindow } | null {
   return pickOpenDialogOwner(
@@ -72,6 +73,8 @@ export function installIpc(
   ipc: IpcMainLike = wrapIpcMain(),
   prefsOptions?: Pick<PrefsHandlerOptions, 'onThemeChanged'>,
 ): ReturnType<typeof createFileService> {
+  const userDataPath = app.getPath('userData');
+  const recents = recentsStore(userDataPath);
   const files = createFileService({
     showOpenDialog,
     showSaveDialog,
@@ -79,9 +82,11 @@ export function installIpc(
     readObk: (filePath) => readInUtilityProcess(filePath),
     documentsDirectory: () => app.getPath('documents'),
     writer: app.getVersion(),
-    privateAppData: [app.getPath('userData')],
+    privateAppData: [userDataPath],
+    onDocumentOpened: (filePath, name) => {
+      recents.touch(filePath, name);
+    },
   });
-  const userDataPath = app.getPath('userData');
   const exports = createExportService({
     showExportDialog: showSaveDialog,
     confirmReplace,
@@ -92,7 +97,7 @@ export function installIpc(
   });
   const userData = () => app.getPath('userData');
   const sessionOptions = { userData, files };
-  const registry = createIpcRegistry(createAppHandlers(files, exports, sessionOptions));
+  const registry = createIpcRegistry(createAppHandlers(files, exports, sessionOptions, recents));
   const recovery = createRecoveryService({
     userData,
     writer: app.getVersion(),
