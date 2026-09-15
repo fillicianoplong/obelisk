@@ -1,4 +1,5 @@
 import type { Node as ProseNode } from 'prosemirror-model';
+import { columnsPlainTextFromNode } from '../../blocks/columns/text.js';
 
 export interface FindMatch {
   from: number;
@@ -58,6 +59,12 @@ export function findMatches(doc: ProseNode, options: FindOptions): FindMatch[] {
       return [];
     }
     const matches: FindMatch[] = [];
+    doc.forEach((node, pos) => {
+      if (node.type.name === 'structured_block' && node.attrs.blockType === 'columns') {
+        const text = columnsPlainTextFromNode(node);
+        matches.push(...matchesInText(text, pos + 1, options.query, options.matchCase, options.wholeWord));
+      }
+    });
     doc.descendants((node, pos) => {
       if (!node.isText || node.text === undefined) {
         return;
