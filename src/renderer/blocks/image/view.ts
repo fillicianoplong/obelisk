@@ -456,7 +456,9 @@ export function structuredNodeViews(): Record<string, (node: ProseNode, view: Ed
   const tableViews = tableNodeViews();
   return {
     structured_block(node, view, getPos) {
-      if (node.attrs.blockType === 'table' || node.attrs.blockType === 'formula') {
+      if (node.attrs.blockType === 'table'
+        || node.attrs.blockType === 'formula'
+        || node.attrs.blockType === 'diagram') {
         return tableViews.structured_block(node, view, getPos);
       }
       if (node.attrs.blockType === 'image') {
