@@ -284,6 +284,8 @@ Spike S-05 also tried an existing `.obk` name with a Word `.docx` filter. Window
 | `spell:context` | M to R | Misspelled word and its suggestions from the context-menu event. The text menu waits for this event before it opens | None |
 | `clipboard:read` | R to M | None | ok with the clipboard text, HTML, and an optional inspected image. Menu Paste runs that through the same sanitizer as Ctrl+V |
 | `image:pick` | R to M | None | ok with image bytes and metadata; cancelled; refused with reason and message |
+| `recents:list` | R to M | None | ok with up to ten recent entries (name and opened time) |
+| `recents:open` | R to M | Recent entry id | file:open result for that path, or notFound |
 
 R to M: renderer to main. M to R: main to renderer. Every error carries a code, a message, and retryable. Handles and IDs are made by main and looked up in its own lists; the renderer never sends a path.
 

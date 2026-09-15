@@ -5,6 +5,8 @@ import type { ExportService } from '../export/service.js';
 import type { FileService } from '../file/service.js';
 import type { SessionHandlerOptions } from './session.js';
 import { handleSessionSet } from './session.js';
+import { handleRecentsList, handleRecentsOpen } from './recents.js';
+import type { RecentsStore } from '../recents/store.js';
 
 export type IpcHandler<C extends InvokeChannel> = (
   request: RequestMap[C],
@@ -40,6 +42,8 @@ export function createStubHandlers(): IpcHandlerMap {
     'spell:suggest': (_request) => notReady('spell:suggest'),
     'clipboard:read': () => notReady('clipboard:read'),
     'image:pick': () => notReady('image:pick'),
+    'recents:list': () => notReady('recents:list'),
+    'recents:open': (_request) => notReady('recents:open'),
   };
 }
 
@@ -49,6 +53,7 @@ export function createAppHandlers(
   files: FileService,
   exports: ExportService,
   session?: SessionHandlerOptions,
+  recents?: RecentsStore,
 ): IpcHandlerMap {
   return {
     ...createStubHandlers(),
@@ -61,6 +66,12 @@ export function createAppHandlers(
       }
       return handleSessionSet(request, session, request.flush === true);
     },
+    'recents:list': () => (recents === undefined ? notReady('recents:list') : handleRecentsList(recents)),
+    'recents:open': (request) => (
+      recents === undefined
+        ? notReady('recents:open')
+        : handleRecentsOpen(request, recents, files)
+    ),
     'export:run': (request) => {
       if (request.handle !== null) {
         const blocked = files.guardHandle(request.handle);
