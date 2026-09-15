@@ -25,12 +25,15 @@ import { runActiveEditorMenuCommand } from './run-editor-menu.js';
 import { suppressPageFocusRing } from './page-focus.js';
 import { LinkDialog } from './link/LinkDialog.js';
 import { ImageAltDialog, type ImageAltDraft } from './image-alt/ImageAltDialog.js';
+import { DateTimeDialog } from './date-time/DateTimeDialog.js';
 import { PageSetupDialog } from './page-setup/PageSetupDialog.js';
 import { ExportDialog } from './export/ExportDialog.js';
 import { emptyExportAssets } from './export/assets.js';
 import { exportFormatFromCommand } from './export/model.js';
 import { EDITOR_SHELL_COMMAND, type EditorShellCommandDetail } from '../editor/editor-command-event.js';
 import type { LinkDraft } from '../editor/link/commands.js';
+import type { DateTimeDraft } from '../editor/date-time/commands.js';
+import type { DateChipFormat } from '../../shared/date-time/format.js';
 import { editShellShortcut, formatFontShellShortcut, linkShellShortcut, shellShortcut } from './shortcuts.js';
 import { FontDialog } from './font/FontDialog.js';
 import type { FontDialogSession, FontDialogValue } from '../editor/font-dialog.js';
@@ -100,6 +103,7 @@ import './preferences/preferences.css';
 import './export/export-dialog.css';
 import './image-alt/picture-dialog.css';
 import './font/font-dialog.css';
+import './date-time/date-time-dialog.css';
 
 type SaveWaitResult = 'saved' | 'cancelled' | 'failed' | 'conflict';
 
@@ -111,6 +115,9 @@ function editorPageCommands(): {
   applyImageAlt?: (alt: string) => boolean;
   fontDialogDraft?: () => FontDialogSession | null;
   applyFontDialog?: (value: FontDialogValue, selectionRange: { from: number; to: number } | null) => boolean;
+  dateTimeDraft?: () => DateTimeDraft | null;
+  dateTimeFormatDraft?: () => DateTimeDraft | null;
+  applyDateTime?: (dateTime: string, format: DateChipFormat, mode: DateTimeDraft['mode']) => boolean;
 } | null {
   const page = document.querySelector<HTMLElement>('[data-region="page-editor"]');
   if (page === null) {
@@ -125,6 +132,9 @@ function editorPageCommands(): {
       applyImageAlt?: (alt: string) => boolean;
       fontDialogDraft?: () => FontDialogSession | null;
       applyFontDialog?: (value: FontDialogValue, selectionRange: { from: number; to: number } | null) => boolean;
+      dateTimeDraft?: () => DateTimeDraft | null;
+      dateTimeFormatDraft?: () => DateTimeDraft | null;
+      applyDateTime?: (dateTime: string, format: DateChipFormat, mode: DateTimeDraft['mode']) => boolean;
     };
   }).editorCommands;
   return commands ?? null;
@@ -144,6 +154,9 @@ export function Shell() {
   const [imageAltDialog, setImageAltDialog] = useState<ImageAltDraft | null>(null);
   const imageAltDialogRef = useRef(imageAltDialog);
   imageAltDialogRef.current = imageAltDialog;
+  const [dateTimeDialog, setDateTimeDialog] = useState<DateTimeDraft | null>(null);
+  const dateTimeDialogRef = useRef(dateTimeDialog);
+  dateTimeDialogRef.current = dateTimeDialog;
   const [pageSetupOpen, setPageSetupOpen] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const exportDialogOpenRef = useRef(exportDialogOpen);
@@ -741,6 +754,7 @@ export function Shell() {
           && !pageSetupOpenRef.current
           && fontDialogOpenRef.current === null
           && imageAltDialogRef.current === null
+          && dateTimeDialogRef.current === null
         ) {
           const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
           if (active !== undefined && !isShellTab(active)) {
@@ -763,7 +777,12 @@ export function Shell() {
         return;
       }
       if (command === 'insert-link' || command === 'link-edit') {
-        if (pageSetupOpenRef.current || imageAltDialogRef.current !== null || fontDialogOpenRef.current !== null) {
+        if (
+          pageSetupOpenRef.current
+          || imageAltDialogRef.current !== null
+          || fontDialogOpenRef.current !== null
+          || dateTimeDialogRef.current !== null
+        ) {
           return;
         }
         const draft = editorPageCommands()?.linkDraft?.() ?? null;
@@ -771,13 +790,32 @@ export function Shell() {
         return;
       }
       if (command === 'format-picture' || command === 'image-alt-text') {
-        if (linkDialogRef.current !== null || pageSetupOpenRef.current || fontDialogOpenRef.current !== null) {
+        if (linkDialogRef.current !== null || pageSetupOpenRef.current || fontDialogOpenRef.current !== null
+          || dateTimeDialogRef.current !== null) {
           return;
         }
         const draft = editorPageCommands()?.imageAltDraft?.() ?? null;
         if (draft !== null) {
           setImageAltDialog(draft);
         }
+        return;
+      }
+      if (command === 'insert-date-time' || command === 'date-time-edit') {
+        if (pageSetupOpenRef.current || linkDialogRef.current !== null
+          || imageAltDialogRef.current !== null || fontDialogOpenRef.current !== null) {
+          return;
+        }
+        const draft = editorPageCommands()?.dateTimeDraft?.() ?? null;
+        setDateTimeDialog(draft);
+        return;
+      }
+      if (command === 'date-time-format') {
+        if (pageSetupOpenRef.current || linkDialogRef.current !== null
+          || imageAltDialogRef.current !== null || fontDialogOpenRef.current !== null) {
+          return;
+        }
+        const draft = editorPageCommands()?.dateTimeFormatDraft?.() ?? null;
+        setDateTimeDialog(draft);
         return;
       }
       if (command === 'format-header') {
@@ -805,7 +843,12 @@ export function Shell() {
         return;
       }
       if (command === 'format-page-setup') {
-        if (linkDialogRef.current !== null || fontDialogOpenRef.current !== null) {
+        if (
+          linkDialogRef.current !== null
+          || fontDialogOpenRef.current !== null
+          || imageAltDialogRef.current !== null
+          || dateTimeDialogRef.current !== null
+        ) {
           return;
         }
         const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
@@ -1037,7 +1080,13 @@ export function Shell() {
         return;
       }
       const linkCommand = linkShellShortcut(event);
-      if (linkCommand !== null && linkDialogRef.current === null && fontDialogOpenRef.current === null) {
+      if (
+        linkCommand !== null
+        && linkDialogRef.current === null
+        && fontDialogOpenRef.current === null
+        && imageAltDialogRef.current === null
+        && dateTimeDialogRef.current === null
+      ) {
         event.preventDefault();
         onMenuCommand(linkCommand);
         return;
@@ -1117,11 +1166,21 @@ export function Shell() {
         (command === 'insert-link' || command === 'link-edit')
         && linkDialogRef.current === null
         && imageAltDialogRef.current === null
+        && dateTimeDialogRef.current === null
       ) {
         onMenuCommand(command);
       }
       if (
         (command === 'format-picture' || command === 'image-alt-text')
+        && imageAltDialogRef.current === null
+        && dateTimeDialogRef.current === null
+        && linkDialogRef.current === null
+      ) {
+        onMenuCommand(command);
+      }
+      if (
+        (command === 'insert-date-time' || command === 'date-time-edit' || command === 'date-time-format')
+        && dateTimeDialogRef.current === null
         && imageAltDialogRef.current === null
         && linkDialogRef.current === null
       ) {
@@ -1148,7 +1207,7 @@ export function Shell() {
       {!isShellTab(activeTab) ? (
         <ContextMenu tabId={activeTab.id} menuContext={menuContext} onCommand={onMenuCommand} />
       ) : null}
-      {fontDialogDraft !== null && linkDialog === null && imageAltDialog === null && conflict === null
+      {fontDialogDraft !== null && linkDialog === null && imageAltDialog === null && dateTimeDialog === null && conflict === null
         && closePromptTab === undefined && !isShellTab(activeTab) ? (
         <FontDialog
           initial={fontDialogDraft.initial}
@@ -1168,7 +1227,7 @@ export function Shell() {
           }}
         />
       ) : null}
-      {pageSetupOpen && linkDialog === null && imageAltDialog === null && fontDialogDraft === null && conflict === null
+      {pageSetupOpen && linkDialog === null && imageAltDialog === null && dateTimeDialog === null && fontDialogDraft === null && conflict === null
         && closePromptTab === undefined && !isShellTab(activeTab) ? (
         <PageSetupDialog
           initial={pageSetupFromUnknown(activeTab.baseDocument.page)}
@@ -1196,7 +1255,7 @@ export function Shell() {
           }}
         />
       ) : null}
-      {exportDialogOpen && linkDialog === null && imageAltDialog === null && fontDialogDraft === null && conflict === null
+      {exportDialogOpen && linkDialog === null && imageAltDialog === null && fontDialogDraft === null && dateTimeDialog === null && conflict === null
         && closePromptTab === undefined && !isShellTab(activeTab) ? (
         <ExportDialog
           onCancel={() => {
@@ -1208,7 +1267,7 @@ export function Shell() {
           }}
         />
       ) : null}
-      {linkDialog !== null && imageAltDialog === null && fontDialogDraft === null && conflict === null && closePromptTab === undefined ? (
+      {linkDialog !== null && imageAltDialog === null && fontDialogDraft === null && dateTimeDialog === null && conflict === null && closePromptTab === undefined ? (
         <LinkDialog
           draft={linkDialog}
           onCancel={() => setLinkDialog(null)}
@@ -1233,6 +1292,20 @@ export function Shell() {
             editorPageCommands()?.applyImageAlt?.(alt);
             setImageAltDialog(null);
             document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+          }}
+        />
+      ) : null}
+      {dateTimeDialog !== null && linkDialog === null && imageAltDialog === null && fontDialogDraft === null && conflict === null && closePromptTab === undefined ? (
+        <DateTimeDialog
+          draft={dateTimeDialog}
+          onCancel={() => setDateTimeDialog(null)}
+          onSubmit={(dateTime, format) => {
+            const applied = editorPageCommands()?.applyDateTime?.(dateTime, format, dateTimeDialog.mode) === true;
+            if (!applied) {
+              return 'Date and time could not be applied.';
+            }
+            setDateTimeDialog(null);
+            return null;
           }}
         />
       ) : null}
