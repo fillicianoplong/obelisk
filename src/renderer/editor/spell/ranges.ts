@@ -1,4 +1,5 @@
 import type { Node as ProseNode } from 'prosemirror-model';
+import { columnsPlainTextFromNode } from '../../blocks/columns/text.js';
 import { tokenizeText } from './tokenize.js';
 
 export interface SpellSpan {
@@ -50,8 +51,30 @@ function blockSpans(block: ProseNode, blockPos: number): SpellSpan[] {
   return spans;
 }
 
-export function wordSpans(doc: ProseNode): SpellSpan[] {
+function columnsWordSpans(doc: ProseNode): SpellSpan[] {
   const spans: SpellSpan[] = [];
+  doc.forEach((node, pos) => {
+    if (node.type.name !== 'structured_block' || node.attrs.blockType !== 'columns') {
+      return;
+    }
+    const text = columnsPlainTextFromNode(node);
+    const virtual = tokenizeText(text);
+    let cursor = 0;
+    for (const token of virtual) {
+      if (token.skip !== null) {
+        cursor = token.to;
+        continue;
+      }
+      spans.push({ from: pos + 1 + token.from, to: pos + 1 + token.to, word: token.word });
+      cursor = token.to;
+    }
+    void cursor;
+  });
+  return spans;
+}
+
+export function wordSpans(doc: ProseNode): SpellSpan[] {
+  const spans: SpellSpan[] = [...columnsWordSpans(doc)];
   doc.descendants((node, pos) => {
     if (!node.isTextblock) {
       return;
