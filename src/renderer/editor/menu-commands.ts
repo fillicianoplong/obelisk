@@ -4,7 +4,12 @@ import type { Command, EditorState } from 'prosemirror-state';
 import { insertTextBlock } from './block-commands.js';
 import type { TextBlockKind } from './schema/index.js';
 import { newBlockId } from './block-id.js';
-import { caretBlockIndex } from './block-handle-plugin.js';
+import { applyBlockMenuAction, blockMenuActionEnabled } from './block-gutter.js';
+import {
+  blockMenuLockIndex,
+  caretBlockIndex,
+  selectedBlockRange,
+} from './block-handle-plugin.js';
 import {
   deleteSelectedBlocksCommand,
   duplicateBlocksCommand,
@@ -19,6 +24,22 @@ import { pasteMenuCommand } from '../clipboard/editor-paste.js';
 import { insertEquationCommand } from '../blocks/equation/commands.js';
 import { imageCommandEnabled, imageMenuCommand } from '../blocks/image/commands.js';
 import { tableCommandEnabled, tableMenuCommand } from '../blocks/table/commands.js';
+
+import type { EditorView } from 'prosemirror-view';
+
+function blockCommandIndex(state: EditorState, view?: EditorView): number {
+  if (view !== undefined) {
+    const locked = blockMenuLockIndex(view);
+    if (locked !== null) {
+      return locked;
+    }
+  }
+  const range = selectedBlockRange(state);
+  if (range !== null) {
+    return range.from;
+  }
+  return caretBlockIndex(state);
+}
 
 const INSERT_KIND: Record<string, { kind: TextBlockKind; level?: number } | null> = {
   'insert-text': { kind: 'paragraph' },
@@ -91,6 +112,15 @@ export function editorMenuCommand(menuId: string): Command | null {
   if (menuId === 'block-move-down') {
     return moveBlocksDownCommand();
   }
+  if (menuId === 'block-insert-above' || menuId === 'block-insert-below') {
+    return (state, dispatch, view) => applyBlockMenuAction(
+      state,
+      blockCommandIndex(state, view),
+      menuId,
+      dispatch,
+      view,
+    );
+  }
   if (menuId === 'insert-page-break') {
     return insertPageBreakCommand();
   }
@@ -123,6 +153,9 @@ export function editorMenuCommandEnabled(state: EditorState, menuId: string): bo
   }
   if (tableCommandEnabled(state, menuId)) {
     return true;
+  }
+  if (menuId === 'block-insert-above' || menuId === 'block-insert-below') {
+    return blockMenuActionEnabled(state, blockCommandIndex(state), menuId);
   }
   const command = editorMenuCommand(menuId);
   if (command === null) {

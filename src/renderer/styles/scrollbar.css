@@ -4,6 +4,7 @@
 
 .page-region::-webkit-scrollbar,
 .page-setup-dialog::-webkit-scrollbar,
+.font-dialog-list::-webkit-scrollbar,
 .slash-menu-panel::-webkit-scrollbar,
 .block-menu-list::-webkit-scrollbar {
   height: var(--size-scrollbar);
@@ -16,6 +17,12 @@
 .page-region::-webkit-scrollbar-button:vertical:end:increment,
 .page-region::-webkit-scrollbar-button:horizontal:start:decrement,
 .page-region::-webkit-scrollbar-button:horizontal:end:increment,
+.font-dialog-list::-webkit-scrollbar-button,
+.font-dialog-list::-webkit-scrollbar-button:single-button,
+.font-dialog-list::-webkit-scrollbar-button:vertical:start:decrement,
+.font-dialog-list::-webkit-scrollbar-button:vertical:end:increment,
+.font-dialog-list::-webkit-scrollbar-button:horizontal:start:decrement,
+.font-dialog-list::-webkit-scrollbar-button:horizontal:end:increment,
 .page-setup-dialog::-webkit-scrollbar-button,
 .page-setup-dialog::-webkit-scrollbar-button:single-button,
 .page-setup-dialog::-webkit-scrollbar-button:vertical:start:decrement,
@@ -42,6 +49,8 @@
 
 .page-region::-webkit-scrollbar-track,
 .page-region::-webkit-scrollbar-corner,
+.font-dialog-list::-webkit-scrollbar-track,
+.font-dialog-list::-webkit-scrollbar-corner,
 .page-setup-dialog::-webkit-scrollbar-track,
 .page-setup-dialog::-webkit-scrollbar-corner,
 .slash-menu-panel::-webkit-scrollbar-track,
@@ -52,6 +61,7 @@
 }
 
 .page-region::-webkit-scrollbar-thumb,
+.font-dialog-list::-webkit-scrollbar-thumb,
 .page-setup-dialog::-webkit-scrollbar-thumb,
 .slash-menu-panel::-webkit-scrollbar-thumb,
 .block-menu-list::-webkit-scrollbar-thumb {
@@ -62,6 +72,7 @@
 }
 
 .page-region::-webkit-scrollbar-thumb:hover,
+.font-dialog-list::-webkit-scrollbar-thumb:hover,
 .page-setup-dialog::-webkit-scrollbar-thumb:hover,
 .slash-menu-panel::-webkit-scrollbar-thumb:hover,
 .block-menu-list::-webkit-scrollbar-thumb:hover {

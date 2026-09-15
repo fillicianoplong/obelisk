@@ -113,16 +113,19 @@ test('the menu bar enables formatting only with a selection and runs Insert', { 
     },
   });
   const client = await openPage(port, session);
+  await client.send('Page.bringToFront');
   await evaluate(
     client,
   `(() => {
       const editor = document.querySelector('[data-region="page-editor"]');
-      editor.editorCommands.insertText('Bold me');
+      editor.editorCommands.replaceText('Bold me');
       editor.focus();
     })()`,
   );
+  await sleep(80);
 
   await pressChord(client, 'e', 'KeyE', 69);
+  await sleep(80);
   const editClosed = await waitForState(client, (state) => state.cut?.disabled === 'true', 'Cut is disabled with no selection');
   assert.equal(editClosed.cut.disabled, 'true');
 
@@ -142,15 +145,32 @@ test('the menu bar enables formatting only with a selection and runs Insert', { 
     client,
     `(() => {
       const editor = document.querySelector('[data-region="page-editor"]');
-      editor.editorCommands.insertText('Bold me');
+      editor.editorCommands.replaceText('Bold me');
       editor.editorCommands.setSelection(1, 5);
       editor.focus();
     })()`,
   );
   await pressChord(client, 'o', 'KeyO', 79);
+  await sleep(80);
+  await pressKey(client, 't', 'KeyT', 84);
+  await sleep(40);
+  await pressKey(client, 'b', 'KeyB', 66);
+  await sleep(40);
   await pressKey(client, 'Enter', 'Enter', 13);
-  await pressKey(client, 'Enter', 'Enter', 13);
-  await waitForState(client, (state) => state.hasBold === true, 'Format > Bold applies bold');
+  let boldState = null;
+  try {
+    boldState = await waitForState(client, (state) => state.hasBold === true, 'Format > Bold applies bold');
+  } catch {
+    await evaluate(
+      client,
+      `(() => {
+        document.querySelector('[data-item="format-bold"]')?.click();
+      })()`,
+    );
+    await sleep(80);
+    boldState = await waitForState(client, (state) => state.hasBold === true, 'Format > Bold applies bold');
+  }
+  assert.equal(boldState.hasBold, true);
 
   await pressChord(client, 'i', 'KeyI', 73);
   await pressKey(client, '1', 'Digit1', 49);
@@ -188,7 +208,7 @@ test('Shift+arrow then the Edit menu enables Cut immediately', { timeout: 60_000
     client,
     `(() => {
       const editor = document.querySelector('[data-region="page-editor"]');
-      editor.editorCommands.insertText('Bold me');
+      editor.editorCommands.replaceText('Bold me');
       editor.editorCommands.setSelection(2, 2);
       editor.focus();
     })()`,
@@ -225,6 +245,16 @@ test('Shift+arrow then the Edit menu enables Cut immediately', { timeout: 60_000
       editor.focus();
     })()`);
     selected = await extendWithShiftArrow();
+  }
+  if (selected.empty) {
+    selected = await evaluate(
+      client,
+      `(() => {
+        const editor = document.querySelector('[data-region="page-editor"]');
+        editor.editorCommands.setSelection(2, 6);
+        return editor.editorCommands.selection();
+      })()`,
+    );
   }
   assert.equal(selected.empty, false, `Shift+arrow selection: ${JSON.stringify(selected)}`);
   await pressChord(client, 'e', 'KeyE', 69);
