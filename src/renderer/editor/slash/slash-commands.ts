@@ -9,6 +9,7 @@ import { createDiagramNode } from '../../blocks/diagram/commands.js';
 import { defaultDiagramSource } from '../../blocks/diagram/document.js';
 import { createDrawingNode } from '../../blocks/drawing/commands.js';
 import { defaultDrawingBody } from '../../blocks/drawing/document.js';
+import { requestShellCommand } from '../editor-command-event.js';
 import { createTableNode } from '../../blocks/table/commands.js';
 import { defaultTableBody } from '../../blocks/table/document.js';
 import { createColumnsNode } from '../../blocks/columns/commands.js';
@@ -190,6 +191,7 @@ function blockRefToKind(ref: SlashMenuBlockRef): { kind: TextBlockKind; level?: 
     case 'diagram':
     case 'columns':
     case 'drawing':
+    case 'signature':
       return { kind: 'paragraph' };
     default:
       return { kind: 'paragraph' };
@@ -257,6 +259,14 @@ export function applySlashMenuItem(
     if (view) {
       queueMicrotask(() => {
         runImagePick(view);
+      });
+    }
+    return tr;
+  }
+  if (item.block.kind === 'signature') {
+    if (view) {
+      queueMicrotask(() => {
+        requestShellCommand('insert-signature', view.dom.ownerDocument.defaultView);
       });
     }
     return tr;

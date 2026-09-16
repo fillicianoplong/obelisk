@@ -106,6 +106,8 @@ import './export/export-dialog.css';
 import './image-alt/picture-dialog.css';
 import './font/font-dialog.css';
 import './date-time/date-time-dialog.css';
+import '../blocks/signature/signature-dialog.css';
+import { SignatureDialog, type SignatureDialogMode } from '../blocks/signature/SignatureDialog.js';
 
 type SaveWaitResult = 'saved' | 'cancelled' | 'failed' | 'conflict';
 
@@ -120,6 +122,9 @@ function editorPageCommands(): {
   dateTimeDraft?: () => DateTimeDraft | null;
   dateTimeFormatDraft?: () => DateTimeDraft | null;
   applyDateTime?: (dateTime: string, format: DateChipFormat, mode: DateTimeDraft['mode']) => boolean;
+  insertSignaturePng?: (bytes: Uint8Array, replace?: boolean) => Promise<boolean>;
+  signatureLabelsDraft?: () => { labels: string[]; line: boolean } | null;
+  applySignatureLabels?: (labels: string[], line: boolean) => boolean;
 } | null {
   const page = document.querySelector<HTMLElement>('[data-region="page-editor"]');
   if (page === null) {
@@ -137,6 +142,9 @@ function editorPageCommands(): {
       dateTimeDraft?: () => DateTimeDraft | null;
       dateTimeFormatDraft?: () => DateTimeDraft | null;
       applyDateTime?: (dateTime: string, format: DateChipFormat, mode: DateTimeDraft['mode']) => boolean;
+      insertSignaturePng?: (bytes: Uint8Array, replace?: boolean) => Promise<boolean>;
+      signatureLabelsDraft?: () => { labels: string[]; line: boolean } | null;
+      applySignatureLabels?: (labels: string[], line: boolean) => boolean;
     };
   }).editorCommands;
   return commands ?? null;
@@ -151,6 +159,7 @@ export function Shell() {
   const [conflict, setConflict] = useState<{ tabId: string; stat: FileStat } | null>(null);
   const [findBarOpen, setFindBarOpen] = useState(false);
   const [linkDialog, setLinkDialog] = useState<LinkDraft | null>(null);
+  const [signatureDialog, setSignatureDialog] = useState<SignatureDialogMode | null>(null);
   const linkDialogRef = useRef(linkDialog);
   linkDialogRef.current = linkDialog;
   const [imageAltDialog, setImageAltDialog] = useState<ImageAltDraft | null>(null);
@@ -852,6 +861,30 @@ export function Shell() {
         setDateTimeDialog(draft);
         return;
       }
+      if (command === 'insert-signature' || command === 'signature-change') {
+        if (linkDialogRef.current !== null || pageSetupOpenRef.current || fontDialogOpenRef.current !== null
+          || imageAltDialogRef.current !== null || dateTimeDialogRef.current !== null) {
+          return;
+        }
+        const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
+        if (active === undefined || isShellTab(active)) {
+          return;
+        }
+        setSignatureDialog(command === 'insert-signature' ? 'insert' : 'change');
+        return;
+      }
+      if (command === 'signature-edit-labels') {
+        if (linkDialogRef.current !== null || pageSetupOpenRef.current || fontDialogOpenRef.current !== null
+          || imageAltDialogRef.current !== null || dateTimeDialogRef.current !== null) {
+          return;
+        }
+        const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
+        if (active === undefined || isShellTab(active)) {
+          return;
+        }
+        setSignatureDialog('labels');
+        return;
+      }
       if (command === 'format-header') {
         const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
         if (active === undefined || isShellTab(active) || documentView(active) === 'pageless') {
@@ -1220,6 +1253,12 @@ export function Shell() {
       ) {
         onMenuCommand(command);
       }
+      if (
+        (command === 'insert-signature' || command === 'signature-change' || command === 'signature-edit-labels')
+        && linkDialogRef.current === null
+      ) {
+        onMenuCommand(command);
+      }
     }
     window.addEventListener(EDITOR_SHELL_COMMAND, onEditorCommand);
     return () => {
@@ -1300,6 +1339,31 @@ export function Shell() {
           }}
           onChoose={(format) => {
             void runExport(format);
+          }}
+        />
+      ) : null}
+      {signatureDialog !== null && linkDialog === null && imageAltDialog === null && fontDialogDraft === null
+        && dateTimeDialog === null && conflict === null && closePromptTab === undefined
+        && !isShellTab(activeTab) ? (
+        <SignatureDialog
+          mode={signatureDialog}
+          initialLabels={editorPageCommands()?.signatureLabelsDraft?.()?.labels ?? []}
+          initialLine={editorPageCommands()?.signatureLabelsDraft?.()?.line ?? true}
+          onCancel={() => {
+            setSignatureDialog(null);
+            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+          }}
+          onInsert={(bytes) => {
+            const replace = signatureDialog === 'change';
+            void editorPageCommands()?.insertSignaturePng?.(bytes, replace).then(() => {
+              setSignatureDialog(null);
+              document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+            });
+          }}
+          onUpdateLabels={(labels, line) => {
+            editorPageCommands()?.applySignatureLabels?.(labels, line);
+            setSignatureDialog(null);
+            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
           }}
         />
       ) : null}
