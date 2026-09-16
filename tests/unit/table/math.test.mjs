@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { loadRenderer } from '../editor/load-renderer.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const math = await loadRenderer(new URL('../../../src/renderer/blocks/table/math/index.ts', import.meta.url));
+const math = await loadRenderer(new URL('../../../src/shared/table/math/index.ts', import.meta.url));
 
 function textCell(text) {
   if (text === '') {
@@ -42,7 +42,7 @@ function mustShift(rows, change) {
 }
 
 test('the math module does not touch the DOM, React, or Electron', async () => {
-  const dir = path.join(root, 'src/renderer/blocks/table/math');
+  const dir = path.join(root, 'src/shared/table/math');
   const files = (await readdir(dir)).filter((name) => name.endsWith('.ts'));
   assert.ok(files.includes('index.ts'));
   for (const name of files) {

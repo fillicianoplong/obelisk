@@ -2,6 +2,7 @@
 
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
+
 ## [0.1.86.0] - 2026-11-28
 
 ### Added
@@ -53,9 +54,11 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 - Double-clicking or choosing Open with on an `.obk` file in File Explorer opens it in Obelisk; a second file opens as a new tab in the same window when the app is already running.
 - The MSIX package registers the `.obk` file type. Command-line launches ignore non-`.obk` arguments and open at most twenty files per launch.
 
-## [0.1.78.0] - 2026-11-28
+## [0.1.86.0] - 2026-11-28
 
 ### Added
+
+- Word export builds a .docx with the docx library, mapping document blocks through `src/main/export/word/` and honoring Letter page size, document margins, equation PNG fallbacks, image alt text, and XML-safe text (OBL-68).
 
 - Format > Font… (Ctrl+D) opens one dialog for font family, style, size, colors, underline, and effects, with a live preview. It works on the selection or on the next characters you type when nothing is selected.
 - The block right-click menu groups clipboard, Font… / Paragraph…, and a Block submenu. The grip menu keeps its full flat list.

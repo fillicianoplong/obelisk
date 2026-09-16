@@ -1,7 +1,7 @@
 import { TABLE_COLUMN_MAX, TABLE_ROW_MAX } from '../../../shared/schema/limits.js';
 import type { TableBlock } from '../../../shared/schema/types.js';
-import { shiftTable } from './math/index.js';
-import type { StructureChange } from './math/types.js';
+import { shiftTable } from '../../../shared/table/math/index.js';
+import type { StructureChange } from '../../../shared/table/math/types.js';
 import { columnWidthsForCount, gridToRows, rowsAsGrid } from './document.js';
 import { sortTableRows } from './sort.js';
 

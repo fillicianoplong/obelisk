@@ -1,4 +1,4 @@
-import type { TableCell } from '../../../../shared/schema/types.js';
+import type { TableCell } from '../../schema/types.js';
 
 /** Errors a formula cell can show. The spellings are the Table math reference. */
 export const FORMULA_ERRORS = {
