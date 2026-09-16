@@ -6,7 +6,7 @@ import { redo, undo } from 'prosemirror-history';
 import type { EditorState, Selection, Transaction } from 'prosemirror-state';
 import { TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import 'prosemirror-view/style/prosemirror.css';
 import './editor.css';
 import { DOCUMENT_LABEL } from '../shell/focus/regions.js';
@@ -50,6 +50,15 @@ import {
   textblockRangeAt,
   watchSelectionDrag,
 } from './select-word.js';
+import {
+  blockHandlePluginKey,
+  emptyBlockHandleState,
+  selectBlockByIndex,
+  selectedBlockCount,
+  selectedBlockRange,
+  holdBlockSelectionForParagraphDialog,
+  releaseBlockSelectionForParagraphDialog,
+} from './block-handle-plugin.js';
 import { isUnpromptedEdgeSelection, paragraphCaret, paragraphPosition } from './state.js';
 import {
   applyCharacterMarksCommand,
@@ -75,7 +84,16 @@ import { openLinkBubble } from './link/link-bubble-plugin.js';
 import { requestShellCommand } from './editor-command-event.js';
 import { editorMenuCommand } from './menu-commands.js';
 import { replaceSpellingSuggestion } from './spell-replace.js';
-import { splitParagraphKeepingFormat } from './paragraph-format-commands.js';
+import { applyParagraphDialogCommand, splitParagraphKeepingFormat } from './paragraph-format-commands.js';
+import { applyBlockMenuAction } from './block-gutter.js';
+import { paragraphSpacingPlugin, syncParagraphSpacingDom } from './paragraph-spacing-plugin.js';
+import type { ParagraphDialogApply } from './paragraph-format-commands.js';
+import {
+  documentDefaultLineSpacingAt,
+  documentDefaultLineSpacingRule,
+  lineSpacingRuleNeedsAt,
+} from '../../shared/schema/line-spacing.js';
+import type { DocumentMessage } from '../../shared/ipc/types.js';
 import { AllSelection, NodeSelection } from 'prosemirror-state';
 import { contextMenuEditorPlugin } from '../shell/contextmenu/editor-plugin.js';
 import { findCommands } from './find/find-plugin.js';
@@ -111,6 +129,8 @@ interface EditorCoreProps {
   onBandClose?: (reason?: 'escape') => void;
   onBandChange?: (part: 'header' | 'footer', paragraph: JsonObject) => void;
   onBandMove?: (direction: 1 | -1) => void;
+  defaultLineSpacing?: string;
+  defaultParagraph?: JsonObject;
 }
 
 
@@ -220,23 +240,27 @@ function installEditorCommands(
       placeSelection(view);
       view.dom.removeAttribute('data-focus-source');
     },
-    replaceText(text: string) {
+    replaceText(text: string, options?: { firstSpaceAfter?: number | null }) {
       runWithSynchronousEditorUpdate(() => {
         const lines = text.split('\n');
-        const nodes = lines.map((line) => editorSchema.nodes.paragraph.create(
+        const nodes = lines.map((line, index) => editorSchema.nodes.paragraph.create(
           {
             blockId: newBlockId(),
             align: 'left',
-            lineSpacing: 'single',
+            lineSpacing: null,
             spaceBefore: 0,
-            spaceAfter: 0,
+            spaceAfter: index === 0 && options?.firstSpaceAfter !== undefined
+              ? options.firstSpaceAfter
+              : null,
             indentLeft: 0,
             indentFirst: 0,
             indentHanging: 0,
           },
           line.length > 0 ? editorSchema.text(line) : null,
         ));
-        view.dispatch(markCloseHistoryGroup(view.state.tr.replaceWith(0, view.state.doc.content.size, nodes)));
+        let tr = markCloseHistoryGroup(view.state.tr.replaceWith(0, view.state.doc.content.size, nodes));
+        tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState());
+        view.dispatch(tr);
       });
     },
     insertBlock(kind: TextBlockKind, options: { level?: number; text?: string; after?: number } = {}) {
@@ -554,6 +578,44 @@ function installEditorCommands(
         };
       });
     },
+    applyParagraphDialog(options: ParagraphDialogApply) {
+      let applied = false;
+      runWithSynchronousEditorUpdate(() => {
+        applied = applyParagraphDialogCommand(options)(view.state, dispatch);
+      });
+      return applied;
+    },
+    selectBlock(blockIndex: number, extend = false) {
+      runWithSynchronousEditorUpdate(() => {
+        const tr = selectBlockByIndex(view.state, blockIndex, extend);
+        if (tr !== null) {
+          view.dispatch(tr);
+        }
+      });
+    },
+    turnBlockMenu(blockIndex: number, actionId: string) {
+      runWithSynchronousEditorUpdate(() => {
+        applyBlockMenuAction(view.state, blockIndex, actionId, view.dispatch.bind(view), view);
+      });
+    },
+    proseMirrorState() {
+      return view.state;
+    },
+    selectedBlockCount() {
+      return selectedBlockCount(view.state);
+    },
+    selectedBlockRange() {
+      return selectedBlockRange(view.state);
+    },
+    openParagraphDialog() {
+      requestShellCommand('format-paragraph', view.dom.ownerDocument.defaultView);
+    },
+    holdBlockSelectionForParagraphDialog() {
+      holdBlockSelectionForParagraphDialog(view);
+    },
+    releaseBlockSelectionForParagraphDialog() {
+      releaseBlockSelectionForParagraphDialog(view);
+    },
   };
   Object.defineProperty(view.dom, 'editorCommands', {
     configurable: true,
@@ -621,8 +683,15 @@ export function EditorCore({
   onBandClose,
   onBandChange,
   onBandMove,
+  defaultLineSpacing,
+  defaultParagraph,
 }: EditorCoreProps) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const paragraphDocumentRef = useRef<Pick<DocumentMessage, 'defaultLineSpacing' | 'defaultParagraph'>>({
+    defaultLineSpacing,
+    defaultParagraph,
+  });
+  paragraphDocumentRef.current = { defaultLineSpacing, defaultParagraph };
   const onChangeRef = useRef(onChange);
   const onPageLabelRef = useRef(onPageLabel);
   const viewModeRef = useRef(viewMode);
@@ -633,6 +702,14 @@ export function EditorCore({
   const onBandCloseRef = useRef(onBandClose);
   const bandEditRef = useRef(bandEdit);
   const viewRef = useRef<EditorView | null>(null);
+  const paragraphSpacingDocument = useCallback((): DocumentMessage => ({
+    ...paragraphDocumentRef.current,
+    view: 'pages',
+    page: {},
+    header: {},
+    footer: {},
+    blocks: [],
+  } as DocumentMessage), []);
   onChangeRef.current = onChange;
   onPageLabelRef.current = onPageLabel;
   viewModeRef.current = viewMode;
@@ -734,7 +811,12 @@ export function EditorCore({
     }
     const plugins = state.plugins.filter((plugin) => plugin.spec.key !== paginationPluginKey());
     const viewState = state.reconfigure({
-      plugins: [...plugins, contextMenuEditorPlugin(ownedTabId), paginationPlugin(layoutHost)],
+      plugins: [
+        ...plugins,
+        paragraphSpacingPlugin(paragraphSpacingDocument),
+        contextMenuEditorPlugin(ownedTabId),
+        paginationPlugin(layoutHost),
+      ],
     });
     const wordClicks = createWordClickSession();
     const view = new EditorView(host, {
@@ -856,6 +938,20 @@ export function EditorCore({
     });
     writeReportedCaret(view);
     installEditorCommands(view, placeSelectionInDom, layoutHost);
+    const source = paragraphDocumentRef.current;
+    const rule = documentDefaultLineSpacingRule(source);
+    view.dom.setAttribute('data-default-line-spacing', rule);
+    const at = documentDefaultLineSpacingAt(source);
+    if (lineSpacingRuleNeedsAt(rule) && at !== null) {
+      view.dom.setAttribute('data-default-line-spacing-at', String(at));
+    }
+    const canvas = host.closest('.page-canvas');
+    if (canvas instanceof HTMLElement) {
+      canvas.setAttribute('data-default-line-spacing', rule);
+      if (lineSpacingRuleNeedsAt(rule) && at !== null) {
+        canvas.setAttribute('data-default-line-spacing-at', String(at));
+      }
+    }
     viewRef.current = view;
     // Put the stored caret into the DOM even when the window is not focused.
     // selectionToDOM does nothing until the editor owns document focus.
@@ -911,6 +1007,7 @@ export function EditorCore({
     view.dom.addEventListener('focus', syncKeyboardFocus);
     view.dom.addEventListener('blur', syncKeyboardFocus);
     syncKeyboardFocus();
+    syncParagraphSpacingDom(view, paragraphSpacingDocument());
     layoutPagination(view, layoutHost);
 
     return () => {
@@ -932,12 +1029,39 @@ export function EditorCore({
 
   useLayoutEffect(() => {
     const view = viewRef.current;
+    if (view === null || view.isDestroyed) {
+      return;
+    }
+    const source = paragraphDocumentRef.current;
+    const rule = documentDefaultLineSpacingRule(source);
+    view.dom.setAttribute('data-default-line-spacing', rule);
+    const at = documentDefaultLineSpacingAt(source);
+    if (lineSpacingRuleNeedsAt(rule) && at !== null) {
+      view.dom.setAttribute('data-default-line-spacing-at', String(at));
+    } else {
+      view.dom.removeAttribute('data-default-line-spacing-at');
+    }
+    const canvas = view.dom.closest('.page-canvas');
+    if (canvas instanceof HTMLElement) {
+      canvas.setAttribute('data-default-line-spacing', rule);
+      if (lineSpacingRuleNeedsAt(rule) && at !== null) {
+        canvas.setAttribute('data-default-line-spacing-at', String(at));
+      } else {
+        canvas.removeAttribute('data-default-line-spacing-at');
+      }
+    }
+    syncParagraphSpacingDom(view, paragraphSpacingDocument());
+  }, [defaultLineSpacing, defaultParagraph, paragraphSpacingDocument]);
+
+  useLayoutEffect(() => {
+    const view = viewRef.current;
     const layoutHost = layoutHostRef.current;
     if (view === null || view.isDestroyed || layoutHost === null) {
       return;
     }
     const anchor = takeScrollAnchor();
     const region = view.dom.closest('.page-region');
+    syncParagraphSpacingDom(view, paragraphSpacingDocument());
     layoutPagination(view, layoutHost);
     if (anchor !== null && region instanceof HTMLElement) {
       if (anchor.kind === 'caret') {
@@ -1008,6 +1132,8 @@ export function EditorCore({
     ...pageZoomVars(zoom, orientation),
     ...pagelessColumnStyle,
   } as CSSProperties | undefined;
+  const sheetDefaultLineSpacing = documentDefaultLineSpacingRule({ defaultLineSpacing, defaultParagraph });
+  const sheetDefaultLineSpacingAt = documentDefaultLineSpacingAt({ defaultLineSpacing, defaultParagraph });
   const headerOffset = cssPixelsAt96Dpi(PAGE_HEADER_OFFSET_IN) * (zoom / 100);
   const frames = viewMode === 'pages'
     ? Array.from({ length: pageCount }, (_, index) => index)
@@ -1019,6 +1145,12 @@ export function EditorCore({
       data-page-view={viewMode}
       data-pageless-width={viewMode === 'pageless' ? pagelessWidth : undefined}
       data-page-orientation={orientation}
+      data-default-line-spacing={sheetDefaultLineSpacing}
+      data-default-line-spacing-at={
+        lineSpacingRuleNeedsAt(sheetDefaultLineSpacing) && sheetDefaultLineSpacingAt !== null
+          ? sheetDefaultLineSpacingAt
+          : undefined
+      }
       data-band-editing={bandEdit !== null ? 'true' : undefined}
       style={zoomStyle}
     >

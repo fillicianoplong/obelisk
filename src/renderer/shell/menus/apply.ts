@@ -131,6 +131,9 @@ function leafEnabled(item: MenuItem, context: LiveMenuContext): boolean {
   ) {
     return false;
   }
+  if (item.id === 'format-paragraph') {
+    return context.documentTab && context.editorState !== null;
+  }
   if (item.id === 'format-page-setup') {
     return context.documentView !== 'pageless';
   }
