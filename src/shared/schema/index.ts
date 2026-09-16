@@ -1,5 +1,11 @@
 export { checkDocument, checkManifest, checkPair } from './check.js';
 export {
+  documentDefaultLineSpacing,
+  effectiveLineSpacing,
+  isLineSpacing,
+  type LineSpacing,
+} from './line-spacing.js';
+export {
   ALIGNMENTS,
   ALT_TEXT_MAX_CHARS,
   ANIMATION_FRAME_MAX,
@@ -65,7 +71,10 @@ export {
   SIGNATURE_LABEL_MAX_LINES,
   SIGNATURE_WIDTH_MAX_IN,
   SIGNATURE_WIDTH_MIN_IN,
+  DEFAULT_SPACE_AFTER_PT,
+  SPACE_AFTER_PT,
   SPACE_BEFORE_AFTER_PT,
+  SPACE_BEFORE_PT,
   STILL_IMAGE_TYPES,
   TABLE_CELL_MAX_CHARS,
   TABLE_COLUMN_MAX,

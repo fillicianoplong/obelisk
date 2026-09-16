@@ -338,23 +338,30 @@ function parseJsonObject(value: unknown): JsonObject | null {
   return parsedJson.value;
 }
 
-const DOCUMENT_KEYS = ['view', 'page', 'header', 'footer', 'blocks'] as const;
-const DOCUMENT_OPTIONAL_KEYS = ['pagelessWidth'] as const;
+const DOCUMENT_KEYS = [
+  'view',
+  'page',
+  'header',
+  'footer',
+  'blocks',
+  'defaultLineSpacing',
+  'defaultParagraph',
+  'pagelessWidth',
+] as const;
 const PAGELESS_WIDTH_SET = new Set(['narrow', 'medium', 'wide']);
 
-function hasDocumentKeys(value: Record<string, unknown>): boolean {
-  const present = Object.keys(value);
-  if (!DOCUMENT_KEYS.every((key) => Object.hasOwn(value, key))) {
-    return false;
-  }
-  return present.every((key) =>
-    (DOCUMENT_KEYS as readonly string[]).includes(key)
-    || (DOCUMENT_OPTIONAL_KEYS as readonly string[]).includes(key));
-}
-
 function parseDocument(value: unknown): DocumentMessage | null {
-  if (!isPlainRecord(value) || !hasDocumentKeys(value)) {
+  if (!isPlainRecord(value)) {
     return null;
+  }
+  const keys = Object.keys(value);
+  if (!DOCUMENT_KEYS.slice(0, 5).every((key) => Object.hasOwn(value, key))) {
+    return null;
+  }
+  for (const key of keys) {
+    if (!(DOCUMENT_KEYS as readonly string[]).includes(key)) {
+      return null;
+    }
   }
   if (value.view !== 'pages' && value.view !== 'pageless') {
     return null;
@@ -379,6 +386,16 @@ function parseDocument(value: unknown): DocumentMessage | null {
   const document: DocumentMessage = { view: value.view, page, header, footer, blocks };
   if (value.pagelessWidth !== undefined) {
     document.pagelessWidth = value.pagelessWidth as DocumentMessage['pagelessWidth'];
+  }
+  if (typeof value.defaultLineSpacing === 'string') {
+    document.defaultLineSpacing = value.defaultLineSpacing;
+  }
+  if (value.defaultParagraph !== undefined) {
+    const defaultParagraph = parseJsonObject(value.defaultParagraph);
+    if (defaultParagraph === null) {
+      return null;
+    }
+    document.defaultParagraph = defaultParagraph;
   }
   return document;
 }
