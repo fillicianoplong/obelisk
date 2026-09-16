@@ -7,6 +7,8 @@ import { defaultFormulaLatex } from '../../blocks/equation/document.js';
 import { runImagePick } from '../../blocks/image/pick.js';
 import { createDiagramNode } from '../../blocks/diagram/commands.js';
 import { defaultDiagramSource } from '../../blocks/diagram/document.js';
+import { createDrawingNode } from '../../blocks/drawing/commands.js';
+import { defaultDrawingBody } from '../../blocks/drawing/document.js';
 import { createTableNode } from '../../blocks/table/commands.js';
 import { defaultTableBody } from '../../blocks/table/document.js';
 import { createColumnsNode } from '../../blocks/columns/commands.js';
@@ -134,6 +136,10 @@ const EXACT_SLASH_IDS: Readonly<Record<string, string>> = {
   picture: 'image',
   photo: 'image',
   column: 'columns',
+  draw: 'drawing',
+  drawing: 'drawing',
+  sketch: 'drawing',
+  pad: 'drawing',
 };
 
 function slashItemById(itemId: string): SlashMenuItem | null {
@@ -183,6 +189,7 @@ function blockRefToKind(ref: SlashMenuBlockRef): { kind: TextBlockKind; level?: 
     case 'image':
     case 'diagram':
     case 'columns':
+    case 'drawing':
       return { kind: 'paragraph' };
     default:
       return { kind: 'paragraph' };
@@ -216,12 +223,15 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
     const count = ref.count ?? 2;
     const body = defaultColumnsBody(count);
     node = createColumnsNode(tr.doc.type.schema, { type: 'columns', id: priorBlockId, ...body } as never, priorBlockId);
+  } else if (ref.kind === 'drawing') {
+    const body = defaultDrawingBody();
+    node = createDrawingNode(tr.doc.type.schema, { type: 'drawing', id: priorBlockId, ...body } as never, priorBlockId);
   } else {
     const { kind, level } = blockRefToKind(ref);
     node = createTextBlockNode(kind, tr.doc.type.schema, () => priorBlockId, { level });
   }
   const replaced = tr.replaceWith(pos, pos + old.nodeSize, node);
-  if (ref.kind === 'table' || ref.kind === 'equation' || ref.kind === 'diagram' || ref.kind === 'columns') {
+  if (ref.kind === 'table' || ref.kind === 'equation' || ref.kind === 'diagram' || ref.kind === 'columns' || ref.kind === 'drawing') {
     return replaced;
   }
   const selection = caretInsideBlock(replaced.doc, blockIndex, 0);
