@@ -2,6 +2,8 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, type IpcMainInvo
 import { SpellHost } from '../spell/utility-host.js';
 import { readInUtilityProcess } from '../codec/utility-host.js';
 import { createExportService } from '../export/service.js';
+import { createPrintService } from '../print/service.js';
+import { registerElectronPdfBackend } from '../print/register.js';
 import { createFileService } from '../file/service.js';
 import { pickOpenDialogOwner, type OpenDialogOptions } from '../file/openDialog.js';
 import type { ReplacePromptOptions, SaveDialogOptions, SaveDialogResult } from '../file/saveDialog.js';
@@ -101,9 +103,21 @@ export function installIpc(
     privateAppData: [userDataPath],
     platform: process.platform,
   });
+  registerElectronPdfBackend(__dirname);
+  const printing = createPrintService({
+    owner: () => {
+      const window = BrowserWindow.getAllWindows().find((item) => !item.isDestroyed() && item.isVisible());
+      return window ?? null;
+    },
+    showPrintWindow: (_printWindow, parent) => {
+      if (parent !== null && !parent.isDestroyed()) {
+        parent.focus();
+      }
+    },
+  });
   const userData = () => app.getPath('userData');
   const sessionOptions = { userData, files };
-  const registry = createIpcRegistry(createAppHandlers(files, exports, sessionOptions, recents));
+  const registry = createIpcRegistry(createAppHandlers(files, exports, sessionOptions, recents, printing));
   const recovery = createRecoveryService({
     userData,
     writer: app.getVersion(),

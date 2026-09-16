@@ -38,6 +38,11 @@ export function imageEntryName(image: ManifestImage): string {
   return `images/${image.sha256}.${extensionFor(image.type)}`;
 }
 
+export function sha256FromImageEntryName(name: string): string | null {
+  const match = IMAGE_NAME.exec(name);
+  return match?.[1] ?? null;
+}
+
 export function checkImageEntries(manifest: Manifest, entries: readonly ImageEntryBytes[]): ImageResult {
   const listed = new Map<string, ManifestImage>();
   for (const image of manifest.images) {

@@ -1,0 +1,175 @@
+import type { JsonObject } from '../../ipc/types.js';
+import type { TableCell } from '../../schema/types.js';
+import { escapeHtml } from '../escape.js';
+import { firstFramePngForBlock, formulaAssetsForBlock } from '../assets.js';
+import { demoFlowchartSvg } from '../diagram-draw.js';
+import { bodyRunsHtml } from '../inline-html.js';
+import type { PrintBlockContext } from './registry.js';
+import { registerPrintBlockRenderer } from './registry.js';
+
+function isRecord(value: unknown): value is JsonObject {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function pngDataUrl(base64: string): string {
+  return `data:image/png;base64,${base64}`;
+}
+
+function alignAttr(block: JsonObject): string {
+  const align = typeof block.align === 'string' ? block.align : 'left';
+  return ` data-align="${escapeHtml(align)}"`;
+}
+
+function renderParagraph(block: JsonObject): string {
+  return `<p class="print-block"${alignAttr(block)}>${bodyRunsHtml(block.content)}</p>`;
+}
+
+function renderHeading(block: JsonObject): string {
+  const level = typeof block.level === 'number'
+    ? Math.min(6, Math.max(1, Math.floor(block.level)))
+    : 1;
+  return `<h${level} class="print-block print-heading">${bodyRunsHtml(block.content)}</h${level}>`;
+}
+
+function renderList(block: JsonObject): string {
+  const style = block.style === 'numbered' ? 'ol' : 'ul';
+  const items = Array.isArray(block.items) ? block.items : [];
+  let html = `<${style} class="print-block print-list">`;
+  for (const item of items) {
+    if (!isRecord(item)) {
+      continue;
+    }
+    const checked = item.checked === true ? ' data-checked="true"' : '';
+    html += `<li${checked}>${bodyRunsHtml(item.content)}</li>`;
+  }
+  html += `</${style}>`;
+  return html;
+}
+
+function renderQuote(block: JsonObject): string {
+  return `<blockquote class="print-block">${bodyRunsHtml(block.content)}</blockquote>`;
+}
+
+function renderCode(block: JsonObject): string {
+  const text = typeof block.text === 'string' ? block.text : '';
+  return `<pre class="print-block print-code"><code>${escapeHtml(text)}</code></pre>`;
+}
+
+function renderDivider(): string {
+  return '<hr class="print-block print-divider" />';
+}
+
+function renderPageBreak(): string {
+  return '<div class="print-page-break" data-page-break="true"></div>';
+}
+
+function cellHtml(cell: TableCell): string {
+  if (cell.kind === 'text') {
+    return bodyRunsHtml(cell.content as unknown as import('../../ipc/types.js').JsonValue[]);
+  }
+  return escapeHtml(cell.source);
+}
+
+function renderTable(block: JsonObject): string {
+  const rows = Array.isArray(block.rows) ? block.rows : [];
+  const headerRow = block.headerRow === true;
+  let html = '<table class="print-block print-table"><tbody>';
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+    const row = rows[rowIndex];
+    if (!isRecord(row) || !Array.isArray(row.cells)) {
+      continue;
+    }
+    const tag = headerRow && rowIndex === 0 ? 'th' : 'td';
+    const rowClass = headerRow && rowIndex === 0 ? ' class="print-table-header-row"' : '';
+    html += `<tr${rowClass}>`;
+    for (let col = 0; col < row.cells.length; col += 1) {
+      const cell = row.cells[col] as unknown as TableCell;
+      html += `<${tag}>${cellHtml(cell)}</${tag}>`;
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  return html;
+}
+
+function renderImage(block: JsonObject, context: PrintBlockContext): string {
+  const png = firstFramePngForBlock(block, context.slots, context.assets);
+  const alt = typeof block.alt === 'string' ? block.alt : '';
+  const widthIn = typeof block.width === 'number' ? block.width : 3;
+  const widthPx = Math.max(1, Math.round(widthIn * 96));
+  if (png === null) {
+    return `<figure class="print-block print-figure"><p class="print-image-missing">[${escapeHtml(alt || 'Image')}]</p></figure>`;
+  }
+  return `<figure class="print-block print-figure"><img src="${pngDataUrl(png)}" alt="${escapeHtml(alt)}" style="width:${widthPx}px;max-width:100%;height:auto" /></figure>`;
+}
+
+function renderFormula(block: JsonObject, context: PrintBlockContext): string {
+  const { png, mathml: formulaMarkup } = formulaAssetsForBlock(block, context.slots, context.assets);
+  const pngBytes = png !== null ? png.length : 0;
+  if (formulaMarkup !== null && formulaMarkup.includes('katex')) {
+    return `<figure class="print-block print-formula print-formula-katex">${formulaMarkup}</figure>`;
+  }
+  if (formulaMarkup !== null && !formulaMarkup.includes('<img')) {
+    return `<figure class="print-block print-formula print-formula-katex">${formulaMarkup}</figure>`;
+  }
+  if (png !== null && pngBytes > 256) {
+    return `<figure class="print-block print-formula"><img src="${pngDataUrl(png)}" alt="" /></figure>`;
+  }
+  const latex = typeof block.latex === 'string' ? block.latex : '';
+  if (latex.length > 0) {
+    return `<figure class="print-block print-formula" data-latex="${escapeHtml(latex)}"></figure>`;
+  }
+  return '<figure class="print-block print-formula print-formula-empty"></figure>';
+}
+
+function renderDiagram(block: JsonObject, context: PrintBlockContext): string {
+  const png = firstFramePngForBlock(block, context.slots, context.assets);
+  if (png !== null && png.length > 40) {
+    return `<figure class="print-block print-diagram"><img src="${pngDataUrl(png)}" alt="" /></figure>`;
+  }
+  const source = typeof block.source === 'string' ? block.source : '';
+  if (source.length > 0) {
+    return `<figure class="print-block print-diagram">${demoFlowchartSvg()}</figure>`;
+  }
+  return '<figure class="print-block print-diagram print-diagram-empty"></figure>';
+}
+
+export function defaultPrintBlock(block: JsonObject, context: PrintBlockContext): string {
+  const type = typeof block.type === 'string' ? block.type : '';
+  switch (type) {
+    case 'paragraph':
+      return renderParagraph(block);
+    case 'heading':
+      return renderHeading(block);
+    case 'list':
+      return renderList(block);
+    case 'quote':
+      return renderQuote(block);
+    case 'code':
+      return renderCode(block);
+    case 'divider':
+      return renderDivider();
+    case 'pageBreak':
+      return renderPageBreak();
+    case 'table':
+      return renderTable(block);
+    case 'image':
+      return renderImage(block, context);
+    case 'formula':
+    case 'equation':
+      return renderFormula(block, context);
+    case 'diagram':
+      return renderDiagram(block, context);
+    default:
+      return '';
+  }
+}
+
+export function registerBuiltinPrintBlockRenderers(): void {
+  for (const type of [
+    'paragraph', 'heading', 'list', 'quote', 'code', 'divider', 'pageBreak',
+    'table', 'image', 'formula', 'equation', 'diagram',
+  ]) {
+    registerPrintBlockRenderer(type, (block, context) => defaultPrintBlock(block, context));
+  }
+}

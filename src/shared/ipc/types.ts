@@ -148,6 +148,16 @@ export interface SessionSetRequest {
   flush?: boolean;
 }
 
+export interface FileImageRequest {
+  handle: string;
+  sha256: string;
+}
+
+export type FileImageResult =
+  | { status: 'ok'; mime: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'; base64: string }
+  | RefusedResult
+  | IpcErrorResult;
+
 export type SessionSetResult = { status: 'ok' } | IpcErrorResult;
 
 export interface ExportRunRequest {
@@ -300,6 +310,7 @@ export interface RequestMap {
   'file:open': void;
   'file:save': FileSaveRequest;
   'file:saveAs': FileSaveAsRequest;
+  'file:image': FileImageRequest;
   'session:set': SessionSetRequest;
   'export:run': ExportRunRequest;
   'print:run': PrintRunRequest;
@@ -327,6 +338,7 @@ export interface ResultMap {
   'file:open': FileOpenResult;
   'file:save': FileSaveResult;
   'file:saveAs': FileSaveAsResult;
+  'file:image': FileImageResult;
   'session:set': SessionSetResult;
   'export:run': ExportRunResult;
   'print:run': PrintRunResult;
