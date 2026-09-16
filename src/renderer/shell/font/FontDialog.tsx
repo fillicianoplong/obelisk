@@ -103,9 +103,9 @@ export function FontDialog({ initial, preview, onCancel, onApply, onSetDefault }
   const previewCaption = isBundledFontFamily(draft.family) ? 'TrueType font' : null;
 
   return (
-    <div className="font-dialog-backdrop">
+    <div className="dir-backdrop">
       <form
-        className="font-dialog"
+        className="dir-dialog dir-dialog--font"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -119,11 +119,13 @@ export function FontDialog({ initial, preview, onCancel, onApply, onSetDefault }
           }
         }}
       >
-        <div className="font-dialog-header">
-          <h2 id={titleId} className="font-dialog-title">Font</h2>
+        <div className="dir-header">
+          <div className="dir-header-main">
+            <h2 id={titleId} className="dir-title">Font</h2>
+          </div>
           <button
             type="button"
-            className="font-dialog-close"
+            className="dir-close"
             aria-label="Close"
             data-font-dialog-close=""
             onClick={onCancel}
@@ -131,8 +133,8 @@ export function FontDialog({ initial, preview, onCancel, onApply, onSetDefault }
             ×
           </button>
         </div>
-        <div className="font-dialog-body">
-          <div className="font-dialog-triplet">
+        <div className="dir-font-stack">
+          <div className="dir-triplet">
             <ListColumn
               label="Font"
               fieldValue={familyQuery}
@@ -195,7 +197,8 @@ export function FontDialog({ initial, preview, onCancel, onApply, onSetDefault }
               ))}
             </ListColumn>
           </div>
-          <div className="font-dialog-ink-row">
+          <hr className="dir-rule" aria-hidden="true" />
+          <div className="dir-ink-row">
             <ColorPicker
               label="Font color"
               value={draft.textColor}
@@ -217,63 +220,63 @@ export function FontDialog({ initial, preview, onCancel, onApply, onSetDefault }
               onPick={(color) => patch({ highlight: color })}
             />
           </div>
-          <fieldset className="font-dialog-effects">
-            <legend className="font-dialog-effects-title">Effects</legend>
-            <label className="font-dialog-check">
-              <input
-                type="checkbox"
-                checked={draft.strike}
-                onChange={(event) => patch({ strike: event.currentTarget.checked })}
-              />
-              Strikethrough
-            </label>
-            <label className="font-dialog-check">
-              <input
-                type="checkbox"
-                checked={draft.superscript}
-                onChange={(event) => patch({
-                  superscript: event.currentTarget.checked,
-                  subscript: event.currentTarget.checked ? false : draft.subscript,
-                })}
-              />
-              Superscript
-            </label>
-            <label className="font-dialog-check">
-              <input
-                type="checkbox"
-                checked={draft.subscript}
-                onChange={(event) => patch({
-                  subscript: event.currentTarget.checked,
-                  superscript: event.currentTarget.checked ? false : draft.superscript,
-                })}
-              />
-              Subscript
-            </label>
-            <label className="font-dialog-check">
-              <input
-                type="checkbox"
-                checked={draft.code}
-                onChange={(event) => patch({ code: event.currentTarget.checked })}
-              />
-              Code
-            </label>
-          </fieldset>
-          <div className="font-dialog-preview-block">
-            <div className="font-dialog-preview-wrap">
-              <p className="font-dialog-preview" data-font-preview="" style={previewStyle}>
-                {preview}
-              </p>
+          <section>
+            <h3 className="dir-section-h">Effects</h3>
+            <div className="dir-effects">
+              <label className="dir-check">
+                <input
+                  type="checkbox"
+                  checked={draft.strike}
+                  onChange={(event) => patch({ strike: event.currentTarget.checked })}
+                />
+                Strikethrough
+              </label>
+              <label className="dir-check">
+                <input
+                  type="checkbox"
+                  checked={draft.superscript}
+                  onChange={(event) => patch({
+                    superscript: event.currentTarget.checked,
+                    subscript: event.currentTarget.checked ? false : draft.subscript,
+                  })}
+                />
+                Superscript
+              </label>
+              <label className="dir-check">
+                <input
+                  type="checkbox"
+                  checked={draft.subscript}
+                  onChange={(event) => patch({
+                    subscript: event.currentTarget.checked,
+                    superscript: event.currentTarget.checked ? false : draft.superscript,
+                  })}
+                />
+                Subscript
+              </label>
+              <label className="dir-check">
+                <input
+                  type="checkbox"
+                  checked={draft.code}
+                  onChange={(event) => patch({ code: event.currentTarget.checked })}
+                />
+                Code
+              </label>
             </div>
+          </section>
+          <div className="dir-preview-band">
+            <p className="dir-preview-text" data-font-preview="" style={previewStyle}>
+              {preview}
+            </p>
             {previewCaption !== null ? (
-              <p className="font-dialog-preview-caption" data-font-preview-caption="">{previewCaption}</p>
+              <p className="dir-preview-cap" data-font-preview-caption="">{previewCaption}</p>
             ) : null}
           </div>
         </div>
-        <div className="font-dialog-actions">
+        <div className="dir-footer">
           {onSetDefault !== undefined ? (
             <button
               type="button"
-              className="font-dialog-button font-dialog-button-ghost"
+              className="dir-btn dir-btn--ghost"
               data-font-set-default=""
               onClick={() => {
                 const parsed = Number(sizeText);
@@ -288,9 +291,9 @@ export function FontDialog({ initial, preview, onCancel, onApply, onSetDefault }
           ) : (
             <span />
           )}
-          <div className="font-dialog-actions-main">
-            <button type="button" className="font-dialog-button" onClick={onCancel}>Cancel</button>
-            <button type="submit" className="font-dialog-button font-dialog-button-primary" data-font-dialog-button-primary="">OK</button>
+          <div className="dir-actions">
+            <button type="button" className="dir-btn" onClick={onCancel}>Cancel</button>
+            <button type="submit" className="dir-btn dir-btn--primary" data-font-dialog-button-primary="">OK</button>
           </div>
         </div>
       </form>
@@ -331,11 +334,11 @@ function ListColumn({
 }) {
   const fieldId = useId();
   return (
-    <div className="font-dialog-column">
-      <label className="font-dialog-column-label" htmlFor={fieldId}>{label}</label>
+    <div className="dir-field-col">
+      <label className="dir-col-label" htmlFor={fieldId}>{label}</label>
       <input
         id={fieldId}
-        className="font-dialog-field"
+        className="dir-input"
         type="text"
         inputMode={inputMode}
         value={fieldValue}
@@ -345,7 +348,7 @@ function ListColumn({
         onBlur={onFieldBlur}
       />
       <ul
-        className="font-dialog-list"
+        className="dir-list"
         ref={listRef}
         role={listRole}
         aria-label={listLabel}
@@ -376,7 +379,7 @@ function ListOption({
       <button
         type="button"
         role="option"
-        className="font-dialog-list-item"
+        className="dir-list-item font-dialog-list-item"
         data-selected={selected ? 'true' : 'false'}
         data-font-face={sampleFamily !== undefined ? 'true' : undefined}
         aria-selected={selected}
@@ -424,27 +427,27 @@ function ColorPicker({
   }, [open]);
 
   return (
-    <div className="font-dialog-picker" ref={rootRef} data-font-picker={dataAttr}>
-      <span className="font-dialog-picker-label">{label}</span>
+    <div className="dir-picker" ref={rootRef} data-font-picker={dataAttr}>
+      <span className="dir-col-label">{label}</span>
       <button
         type="button"
-        className="font-dialog-picker-trigger"
+        className="dir-picker-btn"
         aria-expanded={open}
         data-font-picker-open={open ? 'true' : 'false'}
         onClick={() => setOpen((current) => !current)}
       >
         <span
-          className="font-dialog-picker-chip"
+          className="dir-swatch"
           data-empty={value === null ? 'true' : 'false'}
           style={value !== null ? { '--font-swatch-color': value } as CSSProperties : undefined}
         />
-        <span className="font-dialog-picker-text">{summary}</span>
+        <span className="dir-picker-text">{summary}</span>
       </button>
       {open ? (
-        <div className="font-dialog-swatch-popover" role="listbox">
+        <div className="dir-swatch-popover" role="listbox">
           <button
             type="button"
-            className="font-dialog-swatch-choice font-dialog-swatch-choice-auto"
+            className="dir-swatch-choice dir-swatch-choice-auto"
             data-checked={value === null ? 'true' : 'false'}
             onClick={() => {
               onPick(null);
@@ -453,12 +456,12 @@ function ColorPicker({
           >
             {automaticLabel}
           </button>
-          <div className="font-dialog-swatch-grid">
+          <div className="dir-swatch-grid">
             {colors.map((color) => (
               <button
                 key={color}
                 type="button"
-                className="font-dialog-swatch-choice"
+                className="dir-swatch-choice"
                 data-checked={value === color ? 'true' : 'false'}
                 style={{ '--font-swatch-color': color } as CSSProperties}
                 title={color}
@@ -482,58 +485,22 @@ function UnderlinePicker({
   value: UnderlineStyleId;
   onPick: (style: UnderlineStyleId) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    function onPointerDown(event: PointerEvent): void {
-      if (rootRef.current?.contains(event.target as Node) !== true) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener('pointerdown', onPointerDown, true);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true);
-    };
-  }, [open]);
-
   return (
-    <div className="font-dialog-picker" ref={rootRef} data-font-picker="underline">
-      <span className="font-dialog-picker-label">Underline style</span>
-      <button
-        type="button"
-        className="font-dialog-picker-trigger"
-        aria-expanded={open}
-        data-font-underline-style=""
-        onClick={() => setOpen((current) => !current)}
-      >
-        <span className="font-dialog-picker-text">
-          {UNDERLINE_OPTIONS.find((row) => row.id === value)?.label ?? 'None'}
-        </span>
-      </button>
-      {open ? (
-        <ul className="font-dialog-mini-list" role="listbox">
-          {UNDERLINE_OPTIONS.map((row) => (
-            <li key={row.id}>
-              <button
-                type="button"
-                role="option"
-                className="font-dialog-list-item"
-                data-selected={value === row.id ? 'true' : 'false'}
-                onClick={() => {
-                  onPick(row.id);
-                  setOpen(false);
-                }}
-              >
-                {row.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+    <div className="dir-picker" data-font-picker="underline">
+      <span className="dir-col-label">Underline style</span>
+      <div className="dir-underline-tabs" role="group" aria-label="Underline style" data-font-underline-style="">
+        {UNDERLINE_OPTIONS.map((row) => (
+          <button
+            key={row.id}
+            type="button"
+            className="dir-underline-tab"
+            aria-pressed={value === row.id}
+            onClick={() => onPick(row.id)}
+          >
+            {row.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

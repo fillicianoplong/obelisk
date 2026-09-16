@@ -70,9 +70,9 @@ test('Font dialog preview truncates on a word boundary', async () => {
   assert.equal(clipped, 'shipping forecast mentioned gales…');
 });
 
-test('Font dialog preview names the font when nothing is selected', async () => {
-  const { fontDialogPreviewText } = await loadRenderer(fontUrl);
+test('Font dialog preview uses the sample pangram when nothing is selected', async () => {
+  const { fontDialogPreviewText, FONT_DIALOG_PREVIEW_FALLBACK } = await loadRenderer(fontUrl);
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const state = createTabEditorState();
-  assert.equal(fontDialogPreviewText(state), 'Liberation Serif');
+  assert.equal(fontDialogPreviewText(state), FONT_DIALOG_PREVIEW_FALLBACK);
 });

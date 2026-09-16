@@ -24,7 +24,7 @@ interface PageSetupDialogProps {
   onApply: (page: PageSetupValue) => void;
 }
 
-const FIELD_ORDER: readonly MarginSide[] = ['top', 'bottom', 'left', 'right'];
+const FIELD_ORDER: readonly MarginSide[] = ['top', 'right', 'bottom', 'left'];
 
 const PRESETS: readonly { id: MarginPreset; label: string }[] = [
   { id: 'normal', label: 'Normal' },
@@ -86,10 +86,10 @@ export function PageSetupDialog({ initial, onCancel, onApply }: PageSetupDialogP
   }
 
   return (
-    <div className="page-setup-backdrop">
+    <div className="dir-backdrop">
       <form
         ref={formRef}
-        className="page-setup-dialog"
+        className="dir-dialog dir-dialog--page page-setup-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -105,16 +105,28 @@ export function PageSetupDialog({ initial, onCancel, onApply }: PageSetupDialogP
           }
         }}
       >
-        <h2 id={titleId} className="page-setup-title">Page setup</h2>
-        <div className="page-setup-body">
-          <div className="page-setup-fields-column">
-            <p className="page-setup-paper-row">
-              <span className="page-setup-section">Paper</span>
-              <span className="page-setup-paper" data-page-paper="">{PAPER_LABEL}</span>
+        <div className="dir-header">
+          <div className="dir-header-main">
+            <h2 id={titleId} className="dir-title">Page setup</h2>
+          </div>
+          <button
+            type="button"
+            className="dir-close"
+            aria-label="Close"
+            onClick={onCancel}
+          >
+            ×
+          </button>
+        </div>
+        <div className="dir-body-grid">
+          <div className="dir-fields-stack">
+            <p className="dir-paper page-setup-paper-row" data-page-paper="">
+              <span className="dir-paper-label page-setup-section">Paper</span>
+              {PAPER_LABEL}
             </p>
-            <div className="page-setup-block">
-              <h3 className="page-setup-section" id="page-setup-orientation">Orientation</h3>
-              <div className="page-setup-orientations" role="radiogroup" aria-labelledby="page-setup-orientation">
+            <section>
+              <h3 className="dir-section-h" id="page-setup-orientation">Orientation</h3>
+              <div className="dir-orient" role="radiogroup" aria-labelledby="page-setup-orientation">
                 <OrientationCard
                   value="portrait"
                   label="Portrait"
@@ -128,12 +140,12 @@ export function PageSetupDialog({ initial, onCancel, onApply }: PageSetupDialogP
                   onSelect={() => setOrientation('landscape')}
                 />
               </div>
-            </div>
-            <div className="page-setup-block">
-              <h3 className="page-setup-section" id="page-setup-margins">Margins</h3>
-              <div className="page-setup-presets" role="radiogroup" aria-labelledby="page-setup-margins">
+            </section>
+            <section>
+              <h3 className="dir-section-h" id="page-setup-margins">Margins</h3>
+              <div className="dir-presets-row" role="radiogroup" aria-labelledby="page-setup-margins">
                 {PRESETS.map((item) => (
-                  <label key={item.id} className="page-setup-preset">
+                  <label key={item.id} className="dir-preset">
                     <input
                       type="radio"
                       name="page-margins"
@@ -146,7 +158,7 @@ export function PageSetupDialog({ initial, onCancel, onApply }: PageSetupDialogP
                   </label>
                 ))}
               </div>
-              <div className="page-setup-inches-grid">
+              <div className="dir-margins">
                 {FIELD_ORDER.map((side) => (
                   <MarginField
                     key={side}
@@ -161,33 +173,35 @@ export function PageSetupDialog({ initial, onCancel, onApply }: PageSetupDialogP
               </div>
               <p
                 id={hintId}
-                className={check.message !== null ? 'page-setup-error' : 'page-setup-hint'}
+                className={check.message !== null ? 'dir-error' : 'dir-hint'}
                 role={check.message !== null ? 'alert' : undefined}
                 data-page-setup-message=""
               >
                 {check.message ?? PAGE_SETUP_HINT}
               </p>
-            </div>
+            </section>
           </div>
           <Preview orientation={orientation} preset={preset} fields={fields} />
         </div>
-        <div className="page-setup-actions">
-          <button
-            type="submit"
-            className="page-setup-button page-setup-button-ok"
-            data-page-ok=""
-            disabled={!check.ok}
-          >
-            OK
-          </button>
-          <button
-            type="button"
-            className="page-setup-button"
-            data-page-cancel=""
-            onClick={onCancel}
-          >
-            Cancel
-          </button>
+        <div className="dir-footer dir-footer--end">
+          <div className="dir-actions">
+            <button
+              type="button"
+              className="dir-btn"
+              data-page-cancel=""
+              onClick={onCancel}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="dir-btn dir-btn--primary"
+              data-page-ok=""
+              disabled={!check.ok}
+            >
+              OK
+            </button>
+          </div>
         </div>
       </form>
     </div>
@@ -206,7 +220,7 @@ function OrientationCard({
   onSelect: () => void;
 }) {
   return (
-    <label className="page-setup-card">
+    <label className="dir-orient-card">
       <input
         type="radio"
         name="page-orientation"
@@ -215,8 +229,8 @@ function OrientationCard({
         data-orientation-choice={value}
         onChange={onSelect}
       />
-      <span className="page-setup-thumb" data-orientation={value} aria-hidden="true" />
-      <span className="page-setup-card-label">{label}</span>
+      <span className="dir-thumb" data-orientation={value} aria-hidden="true" />
+      <span className="dir-orient-label">{label}</span>
     </label>
   );
 }
@@ -237,11 +251,11 @@ function MarginField({
   onStep: (delta: number) => void;
 }) {
   return (
-    <label className="page-setup-field">
-      <span className="page-setup-field-label">{FIELD_LABEL[side]}</span>
-      <span className="page-setup-field-line">
+    <label className="dir-margin">
+      <span className="dir-col-label">{FIELD_LABEL[side]}</span>
+      <span className="dir-margin-line">
         <input
-          className="page-setup-input"
+          className="dir-input"
           type="text"
           inputMode="decimal"
           autoComplete="off"
@@ -259,7 +273,7 @@ function MarginField({
             onStep(event.key === 'ArrowUp' ? MARGIN_STEP_IN : -MARGIN_STEP_IN);
           }}
         />
-        <span className="page-setup-suffix" aria-hidden="true">in</span>
+        <span className="dir-unit" aria-hidden="true">in</span>
       </span>
     </label>
   );
@@ -283,25 +297,30 @@ function Preview({
     left: (margins.left / paper.width) * 100,
   };
   return (
-    <div className="page-setup-preview" aria-hidden="true">
-      <div className="page-setup-well">
-        <div className="page-setup-sheet" data-orientation={orientation} data-page-preview="">
-          <div
-            className="page-setup-margin"
-            style={{
-              top: `${box.top}%`,
-              right: `${box.right}%`,
-              bottom: `${box.bottom}%`,
-              left: `${box.left}%`,
-            }}
-          >
-            <div className="page-setup-lines">
-              {Array.from({ length: 7 }, (_, index) => <span key={index} />)}
-            </div>
-          </div>
+    <aside className="dir-preview-side" aria-hidden="true">
+      <div className="dir-sheet" data-orientation={orientation} data-page-preview="">
+        <div
+          className="dir-sheet-inner"
+          style={{
+            top: `${box.top}%`,
+            right: `${box.right}%`,
+            bottom: `${box.bottom}%`,
+            left: `${box.left}%`,
+          }}
+        />
+        <div
+          className="dir-sheet-lines"
+          style={{
+            top: `${box.top}%`,
+            right: `${box.right}%`,
+            bottom: `${box.bottom}%`,
+            left: `${box.left}%`,
+          }}
+        >
+          {Array.from({ length: 7 }, (_, index) => <span key={index} />)}
         </div>
       </div>
-      <p className="page-setup-caption">{pageSetupSummary(orientation, preset)}</p>
-    </div>
+      <p className="dir-sheet-cap page-setup-caption">{pageSetupSummary(orientation, preset)}</p>
+    </aside>
   );
 }
