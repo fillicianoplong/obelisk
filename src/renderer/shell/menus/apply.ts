@@ -44,7 +44,6 @@ export const CONTEXT_ONLY_UNWIRED: ReadonlySet<string> = new Set([
 ]);
 
 export const UNWIRED_MENU_IDS: ReadonlySet<string> = new Set([
-  'file-print',
   'help-shortcuts',
 ]);
 
@@ -69,6 +68,7 @@ const SHELL_ALWAYS = new Set([
 const SHELL_DOCUMENT = new Set([
   'edit-find',
   'edit-replace',
+  'file-print',
   'file-export-pdf',
   'file-export-word',
   'file-export-markdown',

@@ -1,4 +1,4 @@
-export type ShellShortcut = 'new' | 'open' | 'settings' | 'save' | 'save-as' | 'export';
+export type ShellShortcut = 'new' | 'open' | 'settings' | 'save' | 'save-as' | 'export' | 'print';
 
 export type EditShellShortcut = 'edit-find' | 'edit-replace';
 
@@ -22,6 +22,9 @@ export function shellShortcut(event: ShortcutKey): ShellShortcut | null {
   }
   if (key === 'e' && event.shiftKey) {
     return 'export';
+  }
+  if (key === 'p') {
+    return 'print';
   }
   if (event.shiftKey) {
     return null;

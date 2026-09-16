@@ -7,6 +7,7 @@ import type { SessionHandlerOptions } from './session.js';
 import { handleSessionSet } from './session.js';
 import { handleRecentsList, handleRecentsOpen } from './recents.js';
 import type { RecentsStore } from '../recents/store.js';
+import type { PrintService } from '../print/service.js';
 
 export type IpcHandler<C extends InvokeChannel> = (
   request: RequestMap[C],
@@ -23,6 +24,7 @@ export function createStubHandlers(): IpcHandlerMap {
     'file:open': () => notReady('file:open'),
     'file:save': (_request) => notReady('file:save'),
     'file:saveAs': (_request) => notReady('file:saveAs'),
+    'file:image': (_request) => notReady('file:image'),
     'session:set': (_request) => notReady('session:set'),
     'export:run': (_request) => notReady('export:run'),
     'print:run': (_request) => notReady('print:run'),
@@ -54,6 +56,7 @@ export function createAppHandlers(
   exports: ExportService,
   session?: SessionHandlerOptions,
   recents?: RecentsStore,
+  printing?: PrintService,
 ): IpcHandlerMap {
   return {
     ...createStubHandlers(),
@@ -80,6 +83,12 @@ export function createAppHandlers(
         }
       }
       return exports.run(request);
+    },
+    'print:run': (request) => {
+      if (printing === undefined) {
+        return notReady('print:run');
+      }
+      return printing.run(request);
     },
   };
 }

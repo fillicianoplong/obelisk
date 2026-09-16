@@ -131,6 +131,8 @@ interface EditorCoreProps {
   onBandMove?: (direction: 1 | -1) => void;
   defaultLineSpacing?: string;
   defaultParagraph?: JsonObject;
+  fileHandle?: string | null;
+  documentPageCount?: number;
 }
 
 
@@ -685,6 +687,8 @@ export function EditorCore({
   onBandMove,
   defaultLineSpacing,
   defaultParagraph,
+  fileHandle = null,
+  documentPageCount,
 }: EditorCoreProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const paragraphDocumentRef = useRef<Pick<DocumentMessage, 'defaultLineSpacing' | 'defaultParagraph'>>({
@@ -701,6 +705,8 @@ export function EditorCore({
   const zoomRef = useRef(zoom);
   const onBandCloseRef = useRef(onBandClose);
   const bandEditRef = useRef(bandEdit);
+  const fileHandleRef = useRef(fileHandle);
+  const documentPageCountRef = useRef(documentPageCount);
   const viewRef = useRef<EditorView | null>(null);
   const paragraphSpacingDocument = useCallback((): DocumentMessage => ({
     ...paragraphDocumentRef.current,
@@ -710,6 +716,8 @@ export function EditorCore({
     footer: {},
     blocks: [],
   } as DocumentMessage), []);
+  fileHandleRef.current = fileHandle;
+  documentPageCountRef.current = documentPageCount;
   onChangeRef.current = onChange;
   onPageLabelRef.current = onPageLabel;
   viewModeRef.current = viewMode;
@@ -723,6 +731,7 @@ export function EditorCore({
   const bandPxRef = useRef(bandPx);
   bandPxRef.current = bandPx;
   const [pageCount, setPageCount] = useState(1);
+  const displayPageCount = Math.max(pageCount, documentPageCount ?? pageCount);
   const [caretPage, setCaretPage] = useState(0);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
   const layoutHostRef = useRef<PaginationHost | null>(null);
@@ -744,6 +753,7 @@ export function EditorCore({
           left: current.left,
         }, orientationRef.current), zoomRef.current);
       },
+      getDocumentPageCount: () => documentPageCountRef.current,
       onLayout: (report: PageLayoutReport) => {
         setPageCount((current) => (current === report.pageCount ? current : report.pageCount));
         setCaretPage((current) => (current === report.page ? current : report.page));
@@ -1085,7 +1095,19 @@ export function EditorCore({
         region.removeAttribute('data-focus-source');
       }
     }
-  }, [viewMode, pagelessWidth, zoom, orientation, margins.top, margins.right, margins.bottom, margins.left, bandPx.header, bandPx.footer]);
+  }, [viewMode, pagelessWidth, zoom, orientation, margins.top, margins.right, margins.bottom, margins.left, bandPx.header, bandPx.footer, documentPageCount]);
+
+  useLayoutEffect(() => {
+    if (typeof documentPageCount !== 'number' || documentPageCount < 1) {
+      return;
+    }
+    const view = viewRef.current;
+    const layoutHost = layoutHostRef.current;
+    if (view === null || view.isDestroyed || layoutHost === null) {
+      return;
+    }
+    layoutPagination(view, layoutHost);
+  }, [documentPageCount]);
 
   useLayoutEffect(() => {
     const canvas = hostRef.current?.closest('.page-canvas');
@@ -1178,7 +1200,7 @@ export function EditorCore({
             >
               <PageBands
                 page={index + 1}
-                pageCount={pageCount}
+                pageCount={displayPageCount}
                 header={header}
                 footer={footer}
                 editing={bandEdit}
