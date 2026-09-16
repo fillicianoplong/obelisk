@@ -20,6 +20,8 @@ import { formulaPayloadFromBlock } from '../../blocks/equation/document.js';
 import { createImageNode, imageBlockJsonFromAttrs } from '../../blocks/image/commands.js';
 import { createDiagramNode, diagramBlockJsonFromAttrs, diagramPayloadEqual } from '../../blocks/diagram/commands.js';
 import { diagramPayloadFromBlock } from '../../blocks/diagram/document.js';
+import { createDrawingNode, drawingBlockJsonFromAttrs } from '../../blocks/drawing/commands.js';
+import { drawingPayloadFromBlock } from '../../blocks/drawing/document.js';
 import { createTableNode, tableBlockJsonFromAttrs } from '../../blocks/table/commands.js';
 import { columnsBlockJsonFromAttrs, createColumnsNode } from '../../blocks/columns/commands.js';
 import { columnsPayloadFromBlock } from '../../blocks/columns/document.js';
@@ -172,6 +174,9 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
   }
   if (type === 'columns') {
     return createColumnsNode(schema, block, blockId);
+  }
+  if (type === 'drawing') {
+    return createDrawingNode(schema, block, blockId);
   }
   if (typeof type === 'string') {
     return schema.nodes.foreign_block.create({ blockId, blockType: type });
@@ -417,6 +422,15 @@ export function blockJsonFromNode(
         const basePayload = base && base.type === 'columns' ? columnsPayloadFromBlock(base) : null;
         const nextPayload = columnsPayloadFromBlock(next);
         if (base && base.type === 'columns' && base.id === blockId && payloadEqual(basePayload, nextPayload)) {
+          return base;
+        }
+        return next;
+      }
+      if (node.attrs.blockType === 'drawing') {
+        const next = drawingBlockJsonFromAttrs(blockId, node.attrs);
+        const basePayload = base && base.type === 'drawing' ? drawingPayloadFromBlock(base) : null;
+        const nextPayload = drawingPayloadFromBlock(next);
+        if (base && base.type === 'drawing' && base.id === blockId && payloadEqual(basePayload, nextPayload)) {
           return base;
         }
         return next;

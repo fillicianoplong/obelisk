@@ -37,8 +37,6 @@ export const CONTEXT_ONLY_UNWIRED: ReadonlySet<string> = new Set([
   'image-replace',
   'equation-edit-latex',
   'equation-copy-latex',
-  'drawing-clear',
-  'drawing-reset-size',
   'diagram-edit-source',
   'diagram-copy-source',
   'signature-change',
@@ -51,7 +49,6 @@ export const CONTEXT_ONLY_UNWIRED: ReadonlySet<string> = new Set([
 
 export const UNWIRED_MENU_IDS: ReadonlySet<string> = new Set([
   'file-print',
-  'insert-drawing',
   'insert-signature',
   'help-shortcuts',
 ]);
