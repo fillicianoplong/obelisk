@@ -111,6 +111,8 @@ function styleFromMarks(marks: readonly Mark[]): FontStyleId {
 
 const PREVIEW_TEXT_LIMIT = 56;
 
+export const FONT_DIALOG_PREVIEW_FALLBACK = 'The quick brown fox jumps over the lazy dog.';
+
 /** Keep preview labels readable: trim on a word boundary before the limit. */
 export function truncateFontDialogPreview(text: string, maxLen = PREVIEW_TEXT_LIMIT): string {
   const trimmed = text.trim();
@@ -155,9 +157,7 @@ export function fontDialogPreviewText(state: EditorState): string {
       return truncateFontDialogPreview(text);
     }
   }
-  const marks = activeMarks(state);
-  const family = String(markAttr(marks, 'fontFamily', 'family') ?? DEFAULT_FONT_FAMILY);
-  return family;
+  return FONT_DIALOG_PREVIEW_FALLBACK;
 }
 
 export function fontDialogValueFromState(state: EditorState): FontDialogValue {
