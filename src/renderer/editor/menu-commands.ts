@@ -26,6 +26,7 @@ import { insertDiagramCommand } from '../blocks/diagram/commands.js';
 import { insertEquationCommand } from '../blocks/equation/commands.js';
 import { imageCommandEnabled, imageMenuCommand } from '../blocks/image/commands.js';
 import { drawingCommandEnabled, drawingMenuCommand } from '../blocks/drawing/commands.js';
+import { signatureCommandEnabled, signatureMenuCommand } from '../blocks/signature/commands.js';
 import { tableCommandEnabled, tableMenuCommand } from '../blocks/table/commands.js';
 import { columnsCommandEnabled, columnsMenuCommand } from '../blocks/columns/commands.js';
 import { blockGutterMenuCommand } from './block-gutter.js';
@@ -60,10 +61,13 @@ const INSERT_KIND: Record<string, { kind: TextBlockKind; level?: number } | 'dia
   'insert-page-break': { kind: 'page-break' },
   'insert-columns': null,
   'insert-diagram': 'diagram',
-  'insert-signature': null,
 };
 
 export function editorMenuCommand(menuId: string): Command | null {
+  const signatureCommand = signatureMenuCommand(menuId);
+  if (signatureCommand !== null) {
+    return signatureCommand;
+  }
   const imageCommand = imageMenuCommand(menuId);
   if (imageCommand !== null) {
     return imageCommand;
@@ -173,6 +177,9 @@ export function editorMenuCommand(menuId: string): Command | null {
 }
 
 export function editorMenuCommandEnabled(state: EditorState, menuId: string): boolean {
+  if (signatureCommandEnabled(state, menuId)) {
+    return true;
+  }
   if (imageCommandEnabled(state, menuId)) {
     return true;
   }
