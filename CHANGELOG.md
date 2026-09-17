@@ -8,13 +8,16 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 ### Added
 
 - PDF export and File > Print use paginated Pages layout with headers, footers, tables, and prepared image assets through a Chromium print view.
-
-## [0.1.86.0] - 2026-11-28
-
-### Added
-
 - Format > Paragraph opens a compact Word-style dialog: alignment, left/right/special indents, spacing (including At least, Exactly, and Multiple with an At value), optional collapsed spacing between same-style paragraphs, and a live multi-line preview. Set as default stores the full paragraph default on the document. Apply to the whole document or to selected paragraph blocks.
 - Documents store an optional `defaultLineSpacing` (like the Normal style). Paragraph blocks inherit it unless they set their own line spacing.
+- Word export builds a .docx with the docx library, mapping document blocks through `src/main/export/word/` and honoring Letter page size, document margins, equation PNG fallbacks, image alt text, and XML-safe text (OBL-68).
+- Format > Font… (Ctrl+D) opens one dialog for font family, style, size, colors, underline, and effects, with a live preview. It works on the selection or on the next characters you type when nothing is selected.
+- The block right-click menu groups clipboard, Font… / Paragraph…, and a Block submenu. The grip menu keeps its full flat list.
+- Signature block: draw, type, or pick an image, with saved signatures that stay with the file.
+
+### Changed
+
+- Dialogs use the Gutter Ledger style: one shared set of dialog classes, narrower widths, and Cancel before the primary button.
 
 ### Fixed
 
@@ -53,15 +56,6 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 - Double-clicking or choosing Open with on an `.obk` file in File Explorer opens it in Obelisk; a second file opens as a new tab in the same window when the app is already running.
 - The MSIX package registers the `.obk` file type. Command-line launches ignore non-`.obk` arguments and open at most twenty files per launch.
-
-## [0.1.86.0] - 2026-11-28
-
-### Added
-
-- Word export builds a .docx with the docx library, mapping document blocks through `src/main/export/word/` and honoring Letter page size, document margins, equation PNG fallbacks, image alt text, and XML-safe text (OBL-68).
-
-- Format > Font… (Ctrl+D) opens one dialog for font family, style, size, colors, underline, and effects, with a live preview. It works on the selection or on the next characters you type when nothing is selected.
-- The block right-click menu groups clipboard, Font… / Paragraph…, and a Block submenu. The grip menu keeps its full flat list.
 
 ## [0.1.77.0] - 2026-11-28
 
