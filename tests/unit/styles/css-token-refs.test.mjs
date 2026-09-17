@@ -74,6 +74,9 @@ function definedThemeTokens() {
 
 /** Custom properties set in script, or used only with a second fallback argument. */
 const RUNTIME_TOKENS = new Set([
+  '--dir-font-list-row',
+  '--font-list-face',
+  '--font-swatch-color',
   '--block-handle-height',
   '--block-handle-left',
   '--block-handle-top',
