@@ -17,7 +17,9 @@
   },
   "dependencies": {
     "dictionary-en": "4.0.0",
+    "docx": "9.14.0",
     "katex": "0.19.1",
+    "mathml2omml": "0.5.0",
     "mermaid": "12.2.0",
     "nspell": "2.1.5",
     "prosemirror-commands": "1.7.2",

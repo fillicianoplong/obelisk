@@ -1,6 +1,6 @@
 import type { TableCell, TableRow } from '../../../shared/schema/types.js';
-import { evaluateTable } from './math/index.js';
-import { readCell } from './math/text.js';
+import { evaluateTable } from '../../../shared/table/math/index.js';
+import { readCell } from '../../../shared/table/math/text.js';
 import { rowsAsGrid, gridToRows } from './document.js';
 
 function sortKey(cell: TableCell, evaluated: { display: string; value: number | null }): string | number {

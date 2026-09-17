@@ -1,5 +1,5 @@
-import { TABLE_COLUMN_MAX, TABLE_ROW_MAX } from '../../../../shared/schema/limits.js';
-import type { TableCell } from '../../../../shared/schema/types.js';
+import { TABLE_COLUMN_MAX, TABLE_ROW_MAX } from '../../schema/limits.js';
+import type { TableCell } from '../../schema/types.js';
 import { parseFormula, type CellRef } from './parse.js';
 import type { ShiftResult, StructureChange } from './types.js';
 
