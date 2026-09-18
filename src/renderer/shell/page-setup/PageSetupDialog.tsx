@@ -120,9 +120,9 @@ export function PageSetupDialog({ initial, onCancel, onApply }: PageSetupDialogP
         </div>
         <div className="dir-body-grid">
           <div className="dir-fields-stack">
-            <p className="dir-paper page-setup-paper-row" data-page-paper="">
+            <p className="dir-paper page-setup-paper-row">
               <span className="dir-paper-label page-setup-section">Paper</span>
-              {PAPER_LABEL}
+              <span data-page-paper="">{PAPER_LABEL}</span>
             </p>
             <section>
               <h3 className="dir-section-h" id="page-setup-orientation">Orientation</h3>
