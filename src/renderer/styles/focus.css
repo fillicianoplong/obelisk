@@ -22,7 +22,6 @@
 .dir-underline-tab:focus-visible,
 .dir-swatch-choice:focus-visible,
 .dir-input:focus-visible,
-.link-dialog .dir-input--boxed:focus-visible,
   .date-time-dialog-button:focus-visible,
 .status-zoom-host[data-input='keyboard'] .menu-item[data-focused='true'],
 .menu-bar[data-input='keyboard'] .menu-item[data-focused='true'] {
@@ -83,7 +82,6 @@
   .dir-underline-tab:focus-visible,
   .dir-swatch-choice:focus-visible,
   .dir-input:focus-visible,
-.link-dialog .dir-input--boxed:focus-visible,
   .date-time-dialog-button:focus-visible,
   .status-zoom-host[data-input='keyboard'] .menu-item[data-focused='true'],
   .menu-bar[data-input='keyboard'] .menu-item[data-focused='true'] {
@@ -121,7 +119,6 @@
   .dir-underline-tab:focus-visible,
   .dir-swatch-choice:focus-visible,
   .dir-input:focus-visible,
-.link-dialog .dir-input--boxed:focus-visible,
   .date-time-dialog-button:focus-visible,
   .status-zoom-host[data-input='keyboard'] .menu-item[data-focused='true'],
   .menu-bar[data-input='keyboard'] .menu-item[data-focused='true'] {
