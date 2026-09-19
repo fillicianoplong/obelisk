@@ -166,7 +166,7 @@ test('Pageless width choice and margin independence', { timeout: 180_000 }, asyn
     await sleep(50);
     await clickSelector(client, '[data-item="format-page-setup"]');
     await sleep(200);
-    await clickSelector(client, '[data-preset="wide"]');
+    await clickSelector(client, '.dir-preset:has([data-preset="wide"])');
     await sleep(100);
     await clickSelector(client, '[data-page-ok]');
     await sleep(300);
