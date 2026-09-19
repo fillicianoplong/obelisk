@@ -408,9 +408,18 @@ test('Pages view flows text onto Letter sheets and Pageless switches from the Vi
     near(chrome.frames[0].left - chrome.regionLeft, 24, 'narrow left edge');
     assert.equal(chrome.viewLabel, '', `view label stayed at bar width ${chrome.barWidth}`);
     await client.send('Emulation.clearDeviceMetricsOverride');
+    await evaluate(client, `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))`);
+    await sleep(200);
 
     await clickMenu(client, 'View');
+    await sleep(100);
     await clickSelector(client, '[data-item="view-pageless"]');
+    for (let wait = 0; wait < 50; wait += 1) {
+      if (await evaluate(client, `document.querySelectorAll('.page-frame').length === 0`)) {
+        break;
+      }
+      await sleep(100);
+    }
     await layout(client);
     const mark = await evaluate(
       client,

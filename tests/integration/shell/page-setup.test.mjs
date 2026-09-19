@@ -162,11 +162,14 @@ async function readLayout(client) {
         })(),
         actionsAtEnd: (() => {
           const dialog = document.querySelector('[data-page-setup]');
+          const last = document.querySelector('[data-page-ok]');
           const cancel = document.querySelector('[data-page-cancel]');
-          if (!dialog || !cancel) return false;
+          if (!dialog || !last || !cancel) return false;
           const dialogRect = dialog.getBoundingClientRect();
-          const cancelRect = cancel.getBoundingClientRect();
-          return dialogRect.right - cancelRect.right < 24 && cancelRect.left > dialogRect.left + dialogRect.width / 2;
+          const lastRect = last.getBoundingClientRect();
+          return dialogRect.right - lastRect.right < 24
+            && lastRect.left > dialogRect.left + dialogRect.width / 2
+            && cancel.getBoundingClientRect().right <= lastRect.left;
         })(),
       };
     })()`,
@@ -208,7 +211,7 @@ test('Page setup applies orientation and margins, and refuses a margin over 3 in
     assert.equal(layout.okDisabled, false);
 
     await clickSelector(client, '[data-orientation-choice="landscape"]');
-    await clickSelector(client, '[data-preset="narrow"]');
+    await clickSelector(client, '.dir-preset:has([data-preset="narrow"])');
     await sleep(30);
     layout = await readLayout(client);
     near(layout.width, 816, 'the document waits for OK');
@@ -226,7 +229,7 @@ test('Page setup applies orientation and margins, and refuses a margin over 3 in
     assert.equal(layout.save, 'unsaved');
 
     await openPageSetup(client);
-    await clickSelector(client, '[data-preset="wide"]');
+    await clickSelector(client, '.dir-preset:has([data-preset="wide"])');
     await pressKey(client, 'Escape', 'Escape', 27);
     await sleep(50);
     layout = await readLayout(client);

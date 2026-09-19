@@ -86,7 +86,7 @@ import { editorMenuCommand } from './menu-commands.js';
 import { replaceSpellingSuggestion } from './spell-replace.js';
 import { applyParagraphDialogCommand, splitParagraphKeepingFormat } from './paragraph-format-commands.js';
 import { applyBlockMenuAction } from './block-gutter.js';
-import { paragraphSpacingPlugin, syncParagraphSpacingDom } from './paragraph-spacing-plugin.js';
+import { paragraphSpacingPlugin, paragraphSpacingPluginKey, syncParagraphSpacingDom } from './paragraph-spacing-plugin.js';
 import type { ParagraphDialogApply } from './paragraph-format-commands.js';
 import {
   documentDefaultLineSpacingAt,
@@ -819,7 +819,9 @@ export function EditorCore({
     if (layoutHost === null) {
       return undefined;
     }
-    const plugins = state.plugins.filter((plugin) => plugin.spec.key !== paginationPluginKey());
+    const plugins = state.plugins.filter((plugin) => (
+      plugin.spec.key !== paginationPluginKey() && plugin.spec.key !== paragraphSpacingPluginKey()
+    ));
     const viewState = state.reconfigure({
       plugins: [
         ...plugins,

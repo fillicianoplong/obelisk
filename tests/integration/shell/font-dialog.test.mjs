@@ -136,7 +136,7 @@ test('the Font dialog and block context menu apply formatting', { timeout: 60_00
   await evaluate(
     client,
     `(() => {
-      document.querySelector('.font-dialog-button-primary')?.click();
+      document.querySelector('[data-font-dialog-button-primary]')?.click();
     })()`,
   );
   await sleep(120);

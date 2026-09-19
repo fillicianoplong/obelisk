@@ -1,5 +1,5 @@
 .signature-block {
-  margin: var(--space-3, 12px) 0;
+  margin: var(--space-m) 0;
 }
 
 .signature-block-wrap {
@@ -23,15 +23,15 @@ html[data-theme='dark'] .signature-block-img {
 }
 
 .signature-block-line {
-  margin-top: var(--space-1, 4px);
+  margin-top: var(--space-xs);
   border-bottom: 1px solid var(--color-text-primary);
 }
 
 .signature-block-labels {
-  margin-top: var(--space-1, 4px);
-  font: var(--font-body-sm);
+  margin-top: var(--space-xs);
+  font-size: var(--font-size-body-small);
 }
 
 .signature-block-label + .signature-block-label {
-  margin-top: var(--space-1, 4px);
+  margin-top: var(--space-xs);
 }

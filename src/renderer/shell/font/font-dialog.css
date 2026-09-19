@@ -1,6 +1,6 @@
 .dir-dialog--font .dir-list {
   --dir-font-list-row: var(--size-control-small);
-  height: calc(var(--dir-font-list-row) * 5 + var(--space-2xs) * 2 + 2px);
+  height: calc(var(--dir-font-list-row) * 5 + var(--space-2xs) * 3);
   padding: var(--space-2xs) 0;
 }
 
@@ -60,7 +60,7 @@
   border-radius: var(--radius-control);
   box-sizing: border-box;
   cursor: pointer;
-  height: 22px;
+  height: var(--size-swatch-choice);
   padding: 0;
   width: 100%;
 }

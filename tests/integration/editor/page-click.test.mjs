@@ -179,7 +179,7 @@ test('clicking the bottom gap on a page stays on that page', async (t) => {
     `(() => {
       const editor = document.querySelector('[data-region="page-editor"]');
       const lines = [];
-      for (let index = 0; index < 40; index += 1) {
+      for (let index = 0; index < 24; index += 1) {
         lines.push('Line ' + index + ' keeps the body on the first sheet.');
       }
       editor.editorCommands.replaceText(lines.join('\\n'));

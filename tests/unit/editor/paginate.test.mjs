@@ -67,6 +67,15 @@ test('a line that does not fit moves whole onto the next page', async () => {
   assert.equal(pageIndexAt(units, layout.unitPage, 40), 1);
 });
 
+test('space below the block before a page break fills the page before the gap', async () => {
+  const { paginateFlow } = await loadRenderer(paginateUrl);
+  const page = box();
+  const plain = paginateFlow([line(1, 400, true), pageBreak(10)], page);
+  const spaced = paginateFlow([line(1, 400, true), { ...pageBreak(10), leadingMargin: 10.5 }], page);
+  assert.equal(plain.spacers[0].where, 'break');
+  assert.equal(plain.spacers[0].height - spaced.spacers[0].height, 10.5);
+});
+
 test('the first line of a block keeps its gap by breaking before the block', async () => {
   const { paginateFlow } = await loadRenderer(paginateUrl);
   const units = [line(1, 800, true), line(50, 100, true)];

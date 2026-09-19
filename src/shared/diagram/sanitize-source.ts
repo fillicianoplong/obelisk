@@ -7,7 +7,7 @@ export function sanitizeDiagramSource(source: string): string {
     if (CLICK_LINE.test(line)) {
       continue;
     }
-    const withoutHref = line.replace(/\bhref\s*[:=]\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/gi, '');
+    const withoutHref = line.replace(/\bhref\s*[:=]\s*\\?("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/gi, '');
     kept.push(withoutHref);
   }
   return kept.join('\n');

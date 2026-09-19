@@ -129,6 +129,15 @@ test('the settings file chooses Light or Dark, and Match Windows leaves data-the
         { name: 'prefers-reduced-motion', value: 'reduce' },
       ],
     });
+    await waitFor(
+      session.child,
+      () => evaluate(
+        system.client,
+        `window.matchMedia('(forced-colors: active)').matches
+          && document.documentElement.hasAttribute('data-reduced-motion')`,
+      ),
+      10_000,
+    );
     const contrast = await evaluate(
       system.client,
       `(() => {
