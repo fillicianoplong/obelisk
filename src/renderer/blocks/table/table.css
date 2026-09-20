@@ -31,7 +31,7 @@
 }
 
 .obelisk-table td {
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--color-border-subtle);
   padding: 0;
   vertical-align: top;
 }
@@ -45,14 +45,31 @@
 }
 
 .table-cell-input.table-cell-error-underline {
-  text-decoration: underline wavy var(--color-text-danger);
+  text-decoration: underline wavy var(--color-error);
 }
 
 .table-cell-input.table-cell-error {
-  color: var(--color-text-danger);
+  color: var(--color-error);
 }
 
 .table-block.ProseMirror-selectednode {
-  outline: 2px solid var(--color-focus-ring);
+  outline: 2px solid var(--color-focus-outer);
   outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .obelisk-table td {
+    border-color: CanvasText;
+  }
+
+  .table-cell-input.table-cell-error-underline,
+  .table-cell-input.table-cell-error {
+    color: LinkText;
+    forced-color-adjust: none;
+    text-decoration-color: LinkText;
+  }
+
+  .table-block.ProseMirror-selectednode {
+    outline-color: Highlight;
+  }
 }
