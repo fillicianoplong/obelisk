@@ -94,6 +94,9 @@ export function FindBar({ visible, onVisibilityChange }: FindBarProps) {
   const findRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<HTMLInputElement>(null);
   const [snap, setSnap] = useState<FindSnapshot>(emptySnapshot);
+  const [countAnnouncement, setCountAnnouncement] = useState('');
+  const lastAnnouncedCount = useRef('');
+  const announceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refresh = useCallback(() => {
     const commands = activeEditorFindCommands();
@@ -228,6 +231,41 @@ export function FindBar({ visible, onVisibilityChange }: FindBarProps) {
     return `${current} of ${snap.matchCount}`;
   })();
 
+  useEffect(() => {
+    if (!visible) {
+      if (announceTimer.current !== null) {
+        window.clearTimeout(announceTimer.current);
+        announceTimer.current = null;
+      }
+      lastAnnouncedCount.current = '';
+      setCountAnnouncement('');
+      return undefined;
+    }
+    if (countLabel.length === 0) {
+      return undefined;
+    }
+    if (countLabel === lastAnnouncedCount.current) {
+      return undefined;
+    }
+    if (announceTimer.current !== null) {
+      window.clearTimeout(announceTimer.current);
+    }
+    announceTimer.current = window.setTimeout(() => {
+      announceTimer.current = null;
+      lastAnnouncedCount.current = countLabel;
+      setCountAnnouncement('');
+      window.requestAnimationFrame(() => {
+        setCountAnnouncement(countLabel);
+      });
+    }, 400);
+    return () => {
+      if (announceTimer.current !== null) {
+        window.clearTimeout(announceTimer.current);
+        announceTimer.current = null;
+      }
+    };
+  }, [visible, countLabel]);
+
   if (!visible) {
     return null;
   }
@@ -337,6 +375,14 @@ export function FindBar({ visible, onVisibilityChange }: FindBarProps) {
         </label>
         <span className="find-bubble-count" data-find-count="" data-empty={countLabel.length === 0 ? 'true' : 'false'}>
           {countLabel}
+        </span>
+        <span
+          className="status-live"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {countAnnouncement}
         </span>
         <span className="find-bubble-divider" aria-hidden="true" />
         <IconButton

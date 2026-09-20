@@ -6,7 +6,6 @@ import type { BandEdit } from '../editor/header/PageBands.js';
 import type { PageMargins } from '../editor/layout/paginate.js';
 import type { PagelessWidth } from '../../shared/pageless-width.js';
 import { AboutView } from './about/AboutView.js';
-import { DOCUMENT_LABEL } from './focus/regions.js';
 import type { ZoomPreset } from '../../shared/zoom.js';
 import { PreferencesPanel } from './preferences/PreferencesPanel.js';
 
@@ -71,7 +70,7 @@ export function PageArea({
         data-page="settings"
         role="tabpanel"
         id={`panel-${tabId}`}
-        aria-label={DOCUMENT_LABEL}
+        aria-labelledby={`tab-${tabId}`}
         tabIndex={-1}
       >
         <PreferencesPanel

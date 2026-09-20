@@ -1,0 +1,86 @@
+.shortcuts-dialog-backdrop {
+  align-items: center;
+  background: color-mix(in srgb, var(--color-surface-canvas) 35%, transparent);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  position: fixed;
+  z-index: var(--z-index-menu);
+}
+
+.shortcuts-dialog {
+  background: var(--color-surface-raised);
+  border: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
+  border-radius: var(--radius-overlay);
+  box-shadow: var(--shadow-dialog);
+  box-sizing: border-box;
+  color: var(--color-text-primary);
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-regular);
+  gap: var(--space-m);
+  line-height: var(--line-height-body);
+  max-height: calc(100% - var(--space-xl));
+  max-width: calc(100% - var(--space-l));
+  overflow: hidden;
+  padding: var(--space-l);
+  width: var(--size-page-setup);
+}
+
+.shortcuts-dialog-title {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-body);
+  margin: 0;
+}
+
+.shortcuts-dialog-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.shortcuts-dialog-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.shortcuts-dialog-table th {
+  border-bottom: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
+  font-weight: var(--font-weight-semibold);
+  padding: var(--space-2xs) var(--space-xs);
+  text-align: left;
+}
+
+.shortcuts-dialog-table td {
+  border-bottom: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
+  padding: var(--space-2xs) var(--space-xs);
+  vertical-align: top;
+}
+
+.shortcuts-dialog-group {
+  color: var(--color-text-muted);
+}
+
+.shortcuts-dialog-keys {
+  font-family: var(--font-code);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.shortcuts-dialog-actions {
+  display: flex;
+  gap: var(--space-xs);
+  justify-content: flex-end;
+}
+
+.shortcuts-dialog-button {
+  background: var(--color-surface-raised);
+  border: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
+  border-radius: var(--radius-control);
+  color: var(--color-text-primary);
+  font: inherit;
+  padding: var(--space-xs) var(--space-s);
+}

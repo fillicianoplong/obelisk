@@ -44,7 +44,6 @@ export const CONTEXT_ONLY_UNWIRED: ReadonlySet<string> = new Set([
 ]);
 
 export const UNWIRED_MENU_IDS: ReadonlySet<string> = new Set([
-  'help-shortcuts',
 ]);
 
 const SHELL_DIALOG_COMMANDS = new Set([
@@ -63,6 +62,7 @@ const SHELL_ALWAYS = new Set([
   'tools-settings',
   'tools-spelling',
   'help-about',
+  'help-shortcuts',
 ]);
 
 const SHELL_DOCUMENT = new Set([
