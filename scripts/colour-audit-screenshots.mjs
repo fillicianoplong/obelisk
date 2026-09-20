@@ -85,6 +85,72 @@ async function openExportDialog(client) {
   }
 }
 
+async function insertGridCompare(client) {
+  await evaluate(client, `(() => {
+    const editor = document.querySelector('[data-region="page-editor"]');
+    if (!editor?.editorCommands) {
+      throw new Error('Editor is not ready.');
+    }
+    editor.editorCommands.replaceText('');
+    const region = document.querySelector('.page-region');
+    if (!region) {
+      throw new Error('Page region is missing.');
+    }
+    document.getElementById('obelisk-grid-compare')?.remove();
+    const host = document.createElement('div');
+    host.id = 'obelisk-grid-compare';
+    host.setAttribute('data-colour-audit', 'grid-compare');
+    host.style.cssText = [
+      'align-items:flex-start',
+      'box-sizing:border-box',
+      'color:var(--color-text-secondary)',
+      'display:flex',
+      'font-family:var(--font-ui)',
+      'font-size:var(--font-size-caption)',
+      'gap:var(--space-xl)',
+      'inset:0',
+      'justify-content:center',
+      'line-height:var(--line-height-caption)',
+      'padding-top:calc(var(--page-gap) + var(--space-3xl))',
+      'pointer-events:none',
+      'position:absolute',
+      'z-index:1',
+    ].join(';');
+    function makeStrip(title, token) {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:var(--space-s)';
+      const cap = document.createElement('p');
+      cap.style.margin = '0';
+      cap.textContent = title;
+      const grid = document.createElement('div');
+      grid.style.cssText = [
+        'display:grid',
+        'grid-template-columns:repeat(4,88px)',
+        'grid-template-rows:repeat(3,48px)',
+        'background:var(--color-surface-page)',
+        'box-shadow:var(--shadow-page)',
+      ].join(';');
+      for (let i = 0; i < 12; i += 1) {
+        const cell = document.createElement('div');
+        cell.style.border = '1px solid var(' + token + ')';
+        cell.style.boxSizing = 'border-box';
+        grid.appendChild(cell);
+      }
+      wrap.appendChild(cap);
+      wrap.appendChild(grid);
+      return wrap;
+    }
+    host.appendChild(makeStrip('border-subtle (left)', '--color-border-subtle'));
+    host.appendChild(makeStrip('table-grid (right)', '--color-table-grid'));
+    region.appendChild(host);
+  })()`);
+  await sleep(200);
+  const ok = await evaluate(client, '!!document.querySelector(\'[data-colour-audit="grid-compare"]\')');
+  if (!ok) {
+    throw new Error('Grid compare strip did not mount.');
+  }
+}
+
 async function insertTable(client) {
   await evaluate(client, `(() => {
     const editor = document.querySelector('[data-region="page-editor"]');
@@ -178,6 +244,13 @@ async function runTheme(theme) {
       await capture(session.client, exportFile);
       outputs.push(exportFile);
       await closeExportDialog(session.client);
+    }
+
+    if (SCENES.has('grid-compare')) {
+      const compareFile = path.join(artifactDir, `table-grid-compare-${theme}.png`);
+      await insertGridCompare(session.client);
+      await capture(session.client, compareFile);
+      outputs.push(compareFile);
     }
   } finally {
     session.client?.close();
