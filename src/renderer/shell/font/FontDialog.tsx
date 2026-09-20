@@ -19,6 +19,7 @@ import {
   type FontStyleId,
 } from '../../editor/font-dialog.js';
 import { FONT_SIZE_PT } from '../../editor/format/reference.js';
+import { DirModal } from '../dialog/DirModal.js';
 import { scrollSizeListToSelected } from './font-dialog-scroll.js';
 
 interface FontDialogProps {
@@ -44,6 +45,10 @@ export function FontDialog({ initial, preview, onCancel, onApply, onSetDefault }
   const familyListRef = useRef<HTMLUListElement>(null);
   const styleListRef = useRef<HTMLUListElement>(null);
   const sizeListRef = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    document.querySelector<HTMLInputElement>('[data-font-field="font-search"]')?.focus();
+  }, []);
 
   useLayoutEffect(() => {
     familyListRef.current?.querySelector<HTMLElement>('[data-selected="true"]')
@@ -103,7 +108,7 @@ export function FontDialog({ initial, preview, onCancel, onApply, onSetDefault }
   const previewCaption = isBundledFontFamily(draft.family) ? 'TrueType font' : null;
 
   return (
-    <div className="dir-backdrop">
+    <DirModal onEscape={onCancel}>
       <form
         className="dir-dialog dir-dialog--font"
         role="dialog"
@@ -111,13 +116,6 @@ export function FontDialog({ initial, preview, onCancel, onApply, onSetDefault }
         aria-labelledby={titleId}
         data-font-dialog=""
         onSubmit={submit}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            onCancel();
-          }
-        }}
       >
         <div className="dir-header">
           <div className="dir-header-main">
@@ -293,11 +291,11 @@ export function FontDialog({ initial, preview, onCancel, onApply, onSetDefault }
           )}
           <div className="dir-actions">
             <button type="button" className="dir-btn" onClick={onCancel}>Cancel</button>
-            <button type="submit" className="dir-btn dir-btn--primary" data-font-dialog-button-primary="">OK</button>
+            <button type="submit" className="dir-btn dir-btn--primary font-dialog-button-primary" data-font-dialog-button-primary="">OK</button>
           </div>
         </div>
       </form>
-    </div>
+    </DirModal>
   );
 }
 

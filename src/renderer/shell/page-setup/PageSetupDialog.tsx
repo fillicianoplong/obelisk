@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { DirModal } from '../dialog/DirModal.js';
 import {
   MARGIN_STEP_IN,
   PAGE_SETUP_HINT,
@@ -49,9 +50,9 @@ export function PageSetupDialog({ initial, onCancel, onApply }: PageSetupDialogP
   const [fields, setFields] = useState<MarginDraft>(marginFields(initial.margins));
   const check = checkPageSetup(orientation, fields);
 
-  useEffect(() => {
-    const selected = formRef.current?.querySelector<HTMLInputElement>('input[name="page-orientation"]:checked');
-    selected?.focus();
+  useLayoutEffect(() => {
+    const close = formRef.current?.querySelector<HTMLButtonElement>('.dir-close');
+    close?.focus({ preventScroll: true });
   }, []);
 
   function choosePreset(next: MarginPreset): void {
@@ -86,7 +87,7 @@ export function PageSetupDialog({ initial, onCancel, onApply }: PageSetupDialogP
   }
 
   return (
-    <div className="dir-backdrop">
+    <DirModal onEscape={onCancel}>
       <form
         ref={formRef}
         className="dir-dialog dir-dialog--page page-setup-dialog"
@@ -97,13 +98,6 @@ export function PageSetupDialog({ initial, onCancel, onApply }: PageSetupDialogP
         data-page-setup=""
         data-page-setup-valid={check.ok ? 'true' : 'false'}
         onSubmit={submit}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            onCancel();
-          }
-        }}
       >
         <div className="dir-header">
           <div className="dir-header-main">
@@ -120,9 +114,9 @@ export function PageSetupDialog({ initial, onCancel, onApply }: PageSetupDialogP
         </div>
         <div className="dir-body-grid">
           <div className="dir-fields-stack">
-            <p className="dir-paper page-setup-paper-row">
-              <span className="dir-paper-label page-setup-section">Paper</span>
-              <span data-page-paper="">{PAPER_LABEL}</span>
+            <p className="page-setup-paper-row">
+              <span className="page-setup-section">Paper</span>
+              <span className="page-setup-paper" data-page-paper="">{PAPER_LABEL}</span>
             </p>
             <section>
               <h3 className="dir-section-h" id="page-setup-orientation">Orientation</h3>
@@ -145,13 +139,12 @@ export function PageSetupDialog({ initial, onCancel, onApply }: PageSetupDialogP
               <h3 className="dir-section-h" id="page-setup-margins">Margins</h3>
               <div className="dir-presets-row" role="radiogroup" aria-labelledby="page-setup-margins">
                 {PRESETS.map((item) => (
-                  <label key={item.id} className="dir-preset">
+                  <label key={item.id} className="dir-preset" data-preset={item.id}>
                     <input
                       type="radio"
                       name="page-margins"
                       value={item.id}
                       checked={preset === item.id}
-                      data-preset={item.id}
                       onChange={() => choosePreset(item.id)}
                     />
                     {item.label}
@@ -204,7 +197,7 @@ export function PageSetupDialog({ initial, onCancel, onApply }: PageSetupDialogP
           </div>
         </div>
       </form>
-    </div>
+    </DirModal>
   );
 }
 
@@ -220,13 +213,12 @@ function OrientationCard({
   onSelect: () => void;
 }) {
   return (
-    <label className="dir-orient-card">
+    <label className="dir-orient-card" data-orientation-choice={value}>
       <input
         type="radio"
         name="page-orientation"
         value={value}
         checked={checked}
-        data-orientation-choice={value}
         onChange={onSelect}
       />
       <span className="dir-thumb" data-orientation={value} aria-hidden="true" />
