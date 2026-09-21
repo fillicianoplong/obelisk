@@ -273,6 +273,9 @@ function caretInEmptyHintBlock(state: EditorState): number | null {
       return null;
     }
   }
+  if (state.doc.childCount !== 1) {
+    return null;
+  }
   return from.pos;
 }
 
