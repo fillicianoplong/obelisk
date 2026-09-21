@@ -548,8 +548,11 @@ test('the block gutter uses token sizing and names its add and grip controls', a
     const add = handle.querySelector('.block-gutter-add');
     const grip = handle.querySelector('.block-gutter-grip');
     assert.equal(add?.getAttribute('aria-label'), 'Add block below');
-    const { GRIP_ACCESSIBLE_NAME } = await loadRenderer(gutterUrl);
-    assert.equal(grip?.getAttribute('aria-label'), GRIP_ACCESSIBLE_NAME);
+    assert.equal(grip?.getAttribute('aria-label'), 'Block menu');
+    const { BLOCK_HANDLE_FOCUS_SHORTCUT } = await loadRenderer(
+      new URL('../../../src/renderer/editor/keymap/block-handle-keyboard.ts', import.meta.url),
+    );
+    assert.equal(grip?.getAttribute('aria-keyshortcuts'), BLOCK_HANDLE_FOCUS_SHORTCUT);
   } finally {
     view.destroy();
     restore();

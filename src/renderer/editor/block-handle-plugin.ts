@@ -1051,18 +1051,28 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       resetPageFocusToPointer(page);
     }
     // Esc puts the caret back in the block's text, not on the whole block.
-    if (caretToText && Number.isInteger(blockIndex) && blockIndex >= 0 && blockIndex < view.state.doc.childCount) {
-      const { selection } = view.state;
-      const caretInBlock = selection instanceof TextSelection
-        && selection.empty
-        && selection.$from.index(0) === blockIndex;
-      if (!caretInBlock) {
-        const pos = blockPosAtIndex(view.state.doc, blockIndex);
-        const node = view.state.doc.child(blockIndex);
-        const caret = Selection.near(view.state.doc.resolve(Math.min(pos + 1, pos + node.nodeSize - 1)));
-        let tr = view.state.tr.setSelection(caret);
+    if (caretToText) {
+      if (keyboardReturnCaret !== null) {
+        const saved = keyboardReturnCaret;
+        keyboardReturnCaret = null;
+        const pos = Math.max(0, Math.min(saved, view.state.doc.content.size));
+        let tr = view.state.tr.setSelection(TextSelection.create(view.state.doc, pos));
         tr = setBlockHandleState(tr, { ...blockHandleState(view.state), anchor: null, from: null, to: null });
         view.dispatch(tr);
+        dispatchHover(view, null, false);
+      } else if (Number.isInteger(blockIndex) && blockIndex >= 0 && blockIndex < view.state.doc.childCount) {
+        const { selection } = view.state;
+        const caretInBlock = selection instanceof TextSelection
+          && selection.empty
+          && selection.$from.index(0) === blockIndex;
+        if (!caretInBlock) {
+          const pos = blockPosAtIndex(view.state.doc, blockIndex);
+          const node = view.state.doc.child(blockIndex);
+          const caret = Selection.near(view.state.doc.resolve(Math.min(pos + 1, pos + node.nodeSize - 1)));
+          let tr = view.state.tr.setSelection(caret);
+          tr = setBlockHandleState(tr, { ...blockHandleState(view.state), anchor: null, from: null, to: null });
+          view.dispatch(tr);
+        }
       }
     }
     view.focus();
