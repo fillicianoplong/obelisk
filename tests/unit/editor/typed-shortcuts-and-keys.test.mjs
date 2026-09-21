@@ -245,12 +245,15 @@ test('input rules do not run while the slash menu is open', async () => {
 
 test('keyboard reference lists unbound shortcuts and keys', async () => {
   const { TYPED_SHORTCUTS_UNBOUND, EDITOR_KEYS_UNBOUND } = await loadRenderer(inputRulesUrl);
+  const keyboardRefUrl = new URL('../../../src/renderer/editor/keymap/keyboard-reference.ts', import.meta.url);
+  const { EDITOR_KEY_REFERENCE } = await loadRenderer(keyboardRefUrl);
   assert.deepEqual([...TYPED_SHORTCUTS_UNBOUND], [
     '$$ → equation block',
     '$...$ → inline equation',
   ]);
   assert.deepEqual([...EDITOR_KEYS_UNBOUND], [
   ]);
+  assert.ok(EDITOR_KEY_REFERENCE.some((row) => row.action === 'Focus block handle'));
 });
 
 test('the hover block handle updates its kind after a heading shortcut', async () => {

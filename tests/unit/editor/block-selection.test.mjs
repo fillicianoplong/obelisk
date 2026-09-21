@@ -19,6 +19,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.url);
 const mappingUrl = new URL('../../../src/renderer/editor/schema/mapping.ts', import.meta.url);
 const blockHandleUrl = new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url);
+const gutterUrl = new URL('../../../src/renderer/editor/block-gutter.ts', import.meta.url);
 
 /** @type {Awaited<ReturnType<typeof loadRenderer>>} */
 let blockHandleModule;
@@ -547,7 +548,8 @@ test('the block gutter uses token sizing and names its add and grip controls', a
     const add = handle.querySelector('.block-gutter-add');
     const grip = handle.querySelector('.block-gutter-grip');
     assert.equal(add?.getAttribute('aria-label'), 'Add block below');
-    assert.equal(grip?.getAttribute('aria-label'), 'Block menu');
+    const { GRIP_ACCESSIBLE_NAME } = await loadRenderer(gutterUrl);
+    assert.equal(grip?.getAttribute('aria-label'), GRIP_ACCESSIBLE_NAME);
   } finally {
     view.destroy();
     restore();
