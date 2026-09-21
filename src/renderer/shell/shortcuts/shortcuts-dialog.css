@@ -1,86 +1,133 @@
-.shortcuts-dialog-backdrop {
-  align-items: center;
-  background: color-mix(in srgb, var(--color-surface-canvas) 35%, transparent);
-  display: flex;
-  inset: 0;
-  justify-content: center;
-  position: fixed;
-  z-index: var(--z-index-menu);
+/* Shortcuts dialog — Gutter Ledger body scroll and keycap chips. */
+
+.dir-backdrop--shortcuts {
+  box-sizing: border-box;
+  padding: var(--space-xl);
 }
 
-.shortcuts-dialog {
+.dir-dialog.dir-dialog--shortcuts {
+  flex: 0 1 auto;
+  gap: var(--space-s);
+  max-height: min(80vh, 100%);
+  min-height: 0;
+  overflow: hidden;
+  width: min(var(--dir-width-form), 100%);
+}
+
+.dir-shortcuts-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-m);
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-bottom: var(--space-s);
+}
+
+.dir-shortcuts-colhead {
+  color: var(--color-text-secondary);
+  display: grid;
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  gap: var(--space-s);
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, max-content);
+  line-height: var(--line-height-caption);
+  padding-bottom: var(--space-2xs);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.dir-shortcuts-colhead::before {
   background: var(--color-surface-raised);
-  border: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
-  border-radius: var(--radius-overlay);
-  box-shadow: var(--shadow-dialog);
-  box-sizing: border-box;
-  color: var(--color-text-primary);
+  box-shadow: 0 var(--space-2xs) 0 var(--color-surface-raised);
+  content: '';
+  inset: 0 0 auto 0;
+  bottom: calc(var(--space-2xs) * -1);
+  position: absolute;
+  z-index: -1;
+}
+
+.dir-shortcuts-colhead-keys {
+  justify-self: end;
+  text-align: right;
+}
+
+.dir-shortcuts-section {
   display: flex;
   flex-direction: column;
-  font-family: var(--font-ui);
-  font-size: var(--font-size-body);
-  font-weight: var(--font-weight-regular);
-  gap: var(--space-m);
-  line-height: var(--line-height-body);
-  max-height: calc(100% - var(--space-xl));
-  max-width: calc(100% - var(--space-l));
-  overflow: hidden;
-  padding: var(--space-l);
-  width: var(--size-page-setup);
+  gap: var(--space-2xs);
 }
 
-.shortcuts-dialog-title {
-  font-size: var(--font-size-body);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-body);
-  margin: 0;
+.dir-shortcuts-section .dir-section-h {
+  margin-bottom: 0;
+  padding-left: 0;
 }
 
-.shortcuts-dialog-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-}
-
-.shortcuts-dialog-table {
-  border-collapse: collapse;
-  width: 100%;
-}
-
-.shortcuts-dialog-table th {
-  border-bottom: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
-  font-weight: var(--font-weight-semibold);
-  padding: var(--space-2xs) var(--space-xs);
-  text-align: left;
-}
-
-.shortcuts-dialog-table td {
-  border-bottom: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
-  padding: var(--space-2xs) var(--space-xs);
-  vertical-align: top;
-}
-
-.shortcuts-dialog-group {
-  color: var(--color-text-muted);
-}
-
-.shortcuts-dialog-keys {
-  font-family: var(--font-code);
-  text-align: right;
-  white-space: nowrap;
-}
-
-.shortcuts-dialog-actions {
+.dir-shortcuts-list {
   display: flex;
-  gap: var(--space-xs);
+  flex-direction: column;
+  gap: var(--space-2xs);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dir-shortcuts-row {
+  align-items: center;
+  display: grid;
+  gap: var(--space-s);
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, max-content);
+  padding: var(--space-2xs) 0;
+}
+
+.dir-shortcuts-row .dir-key-row {
+  justify-self: end;
+}
+
+.dir-shortcuts-action {
+  font-size: var(--font-size-body-small);
+  line-height: var(--line-height-body-small);
+}
+
+.dir-key-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
   justify-content: flex-end;
 }
 
-.shortcuts-dialog-button {
-  background: var(--color-surface-raised);
+.dir-key-slot {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--space-2xs);
+}
+
+.dir-key-plus {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  line-height: 1;
+}
+
+.dir-keycap {
+  background: var(--color-control-fill);
   border: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
   border-radius: var(--radius-control);
+  box-shadow: 0 calc(var(--space-2xs) / 2) 0 var(--color-border-subtle);
   color: var(--color-text-primary);
-  font: inherit;
-  padding: var(--space-xs) var(--space-s);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-caption);
+  padding: var(--space-2xs) var(--space-xs);
+  white-space: nowrap;
+}
+
+.dir-dialog.dir-dialog--shortcuts .dir-footer {
+  border-top: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
+  flex-shrink: 0;
+  margin-top: var(--space-s);
+  padding-top: var(--space-m);
 }
