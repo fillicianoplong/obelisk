@@ -36,6 +36,13 @@
   outline: none;
 }
 
+/* Link fields keep the accent border from dialog.css; an inset outline doubles the edge. */
+.link-dialog .dir-input--boxed:focus,
+.link-dialog .dir-input--boxed:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 /* The status bar's top border is the divider. A ring drawn on the border edge
    paints over that border and the top stroke becomes thicker than the other sides. */
 .status-bar:focus-visible {

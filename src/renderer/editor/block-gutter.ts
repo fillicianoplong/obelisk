@@ -11,13 +11,14 @@ import {
   caretBlockIndex,
   emptyBlockHandleState,
 } from './block-handle-plugin.js';
+import { BLOCK_HANDLE_FOCUS_SHORTCUT } from './keymap/block-handle-keyboard.js';
 import { editorMenuCommand } from './menu-commands.js';
 import type { TextBlockKind } from './schema/index.js';
 import { openSlashMenuWithoutSlash, slashMenuPluginKey } from './slash/slash-menu-plugin.js';
 
 export const ADD_BLOCK_LABEL = 'Add block below';
 export const GRIP_LABEL = 'Block menu';
-export const GRIP_TOOLTIP = 'Drag to move this block. Click to open the menu.';
+export const GRIP_TOOLTIP = 'Drag to move, or press Enter to open the menu (Ctrl+Shift+.)';
 export const EMPTY_BLOCK_HINT = 'Press / to insert blocks';
 export const BLOCK_MENU_SEARCH_LABEL = 'Search actions';
 /** Same wait as the status-bar tooltip. Keyboard focus shows it immediately. */
@@ -340,11 +341,52 @@ export function createGutterButton(doc: Document, kind: 'add' | 'grip'): HTMLBut
   button.className = kind === 'add' ? 'block-gutter-button block-gutter-add' : 'block-gutter-button block-gutter-grip';
   button.tabIndex = -1;
   button.setAttribute('aria-label', kind === 'add' ? ADD_BLOCK_LABEL : GRIP_LABEL);
+  if (kind === 'grip') {
+    button.setAttribute('aria-keyshortcuts', BLOCK_HANDLE_FOCUS_SHORTCUT);
+  }
   button.append(iconSvg(doc, kind));
   return button;
 }
 
 let tooltipSerial = 0;
+
+/** Keep the grip tooltip in the margin, clear of the text column. */
+export function layoutBlockGripTooltip(
+  grip: HTMLElement,
+  tooltip: HTMLElement,
+  textColumnLeft: number | null,
+  win: Window | null,
+): void {
+  const gap = 8;
+  const margin = 8;
+  const gripRect = grip.getBoundingClientRect();
+  const textEdge = textColumnLeft ?? gripRect.right;
+  const viewWidth = win?.innerWidth ?? textEdge;
+  tooltip.style.position = 'fixed';
+  const tipWidth = tooltip.offsetWidth;
+  const tipHeight = tooltip.offsetHeight;
+  const leftCandidate = gripRect.left - gap - tipWidth;
+  const fitsLeft = leftCandidate >= margin
+    && leftCandidate + tipWidth <= textEdge - gap;
+  if (fitsLeft) {
+    tooltip.dataset.placement = 'left';
+    tooltip.style.left = `${Math.round(leftCandidate)}px`;
+    tooltip.style.top = `${Math.round(gripRect.top + gripRect.height / 2 - tipHeight / 2)}px`;
+    return;
+  }
+  tooltip.dataset.placement = 'below';
+  let left = Math.min(gripRect.left, textEdge - gap - tipWidth);
+  left = Math.max(margin, Math.min(left, viewWidth - margin - tipWidth));
+  tooltip.style.left = `${Math.round(left)}px`;
+  tooltip.style.top = `${Math.round(gripRect.bottom + gap)}px`;
+}
+
+export function clearBlockGripTooltipLayout(tooltip: HTMLElement): void {
+  tooltip.style.position = '';
+  tooltip.style.left = '';
+  tooltip.style.top = '';
+  tooltip.removeAttribute('data-placement');
+}
 
 export function createGripTooltip(doc: Document): HTMLSpanElement {
   tooltipSerial += 1;

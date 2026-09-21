@@ -251,8 +251,13 @@ test('clicking the grip opens a searchable menu headed by the block type', async
     const gutter = gutterElement(view, 0);
     const grip = gutter.querySelector('.block-gutter-grip');
     const tooltip = grip.querySelector('.block-gutter-tooltip');
+    const { BLOCK_HANDLE_FOCUS_SHORTCUT } = await loadRenderer(
+      new URL('../../../src/renderer/editor/keymap/block-handle-keyboard.ts', import.meta.url),
+    );
     assert.equal(grip.getAttribute('aria-label'), 'Block menu');
-    assert.equal(tooltip.textContent, 'Drag to move this block. Click to open the menu.');
+    assert.equal(grip.getAttribute('aria-keyshortcuts'), BLOCK_HANDLE_FOCUS_SHORTCUT);
+    const { GRIP_TOOLTIP } = await loadRenderer(gutterUrl);
+    assert.equal(tooltip.textContent, GRIP_TOOLTIP);
     assert.equal(tooltip.dataset.open, 'false');
     assert.equal(grip.getAttribute('aria-describedby'), tooltip.id);
 
@@ -322,6 +327,35 @@ test('an empty code block does not show the slash hint', async () => {
     assert.equal(view.state.doc.child(0).type.name, 'code_block');
     assert.equal(view.state.doc.child(0).content.size, 0);
     assert.equal(view.dom.querySelector('.block-empty-hint'), null);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('the grip tooltip stays left of the text column when it is shown', async () => {
+  const { layoutBlockGripTooltip } = await loadRenderer(gutterUrl);
+  const { view, restore } = await editorViewFromBlocks([paragraph('Body text')]);
+  try {
+    const gutter = gutterElement(view, 0);
+    const grip = gutter.querySelector('.block-gutter-grip');
+    const tooltip = grip.querySelector('.block-gutter-tooltip');
+    const win = view.dom.ownerDocument.defaultView;
+    grip.getBoundingClientRect = () => ({
+      top: 120, left: 200, right: 224, bottom: 144, width: 24, height: 24, x: 200, y: 120,
+    });
+    const paragraphEl = view.dom.querySelector('p');
+    paragraphEl.getBoundingClientRect = () => ({
+      top: 110, left: 248, right: 500, bottom: 150, width: 252, height: 40, x: 248, y: 110,
+    });
+    tooltip.dataset.open = 'true';
+    tooltip.textContent = 'Drag to move, or press Enter to open the menu (Ctrl+Shift+.)';
+    Object.defineProperty(tooltip, 'offsetWidth', { configurable: true, value: 180 });
+    Object.defineProperty(tooltip, 'offsetHeight', { configurable: true, value: 36 });
+    layoutBlockGripTooltip(grip, tooltip, 248, win);
+    const tipRight = Number.parseFloat(tooltip.style.left) + 180;
+    assert.ok(tipRight <= 240, `tooltip right ${tipRight} should clear text at 248`);
+    assert.equal(tooltip.dataset.placement, 'left');
   } finally {
     view.destroy();
     restore();

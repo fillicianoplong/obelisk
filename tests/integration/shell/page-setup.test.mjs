@@ -211,7 +211,7 @@ test('Page setup applies orientation and margins, and refuses a margin over 3 in
     assert.equal(layout.okDisabled, false);
 
     await clickSelector(client, '[data-orientation-choice="landscape"]');
-    await clickSelector(client, '.dir-preset:has([data-preset="narrow"])');
+    await clickSelector(client, '.dir-preset[data-preset="narrow"]');
     await sleep(30);
     layout = await readLayout(client);
     near(layout.width, 816, 'the document waits for OK');
@@ -229,7 +229,7 @@ test('Page setup applies orientation and margins, and refuses a margin over 3 in
     assert.equal(layout.save, 'unsaved');
 
     await openPageSetup(client);
-    await clickSelector(client, '.dir-preset:has([data-preset="wide"])');
+    await clickSelector(client, '.dir-preset[data-preset="wide"]');
     await pressKey(client, 'Escape', 'Escape', 27);
     await sleep(50);
     layout = await readLayout(client);
