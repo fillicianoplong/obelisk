@@ -1,5 +1,6 @@
 import { session, type Session } from 'electron';
-import { CONTENT_SECURITY_POLICY } from './csp.js';
+import { contentSecurityPolicy } from './csp.js';
+import { generateStyleNonce, styleNonceForWebContents } from './style-nonce.js';
 import { isAllowedRequestUrl } from './request-policy.js';
 import { SPELLCHECK_DICTIONARY_DOWNLOAD_URL } from './spellcheck.js';
 
@@ -26,16 +27,6 @@ function notePermission(
   }
 }
 
-function headerList(headers: Record<string, string[]>, name: string): string[] {
-  const values: string[] = [];
-  for (const [key, headerValues] of Object.entries(headers)) {
-    if (key.toLowerCase() === name) {
-      values.push(...headerValues);
-    }
-  }
-  return values;
-}
-
 export function installRequestFilter(ses: Session, handlers: SessionSecurityHandlers): void {
   ses.webRequest.onBeforeRequest((details, callback) => {
     const allowed = isAllowedRequestUrl(details.url);
@@ -46,13 +37,21 @@ export function installRequestFilter(ses: Session, handlers: SessionSecurityHand
   });
 }
 
+let sessionDefaultStyleNonce = generateStyleNonce();
+
+export function sessionDefaultNonce(): string {
+  return sessionDefaultStyleNonce;
+}
+
 export function installContentSecurityPolicy(ses: Session): void {
   ses.webRequest.onHeadersReceived((details, callback) => {
     const responseHeaders: Record<string, string[]> = { ...details.responseHeaders };
-    const existing = headerList(responseHeaders, 'content-security-policy');
-    if (!existing.includes(CONTENT_SECURITY_POLICY)) {
-      responseHeaders['Content-Security-Policy'] = [...existing, CONTENT_SECURITY_POLICY];
-    }
+    const nonce =
+      typeof details.webContentsId === 'number'
+        ? styleNonceForWebContents(details.webContentsId) ?? sessionDefaultStyleNonce
+        : sessionDefaultStyleNonce;
+    const policy = contentSecurityPolicy(nonce);
+    responseHeaders['Content-Security-Policy'] = [policy];
     callback({ responseHeaders });
   });
 }

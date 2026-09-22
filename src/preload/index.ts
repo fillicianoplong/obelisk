@@ -2,8 +2,8 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { exposeObeliskApi } from './bridge.js';
 import { installReducedMotion } from './reduced-motion.js';
 import { installThemeBridge } from './theme.js';
-import { installViewBridge } from './view.js';
 import { installStyleNonceBridge } from './style-nonce.js';
+import { installViewBridge } from './view.js';
 import { installZoomBridge } from './zoom.js';
 import { installE2eBridge } from './e2e.js';
 

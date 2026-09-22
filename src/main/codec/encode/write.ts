@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { ZipFile } from 'yazl';
-import { checkPair, type Manifest } from '../../../shared/schema/index.js';
+import { checkPair, DOCUMENT_JSON_MAX_BYTES, type Manifest } from '../../../shared/schema/index.js';
+import { DOCUMENT_CAP_SAVE_MESSAGE } from '../../ipc/document-size.js';
 import { canonicalDocumentJson, canonicalManifestJson } from './json.js';
 
 // yazl 3.3.1, MIT, writes the archive (ADR-013). The modified time is the
@@ -107,6 +108,9 @@ function prepare(
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The document could not be written.';
     return failure('invalid', '', message);
+  }
+  if (Buffer.byteLength(documentJson, 'utf8') > DOCUMENT_JSON_MAX_BYTES) {
+    return failure('document-cap', 'document.json', DOCUMENT_CAP_SAVE_MESSAGE);
   }
 
   return {

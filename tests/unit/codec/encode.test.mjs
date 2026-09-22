@@ -7,6 +7,8 @@ import test from 'node:test';
 import { inflateRawSync } from 'node:zlib';
 import { decodeObk } from '../../../dist/main/codec/decode.js';
 import { FIXED_MODIFIED_TIME, encodeObk } from '../../../dist/main/codec/encode/index.js';
+import { DOCUMENT_JSON_MAX_BYTES, TEXT_MAX_CHARS } from '../../../dist/shared/schema/limits.js';
+import { DOCUMENT_CAP_SAVE_MESSAGE, documentJsonUtf8Bytes } from '../../../dist/main/ipc/document-size.js';
 import { blockId, emptyManifest, minimalDocument, paragraph, textRun } from '../../../scripts/make-hostile-fixtures/documents.mjs';
 import { gifFrames, pngHeader } from '../../../scripts/make-hostile-fixtures/images.mjs';
 
@@ -240,4 +242,18 @@ test('image bytes have to match the manifest', async () => {
   const repeated = await encodeObk(sample.document, sample.manifest, [png, png]);
   assert.equal(repeated.ok, false);
   assert.equal(repeated.path, '/images');
+});
+
+test('document.json over 25 MB is refused at encode time', async () => {
+  const blocks = [];
+  let index = 3;
+  const run = textRun('x'.repeat(TEXT_MAX_CHARS));
+  while (documentJsonUtf8Bytes(minimalDocument(blocks)) <= DOCUMENT_JSON_MAX_BYTES) {
+    blocks.push(paragraph(index, [run]));
+    index += 1;
+  }
+  const capped = await encodeObk(minimalDocument(blocks), emptyManifest(writer), []);
+  assert.equal(capped.ok, false);
+  assert.equal(capped.reason, 'document-cap');
+  assert.equal(capped.message, DOCUMENT_CAP_SAVE_MESSAGE);
 });
