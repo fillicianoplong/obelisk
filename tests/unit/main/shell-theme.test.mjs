@@ -63,7 +63,7 @@ test('shell frame colors match the Slate title bar and window tokens', async () 
   assert.equal(entry.includes('#E6EAF0'), false);
   assert.equal(entry.includes('#20252C'), false);
   const activateAt = entry.indexOf('activateThemeSource(nativeTheme, theme)');
-  const windowAt = entry.indexOf('new BrowserWindow(');
+  const windowAt = entry.indexOf('createHardenedBrowserWindow(');
   assert.ok(activateAt !== -1 && windowAt !== -1 && activateAt < windowAt);
 
   const themeModule = await readFile(path.join(root, 'src/main/window/theme.ts'), 'utf8');

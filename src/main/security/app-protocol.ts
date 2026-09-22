@@ -1,10 +1,7 @@
 import { protocol } from 'electron';
 import { readAppFile } from './app-files.js';
 import { APP_SCHEME } from './app-path.js';
-import { CONTENT_SECURITY_POLICY } from './csp.js';
-
 const SECURITY_HEADERS = {
-  'Content-Security-Policy': CONTENT_SECURITY_POLICY,
   'X-Content-Type-Options': 'nosniff',
 };
 
