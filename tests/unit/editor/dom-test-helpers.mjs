@@ -77,6 +77,9 @@ function stubEditorViewport(window) {
 
 export function installDomGlobals(document, window) {
   stubEditorViewport(window);
+  if (window.NodeFilter === undefined) {
+    window.NodeFilter = { SHOW_TEXT: 4, SHOW_ELEMENT: 1 };
+  }
   const saved = {
     document: globalThis.document,
     window: globalThis.window,
@@ -90,6 +93,9 @@ export function installDomGlobals(document, window) {
   globalThis.document = document;
   globalThis.window = window;
   globalThis.Node = window.Node;
+  if (window.NodeFilter !== undefined) {
+    globalThis.NodeFilter = window.NodeFilter;
+  }
   globalThis.HTMLElement = window.HTMLElement;
   globalThis.innerHeight = window.innerHeight;
   globalThis.innerWidth = window.innerWidth;
