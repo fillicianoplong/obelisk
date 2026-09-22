@@ -23,6 +23,7 @@ import { editorCopyPlugin } from '../clipboard/editor-copy.js';
 import { editorPastePlugin } from '../clipboard/editor-paste.js';
 import { linkBubbleKeymap, linkBubblePlugin } from './link/link-bubble-plugin.js';
 import { imageSelectionCaretPlugin } from '../blocks/image/selection-caret-plugin.js';
+import { parseTablePayload, tableCountableText } from '../blocks/table/document.js';
 import { tableSelectionPlugin } from '../blocks/table/selection.js';
 import { columnsEdgeDropPlugin } from '../blocks/columns/edge-drop-plugin.js';
 import { columnsPlainTextFromNode } from '../blocks/columns/text.js';
@@ -100,6 +101,11 @@ export function editorText(state: EditorState): string {
       case 'structured_block':
         if (node.attrs.blockType === 'columns') {
           parts.push(columnsPlainTextFromNode(node));
+        } else if (node.attrs.blockType === 'table') {
+          const table = parseTablePayload(node.attrs as { payload?: unknown; blockId?: string });
+          if (table !== null) {
+            parts.push(tableCountableText(table));
+          }
         }
         break;
       case 'paragraph':
