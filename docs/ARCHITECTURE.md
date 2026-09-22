@@ -296,7 +296,7 @@ These settings follow the Electron security checklist.
 
 - contextIsolation on, sandbox on, nodeIntegration off in every renderer, including the hidden window used for print and PDF.
 - The app loads from its own app: protocol, not file://.
-- Content Security Policy: default-src 'none'; script-src app:; style-src-elem app: plus a per-render nonce; style-src-attr 'none'; fonts from app: only; images from app:, data:, and blob:; no connect, frame, or object sources. No 'unsafe-inline' and no 'unsafe-eval'. Spike S-04.
+- Content Security Policy: default-src 'none'; script-src app:; style-src-elem app: plus a per-render nonce; style-src-attr 'unsafe-inline'; fonts from app: only; images from app:, data:, and blob:; no connect, frame, or object sources. No `'unsafe-inline'` on script-src or style-src-elem and no 'unsafe-eval'. Spike S-04. `style-src-attr` allows inline attributes because block views and layout set geometry through ProseMirror `toDOM` and `element.style` without executing script.
 - A session-wide request filter in main cancels every request that is not app:, data:, or blob:. No crash reporter or updater runs; the Store updates the app. The window spell checker is off. Spelling underlines are drawn by the app from a bundled English dictionary. The dictionary download address stays a local file URL, so a Hunspell dictionary is not fetched. Tools > Spell check clears or redraws the underlines.
 - Every permission request is denied. Navigation, new windows, and webview tags are blocked.
 - Links: only http, https, and mailto, checked on load, paste, and Ctrl+K, and again in main before opening. Main opens an allowed address right away, with no prompt (OD-20).
