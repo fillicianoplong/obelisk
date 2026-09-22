@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blockId, minimalDocument, paragraph, textRun } from './make-hostile-fixtures/documents.mjs';
 import { FRAC_AB_PLUS_C_MATHML } from './fixtures/word-export-sample.mjs';
+import { EQUATION_REFERENCE_MATHML } from './fixtures/word-equation-mathml.mjs';
 import { exportDocument } from '../dist/main/export/index.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -111,3 +112,25 @@ const result = await exportDocument('docx', document, assets, { filePath: '/tmp/
 await mkdir(artifacts, { recursive: true });
 await writeFile(path.join(artifacts, 'obelisk-sample-report.docx'), result.bytes);
 console.log('docx bytes', result.bytes.byteLength, 'formulasAsImages', result.formulasAsImages);
+
+const equationBlocks = Object.entries(EQUATION_REFERENCE_MATHML).map(([id], index) => ({
+  type: 'formula',
+  id: blockId(100 + index),
+  latex: `sample-${id}`,
+}));
+const equationMathml = Object.values(EQUATION_REFERENCE_MATHML);
+const equationDoc = minimalDocument([
+  { type: 'heading', id: blockId(200), level: 1, content: [textRun('Equation reference (OBL-85)')] },
+  ...equationBlocks,
+]);
+const equationAssets = {
+  mathml: equationMathml,
+  formulaPngs: equationMathml.map(() => formulaFallback.toString('base64')),
+  firstFramePngs: [],
+  images: [],
+};
+const equationResult = await exportDocument('docx', equationDoc, equationAssets, {
+  filePath: '/tmp/equations-reference.docx',
+});
+await writeFile(path.join(artifacts, 'obelisk-equations-reference.docx'), equationResult.bytes);
+console.log('equation reference bytes', equationResult.bytes.byteLength, 'formulasAsImages', equationResult.formulasAsImages);

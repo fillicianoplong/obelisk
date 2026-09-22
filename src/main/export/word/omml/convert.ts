@@ -1,4 +1,5 @@
 import module from 'node:module';
+import { cleanupOmml } from './cleanup.js';
 
 type Mml2Omml = (mathml: string, options?: { disableDecode?: boolean }) => string;
 
@@ -40,6 +41,7 @@ export function mathmlToOmml(mathml: string, display: boolean): string {
   if (!omml.includes('m:oMath')) {
     throw new Error('mathml2omml did not return Office Math');
   }
+  omml = cleanupOmml(omml);
   if (!display) {
     return omml;
   }
