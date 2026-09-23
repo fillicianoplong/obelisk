@@ -193,9 +193,11 @@ if (extra.length > 0) {
   }
   // One Electron launch file at a time. A parallel pair used to extract and
   // spawn the same binary together.
+  console.log('\n--- Electron integration tests ---\n');
   const electronCode = exitCode(
     runTests(electronLcov, ['--test-concurrency=1', ...electronTestFiles]),
   );
+  console.log('\n--- Unit and Node integration tests ---\n');
   const unitCode = exitCode(runTests(unitLcov, [...unitFiles, ...nodeIntegrationFiles]));
   testCode = electronCode !== 0 ? electronCode : unitCode;
   lcovText = `${readLcov(electronLcov)}${readLcov(unitLcov)}`;
