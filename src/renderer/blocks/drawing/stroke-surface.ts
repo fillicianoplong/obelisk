@@ -1,0 +1,215 @@
+import type { Point, Stroke } from '../../../shared/schema/types.js';
+import {
+  appendPoint,
+  effectiveStrokeWidth,
+  PEN_WIDTHS,
+  removeStrokeAtIndex,
+  strokeIndexAtPoint,
+  type DrawingTool,
+  type PenWidthKey,
+} from '../../../shared/drawing/strokes.js';
+import { renderStrokeElement, strokeSvgAttributes } from '../../../shared/drawing/render.js';
+import { pageThemeIsDark } from '../../../shared/drawing/colors.js';
+
+function pointerPressure(event: PointerEvent): number | undefined {
+  if (event.pointerType === 'mouse') {
+    return undefined;
+  }
+  return event.pressure;
+}
+
+export function clientToLocalSvg(svg: SVGSVGElement, clientX: number, clientY: number): Point {
+  const rect = svg.getBoundingClientRect();
+  const viewBox = svg.viewBox.baseVal;
+  const width = viewBox.width > 0 ? viewBox.width : rect.width;
+  const height = viewBox.height > 0 ? viewBox.height : rect.height;
+  const scaleX = width / rect.width;
+  const scaleY = height / rect.height;
+  return {
+    x: (clientX - rect.left) * scaleX,
+    y: (clientY - rect.top) * scaleY,
+  };
+}
+
+function lineStroke(start: Point, end: Point, color: string, width: number): Stroke {
+  return { points: [start, end], width, color };
+}
+
+export interface StrokeSurfaceToolState {
+  tool: DrawingTool;
+  color: string;
+  widthKey: PenWidthKey;
+}
+
+export interface StrokeSurfaceModel {
+  width: number;
+  height: number;
+  strokes: Stroke[];
+}
+
+export interface StrokeSurfaceOptions {
+  surface: HTMLElement;
+  svg: SVGSVGElement;
+  liveLayer: SVGGElement;
+  getLayer: () => StrokeSurfaceModel | null;
+  onCommit: (strokes: Stroke[]) => void;
+  getToolState: () => StrokeSurfaceToolState;
+  onPopoverClose?: () => void;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  enabled?: () => boolean;
+}
+
+export function bindStrokeSurface(options: StrokeSurfaceOptions): () => void {
+  const { surface, svg, liveLayer, getLayer, onCommit, getToolState, onPopoverClose, onUndo, onRedo } = options;
+  let pointerId: number | null = null;
+  let activeStroke: Stroke | null = null;
+  let lineStart: Point | null = null;
+
+  const isDark = (): boolean => pageThemeIsDark(surface.ownerDocument);
+
+  const renderLiveStroke = (): void => {
+    liveLayer.replaceChildren();
+    if (activeStroke !== null && activeStroke.points.length > 0) {
+      const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      const attrs = strokeSvgAttributes(activeStroke, { darkTheme: isDark() });
+      for (const [key, value] of Object.entries(attrs)) {
+        poly.setAttribute(key, value);
+      }
+      liveLayer.append(poly);
+    }
+  };
+
+  const onPointerDown = (event: PointerEvent): void => {
+    if (options.enabled !== undefined && !options.enabled()) {
+      return;
+    }
+    if (event.button !== 0) {
+      return;
+    }
+    const layer = getLayer();
+    if (layer === null) {
+      return;
+    }
+    onPopoverClose?.();
+    event.preventDefault();
+    surface.setPointerCapture(event.pointerId);
+    pointerId = event.pointerId;
+    const toolState = getToolState();
+    const local = clientToLocalSvg(svg, event.clientX, event.clientY);
+
+    if (toolState.tool === 'eraser') {
+      const index = strokeIndexAtPoint(layer.strokes, local.x, local.y);
+      if (index >= 0) {
+        onCommit(removeStrokeAtIndex(layer.strokes, index));
+      }
+      return;
+    }
+
+    if (toolState.tool === 'line') {
+      lineStart = local;
+      activeStroke = lineStroke(local, local, toolState.color, PEN_WIDTHS[toolState.widthKey]);
+      renderLiveStroke();
+      return;
+    }
+
+    const width = effectiveStrokeWidth(
+      { points: [local], width: PEN_WIDTHS[toolState.widthKey], color: toolState.color },
+      pointerPressure(event),
+    );
+    activeStroke = { points: [local], width, color: toolState.color };
+    renderLiveStroke();
+  };
+
+  const onPointerMove = (event: PointerEvent): void => {
+    if (pointerId !== event.pointerId) {
+      return;
+    }
+    const layer = getLayer();
+    if (layer === null || activeStroke === null) {
+      return;
+    }
+    const toolState = getToolState();
+    const local = clientToLocalSvg(svg, event.clientX, event.clientY);
+    if (toolState.tool === 'line' && lineStart !== null) {
+      activeStroke = lineStroke(lineStart, local, toolState.color, PEN_WIDTHS[toolState.widthKey]);
+      renderLiveStroke();
+      return;
+    }
+    const width = effectiveStrokeWidth(activeStroke, pointerPressure(event));
+    activeStroke = {
+      ...activeStroke,
+      width,
+      points: appendPoint(activeStroke.points, local, layer.width, layer.height),
+    };
+    renderLiveStroke();
+  };
+
+  const finishStroke = (event: PointerEvent): void => {
+    if (pointerId !== event.pointerId) {
+      return;
+    }
+    const layer = getLayer();
+    if (layer === null) {
+      return;
+    }
+    surface.releasePointerCapture(event.pointerId);
+    pointerId = null;
+    if (activeStroke === null) {
+      return;
+    }
+    const stroke = activeStroke;
+    activeStroke = null;
+    lineStart = null;
+    liveLayer.replaceChildren();
+    if (stroke.points.length >= 2) {
+      onCommit([...layer.strokes, stroke]);
+    }
+  };
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'z' && (event.ctrlKey || event.metaKey) && !event.shiftKey) {
+      event.preventDefault();
+      onUndo?.();
+    }
+    if (event.key === 'z' && (event.ctrlKey || event.metaKey) && event.shiftKey) {
+      event.preventDefault();
+      onRedo?.();
+    }
+  };
+
+  surface.addEventListener('pointerdown', onPointerDown);
+  surface.addEventListener('pointermove', onPointerMove);
+  surface.addEventListener('pointerup', finishStroke);
+  surface.addEventListener('pointercancel', finishStroke);
+  surface.addEventListener('keydown', onKeyDown);
+
+  return () => {
+    surface.removeEventListener('pointerdown', onPointerDown);
+    surface.removeEventListener('pointermove', onPointerMove);
+    surface.removeEventListener('pointerup', finishStroke);
+    surface.removeEventListener('pointercancel', finishStroke);
+    surface.removeEventListener('keydown', onKeyDown);
+  };
+}
+
+export function paintStrokeLayer(
+  doc: Document,
+  svg: SVGSVGElement,
+  layer: StrokeSurfaceModel,
+  liveLayer: SVGGElement,
+): void {
+  const dark = pageThemeIsDark(doc);
+  while (svg.childNodes.length > 0 && svg.firstChild !== liveLayer) {
+    svg.removeChild(svg.firstChild!);
+  }
+  const strokeLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  layer.strokes.forEach((stroke, index) => {
+    strokeLayer.append(renderStrokeElement(doc, stroke, index, { darkTheme: dark }));
+  });
+  svg.insertBefore(strokeLayer, liveLayer);
+  svg.setAttribute('viewBox', `0 0 ${layer.width} ${layer.height}`);
+  svg.setAttribute('width', '100%');
+  svg.setAttribute('height', '100%');
+  svg.setAttribute('preserveAspectRatio', 'none');
+}

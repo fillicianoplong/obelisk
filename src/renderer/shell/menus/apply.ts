@@ -33,7 +33,6 @@ export const CONTEXT_ONLY_UNWIRED: ReadonlySet<string> = new Set([
   'block-turn-into-checklist',
   'block-turn-into-quote',
   'block-turn-into-code',
-  'image-draw',
   'image-replace',
   'equation-edit-latex',
   'equation-copy-latex',

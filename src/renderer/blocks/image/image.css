@@ -179,3 +179,63 @@
     animation: none;
   }
 }
+
+.image-block .image-draw-surface {
+  background: transparent;
+  inset: 0;
+  position: absolute;
+  touch-action: none;
+}
+
+.image-block .image-draw-surface svg {
+  height: 100%;
+  width: 100%;
+}
+
+.image-block:not(.image-block--draw-mode) .image-draw-surface {
+  pointer-events: none;
+}
+
+.image-block.image-block--draw-mode .image-draw-surface {
+  cursor: crosshair;
+  pointer-events: auto;
+}
+
+.image-block.image-block--draw-mode .image-resize-handle {
+  display: none !important;
+}
+
+.image-block .image-drawing-toolbar {
+  bottom: calc(100% + var(--space-s));
+  display: none;
+  flex-wrap: nowrap;
+  left: 50%;
+  position: absolute;
+  right: auto;
+  top: auto;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  width: max-content;
+  z-index: var(--z-index-block-menu);
+}
+
+.image-drawing-toolbar .drawing-toolbar-icon[aria-label='Done drawing'] {
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body-small);
+  line-height: 1;
+  padding: 0 var(--space-xs);
+  width: auto;
+}
+
+.image-block.image-block--draw-mode .image-drawing-toolbar {
+  display: flex;
+}
+
+.image-block .image-block-frame--toolbar-below .image-drawing-toolbar {
+  bottom: auto;
+  top: calc(100% + var(--space-s));
+}
+
+.image-block.ProseMirror-selectednode.image-block--draw-mode .image-toolbar {
+  display: none;
+}
