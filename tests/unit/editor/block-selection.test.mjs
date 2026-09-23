@@ -19,7 +19,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.url);
 const mappingUrl = new URL('../../../src/renderer/editor/schema/mapping.ts', import.meta.url);
 const blockHandleUrl = new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url);
-const gutterUrl = new URL('../../../src/renderer/editor/block-gutter.ts', import.meta.url);
 
 /** @type {Awaited<ReturnType<typeof loadRenderer>>} */
 let blockHandleModule;

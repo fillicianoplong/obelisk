@@ -10,7 +10,7 @@ test('diagram stylesheet keeps drawing properties and scopes selectors', () => {
   const { document } = parseHTML('<!DOCTYPE html><html><body></body></html>');
   globalThis.DOMParser = document.defaultView.DOMParser;
   const svgText = `<svg id="diag" style="max-width:200px"><style>.x{fill:#333;position:fixed}</style><rect class="x" style="fill:#111"/></svg>`;
-  const parsed = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+  const parsed = new globalThis.DOMParser().parseFromString(svgText, 'image/svg+xml');
   const svg = parsed.querySelector('svg');
   assert.ok(svg);
   const moved = collectMovedStyleRules(svg, 'key');

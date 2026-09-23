@@ -9,7 +9,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const modelUrl = new URL('../../../src/renderer/shell/menus/model.ts', import.meta.url);
 const applyUrl = new URL('../../../src/renderer/shell/menus/apply.ts', import.meta.url);
 const referenceUrl = new URL('../../../src/renderer/shell/shortcuts/reference.ts', import.meta.url);
-const dialogUrl = new URL('../../../src/renderer/shell/shortcuts/ShortcutsDialog.tsx', import.meta.url);
 const shellUrl = new URL('../../../src/renderer/shell/Shell.tsx', import.meta.url);
 
 test('Help > Keyboard shortcuts is wired to the shortcuts command', async () => {

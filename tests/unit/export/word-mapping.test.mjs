@@ -9,7 +9,6 @@ import { readPngSize } from '../../../dist/main/codec/images/png.js';
 import { formulaPixels } from '../../../dist/main/export/word/png-layout.js';
 import { FRAC_AB_PLUS_C_MATHML } from '../../../scripts/fixtures/word-export-sample.mjs';
 import { createWordExportContext } from '../../../dist/main/export/word/context.js';
-import { mapFormulaBlock } from '../../../dist/main/export/word/blocks/formula.js';
 import { mapImageBlock } from '../../../dist/main/export/word/blocks/image.js';
 import { WORD_BLOCK_MAPPERS } from '../../../dist/main/export/word/mapping.js';
 import { exportWordDocument } from '../../../dist/main/export/word/index.js';

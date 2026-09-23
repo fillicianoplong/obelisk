@@ -9,7 +9,6 @@ const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.ur
 test('Font dialog apply styles a selection and stored marks when the caret is empty', async () => {
   const {
     applyFontDialogForTest,
-    fontDialogPreviewText,
     fontDialogValueFromState,
   } = await loadRenderer(fontUrl);
   const { createTabEditorState, insertText } = await loadRenderer(stateUrl);

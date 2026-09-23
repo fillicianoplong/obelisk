@@ -30,7 +30,6 @@ test('the block context menu groups clipboard, format, and block actions', async
 });
 
 test('Format > Font… stays enabled on an empty caret', async () => {
-  const { APP_MENUS } = await loadRenderer(modelUrl);
   const { liveMenus } = await loadRenderer(applyUrl);
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const applied = liveMenus({

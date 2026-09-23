@@ -159,7 +159,7 @@ async function mountDialog(shell, opener, Dialog, props) {
     escape() {
       dispatchKey(backdrop, 'Escape');
     },
-    tabFrom(active) {
+    tabFrom() {
       dispatchKey(backdrop, 'Tab');
     },
     shiftTabFrom(active) {
