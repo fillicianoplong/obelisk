@@ -9,6 +9,11 @@
   width: fit-content;
 }
 
+.image-block.ProseMirror-selectednode,
+.image-block.image-block--draw-mode {
+  outline: none;
+}
+
 .image-block-frame {
   align-items: center;
   box-sizing: border-box;
@@ -25,6 +30,21 @@
 .image-block.image-block--draw-mode .image-block-frame {
   outline: var(--size-focus-ring) solid var(--color-text-primary);
   outline-offset: 1px;
+}
+
+.image-block .image-block-orient,
+.image-block .image-block-figure,
+.image-block .image-block-img,
+.image-block .drawing-surface {
+  border: none;
+  box-shadow: none;
+  outline: none;
+}
+
+.image-block .image-draw-surface:focus,
+.image-block .image-draw-surface:focus-visible {
+  box-shadow: none;
+  outline: none;
 }
 
 .image-block-orient {
