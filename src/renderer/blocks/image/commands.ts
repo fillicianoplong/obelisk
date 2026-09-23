@@ -14,11 +14,31 @@ import {
   defaultImageWidth,
   type StoredImageAsset,
 } from './assets.js';
-import { imagePayloadFromBlock, imagePayloadString, parseImagePayload } from './document.js';
+import {
+  defaultImageDrawingLayer,
+  imagePayloadFromBlock,
+  imagePayloadString,
+  parseImagePayload,
+} from './document.js';
+import { setImageDrawMode, imageDrawModeBlockId } from './draw-mode.js';
 import { clampImageWidthInches, naturalWidthInches } from './layout.js';
 import { runImagePick } from './pick.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { selectedImageBlock, selectedImageBlockIndex } from './selection.js';
+
+function resolvedImageBlockIndex(state: EditorState): number | null {
+  const selected = selectedImageBlockIndex(state);
+  if (selected !== null) {
+    return selected;
+  }
+  for (let index = 0; index < state.doc.childCount; index += 1) {
+    const node = state.doc.child(index);
+    if (node.type.name === 'structured_block' && node.attrs.blockType === 'image') {
+      return index;
+    }
+  }
+  return null;
+}
 
 function insertImagePos(tr: Transaction, after: number | undefined): number {
   if (after === undefined || after < 0 || after >= tr.doc.childCount) {
@@ -255,6 +275,78 @@ export function imageMenuCommand(menuId: string): Command | null {
       return flipCommand(false);
     case 'image-reset-size':
       return resetImageSizeCommand();
+    case 'image-draw':
+      return (state, dispatch, view) => {
+        const index = resolvedImageBlockIndex(state);
+        if (index === null) {
+          return false;
+        }
+        const node = state.doc.child(index);
+        const blockId = typeof node.attrs.blockId === 'string' ? node.attrs.blockId : '';
+        if (blockId.length === 0) {
+          return false;
+        }
+        const image = parseImagePayload(node.attrs);
+        if (image === null) {
+          return false;
+        }
+        const asset = activeImageStore().get(image.sha256);
+        let tr = state.tr;
+        if (image.drawing === undefined && asset !== undefined) {
+          const patched = updateImageAt(state, index, {
+            drawing: defaultImageDrawingLayer(asset.pixelWidth, asset.pixelHeight),
+          });
+          if (patched !== null) {
+            tr = patched;
+          }
+        }
+        const next = imageDrawModeBlockId() === blockId ? null : blockId;
+        setImageDrawMode(next);
+        if (dispatch) {
+          dispatch(tr);
+        }
+        view?.focus();
+        return true;
+      };
+    case 'image-drawing-clear':
+      return (state, dispatch) => {
+        const tr = withSelectedImage(state, (_index, image) => {
+          if (image.drawing === undefined) {
+            return image;
+          }
+          return {
+            ...image,
+            drawing: { ...image.drawing, strokes: [] },
+            drawingHidden: false,
+          };
+        });
+        if (tr === null) {
+          return false;
+        }
+        if (dispatch) {
+          dispatch(markCloseHistoryGroup(tr));
+        }
+        return true;
+      };
+    case 'image-drawing-toggle':
+      return (state, dispatch) => {
+        const tr = withSelectedImage(state, (_index, image) => {
+          if (image.drawing === undefined) {
+            return null;
+          }
+          return {
+            ...image,
+            drawingHidden: image.drawingHidden !== true,
+          };
+        });
+        if (tr === null) {
+          return false;
+        }
+        if (dispatch) {
+          dispatch(markCloseHistoryGroup(tr));
+        }
+        return true;
+      };
     default:
       return null;
   }
@@ -268,6 +360,9 @@ const IMAGE_SELECTION_MENUS = new Set([
   'image-flip-horizontal',
   'image-flip-vertical',
   'image-reset-size',
+  'image-draw',
+  'image-drawing-clear',
+  'image-drawing-toggle',
 ]);
 
 export function imageCommandEnabled(state: EditorState, menuId: string): boolean {
@@ -284,30 +379,27 @@ export function imageBlockJsonFromAttrs(
   blockId: string,
   attrs: Record<string, unknown>,
 ): import('../../../shared/ipc/types.js').JsonObject {
-  const payload = attrs.payload;
-  let merged: Record<string, unknown> = {};
-  if (typeof payload === 'string' && payload.length > 0) {
-    try {
-      const parsed = JSON.parse(payload) as Record<string, unknown>;
-      if (parsed && typeof parsed === 'object') {
-        merged = parsed;
-      }
-    } catch {
-      merged = {};
-    }
+  const image = parseImagePayload({ blockId, ...attrs });
+  if (image === null) {
+    return { type: 'image', id: blockId, sha256: '', width: 1, rotation: 0, flipHorizontal: false, flipVertical: false, alt: '' };
   }
-  const rotation = merged.rotation;
-  const normalizedRotation = rotation === 90 || rotation === 180 || rotation === 270 ? rotation : 0;
-  return {
+  const block: import('../../../shared/ipc/types.js').JsonObject = {
     type: 'image',
-    id: blockId,
-    sha256: typeof merged.sha256 === 'string' ? merged.sha256 : '',
-    width: typeof merged.width === 'number' ? merged.width : 1,
-    rotation: normalizedRotation,
-    flipHorizontal: merged.flipHorizontal === true,
-    flipVertical: merged.flipVertical === true,
-    alt: typeof merged.alt === 'string' ? merged.alt : '',
+    id: image.id,
+    sha256: image.sha256,
+    width: image.width,
+    rotation: image.rotation,
+    flipHorizontal: image.flipHorizontal,
+    flipVertical: image.flipVertical,
+    alt: image.alt,
   };
+  if (image.drawing !== undefined) {
+    block.drawing = JSON.parse(JSON.stringify(image.drawing));
+  }
+  if (image.drawingHidden === true) {
+    block.drawingHidden = true;
+  }
+  return block;
 }
 
 export function createImageNode(

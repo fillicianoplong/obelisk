@@ -5,10 +5,12 @@ import { strokeDisplayColor, strokeExportColor } from './colors.js';
 export interface StrokeRenderOptions {
   darkTheme?: boolean;
   forExport?: boolean;
+  /** Show stored document colours (for strokes over a photograph). */
+  useDocumentColors?: boolean;
 }
 
 function strokePaint(stroke: Stroke, options: StrokeRenderOptions): { color: string; opacity: number } {
-  const base = options.forExport === true
+  const base = options.forExport === true || options.useDocumentColors === true
     ? strokeExportColor(stroke.color)
     : strokeDisplayColor(stroke.color, options.darkTheme === true);
   const highlighter = isHighlighterColor(stroke.color);

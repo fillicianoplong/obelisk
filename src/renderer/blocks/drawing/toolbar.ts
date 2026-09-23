@@ -1,0 +1,297 @@
+import {
+  DEFAULT_INK,
+  HIGHLIGHTER_COLORS,
+  PEN_COLORS,
+  PEN_WIDTHS,
+  type DrawingTool,
+  type PenWidthKey,
+} from '../../../shared/drawing/strokes.js';
+import { pageThemeIsDark, strokeDisplayColor } from '../../../shared/drawing/colors.js';
+import { cloneToolIcon } from './icons.js';
+
+export interface DrawingToolbarToolState {
+  tool: DrawingTool;
+  color: string;
+  widthKey: PenWidthKey;
+}
+
+export interface DrawingToolbarCallbacks {
+  getState: () => DrawingToolbarToolState;
+  setState: (patch: Partial<DrawingToolbarToolState>) => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  onClear: () => void;
+  ownerDocument: Document;
+}
+
+function iconButton(label: string, tooltip: string): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'drawing-toolbar-icon';
+  button.setAttribute('aria-label', tooltip);
+  button.title = tooltip;
+  button.dataset.label = label;
+  return button;
+}
+
+function makeDivider(): HTMLElement {
+  const divider = document.createElement('div');
+  divider.className = 'drawing-toolbar-divider';
+  divider.setAttribute('aria-hidden', 'true');
+  return divider;
+}
+
+export type DrawingToolbarPopover = 'color' | 'width' | null;
+
+export class DrawingToolbar {
+  readonly root: HTMLElement;
+
+  private readonly callbacks: DrawingToolbarCallbacks;
+
+  private readonly toolButtons = new Map<DrawingTool, HTMLButtonElement>();
+
+  private colorBtn: HTMLButtonElement;
+
+  private widthBtn: HTMLButtonElement;
+
+  private colorPopover: HTMLElement;
+
+  private widthPopover: HTMLElement;
+
+  private colorChip: HTMLElement;
+
+  private widthPreviewSvg: SVGSVGElement;
+
+  private openPopover: DrawingToolbarPopover = null;
+
+  private outsidePopoverClose: ((event: PointerEvent) => void) | null = null;
+
+  constructor(callbacks: DrawingToolbarCallbacks) {
+    this.callbacks = callbacks;
+    this.colorBtn = iconButton('color', 'Colour');
+    this.widthBtn = iconButton('width', 'Stroke width');
+    this.colorPopover = document.createElement('div');
+    this.widthPopover = document.createElement('div');
+    this.colorChip = document.createElement('span');
+    this.widthPreviewSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.root = this.build();
+    this.sync();
+  }
+
+  popoverOpen(): DrawingToolbarPopover {
+    return this.openPopover;
+  }
+
+  closePopover(): void {
+    this.setPopover(null);
+  }
+
+  sync(): void {
+    const state = this.callbacks.getState();
+    for (const [tool, button] of this.toolButtons) {
+      button.setAttribute('aria-pressed', tool === state.tool ? 'true' : 'false');
+    }
+    this.syncColorPopover();
+    const previewLine = this.widthPreviewSvg.querySelector('line');
+    if (previewLine !== null) {
+      previewLine.setAttribute('stroke-width', String(PEN_WIDTHS[state.widthKey]));
+    }
+    this.widthPopover.querySelectorAll<HTMLButtonElement>('.drawing-popover-width').forEach((button) => {
+      button.setAttribute('aria-pressed', button.dataset.width === state.widthKey ? 'true' : 'false');
+    });
+  }
+
+  private isDark(): boolean {
+    return pageThemeIsDark(this.callbacks.ownerDocument);
+  }
+
+  private colorPalette(): readonly string[] {
+    const tool = this.callbacks.getState().tool;
+    return tool === 'highlighter' ? HIGHLIGHTER_COLORS : PEN_COLORS;
+  }
+
+  private syncColorPopover(): void {
+    this.colorPopover.replaceChildren();
+    const state = this.callbacks.getState();
+    const palette = this.colorPalette();
+    let color = state.color;
+    if (!palette.some((entry) => entry === color)) {
+      color = palette[0] ?? DEFAULT_INK;
+      this.callbacks.setState({ color });
+    }
+    const dark = this.isDark();
+    for (const stored of palette) {
+      const swatch = document.createElement('button');
+      swatch.type = 'button';
+      swatch.className = 'drawing-popover-swatch';
+      swatch.style.backgroundColor = strokeDisplayColor(stored, dark);
+      swatch.setAttribute('aria-label', stored);
+      swatch.setAttribute('role', 'option');
+      swatch.setAttribute('aria-pressed', color === stored ? 'true' : 'false');
+      swatch.addEventListener('click', () => {
+        this.callbacks.setState({ color: stored });
+        this.setPopover(null);
+        this.sync();
+      });
+      this.colorPopover.append(swatch);
+    }
+    this.colorChip.style.backgroundColor = strokeDisplayColor(color, dark);
+  }
+
+  private setPopover(next: DrawingToolbarPopover): void {
+    this.openPopover = next;
+    this.colorPopover.hidden = next !== 'color';
+    this.widthPopover.hidden = next !== 'width';
+    this.colorBtn.setAttribute('aria-expanded', next === 'color' ? 'true' : 'false');
+    this.widthBtn.setAttribute('aria-expanded', next === 'width' ? 'true' : 'false');
+    if (next === null) {
+      this.unbindOutsidePopover();
+    } else {
+      this.bindOutsidePopover();
+    }
+  }
+
+  private bindOutsidePopover(): void {
+    if (this.outsidePopoverClose !== null) {
+      return;
+    }
+    this.outsidePopoverClose = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) {
+        return;
+      }
+      if (this.root.contains(target)) {
+        return;
+      }
+      this.setPopover(null);
+    };
+    window.setTimeout(() => {
+      if (this.outsidePopoverClose !== null) {
+        this.callbacks.ownerDocument.addEventListener('pointerdown', this.outsidePopoverClose, true);
+      }
+    }, 0);
+  }
+
+  private unbindOutsidePopover(): void {
+    if (this.outsidePopoverClose === null) {
+      return;
+    }
+    this.callbacks.ownerDocument.removeEventListener('pointerdown', this.outsidePopoverClose, true);
+    this.outsidePopoverClose = null;
+  }
+
+  private build(): HTMLElement {
+    const bar = document.createElement('div');
+    bar.className = 'drawing-toolbar';
+    bar.setAttribute('role', 'toolbar');
+    bar.setAttribute('aria-label', 'Drawing tools');
+
+    const tools: { id: DrawingTool; tooltip: string }[] = [
+      { id: 'pen', tooltip: 'Pen' },
+      { id: 'highlighter', tooltip: 'Highlighter' },
+      { id: 'line', tooltip: 'Line' },
+      { id: 'eraser', tooltip: 'Eraser' },
+    ];
+    for (const tool of tools) {
+      const button = iconButton(tool.id, tool.tooltip);
+      button.append(cloneToolIcon(tool.id));
+      button.dataset.tool = tool.id;
+      button.addEventListener('click', () => {
+        this.callbacks.setState({ tool: tool.id });
+        this.setPopover(null);
+        this.sync();
+      });
+      this.toolButtons.set(tool.id, button);
+      bar.append(button);
+    }
+
+    bar.append(makeDivider());
+
+    this.colorChip.className = 'drawing-color-chip';
+    this.colorBtn.append(this.colorChip);
+    this.colorPopover.className = 'drawing-popover';
+    this.colorPopover.setAttribute('role', 'listbox');
+    this.colorPopover.setAttribute('aria-label', 'Colours');
+    this.colorPopover.hidden = true;
+    this.colorBtn.setAttribute('aria-haspopup', 'true');
+    this.colorBtn.append(this.colorPopover);
+    this.colorBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.setPopover(this.openPopover === 'color' ? null : 'color');
+    });
+    bar.append(this.colorBtn);
+
+    this.widthPreviewSvg.setAttribute('viewBox', '0 0 20 12');
+    this.widthPreviewSvg.setAttribute('width', '20');
+    this.widthPreviewSvg.setAttribute('height', '12');
+    this.widthPreviewSvg.classList.add('drawing-width-preview');
+    const previewLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    previewLine.setAttribute('x1', '2');
+    previewLine.setAttribute('y1', '6');
+    previewLine.setAttribute('x2', '18');
+    previewLine.setAttribute('y2', '6');
+    previewLine.setAttribute('stroke', 'currentColor');
+    previewLine.setAttribute('stroke-linecap', 'round');
+    this.widthPreviewSvg.append(previewLine);
+    this.widthBtn.append(this.widthPreviewSvg);
+    this.widthPopover.className = 'drawing-popover';
+    this.widthPopover.setAttribute('role', 'listbox');
+    this.widthPopover.setAttribute('aria-label', 'Stroke width');
+    this.widthPopover.hidden = true;
+    this.widthBtn.setAttribute('aria-haspopup', 'true');
+    (['thin', 'medium', 'thick'] as const).forEach((key) => {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'drawing-popover-width';
+      option.dataset.width = key;
+      const label = key === 'thin' ? 'Thin' : key === 'medium' ? 'Medium' : 'Thick';
+      option.setAttribute('aria-label', label);
+      const lineSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      lineSvg.setAttribute('viewBox', '0 0 36 12');
+      lineSvg.classList.add('drawing-popover-width-line');
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', '4');
+      line.setAttribute('y1', '6');
+      line.setAttribute('x2', '32');
+      line.setAttribute('y2', '6');
+      line.setAttribute('stroke', 'currentColor');
+      line.setAttribute('stroke-linecap', 'round');
+      line.setAttribute('stroke-width', String(PEN_WIDTHS[key]));
+      lineSvg.append(line);
+      option.append(lineSvg, document.createTextNode(label));
+      option.addEventListener('click', () => {
+        this.callbacks.setState({ widthKey: key });
+        this.setPopover(null);
+        this.sync();
+      });
+      this.widthPopover.append(option);
+    });
+    this.widthBtn.append(this.widthPopover);
+    this.widthBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.setPopover(this.openPopover === 'width' ? null : 'width');
+    });
+    bar.append(this.widthBtn);
+
+    bar.append(makeDivider());
+
+    const undo = iconButton('undo', 'Undo');
+    undo.append(cloneToolIcon('undo'));
+    undo.addEventListener('click', () => this.callbacks.onUndo());
+
+    const redo = iconButton('redo', 'Redo');
+    redo.append(cloneToolIcon('redo'));
+    redo.addEventListener('click', () => this.callbacks.onRedo());
+
+    const clear = iconButton('clear', 'Clear drawing');
+    clear.append(cloneToolIcon('clear'));
+    clear.addEventListener('click', () => this.callbacks.onClear());
+
+    bar.append(undo, redo, clear);
+    return bar;
+  }
+
+  destroy(): void {
+    this.unbindOutsidePopover();
+  }
+}
