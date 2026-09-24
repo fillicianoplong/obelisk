@@ -42,6 +42,7 @@ test('oversize documents are refused at the IPC boundary before handlers run', a
   assert.equal(ipcDocumentOversize('file:save', {
     handle: 'tab-1',
     document: huge,
+    images: [],
     revision: 1,
     expectedStat: null,
     replaceConfirmed: false,
@@ -53,6 +54,7 @@ test('oversize documents are refused at the IPC boundary before handlers run', a
     args: [{
       handle: 'tab-1',
       document: huge,
+      images: [],
       revision: 1,
       expectedStat: null,
       replaceConfirmed: false,
