@@ -286,7 +286,7 @@ export function moveNestedBlockToTopLevel(
       : blockPosAtIndex(state.doc, insertAt);
     return state.tr.delete(start, end).insert(insertPos, loneNode);
   }
-  let tr = replaceColumnsPayload(state.tr, blockIndex, nextColumns);
+  const tr = replaceColumnsPayload(state.tr, blockIndex, nextColumns);
   const insertAt = Math.max(0, Math.min(dropIndex, tr.doc.childCount));
   const insertPos = insertAt >= tr.doc.childCount
     ? tr.doc.content.size

@@ -11,7 +11,6 @@ import {
   freePort,
   launchWithSandboxFallback,
   openCdp,
-  sleep,
   waitFor,
 } from '../electron-launch.mjs';
 import {

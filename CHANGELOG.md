@@ -3,6 +3,30 @@
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
 
+## [0.1.87.0] - 2026-11-29
+
+### Added
+
+- Draw on image uses the drawing pad toolbar (pen, highlighter, line, eraser) on a picture. Strokes stay with the image through resize and rotate, can be hidden or cleared, and are burned into PDF, Word, and Markdown exports.
+- Help > Keyboard shortcuts opens a shortcuts reference on the shared dialog frame.
+- Block handle controls can be reached from the keyboard.
+- Word export writes equations as editable Office Math, with fixes for sums and matrices.
+
+### Changed
+
+- Table cells use a lighter grid border, and subtle borders have more contrast.
+- Dialogs trap focus and close with Escape through one shared modal frame. Page setup shows Cancel before OK.
+- Pagination remeasures from the first changed block instead of the whole document.
+- Status bar word and character counts include table cell text.
+- The slash hint shows only when the document is a single empty paragraph.
+- Document messages over IPC have size caps, each window gets its own style nonce in the Content Security Policy, and the print window uses the hardened window options.
+
+### Fixed
+
+- Small accessibility audit items, including table header cells, find bar labels, and the page area.
+- A selected image shows one thin outline in the text colour instead of orange rings.
+- The grip tooltip stays in the margin, away from text.
+
 ## [0.1.86.0] - 2026-11-28
 
 ### Added

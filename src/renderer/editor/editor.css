@@ -60,6 +60,10 @@
   outline: none;
 }
 
+.page-sheet .ProseMirror-selectednode.image-block {
+  outline: none;
+}
+
 .block-is-hovered {
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-block-hover-fill);
