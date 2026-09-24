@@ -126,9 +126,9 @@ test('the table stylesheet does not give the header row a default tint or bold',
 test('table cell borders use a defined theme token', async () => {
   const css = await readFile(path.join(root, 'src/renderer/blocks/table/table.css'), 'utf8');
   const tokens = await readFile(path.join(root, 'src/renderer/styles/tokens.css'), 'utf8');
-  assert.match(css, /border:\s*1px solid var\(--color-border-strong\)/);
-  assert.match(tokens, /--color-border-strong:/);
-  assert.match(tokens, /@media \(forced-colors: active\)[\s\S]*--color-border-strong:/);
+  assert.match(css, /border:\s*1px solid var\(--color-table-grid\)/);
+  assert.match(tokens, /--color-table-grid:/);
+  assert.match(tokens, /@media \(forced-colors: active\)[\s\S]*--color-table-grid:/);
 });
 
 test('the table view sizes columns as percentages of the block width', async () => {
@@ -145,7 +145,7 @@ test('header row cells render as th with column scope', async () => {
   assert.match(view, /headerRow \? 'th' : 'td'/);
   assert.match(view, /setAttribute\('scope', 'col'\)/);
   const css = await readFile(path.join(root, 'src/renderer/blocks/table/table.css'), 'utf8');
-  assert.match(css, /\.table-header-row th/);
+  assert.match(css, /\.obelisk-table th \{[^}]*font-weight:\s*inherit/);
 });
 
 test('sort descending keeps row 1 and orders body rows', () => {
