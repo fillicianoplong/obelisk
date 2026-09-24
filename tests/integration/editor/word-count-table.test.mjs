@@ -38,6 +38,12 @@ const COUNT_STATE = `(() => {
     }],
   };
   editor.editorCommands.pasteBlock(table, 0);
+  return true;
+})()`;
+
+const READ_COUNTS = `(() => {
+  const status = document.querySelector('[data-region="status-bar"]');
+  if (!status) return null;
   const item = (name) => (status.querySelector('[data-status-item="' + name + '"]')?.textContent || '').replace(/\\s+/g, ' ').trim();
   return {
     words: item('words'),
@@ -75,7 +81,14 @@ async function launchReady(t) {
 
 test('word and character counts include text in table cells', { timeout: 45_000 }, async (t) => {
   const session = await launchReady(t);
-  const state = await evaluate(session.client, COUNT_STATE);
+  assert.ok(await evaluate(session.client, COUNT_STATE));
+  // Status counts update on a short debounce after an edit.
+  let state = null;
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    await sleep(50);
+    state = await evaluate(session.client, READ_COUNTS);
+    if (state?.words === '4 words') break;
+  }
   assert.ok(state);
   assert.equal(state.words, '4 words');
   assert.equal(state.characters, '22 characters');
