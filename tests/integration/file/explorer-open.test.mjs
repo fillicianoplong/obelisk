@@ -100,7 +100,12 @@ test('a cold start with an .obk path opens the file in one tab', { timeout: 90_0
   try {
     await writeObk(file, 'From Explorer');
     const client = await launchWithFiles(session, await freePort(), [file]);
-    const state = await readShell(client, session.child);
+    // The launch path opens after the shell is ready, so wait for the file tab.
+    let state = await readShell(client, session.child);
+    for (let attempt = 0; attempt < 50 && state?.tabs[0]?.title !== 'Explorer open.obk'; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      state = await readShell(client, session.child);
+    }
     assert.equal(state.tabs.length, 1);
     assert.equal(state.tabs[0].title, 'Explorer open.obk');
     assert.equal(state.tabs[0].selected, true);

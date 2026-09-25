@@ -34,7 +34,8 @@ const ARCHITECTURE_POLICY = [
 test('CSP string matches the architecture policy', () => {
   const policy = contentSecurityPolicy(NONCE);
   assert.equal(policy, ARCHITECTURE_POLICY);
-  assert.equal(policy.includes('unsafe-inline'), false);
+  // Inline style attributes are allowed for block layout; inline style elements and scripts are not.
+  assert.equal(policy.replace("style-src-attr 'unsafe-inline'", '').includes('unsafe-inline'), false);
   assert.equal(policy.includes('unsafe-eval'), false);
   assert.equal(policy.includes('http:'), false);
   assert.equal(policy.includes('https:'), false);

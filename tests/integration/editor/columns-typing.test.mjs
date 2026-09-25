@@ -107,11 +107,16 @@ test('typing in column 2 keeps the caret after twenty characters', async (t) => 
   assert.equal(result.caret, 20);
   assert.equal(result.active, true);
 
-  await sleep(600);
-  const counts = await evaluate(client, `(() => ({
-    words: document.querySelector('[data-status-item="words"]')?.textContent ?? '',
-    characters: document.querySelector('[data-status-item="characters"]')?.textContent ?? '',
-  }))()`);
+  // Column edits commit on a debounce, and status counts update on their own short debounce.
+  let counts = null;
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    await sleep(100);
+    counts = await evaluate(client, `(() => ({
+      words: document.querySelector('[data-status-item="words"]')?.textContent ?? '',
+      characters: document.querySelector('[data-status-item="characters"]')?.textContent ?? '',
+    }))()`);
+    if (counts.words === '1 word') break;
+  }
   assert.match(counts.words, /^1 word$/);
   const characterCount = Number(counts.characters.match(/(\d+)/)?.[1] ?? '0');
   assert.ok(characterCount >= 20, `expected at least 20 characters, got ${counts.characters}`);
