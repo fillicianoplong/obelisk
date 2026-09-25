@@ -389,7 +389,9 @@ export function ignoredByPackager(candidate) {
 // Main and the utility process are tsc output. They load yauzl and yazl with
 // require. The packager ignore still drops the rest of node_modules, including
 // dev dependencies and the libraries the renderer bundle already contains.
-export const ZIP_RUNTIME_ROOTS = ['yauzl', 'yazl', 'nspell'];
+// Packages the main process loads at run time: archive I/O, spelling, and the
+// Word and formula exporters.
+export const ZIP_RUNTIME_ROOTS = ['yauzl', 'yazl', 'nspell', 'docx', 'katex', 'mathml2omml'];
 
 const RUNTIME_SKIP_DIRS = new Set(['node_modules', 'test', 'tests']);
 
@@ -398,10 +400,12 @@ function packageJsonAt(directory) {
 }
 
 function runtimeDependencies(pkg) {
-  return {
+  const all = {
     ...(pkg.dependencies ?? {}),
     ...(pkg.optionalDependencies ?? {}),
   };
+  // Type-only packages (docx lists @types/node) are never loaded at run time.
+  return Object.fromEntries(Object.entries(all).filter(([name]) => !name.startsWith('@types/')));
 }
 
 export function zipRuntimeClosure(nodeModulesDir, roots = ZIP_RUNTIME_ROOTS) {
@@ -513,6 +517,9 @@ export async function copyZipRuntime(nodeModulesDir, destinationDir) {
   requireRuntime('yauzl');
   requireRuntime('pend');
   requireRuntime('buffer-crc32');
+  requireRuntime('docx');
+  requireRuntime('katex');
+  requireRuntime('mathml2omml');
   return names;
 }
 
