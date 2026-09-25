@@ -1,12 +1,11 @@
 import { encodeObk } from '../codec/encode/index.js';
 import type { SourceImage } from '../codec/encode/index.js';
+import { encodeFailureUserMessage } from '../../shared/document/encode-failure-message.js';
 import { buildManifestForSave } from '../../shared/manifest/build.js';
 import type { StoredImageAsset } from '../../shared/images/asset.js';
 import type { Document } from '../../shared/schema/index.js';
 import { ipcError, type IpcErrorResult } from '../../shared/ipc/errors.js';
 import type { DocumentMessage, IpcImagePayload } from '../../shared/ipc/types.js';
-
-const ENCODE_FAILED_MESSAGE = 'This document is not valid, so it was not saved.';
 
 function storedAssetsFromIpc(images: readonly IpcImagePayload[]): StoredImageAsset[] {
   const assets: StoredImageAsset[] = [];
@@ -47,10 +46,10 @@ export async function encodeDocumentMessage(
   try {
     encoded = await encodeObk(document, manifest, sourceImagesFromIpc(payload));
   } catch {
-    return ipcError('ENCODE_FAILED', ENCODE_FAILED_MESSAGE);
+    return ipcError('ENCODE_FAILED', 'This document could not be saved. The document data could not be written.');
   }
   if (!encoded.ok) {
-    return ipcError('ENCODE_FAILED', ENCODE_FAILED_MESSAGE);
+    return ipcError('ENCODE_FAILED', encodeFailureUserMessage(encoded));
   }
   return { ok: true, bytes: encoded.bytes };
 }

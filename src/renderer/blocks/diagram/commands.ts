@@ -65,7 +65,8 @@ export function diagramBlockJsonFromAttrs(
   attrs: Record<string, unknown>,
 ): JsonObject {
   const payload = parsePayload(attrs.payload);
-  const source = payload && typeof payload.source === 'string' ? payload.source : defaultDiagramSource();
+  const raw = payload && typeof payload.source === 'string' ? payload.source : defaultDiagramSource();
+  const source = raw.trim().length > 0 ? raw : defaultDiagramSource();
   return {
     type: 'diagram',
     id: blockId,

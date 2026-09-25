@@ -19,8 +19,12 @@ import { bodyInlineChildren } from '../inline.js';
 import { columnWidthsTwips, paragraphOptions } from '../paragraph-style.js';
 import { spaceAfterOnly, textLineSpacing } from '../spacing.js';
 import { sanitizeWordText } from '../text.js';
+import { rasterizeDrawingBlock } from '../../rasterize-drawing.js';
+import { DEFAULT_DRAWING_WIDTH } from '../../../../shared/drawing/pad-size.js';
+import { CSS_PX_PER_INCH } from '../../../../shared/print/pagination.js';
+import { takeFirstFramePng } from '../context.js';
 import { mapFormulaBlock } from './formula.js';
-import { mapImageBlock } from './image.js';
+import { mapImageBlock, mapPngParagraph } from './image.js';
 
 const NIL_BORDER = { style: BorderStyle.NIL, size: 0, color: 'auto' } as const;
 const NO_BORDERS = {
@@ -260,12 +264,17 @@ export function mapColumnsBlock(block: JsonObject, context: WordExportContext): 
 }
 
 export function mapDrawingBlock(block: JsonObject, context: WordExportContext): FileChild[] {
-  return mapImageBlock({
-    type: 'image',
-    sha256: '',
-    alt: 'Drawing sample',
-    width: typeof block.width === 'number' ? block.width : 2,
-  }, context);
+  const description = 'Drawing';
+  let data = takeFirstFramePng(context);
+  if (data === null || data.length === 0) {
+    data = rasterizeDrawingBlock(block);
+  }
+  if (data === null || data.length === 0) {
+    return [new Paragraph({ children: [new TextRun({ text: description })] })];
+  }
+  const widthPx = typeof block.width === 'number' && block.width > 0 ? block.width : DEFAULT_DRAWING_WIDTH;
+  const widthIn = Math.min(6.5, Math.max(1, widthPx / CSS_PX_PER_INCH));
+  return mapPngParagraph(data, widthIn, description);
 }
 
 export function mapSignatureBlock(block: JsonObject, context: WordExportContext): FileChild[] {
@@ -281,12 +290,12 @@ export function mapSignatureBlock(block: JsonObject, context: WordExportContext)
 }
 
 export function mapDiagramBlock(_block: JsonObject, context: WordExportContext): FileChild[] {
-  return mapImageBlock({
-    type: 'image',
-    sha256: '',
-    alt: 'Diagram sample',
-    width: 3,
-  }, context);
+  const description = 'Diagram';
+  const data = takeFirstFramePng(context);
+  if (data === null || data.length === 0) {
+    return [new Paragraph({ children: [new TextRun({ text: description })] })];
+  }
+  return mapPngParagraph(data, 4, description);
 }
 
 function mapNestedBlock(block: JsonObject, context: WordExportContext): FileChild[] {
