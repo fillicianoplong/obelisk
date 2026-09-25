@@ -20,4 +20,4 @@ export const BODY_SIZE_HALF_PT = DEFAULT_FONT_SIZE_PT * 2;
 
 import { BorderStyle } from 'docx';
 
-export const TABLE_BORDER = { style: BorderStyle.SINGLE, size: 4, color: 'auto' };
+export const TABLE_BORDER = { style: BorderStyle.SINGLE, size: 1, color: 'C8C8C8' };
