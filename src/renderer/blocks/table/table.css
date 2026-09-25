@@ -10,17 +10,20 @@
   overflow-x: visible;
 }
 
-.table-block.block-is-hovered .obelisk-table {
-  background: color-mix(in srgb, var(--color-accent-subtle) 22%, transparent);
+.table-block.block-is-hovered .obelisk-table td,
+.table-block.block-is-hovered .obelisk-table th {
+  background-color: color-mix(in srgb, var(--color-accent-subtle) 22%, transparent);
 }
 
-:root[data-theme='dark'] .table-block.block-is-hovered .obelisk-table {
-  background: color-mix(in srgb, var(--color-accent-subtle) 52%, transparent);
+:root[data-theme='dark'] .table-block.block-is-hovered .obelisk-table td,
+:root[data-theme='dark'] .table-block.block-is-hovered .obelisk-table th {
+  background-color: color-mix(in srgb, var(--color-accent-subtle) 35%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .table-block.block-is-hovered .obelisk-table {
-    background: color-mix(in srgb, var(--color-accent-subtle) 52%, transparent);
+  :root:not([data-theme='light']) .table-block.block-is-hovered .obelisk-table td,
+  :root:not([data-theme='light']) .table-block.block-is-hovered .obelisk-table th {
+    background-color: color-mix(in srgb, var(--color-accent-subtle) 35%, transparent);
   }
 }
 
@@ -35,6 +38,22 @@
   border: 1px solid var(--color-table-grid);
   padding: 0;
   vertical-align: top;
+  background-color: transparent;
+}
+
+.obelisk-table td.table-cell-in-range {
+  background-color: color-mix(in srgb, var(--color-selection) 55%, transparent);
+}
+
+.page-sheet .table-block.block-is-selected::before {
+  display: none;
+}
+
+.table-block.block-is-selected .obelisk-table td,
+.table-block.block-is-selected .obelisk-table th,
+.table-block.ProseMirror-selectednode .obelisk-table td,
+.table-block.ProseMirror-selectednode .obelisk-table th {
+  border-color: var(--color-table-grid);
 }
 
 /* Header cells are th for assistive tech but look like body cells. */

@@ -1,11 +1,13 @@
 import type { Node as ProseNode } from 'prosemirror-model';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import { evaluateTable } from '../../../shared/table/math/index.js';
-import { cellPlainText } from './cell-text.js';
+import { cellPlainText, inlinesFromHtml, inlinesToHtml } from './cell-text.js';
 import { parseTablePayload, tablePayloadFromBlock } from './document.js';
+import { setCellInlines } from './format.js';
+import { tableFormatMenuCommand } from './format-commands.js';
 import { setCellText } from './model.js';
 import { blockStartPos } from './position.js';
-import { setTableSelection } from './selection.js';
+import { setTableSelection, tableRangeIsMultiCell, tableSelectionState } from './selection.js';
 import { EquationBlockView } from '../equation/view.js';
 import { DiagramBlockView } from '../diagram/view.js';
 import { stringifyPayload } from '../structured/payload.js';
@@ -33,6 +35,12 @@ export class TableBlockView implements NodeView {
 
   private editing: { row: number; col: number } | null = null;
 
+  private dragAnchor: { row: number; col: number } | null = null;
+
+  private dragSelecting = false;
+
+  private readonly endRangeDrag: () => void;
+
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
     this.view = view;
@@ -43,7 +51,88 @@ export class TableBlockView implements NodeView {
     this.table = document.createElement('table');
     this.table.className = 'obelisk-table';
     this.dom.append(this.table);
+    const onDocumentMouseMove = (event: MouseEvent) => {
+      if (this.dragAnchor === null) {
+        return;
+      }
+      const blockIndex = this.blockIndex();
+      if (blockIndex === null) {
+        return;
+      }
+      const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-table-cell]');
+      if (!(cell instanceof HTMLElement) || !this.table.contains(cell)) {
+        return;
+      }
+      const row = Number(cell.dataset.row);
+      const col = Number(cell.dataset.col);
+      if (!Number.isInteger(row) || !Number.isInteger(col)) {
+        return;
+      }
+      if (!this.dragSelecting && (row !== this.dragAnchor.row || col !== this.dragAnchor.col)) {
+        this.dragSelecting = true;
+        this.editing = null;
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && this.table.contains(active)) {
+          active.blur();
+        }
+      }
+      if (this.dragSelecting) {
+        event.preventDefault();
+        const head = { blockIndex, row, col };
+        const anchor = { blockIndex, ...this.dragAnchor };
+        this.view.dispatch(setTableSelection(this.view.state.tr, {
+          active: head,
+          anchor,
+          head,
+        }));
+      }
+    };
+    const onDocumentMouseUp = () => {
+      this.dragAnchor = null;
+      this.dragSelecting = false;
+    };
+    document.addEventListener('mousemove', onDocumentMouseMove);
+    document.addEventListener('mouseup', onDocumentMouseUp);
+    this.endRangeDrag = () => {
+      document.removeEventListener('mousemove', onDocumentMouseMove);
+      document.removeEventListener('mouseup', onDocumentMouseUp);
+    };
+    this.table.addEventListener('mousedown', (event) => {
+      if (!(event.target instanceof HTMLElement)) {
+        return;
+      }
+      const cell = event.target.closest('[data-table-cell]');
+      if (!(cell instanceof HTMLElement) || !this.table.contains(cell)) {
+        return;
+      }
+      const blockIndex = this.blockIndex();
+      if (blockIndex === null) {
+        return;
+      }
+      const row = Number(cell.dataset.row);
+      const col = Number(cell.dataset.col);
+      if (!Number.isInteger(row) || !Number.isInteger(col)) {
+        return;
+      }
+      if (event.shiftKey) {
+        const current = tableSelectionState(this.view.state);
+        const anchor = current.anchor ?? { blockIndex, row, col };
+        const head = { blockIndex, row, col };
+        this.view.dispatch(setTableSelection(this.view.state.tr, {
+          active: head,
+          anchor,
+          head,
+        }));
+        return;
+      }
+      this.dragAnchor = { row, col };
+      this.dragSelecting = false;
+    });
     this.render(node);
+  }
+
+  destroy(): void {
+    this.endRangeDrag();
   }
 
   private blockIndex(): number | null {
@@ -54,7 +143,7 @@ export class TableBlockView implements NodeView {
     return this.view.state.doc.resolve(pos).index(0);
   }
 
-  private commitCell(row: number, col: number, text: string): void {
+  private commitCellFromInput(row: number, col: number, input: HTMLElement): void {
     const blockIndex = this.blockIndex();
     if (blockIndex === null) {
       return;
@@ -63,17 +152,27 @@ export class TableBlockView implements NodeView {
     if (table === null) {
       return;
     }
-    const next = setCellText(table, row, col, text);
-    if (next === null) {
-      return;
-    }
+    const plain = (input.textContent ?? '').trim();
+    const next = plain.startsWith('=')
+      ? (setCellText(table, row, col, plain) ?? table)
+      : (setCellInlines(table, row, col, inlinesFromHtml(input.innerHTML)) ?? table);
+    this.commitTable(blockIndex, row, col, next);
+  }
+
+  private commitTable(
+    blockIndex: number,
+    row: number,
+    col: number,
+    next: NonNullable<ReturnType<typeof parseTablePayload>>,
+  ): void {
     const pos = blockStartPos(this.view.state.doc, blockIndex);
     const payload = stringifyPayload(tablePayloadFromBlock(next as never));
     const tr = this.view.state.tr.setNodeMarkup(pos, undefined, {
       ...this.node.attrs,
       payload,
     });
-    this.view.dispatch(setTableSelection(tr, { blockIndex, row, col }));
+    const address = { blockIndex, row, col };
+    this.view.dispatch(setTableSelection(tr, { active: address, anchor: address, head: address }));
   }
 
   private focusCell(row: number, col: number, selectAll = false): void {
@@ -82,7 +181,12 @@ export class TableBlockView implements NodeView {
       return;
     }
     this.editing = { row, col };
-    this.view.dispatch(setTableSelection(this.view.state.tr, { blockIndex, row, col }));
+    const address = { blockIndex, row, col };
+    this.view.dispatch(setTableSelection(this.view.state.tr, {
+      active: address,
+      anchor: address,
+      head: address,
+    }));
     this.render(this.node);
     const cell = this.table.rows[row]?.cells[col];
     const editable = cell?.querySelector<HTMLElement>('.table-cell-input');
@@ -134,7 +238,11 @@ export class TableBlockView implements NodeView {
         } else if (!isEditing && ev && show === '' && ev.display.length > 0) {
           show = ev.display;
         }
-        input.textContent = show;
+        if (source.kind === 'text' && !isEditing) {
+          input.innerHTML = inlinesToHtml(source.content);
+        } else {
+          input.textContent = show;
+        }
         if (ev?.underline === true && !isEditing) {
           input.classList.add('table-cell-error-underline');
         }
@@ -149,20 +257,61 @@ export class TableBlockView implements NodeView {
           }
           const blockIndex = this.blockIndex();
           if (blockIndex !== null) {
-            this.view.dispatch(setTableSelection(this.view.state.tr, { blockIndex, row, col }));
+            const address = { blockIndex, row, col };
+            this.view.dispatch(setTableSelection(this.view.state.tr, {
+              active: address,
+              anchor: address,
+              head: address,
+            }));
           }
         });
         input.addEventListener('blur', () => {
-          const text = input.textContent ?? '';
-          this.commitCell(row, col, text);
+          this.commitCellFromInput(row, col, input);
           this.editing = null;
         });
         input.addEventListener('keydown', (event) => {
+          const blockIndex = this.blockIndex();
+          if (blockIndex === null) {
+            return;
+          }
+          if (
+            event.shiftKey
+            && (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+          ) {
+            event.preventDefault();
+            const current = tableSelectionState(this.view.state);
+            const anchor = current.anchor ?? { blockIndex, row, col };
+            let nextRow = row;
+            let nextCol = col;
+            if (event.key === 'ArrowUp') {
+              nextRow = Math.max(0, row - 1);
+            } else if (event.key === 'ArrowDown') {
+              nextRow = Math.min(grid.length - 1, row + 1);
+            } else if (event.key === 'ArrowLeft') {
+              nextCol = Math.max(0, col - 1);
+            } else if (event.key === 'ArrowRight') {
+              nextCol = Math.min(rowCells.length - 1, col + 1);
+            }
+            const head = { blockIndex, row: nextRow, col: nextCol };
+            this.editing = null;
+            input.blur();
+            this.view.dispatch(setTableSelection(this.view.state.tr, { active: head, anchor, head }));
+            this.render(this.node);
+            return;
+          }
+          const mod = event.ctrlKey || event.metaKey;
+          if (mod && event.key === 'b') {
+            if (tableRangeIsMultiCell(this.view.state)) {
+              event.preventDefault();
+              tableFormatMenuCommand('format-bold')?.(this.view.state, this.view.dispatch);
+            }
+            return;
+          }
           if (event.key === 'Tab') {
             event.preventDefault();
             const nextCol = event.shiftKey ? col - 1 : col + 1;
             if (nextCol >= 0 && nextCol < rowCells.length) {
-              this.commitCell(row, col, input.textContent ?? '');
+              this.commitCellFromInput(row, col, input);
               this.editing = null;
               this.focusCell(row, nextCol, true);
               return;
@@ -170,7 +319,7 @@ export class TableBlockView implements NodeView {
             const nextRow = event.shiftKey ? row - 1 : row + 1;
             const wrapCol = event.shiftKey ? rowCells.length - 1 : 0;
             if (nextRow >= 0 && nextRow < grid.length) {
-              this.commitCell(row, col, input.textContent ?? '');
+              this.commitCellFromInput(row, col, input);
               this.editing = null;
               const width = grid[nextRow]?.length ?? rowCells.length;
               const targetCol = nextCol < 0 || nextCol >= rowCells.length ? Math.min(wrapCol, width - 1) : nextCol;
@@ -196,8 +345,13 @@ export class TableBlockView implements NodeView {
 
   stopEvent(event: Event): boolean {
     const target = event.target;
-    if (target instanceof HTMLElement && target.closest('.table-cell-input') !== null) {
-      return true;
+    if (target instanceof HTMLElement) {
+      if (target.closest('.table-cell-input') !== null) {
+        return true;
+      }
+      if (event.type === 'mousedown' && target.closest('[data-table-cell]') !== null) {
+        return true;
+      }
     }
     return false;
   }

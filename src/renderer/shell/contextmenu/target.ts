@@ -188,6 +188,12 @@ export function resolveMenuKind(
     return inline;
   }
   if (typeof blockType === 'string' && FOREIGN_KIND[blockType] !== undefined) {
+    if (blockType === 'table') {
+      if (domTarget instanceof HTMLElement && domTarget.closest('.table-block') !== null) {
+        return 'block';
+      }
+      return 'text';
+    }
     return foreignKind(blockType);
   }
   return 'text';
@@ -209,6 +215,18 @@ export function resolveContextTarget(
   const node = view.state.doc.child(blockIndex);
   const blockType = proseBlockType(node);
   if (node.type.name === 'foreign_block' || node.type.name === 'structured_block') {
+    const kind = resolveMenuKind(view.state, blockType, keyboard ? null : domTarget, keyboard);
+    if (kind !== foreignKind(String(node.attrs.blockType))) {
+      return {
+        kind,
+        blockType,
+        blockIndex,
+        clientX,
+        clientY,
+        keyboard,
+        ...selection,
+      };
+    }
     return targetForForeign(String(node.attrs.blockType), blockIndex, { clientX, clientY, keyboard }, selection);
   }
   const kind = resolveMenuKind(view.state, blockType, keyboard ? null : domTarget, keyboard);

@@ -1,4 +1,4 @@
-import { toggleMark } from 'prosemirror-commands';
+import { chainCommands, toggleMark } from 'prosemirror-commands';
 import type { MarkType } from 'prosemirror-model';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import {
@@ -10,6 +10,7 @@ import {
   fontSizeFromMenuId,
 } from './format/reference.js';
 import { paragraphMenuCommand } from './paragraph-format-commands.js';
+import { tableFormatMenuCommand } from '../blocks/table/format-commands.js';
 
 const CHARACTER_MARK_TYPES = [
   'bold',
@@ -148,7 +149,11 @@ export function formatMenuCommand(menuId: string): Command | null {
   if (paragraph !== null) {
     return paragraph;
   }
+  const tableFormat = tableFormatMenuCommand(menuId);
   if (menuId === 'format-clear') {
+    if (tableFormat !== null) {
+      return chainCommands(tableFormat, clearFormattingCommand());
+    }
     return clearFormattingCommand();
   }
   const font = fontFamilyFromMenuId(menuId);
@@ -170,6 +175,9 @@ export function formatMenuCommand(menuId: string): Command | null {
   };
   const markName = toggles[menuId];
   if (markName !== undefined) {
+    if (tableFormat !== null) {
+      return chainCommands(tableFormat, toggleNamedMark(markName));
+    }
     return toggleNamedMark(markName);
   }
   if (menuId === 'format-text-color') {
