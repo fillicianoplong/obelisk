@@ -390,6 +390,9 @@ function activateItem(session: MenuSession, item: MenuItem): MenuResult {
   } else {
     panels[panels.length - 1] = item.id;
   }
+  if (item.command !== undefined && item.submenu !== undefined && item.submenu.length > 0) {
+    return closeSession({ ...session, panels }, item.command, true);
+  }
   if (item.submenu !== undefined && item.submenu.length > 0) {
     return accept({
       ...session,
