@@ -7,6 +7,9 @@ import { registerDiagramRepaint } from './theme-sync.js';
 import { blockStartPos } from '../table/position.js';
 import { stringifyPayload } from '../structured/payload.js';
 import { parseDiagramPayload } from './document.js';
+import { DiagramBubble } from './diagram-bubble.js';
+import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
+import '../bubble/bubble.css';
 
 const SAMPLE_FLOWCHART = `flowchart TD
   Start([Start]) --> Decide{Ready?}
@@ -47,12 +50,16 @@ export class DiagramBlockView implements NodeView {
 
   private readonly unsubscribeTheme: () => void;
 
+  private readonly bubble: DiagramBubble;
+
+  private zoomPct = 100;
+
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
     this.view = view;
     this.getPos = getPos;
     this.dom = document.createElement('div');
-    this.dom.className = 'diagram-block';
+    this.dom.className = 'diagram-block block-bubble-host';
     this.dom.dataset.blockType = 'diagram';
     this.dom.dataset.diagramBlock = 'true';
 
@@ -71,7 +78,28 @@ export class DiagramBlockView implements NodeView {
     this.errorBox.className = 'diagram-error';
     this.errorBox.hidden = true;
 
-    this.dom.append(this.source, this.preview, this.errorBox);
+    this.bubble = new DiagramBubble(view, {
+      getMode: () => this.mode,
+      setMode: (mode) => {
+        this.setMode(mode);
+        if (mode === 'edit') {
+          this.source.focus();
+        }
+      },
+      getZoom: () => this.zoomPct,
+      setZoom: (pct) => {
+        this.zoomPct = pct;
+        this.preview.style.transform = pct === 100 ? '' : `scale(${pct / 100})`;
+        this.preview.style.transformOrigin = 'top center';
+        this.bubble.syncZoom(pct);
+      },
+      applyTemplate: (text) => {
+        this.source.value = text;
+        void this.commitSource();
+      },
+    });
+    this.dom.append(this.bubble.toolbar.root, this.source, this.preview, this.errorBox);
+    this.bubble.bindHost(this.dom);
     this.setMode('display');
     this.render(node);
     this.source.addEventListener('input', () => {
@@ -97,11 +125,13 @@ export class DiagramBlockView implements NodeView {
 
   destroy(): void {
     this.unsubscribeTheme();
+    this.bubble.destroy();
   }
 
   private setMode(mode: DiagramMode): void {
     this.mode = mode;
     this.dom.dataset.mode = mode;
+    this.bubble.syncMode(mode);
   }
 
   private maybeEnterDisplayMode(): void {
@@ -234,6 +264,9 @@ export class DiagramBlockView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
+    if (bubbleInteractionTarget(event.target)) {
+      return true;
+    }
     const target = event.target;
     if (target === this.source || (target instanceof Node && this.source.contains(target))) {
       return true;
@@ -245,13 +278,15 @@ export class DiagramBlockView implements NodeView {
   }
 
   selectNode(): void {
-    this.dom.classList.add('ProseMirror-selectednode');
-    this.setMode('edit');
-    this.source.focus();
+    syncBlockFocusRing(this.dom, { selected: true });
+    this.maybeEnterDisplayMode();
+    requestAnimationFrame(() => {
+      this.bubble.syncPlacement(this.dom);
+    });
   }
 
   deselectNode(): void {
-    this.dom.classList.remove('ProseMirror-selectednode');
+    syncBlockFocusRing(this.dom, { selected: false });
     if (document.activeElement !== this.source) {
       this.maybeEnterDisplayMode();
     }
