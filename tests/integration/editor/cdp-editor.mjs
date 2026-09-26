@@ -353,10 +353,10 @@ async function setDialogSpinByLabel(client, labelIncludes, text) {
   const point = await evaluate(
     client,
     `(() => {
-      const field = [...document.querySelectorAll('.paragraph-dialog-field')].find(
+      const field = [...document.querySelectorAll('.dir-paragraph-field-row')].find(
         (node) => (node.textContent || '').includes(${JSON.stringify(labelIncludes)}),
       );
-      const spin = field?.querySelector('.paragraph-dialog-spin');
+      const spin = field?.querySelector('.dir-input');
       if (!(spin instanceof HTMLInputElement)) return null;
       const rect = spin.getBoundingClientRect();
       return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
@@ -384,7 +384,7 @@ async function setDialogSpinByLabel(client, labelIncludes, text) {
 
 async function clickParagraphDialogOk(client) {
   await evaluate(client, `(() => {
-    const ok = document.querySelector('[data-paragraph-dialog] .paragraph-dialog-button-ok');
+    const ok = document.querySelector('[data-paragraph-dialog] .dir-btn--primary');
     if (!ok) throw new Error('paragraph dialog OK missing');
     ok.click();
   })()`);
@@ -405,8 +405,8 @@ export async function applyParagraphDialogLineSpacingToSelection(client, rule) {
     `(() => {
       const form = document.querySelector('[data-paragraph-dialog]');
       if (!form) throw new Error('paragraph dialog missing');
-      const lineSelect = [...form.querySelectorAll('select.paragraph-dialog-select')].find(
-        (select) => select.closest('.paragraph-dialog-field')?.textContent?.includes('Line spacing'),
+      const lineSelect = [...form.querySelectorAll('select.dir-select')].find(
+        (select) => select.closest('.dir-paragraph-field-row')?.textContent?.includes('Line spacing'),
       );
       if (!(lineSelect instanceof HTMLSelectElement)) throw new Error('line spacing select missing');
       lineSelect.value = ${JSON.stringify(rule)};
@@ -427,7 +427,7 @@ export async function applyParagraphDialogCenterToSelection(client) {
     `(() => {
       const form = document.querySelector('[data-paragraph-dialog]');
       if (!form) throw new Error('paragraph dialog missing');
-      const align = form.querySelector('select.paragraph-dialog-select');
+      const align = form.querySelector('select.dir-select');
       if (align instanceof HTMLSelectElement) {
         align.value = 'center';
         align.dispatchEvent(new Event('change', { bubbles: true }));
@@ -436,7 +436,7 @@ export async function applyParagraphDialogCenterToSelection(client) {
         (input) => input.parentElement?.textContent?.includes('Selected blocks'),
       );
       selected?.click();
-      const ok = form.querySelector('.paragraph-dialog-button-ok');
+      const ok = form.querySelector('.dir-btn--primary');
       ok?.click();
     })()`,
   );
