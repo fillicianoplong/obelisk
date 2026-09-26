@@ -156,8 +156,28 @@ async function mountDialog(shell, opener, Dialog, props) {
         }
       }
     },
-    escape() {
-      dispatchKey(backdrop, 'Escape');
+    escape(from) {
+      dispatchKey(from ?? backdrop, 'Escape');
+    },
+    backdropPoint() {
+      const panel = backdrop.querySelector('.dir-dialog');
+      const top = backdrop.getBoundingClientRect().top;
+      if (panel) {
+        return { x: 8, y: top + 8 };
+      }
+      return { x: 8, y: top + 8 };
+    },
+    clickBackdrop() {
+      const docView = backdrop.ownerDocument.defaultView;
+      const dispatch = (type) => {
+        const event = docView?.Event
+          ? new docView.Event(type, { bubbles: true, cancelable: true })
+          : { type, bubbles: true, cancelable: true, preventDefault() {} };
+        Object.defineProperty(event, 'target', { value: backdrop });
+        backdrop.dispatchEvent(event);
+      };
+      dispatch('pointerdown');
+      dispatch('pointerup');
     },
     tabFrom() {
       dispatchKey(backdrop, 'Tab');
@@ -315,6 +335,68 @@ test('DirModal loads with the dialog stylesheet backdrop marker', async () => {
   assert.equal(typeof DirModal, 'function');
   const { marginFields } = await loadRenderer(pageSetupModelUrl);
   assert.ok(marginFields({ top: 1, right: 1, bottom: 1, left: 1 }));
+});
+
+test('DirModal Escape and Tab work when focus is outside the panel', { timeout: 120_000 }, async () => {
+  const mod = await loadRenderer(exportUrl);
+  const Dialog = mod.ExportDialog;
+  const { window } = parseHTML('<!DOCTYPE html><html><body></body></html>');
+  ensureDomFocus(window);
+  const { shell, opener } = shellWithOpener(window);
+  let dismissed = false;
+  const mount = await mountDialog(shell, opener, Dialog, {
+    onCancel: () => {
+      dismissed = true;
+    },
+    onChoose() {},
+  });
+  mount.shellSiblingInert();
+  opener.focus();
+  assert.equal(mount.doc.activeElement, opener, 'focus can leave the dialog');
+  mount.escape(mount.doc.body);
+  assert.equal(dismissed, true, 'document Escape dismisses');
+  await mount.unmount();
+});
+
+test('DirModal dismisses when the dimmed backdrop is clicked', { timeout: 120_000 }, async () => {
+  const mod = await loadRenderer(exportUrl);
+  const Dialog = mod.ExportDialog;
+  const { window } = parseHTML('<!DOCTYPE html><html><body></body></html>');
+  ensureDomFocus(window);
+  const { shell, opener } = shellWithOpener(window);
+  let dismissed = false;
+  const mount = await mountDialog(shell, opener, Dialog, {
+    onCancel: () => {
+      dismissed = true;
+    },
+    onChoose() {},
+  });
+  Object.defineProperty(mount.backdrop, 'getBoundingClientRect', {
+    configurable: true,
+    value() {
+      return { top: 0, left: 0, right: 400, bottom: 300, width: 400, height: 300 };
+    },
+  });
+  mount.clickBackdrop();
+  assert.equal(dismissed, true, 'backdrop click dismisses');
+  await mount.unmount();
+});
+
+test('DirModal keeps focus in the panel after window focus returns', { timeout: 120_000 }, async () => {
+  const { retainDialogFocus, topmostDirModalBackdrop } = await loadRenderer(modalUrl);
+  const mod = await loadRenderer(exportUrl);
+  const Dialog = mod.ExportDialog;
+  const { window } = parseHTML('<!DOCTYPE html><html><body></body></html>');
+  ensureDomFocus(window);
+  const { shell, opener } = shellWithOpener(window);
+  const mount = await mountDialog(shell, opener, Dialog, { onCancel() {}, onChoose() {} });
+  opener.focus();
+  window.dispatchEvent(new window.Event('focus'));
+  assert.equal(topmostDirModalBackdrop(mount.doc), mount.backdrop);
+  retainDialogFocus(mount.backdrop);
+  const panel = mount.backdrop.querySelector('.dir-dialog');
+  assert.ok(panel.contains(mount.doc.activeElement), 'focus returns to the panel');
+  await mount.unmount();
 });
 
 test('every shell dialog mounts through DirModal', async () => {
