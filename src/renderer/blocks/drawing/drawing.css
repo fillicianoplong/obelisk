@@ -150,6 +150,32 @@
   outline-offset: 1px;
 }
 
+.drawing-popover-custom {
+  align-items: center;
+  color: var(--color-text-secondary);
+  display: flex;
+  flex: 1 1 100%;
+  font-size: var(--font-size-caption);
+  gap: var(--space-xs);
+  margin-top: var(--space-2xs);
+}
+
+.drawing-popover-custom-input {
+  background: transparent;
+  border: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
+  border-radius: var(--radius-control);
+  box-sizing: border-box;
+  cursor: pointer;
+  height: var(--size-control-small);
+  padding: 0;
+  width: var(--size-control-small);
+}
+
+.drawing-popover-custom-input:focus-visible {
+  outline: var(--size-focus-ring) solid var(--color-focus-outer);
+  outline-offset: 1px;
+}
+
 .drawing-popover-width {
   align-items: center;
   background: transparent;
