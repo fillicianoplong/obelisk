@@ -11,6 +11,17 @@ test('default black ink displays light on a dark theme', () => {
   assert.equal(colors.strokeExportColor('#000000'), '#000000');
 });
 
+test('the drawing pad renders pen strokes at full opacity in document colour', () => {
+  const penStroke = {
+    points: [{ x: 0, y: 0 }, { x: 10, y: 0 }],
+    width: 2,
+    color: '#B3261E',
+  };
+  const onPad = render.strokeSvgAttributes(penStroke, { useDocumentColors: true });
+  assert.equal(onPad.stroke, '#B3261E');
+  assert.equal(onPad['stroke-opacity'], '1');
+});
+
 test('pen palette maps to lighter screen ink in dark mode while export stays stored', () => {
   const dark = colors.allPenDisplayColorsDark();
   for (const stored of strokes.PEN_COLORS) {

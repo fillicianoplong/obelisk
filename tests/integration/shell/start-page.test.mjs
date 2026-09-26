@@ -152,7 +152,7 @@ test('closing the last tab returns to the start page', { timeout: 60_000 }, asyn
   }
 });
 
-test('the start page focuses New document for keyboard users', { timeout: 60_000 }, async (t) => {
+test('the start page does not autofocus New document on launch', { timeout: 60_000 }, async (t) => {
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-start-focus-'));
   const port = await freePort();
   const session = { child: undefined, client: undefined, userDataDir };
@@ -174,7 +174,7 @@ test('the start page focuses New document for keyboard users', { timeout: 60_000
               `(() => {
                 if (document.documentElement.dataset.shellCommands !== 'ready') return null;
                 const button = document.querySelector('.start-action-primary');
-                return button === document.activeElement;
+                return button !== null;
               })()`,
             );
           },
@@ -182,11 +182,20 @@ test('the start page focuses New document for keyboard users', { timeout: 60_000
         );
       },
     });
-    const focused = await evaluate(
+    const focusState = await evaluate(
       session.client,
-      `document.querySelector('.start-action-primary') === document.activeElement`,
+      `(() => {
+        const button = document.querySelector('.start-action-primary');
+        const page = document.querySelector('[data-page="start"]');
+        return {
+          buttonFocused: button === document.activeElement,
+          startFocused: page === document.activeElement,
+          bodyFocused: document.body === document.activeElement,
+        };
+      })()`,
     );
-    assert.equal(focused, true);
+    assert.equal(focusState.buttonFocused, false);
+    assert.equal(focusState.startFocused, false);
   } finally {
     await finish();
   }
