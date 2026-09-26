@@ -93,6 +93,38 @@ export function dialogPanelFromBackdrop(backdrop: Element): HTMLElement | null {
   return htmlElement(panel, backdrop.ownerDocument) ? panel : null;
 }
 
+export function topmostDirModalBackdrop(doc: Document = document): HTMLElement | null {
+  const modals = doc.querySelectorAll('[data-dir-modal]');
+  for (let index = modals.length - 1; index >= 0; index -= 1) {
+    const candidate = modals[index];
+    if (htmlElement(candidate, doc) && candidate.isConnected) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+export function retainDialogFocus(backdrop: Element): void {
+  const panel = dialogPanelFromBackdrop(backdrop);
+  if (panel === null) {
+    return;
+  }
+  const doc = backdrop.ownerDocument;
+  const active = doc.activeElement;
+  if (active !== null && htmlElement(active, doc) && panel.contains(active)) {
+    return;
+  }
+  const items = focusableElementsIn(panel);
+  if (items.length > 0) {
+    items[0].focus({ preventScroll: true });
+    return;
+  }
+  if (!panel.hasAttribute('tabindex')) {
+    panel.tabIndex = -1;
+  }
+  panel.focus({ preventScroll: true });
+}
+
 export function rememberActiveElement(doc: Document = document): Element | null {
   return doc.activeElement;
 }
