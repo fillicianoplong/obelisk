@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ExportFormat } from '../../../shared/ipc/types.js';
 import { DirModal } from '../dialog/DirModal.js';
+import { DirCloseButton } from '../dialog/DirCloseButton.js';
 
 const EXPORT_CHOICES: readonly { format: ExportFormat; label: string }[] = [
   { format: 'pdf', label: 'PDF' },
@@ -36,6 +37,7 @@ export function ExportDialog({ onCancel, onChoose }: ExportDialogProps) {
           <div className="dir-header-main">
             <h2 id={titleId} className="dir-title">Export</h2>
           </div>
+          <DirCloseButton onClick={onCancel} />
         </div>
         <p id={hintId} className="dir-hint">Choose a format. Your Obelisk document file is not changed.</p>
         <div className="dir-format-list" role="group" aria-label="Export format">
