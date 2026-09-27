@@ -9,7 +9,11 @@ const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.ur
 function document(blocks) {
   return {
     view: 'pageless',
-    page: { paper: 'letter' },
+    page: {
+      paper: 'letter',
+      orientation: 'portrait',
+      margins: { top: 1, right: 1, bottom: 1, left: 1 },
+    },
     header: { id: 'h' },
     footer: { id: 'f' },
     blocks,

@@ -41,6 +41,7 @@ test('every SRS open-source component is listed for About', () => {
     'yazl',
     'Mermaid',
     'Bundled fonts',
+    'Lucide',
   ];
   assert.deepEqual(
     manifest.components.map((row) => row.name).sort(),

@@ -826,6 +826,14 @@ export const documentSchema: JsonSchema = {
         "kind": {
           "const": "text"
         },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right",
+            "justify"
+          ]
+        },
         "content": {
           "type": "array",
           "items": {
