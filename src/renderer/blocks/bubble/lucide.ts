@@ -17,7 +17,7 @@ function resolveIconName(name: string): string {
 }
 
 /** Build a 16px Lucide SVG for bubble toolbars (stroke 1.5, currentColor). */
-export function createLucideIcon(name: string, doc: Document = document): SVGSVGElement {
+export function createLucideIcon(name: string, doc: Document = document): SVGElement {
   const node = ICONS[resolveIconName(name)];
   const globalDoc = (globalThis as { document?: Document }).document;
   (globalThis as { document?: Document }).document = doc;
