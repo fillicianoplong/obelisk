@@ -111,8 +111,6 @@ async function openExport(client) {
   await clickMenu(client, 'File');
   await sleep(50);
   await clickSelector(client, '[data-item="file-export"]');
-  await sleep(50);
-  await clickSelector(client, '[data-item="file-export-pdf"]');
   await sleep(80);
   const state = await evaluate(client, MODAL_STATE);
   assert.equal(state.export, true, 'Export dialog opens');
