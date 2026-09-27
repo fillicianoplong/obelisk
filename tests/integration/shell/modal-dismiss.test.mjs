@@ -108,9 +108,11 @@ async function clickMenu(client, label) {
 }
 
 async function openExport(client) {
-  await clickMenu(client, 'File');
-  await sleep(50);
-  await clickSelector(client, '[data-item="file-export"]');
+  await pressKey(client, 'F10', 'F10', 121);
+  await sleep(40);
+  await pressKey(client, 'f', 'KeyF', 70);
+  await sleep(40);
+  await pressKey(client, 'e', 'KeyE', 69);
   await sleep(80);
   const state = await evaluate(client, MODAL_STATE);
   assert.equal(state.export, true, 'Export dialog opens');
