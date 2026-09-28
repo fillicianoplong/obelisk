@@ -134,7 +134,7 @@ test('diagram block renders a flowchart and shows parse errors', { timeout: 120_
       },
       25_000,
     );
-    assert.equal(rendered[0].mode, 'edit');
+    assert.equal(rendered[0].mode, 'display');
 
     await evaluate(
       session.client,
