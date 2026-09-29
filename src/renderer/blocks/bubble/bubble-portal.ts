@@ -1,8 +1,12 @@
-import { NodeSelection } from 'prosemirror-state';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { syncBlockFocusRing } from './block-focus.js';
 import type { BubbleToolbar } from './bubble-toolbar.js';
-import { tableSelectionState } from '../table/selection.js';
+import {
+  setTableSelection,
+  tableBubbleSuppressedByOutsideClick,
+  tableSelectionState,
+} from '../table/selection.js';
 
 const BUBBLE_GAP_PX = 8;
 
@@ -76,18 +80,34 @@ function tableBubbleShouldShow(registration: PortaledBubbleRegistration, view: E
     return false;
   }
   const { active } = tableSelectionState(view.state);
+  const selection = view.state.selection;
+  const editorBlockIndex = (() => {
+    const selection = view.state.selection;
+    if (selection instanceof NodeSelection) {
+      return view.state.doc.resolve(selection.from).index(0);
+    }
+    if (selection instanceof TextSelection) {
+      return selection.$from.index(0);
+    }
+    return null;
+  })();
+  if (editorBlockIndex !== null && editorBlockIndex !== blockIndex) {
+    return false;
+  }
+  if (selection instanceof NodeSelection) {
+    const selectedIndex = view.state.doc.resolve(selection.from).index(0);
+    if (selectedIndex !== blockIndex) {
+      return false;
+    }
+    if (active !== null && active.blockIndex === blockIndex) {
+      return true;
+    }
+    return active === null;
+  }
   if (active !== null && active.blockIndex === blockIndex) {
     return true;
   }
-  if (active !== null && active.blockIndex !== blockIndex) {
-    return false;
-  }
-  const selection = view.state.selection;
-  return (
-    active === null
-    && selection instanceof NodeSelection
-    && view.state.doc.resolve(selection.from).index(0) === blockIndex
-  );
+  return false;
 }
 
 function positionPortaledBubble(host: HTMLElement, bubble: HTMLElement, layer: HTMLElement): void {
@@ -95,7 +115,6 @@ function positionPortaledBubble(host: HTMLElement, bubble: HTMLElement, layer: H
   const layerRect = layer.getBoundingClientRect();
   const maxW = hostRect.width;
   bubble.style.maxWidth = `${maxW}px`;
-  bubble.style.width = `${Math.min(maxW, bubble.scrollWidth || maxW)}px`;
   const bubbleHeight = bubble.offsetHeight > 0 ? bubble.offsetHeight : 36;
   const centerX = hostRect.left - layerRect.left + hostRect.width / 2;
   const top = hostRect.top - layerRect.top - BUBBLE_GAP_PX - bubbleHeight;
@@ -121,11 +140,41 @@ function syncTableHostChrome(registration: PortaledBubbleRegistration, view: Edi
 }
 
 export function syncPortaledBubbles(view: EditorView): void {
+  const active = tableSelectionState(view.state).active;
+  if (active !== null) {
+    const selection = view.state.selection;
+    let blockIndex: number | null = null;
+    if (selection instanceof TextSelection) {
+      blockIndex = selection.$from.index(0);
+    } else if (selection instanceof NodeSelection) {
+      blockIndex = view.state.doc.resolve(selection.from).index(0);
+    }
+    if (blockIndex !== null && blockIndex !== active.blockIndex) {
+      view.dispatch(setTableSelection(view.state.tr, null));
+    }
+  }
   for (const registration of registrations) {
     ensurePortaledMount(registration);
     let show = false;
     if (registration.kind === 'table') {
+      if (!registration.host.isConnected) {
+        registration.toolbar.setPortaledVisible(false);
+        continue;
+      }
       show = tableBubbleShouldShow(registration, view);
+      const blockIndex = registration.blockIndex();
+      if (blockIndex === null) {
+        show = false;
+      }
+      const { active } = tableSelectionState(view.state);
+      const cellActive = blockIndex !== null && active !== null && active.blockIndex === blockIndex;
+      const nodeSelected = registration.host.classList.contains('ProseMirror-selectednode');
+      if (!cellActive && !nodeSelected) {
+        show = false;
+      }
+      if (tableBubbleSuppressedByOutsideClick(view)) {
+        show = false;
+      }
       syncTableHostChrome(registration, view);
     }
     registration.toolbar.setPortaledVisible(show);
@@ -134,6 +183,10 @@ export function syncPortaledBubbles(view: EditorView): void {
     }
     registration.onShow?.(view);
     registration.toolbar.layout();
+    const laidOutWidth = registration.toolbar.root.getBoundingClientRect().width;
+    if (laidOutWidth > 0) {
+      registration.toolbar.root.style.width = `${laidOutWidth}px`;
+    }
     const mount = portalMountForHost(registration.host);
     const layer = mount !== null ? mount.querySelector(':scope > .bubble-layer') : null;
     const column = columnForHost(registration.host);

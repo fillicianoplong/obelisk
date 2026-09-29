@@ -125,7 +125,7 @@ export class DiagramBlockView implements NodeView {
         this.view.dispatch(tr);
       }
     };
-    this.dom.addEventListener('mousedown', (event) => {
+    const onDiagramMouseDown = (event: MouseEvent) => {
       if (event.button !== 0) {
         return;
       }
@@ -137,7 +137,9 @@ export class DiagramBlockView implements NodeView {
         return;
       }
       selectDiagramBlock();
-    });
+    };
+    this.dom.addEventListener('mousedown', onDiagramMouseDown);
+    this.dom.addEventListener('mousedown', onDiagramMouseDown, true);
     this.preview.addEventListener('mousedown', () => {
       selectDiagramBlock();
     });
@@ -184,11 +186,11 @@ export class DiagramBlockView implements NodeView {
   }
 
   private blockIndex(): number | null {
-    const pos = this.getPos();
-    if (pos === undefined) {
+    const resolved = this.getPos() ?? this.view.posAtDOM(this.dom, 0);
+    if (resolved < 0) {
       return null;
     }
-    return this.view.state.doc.resolve(pos).index(0);
+    return this.view.state.doc.resolve(resolved).index(0);
   }
 
   private blockStartSelectionPos(): number | null {
@@ -313,15 +315,13 @@ export class DiagramBlockView implements NodeView {
     if (target === this.source || (target instanceof Node && this.source.contains(target))) {
       return true;
     }
-    if (this.mode === 'display' && target === this.preview) {
-      return true;
-    }
     return false;
   }
 
   selectNode(): void {
     syncBlockFocusRing(this.dom, { selected: true });
     this.maybeEnterDisplayMode();
+    this.dom.classList.add('ProseMirror-selectednode');
     requestAnimationFrame(() => {
       this.bubble.syncPlacement(this.dom);
     });
@@ -329,6 +329,7 @@ export class DiagramBlockView implements NodeView {
 
   deselectNode(): void {
     syncBlockFocusRing(this.dom, { selected: false });
+    this.dom.classList.remove('ProseMirror-selectednode');
     if (document.activeElement !== this.source) {
       this.maybeEnterDisplayMode();
     }

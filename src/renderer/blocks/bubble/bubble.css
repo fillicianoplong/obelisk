@@ -324,8 +324,8 @@
 .block-bubble-host.ProseMirror-selectednode > .bubble:not(.bubble--portaled),
 .table-block.table-block--cell-active > .bubble:not(.bubble--portaled),
 .table-block.ProseMirror-selectednode .bubble:not(.bubble--portaled),
-.image-block.ProseMirror-selectednode > .bubble,
-.image-block.ProseMirror-selectednode .bubble,
+.image-block.ProseMirror-selectednode > .bubble:not(.image-drawing-toolbar),
+.image-block.ProseMirror-selectednode .bubble:not(.image-drawing-toolbar),
 .drawing-block.ProseMirror-selectednode > .bubble,
 .drawing-block:focus-within > .bubble,
 .diagram-block.ProseMirror-selectednode > .bubble {

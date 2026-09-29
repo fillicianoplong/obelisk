@@ -54,25 +54,7 @@ const DIAGRAM_SOURCE = `(() => {
   return source instanceof HTMLTextAreaElement ? source.value.trim() : '';
 })()`;
 
-const ACTIVATE_TABLE_CELL = `(() => {
-  const input = document.querySelector('.table-block [data-table-cell][data-row="1"][data-col="1"] .table-cell-input');
-  const cell = input?.closest('[data-table-cell]');
-  if (!(input instanceof HTMLElement) || !(cell instanceof HTMLElement)) {
-    return false;
-  }
-  const rect = input.getBoundingClientRect();
-  const opts = {
-    bubbles: true,
-    cancelable: true,
-    button: 0,
-    clientX: rect.left + Math.min(8, Math.max(2, rect.width / 2)),
-    clientY: rect.top + Math.max(4, rect.height / 2),
-  };
-  cell.dispatchEvent(new MouseEvent('mousedown', opts));
-  document.dispatchEvent(new MouseEvent('mouseup', opts));
-  input.focus();
-  return document.querySelector('.table-block.table-block--cell-active') !== null;
-})()`;
+const TABLE_CELL_ACTIVE = `document.querySelector('.table-block.table-block--cell-active') !== null`;
 
 const centerOf = (sel, i = 0) => `(() => {
   const all = document.querySelectorAll(${JSON.stringify(sel)});
@@ -171,18 +153,39 @@ test('toolbars v2 real clicks', { timeout: 180_000 }, async (t) => {
   })()`);
   assert.ok(cellPoint, 'table cell input should exist');
   await click(c, cellPoint);
-  const cellActive = await evaluate(c, ACTIVATE_TABLE_CELL);
-  assert.equal(cellActive, true, 'table cell should be active after real click');
   let tableCell = [];
-  for (let attempt = 0; attempt < 30; attempt += 1) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const cellActive = await evaluate(c, TABLE_CELL_ACTIVE);
     tableCell = await evaluate(c, BUBBLES);
-    if (tableCell.some((row) => row.aria === 'Table' && row.portaled)) {
+    if (cellActive && tableCell.some((row) => row.aria === 'Table' && row.portaled)) {
       break;
     }
     await sleep(100);
   }
+  assert.equal(await evaluate(c, TABLE_CELL_ACTIVE), true, 'table cell should be active after real CDP click');
   assertBubbleVisible(tableCell, 'Table');
+  assert.ok(
+    tableCell.find((row) => row.aria === 'Table')?.labels.some((l) => l.includes('Rows')),
+    'Rows must stay on the table bar',
+  );
+  assert.ok(
+    tableCell.find((row) => row.aria === 'Table')?.labels.some((l) => l.includes('Columns')),
+    'Columns must stay on the table bar',
+  );
   assertMoreInside(tableCell, 'Table');
+  await click(c, { x: 600, y: 560 });
+  let afterOutside = [];
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    afterOutside = await evaluate(c, BUBBLES);
+    if (!afterOutside.some((row) => row.aria === 'Table' && row.portaled)) {
+      break;
+    }
+    await sleep(100);
+  }
+  assert.ok(
+    !afterOutside.some((row) => row.aria === 'Table' && row.portaled),
+    'table bubble must hide after click outside the table',
+  );
 
   for (const [cmd, sel, aria, sourceCheck] of [
     ['insert-drawing', '.drawing-block .drawing-surface', 'Drawing tools', null],
@@ -218,9 +221,7 @@ test('toolbars v2 real clicks', { timeout: 180_000 }, async (t) => {
       }
       await sleep(100);
     }
-    if (cmd !== 'insert-diagram') {
-      assertBubbleVisible(bubbles, aria);
-    }
+    assertBubbleVisible(bubbles, aria);
     if (cmd === 'insert-image') {
       assertMoreInside(bubbles, 'Image');
       await evaluate(c, `(() => {

@@ -7,7 +7,13 @@ import { setCellInlines } from './format.js';
 import { tableFormatMenuCommand } from './format-commands.js';
 import { setCellText } from './model.js';
 import { blockStartPos } from './position.js';
-import { setTableSelection, tableRangeIsMultiCell, tableSelectionState } from './selection.js';
+import {
+  clearTableBubbleOutsideSuppression,
+  reaffirmTableSelection,
+  setTableSelection,
+  tableRangeIsMultiCell,
+  tableSelectionState,
+} from './selection.js';
 import { EquationBlockView } from '../equation/view.js';
 import { DiagramBlockView } from '../diagram/view.js';
 import { stringifyPayload } from '../structured/payload.js';
@@ -67,27 +73,6 @@ export class TableBlockView implements NodeView {
       dom: this.dom,
       blockIndex: () => this.blockIndex(),
     });
-    this.dom.addEventListener('focusout', () => {
-      queueMicrotask(() => {
-        const active = this.view.dom.ownerDocument.activeElement;
-        if (active instanceof Node && this.dom.contains(active)) {
-          return;
-        }
-        if (active instanceof Node && bubbleInteractionTarget(active)) {
-          return;
-        }
-        const blockIndex = this.blockIndex();
-        const tableSel = tableSelectionState(this.view.state);
-        if (
-          blockIndex !== null
-          && tableSel.active !== null
-          && tableSel.active.blockIndex === blockIndex
-        ) {
-          this.view.dispatch(setTableSelection(this.view.state.tr, null));
-          syncPortaledBubbles(this.view);
-        }
-      });
-    });
     const onDocumentMouseMove = (event: MouseEvent) => {
       if (this.dragAnchor === null) {
         return;
@@ -125,12 +110,13 @@ export class TableBlockView implements NodeView {
       }
     };
     const onDocumentMouseUp = () => {
-      if (this.dragAnchor !== null && !this.dragSelecting) {
-        const blockIndex = this.blockIndex();
-        if (blockIndex !== null) {
-          const { row, col } = this.dragAnchor;
-          this.focusCell(row, col);
-        }
+      this.dragAnchor = null;
+      this.dragSelecting = false;
+    };
+    const resetDragStateOutside = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('.table-block') === this.dom) {
+        return;
       }
       this.dragAnchor = null;
       this.dragSelecting = false;
@@ -143,13 +129,27 @@ export class TableBlockView implements NodeView {
     };
     document.addEventListener('mousemove', onDocumentMouseMove);
     document.addEventListener('mouseup', finishRangeMouseUp);
+    document.addEventListener('mousedown', resetDragStateOutside, true);
     this.table.addEventListener('mouseup', finishRangeMouseUp);
     this.endRangeDrag = () => {
       document.removeEventListener('mousemove', onDocumentMouseMove);
       document.removeEventListener('mouseup', finishRangeMouseUp);
+      document.removeEventListener('mousedown', resetDragStateOutside, true);
       this.table.removeEventListener('mouseup', finishRangeMouseUp);
     };
     this.table.addEventListener('mousedown', (event) => {
+      if (!(event instanceof MouseEvent)) {
+        return;
+      }
+      const hostRect = this.dom.getBoundingClientRect();
+      if (
+        event.clientX < hostRect.left
+        || event.clientX > hostRect.right
+        || event.clientY < hostRect.top
+        || event.clientY > hostRect.bottom
+      ) {
+        return;
+      }
       if (!(event.target instanceof HTMLElement)) {
         return;
       }
@@ -179,14 +179,19 @@ export class TableBlockView implements NodeView {
       }
       this.dragAnchor = { row, col };
       this.dragSelecting = false;
-      if (!this.dragSelecting) {
-        const head = { blockIndex, row, col };
-        this.view.dispatch(setTableSelection(this.view.state.tr, {
+      const head = { blockIndex, row, col };
+      clearTableBubbleOutsideSuppression(this.view);
+      this.view.dispatch(
+        setTableSelection(this.view.state.tr, {
           active: head,
           anchor: head,
           head,
-        }));
-      }
+        }).setMeta('tablePointer', true),
+      );
+      syncPortaledBubbles(this.view);
+      setTimeout(() => {
+        reaffirmTableSelection(this.view, head);
+      }, 50);
     });
     this.render(node);
   }
@@ -198,10 +203,11 @@ export class TableBlockView implements NodeView {
 
   private blockIndex(): number | null {
     const pos = this.getPos();
-    if (pos === undefined) {
+    const resolved = pos ?? this.view.posAtDOM(this.dom, 0);
+    if (resolved < 0) {
       return null;
     }
-    return this.view.state.doc.resolve(pos).index(0);
+    return this.view.state.doc.resolve(resolved).index(0);
   }
 
   private commitCellFromInput(row: number, col: number, input: HTMLElement): void {
@@ -241,14 +247,19 @@ export class TableBlockView implements NodeView {
     if (blockIndex === null) {
       return;
     }
+    const wasEditing = this.editing?.row === row && this.editing?.col === col;
     this.editing = { row, col };
     const address = { blockIndex, row, col };
-    this.view.dispatch(setTableSelection(this.view.state.tr, {
-      active: address,
-      anchor: address,
-      head: address,
-    }));
-    this.render(this.node);
+    this.view.dispatch(
+      setTableSelection(this.view.state.tr, {
+        active: address,
+        anchor: address,
+        head: address,
+      }).setMeta('tableFocusCell', true),
+    );
+    if (!wasEditing) {
+      this.render(this.node);
+    }
     const cell = this.table.rows[row]?.cells[col];
     const editable = cell?.querySelector<HTMLElement>('.table-cell-input');
     if (editable !== undefined && editable !== null) {
@@ -261,6 +272,9 @@ export class TableBlockView implements NodeView {
         sel?.addRange(range);
       }
     }
+    queueMicrotask(() => {
+      syncPortaledBubbles(this.view);
+    });
   }
 
   private render(node: ProseNode): void {

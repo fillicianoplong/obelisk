@@ -1,4 +1,4 @@
-import type { Command, EditorState, Transaction } from 'prosemirror-state';
+import { NodeSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { ImageBlock } from '../../../shared/schema/types.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
@@ -276,7 +276,7 @@ export function imageMenuCommand(menuId: string): Command | null {
     case 'image-reset-size':
       return resetImageSizeCommand();
     case 'image-draw':
-      return (state, dispatch, view) => {
+      return (state, dispatch, _view) => {
         const index = resolvedImageBlockIndex(state);
         if (index === null) {
           return false;
@@ -303,9 +303,13 @@ export function imageMenuCommand(menuId: string): Command | null {
         const next = imageDrawModeBlockId() === blockId ? null : blockId;
         setImageDrawMode(next);
         if (dispatch) {
+          let nodePos = 0;
+          for (let i = 0; i < index; i += 1) {
+            nodePos += tr.doc.child(i).nodeSize;
+          }
+          tr = tr.setSelection(NodeSelection.create(tr.doc, nodePos)).setMeta('pointer', true);
           dispatch(tr);
         }
-        view?.focus();
         return true;
       };
     case 'image-drawing-clear':
