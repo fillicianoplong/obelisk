@@ -82,6 +82,7 @@
 
 .overflow-host {
   flex: 0 0 auto;
+  margin-inline-start: auto;
   position: relative;
 }
 
@@ -262,6 +263,7 @@
 .drawing-block.block-focus,
 .diagram-block.block-focus,
 .table-block.ProseMirror-selectednode,
+.table-block.table-block--cell-active,
 .image-block.ProseMirror-selectednode,
 .drawing-block.ProseMirror-selectednode,
 .diagram-block.ProseMirror-selectednode {
@@ -270,13 +272,56 @@
   outline: none;
 }
 
+.page-canvas,
+.pageless-canvas,
+.editor-host,
+.page-sheet,
+.pageless-sheet {
+  position: relative;
+}
+
+.bubble-layer {
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  position: absolute;
+  z-index: var(--z-index-block-menu);
+}
+
+.bubble-layer > .bubble {
+  pointer-events: auto;
+}
+
+.bubble-layer .bubble-select,
+.bubble-layer .bubble-dropdown-btn {
+  background: var(--color-surface-input);
+  color: var(--color-text-primary);
+}
+
 .bubble {
   z-index: var(--z-index-block-menu);
   display: none;
 }
 
-.block-bubble-host.ProseMirror-selectednode > .bubble,
-.table-block.ProseMirror-selectednode .bubble,
+.bubble.bubble--portaled {
+  bottom: auto;
+  box-sizing: border-box;
+  contain: layout;
+  left: 0;
+  max-width: 100%;
+  overflow: hidden;
+  position: absolute;
+  top: 0;
+  width: max-content;
+}
+
+.bubble.bubble--portaled.bubble--shown {
+  display: flex;
+}
+
+.block-bubble-host.ProseMirror-selectednode > .bubble:not(.bubble--portaled),
+.table-block.table-block--cell-active > .bubble:not(.bubble--portaled),
+.table-block.ProseMirror-selectednode .bubble:not(.bubble--portaled),
 .image-block.ProseMirror-selectednode > .bubble,
 .image-block.ProseMirror-selectednode .bubble,
 .drawing-block.ProseMirror-selectednode > .bubble,

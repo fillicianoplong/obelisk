@@ -1,12 +1,20 @@
 .table-block {
   margin: var(--space-s) 0;
   max-width: 100%;
+  overflow: visible;
+}
+
+.table-block-scroll {
+  max-width: 100%;
   overflow-x: auto;
 }
 
 .table-block.block-is-hovered {
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-block-hover-fill);
+}
+
+.table-block.block-is-hovered .table-block-scroll {
   overflow-x: visible;
 }
 

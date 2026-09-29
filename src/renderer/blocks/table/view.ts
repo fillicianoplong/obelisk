@@ -22,6 +22,7 @@ function columnWidthPercent(columnWidths: number[], col: number): string {
 }
 import { DrawingBlockView } from '../drawing/view.js';
 import { TableBubble } from './table-bubble.js';
+import { syncPortaledBubbles } from '../bubble/bubble-portal.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import '../bubble/bubble.css';
 
@@ -29,6 +30,8 @@ export class TableBlockView implements NodeView {
   dom: HTMLElement;
 
   table: HTMLTableElement;
+
+  private readonly scrollWrap: HTMLElement;
 
   private readonly view: EditorView;
 
@@ -53,9 +56,12 @@ export class TableBlockView implements NodeView {
     this.dom = document.createElement('div');
     this.dom.className = 'table-block';
     this.dom.dataset.blockType = 'table';
+    this.scrollWrap = document.createElement('div');
+    this.scrollWrap.className = 'table-block-scroll';
     this.table = document.createElement('table');
     this.table.className = 'obelisk-table';
-    this.dom.append(this.table);
+    this.scrollWrap.append(this.table);
+    this.dom.append(this.scrollWrap);
     this.bubble = new TableBubble({
       view: this.view,
       dom: this.dom,
@@ -98,6 +104,13 @@ export class TableBlockView implements NodeView {
       }
     };
     const onDocumentMouseUp = () => {
+      if (this.dragAnchor !== null && !this.dragSelecting) {
+        const blockIndex = this.blockIndex();
+        if (blockIndex !== null) {
+          const { row, col } = this.dragAnchor;
+          this.focusCell(row, col);
+        }
+      }
       this.dragAnchor = null;
       this.dragSelecting = false;
     };
@@ -360,7 +373,10 @@ export class TableBlockView implements NodeView {
       return false;
     }
     this.render(node);
-    requestAnimationFrame(() => this.bubble.relayout());
+    requestAnimationFrame(() => {
+      this.bubble.relayout();
+      syncPortaledBubbles(this.view);
+    });
     return true;
   }
 
@@ -386,11 +402,15 @@ export class TableBlockView implements NodeView {
 
   selectNode(): void {
     syncBlockFocusRing(this.dom, { selected: true });
-    requestAnimationFrame(() => this.bubble.relayout());
+    requestAnimationFrame(() => {
+      this.bubble.relayout();
+      syncPortaledBubbles(this.view);
+    });
   }
 
   deselectNode(): void {
     syncBlockFocusRing(this.dom, { selected: false });
+    syncPortaledBubbles(this.view);
   }
 }
 

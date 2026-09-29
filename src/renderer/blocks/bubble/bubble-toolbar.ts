@@ -111,6 +111,11 @@ export class BubbleToolbar {
     this.register({ id, node: el, pinned });
   }
 
+  setPortaledVisible(visible: boolean): void {
+    this.root.classList.toggle('bubble--shown', visible);
+    this.root.removeAttribute('hidden');
+  }
+
   layout(): void {
     const host = this.hostElement;
     const maxW = host !== null
@@ -119,6 +124,7 @@ export class BubbleToolbar {
     if (maxW <= 0) {
       return;
     }
+    this.root.style.maxWidth = `${maxW}px`;
     const ids = [...this.ordered];
     const widths = new Map<string, number>();
     for (const id of ids) {
@@ -130,7 +136,9 @@ export class BubbleToolbar {
       row.slot.style.removeProperty('display');
       widths.set(id, row.slot.offsetWidth || row.slot.getBoundingClientRect().width);
     }
-    let budget = maxW - 16 - 40;
+    this.overflowHost.hidden = true;
+    const moreWidth = Math.ceil(this.moreButton.getBoundingClientRect().width) || 36;
+    let budget = maxW - 16 - moreWidth;
     const overflowed: string[] = [];
     for (const id of ids) {
       const row = this.slots.get(id);
