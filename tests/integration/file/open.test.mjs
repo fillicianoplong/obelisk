@@ -263,7 +263,7 @@ test('a handle main did not issue returns PATH_NOT_ALLOWED and touches nothing',
     const saveAs = await registry.dispatch({
       senderUrl: APP_PAGE_URL,
       channel: 'file:saveAs',
-      args: [{ handle: 'not-issued-by-main', document: documentMessage(), images: [], revision: 1 }],
+      args: [{ handle: 'not-issued-by-main', document: invalidSaveDocument(), images: [], revision: 1 }],
     });
     assert.equal(saveAs.code, 'PATH_NOT_ALLOWED');
 
@@ -273,7 +273,7 @@ test('a handle main did not issue returns PATH_NOT_ALLOWED and touches nothing',
       args: [{
         format: 'pdf',
         handle: 'not-issued-by-main',
-        document: documentMessage(),
+        document: invalidSaveDocument(),
         assets: { mathml: [], formulaPngs: [], firstFramePngs: [], images: [] },
       }],
     });

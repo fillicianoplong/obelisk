@@ -102,7 +102,7 @@ test('diagram block renders a flowchart and shows parse errors', { timeout: 120_
       '(() => document.querySelector("[data-region=page-editor]").editorCommands.diagramPreviews())()',
     );
     assert.equal(previews.length, 1);
-    assert.equal(previews[0].svg, false);
+    assert.equal(previews[0].svg, true, 'insert should ship default flowchart source');
 
     await evaluate(
       session.client,

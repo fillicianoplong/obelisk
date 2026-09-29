@@ -307,8 +307,10 @@
   bottom: auto;
   box-sizing: border-box;
   contain: layout;
+  flex-wrap: nowrap;
   left: 0;
   max-width: 100%;
+  min-width: 0;
   overflow: hidden;
   position: absolute;
   top: 0;

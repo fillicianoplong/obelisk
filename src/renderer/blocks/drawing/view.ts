@@ -1,4 +1,5 @@
 import type { Node as ProseNode } from 'prosemirror-model';
+import { NodeSelection } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import type { Point, Stroke } from '../../../shared/schema/types.js';
 import {
@@ -161,6 +162,7 @@ export class DrawingBlockView implements NodeView {
     frame.className = 'drawing-pad-frame';
     frame.append(this.surface, this.resizeHandle);
     this.dom.append(this.toolbar, frame);
+    this.bindSelectNode();
     this.bindSurface();
     this.bindResize();
     this.bindThemeRefresh();
@@ -576,11 +578,59 @@ export class DrawingBlockView implements NodeView {
     this.resizeHandle.addEventListener('pointercancel', finishResize);
   }
 
+  private blockStartSelectionPos(): number | null {
+    const index = this.blockIndex();
+    if (index === null) {
+      return null;
+    }
+    let pos = 0;
+    for (let i = 0; i < index; i += 1) {
+      pos += this.view.state.doc.child(i).nodeSize;
+    }
+    return pos;
+  }
+
+  private selectDrawingBlock(): void {
+    const pos = this.blockStartSelectionPos();
+    if (pos === null) {
+      return;
+    }
+    const sel = this.view.state.selection;
+    if (sel instanceof NodeSelection && sel.from === pos) {
+      return;
+    }
+    const tr = this.view.state.tr
+      .setSelection(NodeSelection.create(this.view.state.doc, pos))
+      .setMeta('pointer', true);
+    this.view.dispatch(tr);
+    this.surface.focus({ preventScroll: true });
+  }
+
+  private bindSelectNode(): void {
+    this.dom.addEventListener('mousedown', (event) => {
+      if (event.button !== 0) {
+        return;
+      }
+      const target = event.target;
+      if (!(target instanceof Node)) {
+        return;
+      }
+      if (bubbleInteractionTarget(target)) {
+        return;
+      }
+      if (target === this.resizeHandle || this.resizeHandle.contains(target)) {
+        return;
+      }
+      this.selectDrawingBlock();
+    });
+  }
+
   private bindSurface(): void {
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0) {
         return;
       }
+      this.selectDrawingBlock();
       const drawing = this.drawingData();
       if (drawing === null) {
         return;

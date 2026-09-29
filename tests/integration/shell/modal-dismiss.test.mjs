@@ -78,34 +78,6 @@ async function click(client, x, y) {
   });
 }
 
-async function clickSelector(client, selector) {
-  const point = await evaluate(
-    client,
-    `(() => {
-      const node = document.querySelector(${JSON.stringify(selector)});
-      if (!node) return null;
-      const rect = node.getBoundingClientRect();
-      if (rect.width < 1 || rect.height < 1) return null;
-      return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
-    })()`,
-  );
-  assert.ok(point, `${selector} is not visible`);
-  await click(client, point.x, point.y);
-}
-
-async function clickMenu(client, label) {
-  const point = await evaluate(
-    client,
-    `(() => {
-      const button = [...document.querySelectorAll('.menu-button')].find((node) => (node.textContent || '').trim().startsWith(${JSON.stringify(label)}));
-      if (!button) return null;
-      const rect = button.getBoundingClientRect();
-      return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
-    })()`,
-  );
-  assert.ok(point, `${label} menu is missing`);
-  await click(client, point.x, point.y);
-}
 
 async function openExport(client) {
   await pressKey(client, 'F10', 'F10', 121);

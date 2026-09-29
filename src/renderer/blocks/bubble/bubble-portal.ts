@@ -1,3 +1,4 @@
+import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { syncBlockFocusRing } from './block-focus.js';
 import type { BubbleToolbar } from './bubble-toolbar.js';
@@ -74,11 +75,19 @@ function tableBubbleShouldShow(registration: PortaledBubbleRegistration, view: E
   if (blockIndex === null) {
     return false;
   }
-  if (registration.host.classList.contains('ProseMirror-selectednode')) {
+  const { active } = tableSelectionState(view.state);
+  if (active !== null && active.blockIndex === blockIndex) {
     return true;
   }
-  const { active } = tableSelectionState(view.state);
-  return active !== null && active.blockIndex === blockIndex;
+  if (active !== null && active.blockIndex !== blockIndex) {
+    return false;
+  }
+  const selection = view.state.selection;
+  return (
+    active === null
+    && selection instanceof NodeSelection
+    && view.state.doc.resolve(selection.from).index(0) === blockIndex
+  );
 }
 
 function positionPortaledBubble(host: HTMLElement, bubble: HTMLElement, layer: HTMLElement): void {
@@ -86,6 +95,7 @@ function positionPortaledBubble(host: HTMLElement, bubble: HTMLElement, layer: H
   const layerRect = layer.getBoundingClientRect();
   const maxW = hostRect.width;
   bubble.style.maxWidth = `${maxW}px`;
+  bubble.style.width = `${Math.min(maxW, bubble.scrollWidth || maxW)}px`;
   const bubbleHeight = bubble.offsetHeight > 0 ? bubble.offsetHeight : 36;
   const centerX = hostRect.left - layerRect.left + hostRect.width / 2;
   const top = hostRect.top - layerRect.top - BUBBLE_GAP_PX - bubbleHeight;
