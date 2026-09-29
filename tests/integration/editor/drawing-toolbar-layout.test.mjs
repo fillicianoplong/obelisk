@@ -27,7 +27,7 @@ const READY = `(() => {
 const CANVAS_TOP = `(() => {
   const block = document.querySelector('.drawing-block');
   const surface = block?.querySelector('.drawing-surface');
-  const toolbar = block?.querySelector('.drawing-toolbar');
+  const toolbar = block?.querySelector(':scope > .bubble');
   if (!block || !surface) {
     return null;
   }

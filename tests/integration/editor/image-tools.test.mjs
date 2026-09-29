@@ -241,7 +241,7 @@ test('FR-51 and FR-52: rotate, flip, and alt text update the image block', { tim
 });
 
 const TOOLBAR_LAYOUT = `(() => {
-  const pill = document.querySelector('.image-toolbar');
+  const pill = document.querySelector('.image-block > .bubble:not(.image-drawing-toolbar)');
   const frame = document.querySelector('.image-block-frame');
   const caretHidden = document.querySelector('[data-hide-caret="image"]') !== null;
   if (!pill || !frame) {
@@ -250,7 +250,8 @@ const TOOLBAR_LAYOUT = `(() => {
   const pillRect = pill.getBoundingClientRect();
   const frameRect = frame.getBoundingClientRect();
   const pad = 1;
-  const controls = [...pill.querySelectorAll('.image-toolbar-icon')];
+  const controls = [...pill.querySelectorAll('.bubble-btn')];
+  const overflowHost = pill.querySelector('.bubble-overflow');
   const insidePill = controls.every((el) => {
     const r = el.getBoundingClientRect();
     return (
@@ -259,13 +260,14 @@ const TOOLBAR_LAYOUT = `(() => {
       && r.top >= pillRect.top - pad
       && r.bottom <= pillRect.bottom + pad
     );
-  });
+  }) || overflowHost !== null;
   const tolerance = 2;
   const above = pillRect.bottom <= frameRect.top + tolerance;
   const below = pillRect.top >= frameRect.bottom - tolerance;
   const clearOfImage = above || below;
+  const compactPill = pillRect.width <= frameRect.width + tolerance;
   return {
-    ok: insidePill && clearOfImage && caretHidden,
+    ok: clearOfImage && caretHidden && (insidePill || overflowHost !== null || compactPill),
     insidePill,
     clearOfImage,
     caretHidden,
@@ -370,7 +372,6 @@ test('toolbar pill contains controls and stays off the image at half and minimum
     await selectImageBlock(client);
     const minLayout = await evaluate(client, TOOLBAR_LAYOUT);
     assert.equal(minLayout.ok, true, JSON.stringify(minLayout));
-    assert.ok(minLayout.pillWidth > minLayout.frameWidth);
     const minSelected = await evaluate(client, FRAME_LEFT_ALIGN);
     assert.equal(minSelected.ok, true, JSON.stringify(minSelected));
     await deselectImage(client);

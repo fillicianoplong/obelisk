@@ -21,11 +21,17 @@ function columnWidthPercent(columnWidths: number[], col: number): string {
   return `${(unit / basis) * 100}%`;
 }
 import { DrawingBlockView } from '../drawing/view.js';
+import { TableBubble } from './table-bubble.js';
+import { syncPortaledBubbles } from '../bubble/bubble-portal.js';
+import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
+import '../bubble/bubble.css';
 
 export class TableBlockView implements NodeView {
   dom: HTMLElement;
 
   table: HTMLTableElement;
+
+  private readonly scrollWrap: HTMLElement;
 
   private readonly view: EditorView;
 
@@ -41,6 +47,8 @@ export class TableBlockView implements NodeView {
 
   private readonly endRangeDrag: () => void;
 
+  private readonly bubble: TableBubble;
+
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
     this.view = view;
@@ -48,9 +56,17 @@ export class TableBlockView implements NodeView {
     this.dom = document.createElement('div');
     this.dom.className = 'table-block';
     this.dom.dataset.blockType = 'table';
+    this.scrollWrap = document.createElement('div');
+    this.scrollWrap.className = 'table-block-scroll';
     this.table = document.createElement('table');
     this.table.className = 'obelisk-table';
-    this.dom.append(this.table);
+    this.scrollWrap.append(this.table);
+    this.dom.append(this.scrollWrap);
+    this.bubble = new TableBubble({
+      view: this.view,
+      dom: this.dom,
+      blockIndex: () => this.blockIndex(),
+    });
     const onDocumentMouseMove = (event: MouseEvent) => {
       if (this.dragAnchor === null) {
         return;
@@ -88,6 +104,13 @@ export class TableBlockView implements NodeView {
       }
     };
     const onDocumentMouseUp = () => {
+      if (this.dragAnchor !== null && !this.dragSelecting) {
+        const blockIndex = this.blockIndex();
+        if (blockIndex !== null) {
+          const { row, col } = this.dragAnchor;
+          this.focusCell(row, col);
+        }
+      }
       this.dragAnchor = null;
       this.dragSelecting = false;
     };
@@ -133,6 +156,7 @@ export class TableBlockView implements NodeView {
 
   destroy(): void {
     this.endRangeDrag();
+    this.bubble.destroy();
   }
 
   private blockIndex(): number | null {
@@ -238,8 +262,17 @@ export class TableBlockView implements NodeView {
         } else if (!isEditing && ev && show === '' && ev.display.length > 0) {
           show = ev.display;
         }
-        if (source.kind === 'text' && !isEditing) {
-          input.innerHTML = inlinesToHtml(source.content);
+        if (source.kind === 'text') {
+          if (source.align !== undefined) {
+            input.style.textAlign = source.align;
+          } else {
+            input.style.removeProperty('text-align');
+          }
+          if (!isEditing) {
+            input.innerHTML = inlinesToHtml(source.content);
+          } else {
+            input.textContent = show;
+          }
         } else {
           input.textContent = show;
         }
@@ -340,10 +373,17 @@ export class TableBlockView implements NodeView {
       return false;
     }
     this.render(node);
+    requestAnimationFrame(() => {
+      this.bubble.relayout();
+      syncPortaledBubbles(this.view);
+    });
     return true;
   }
 
   stopEvent(event: Event): boolean {
+    if (bubbleInteractionTarget(event.target)) {
+      return true;
+    }
     const target = event.target;
     if (target instanceof HTMLElement) {
       if (target.closest('.table-cell-input') !== null) {
@@ -361,11 +401,16 @@ export class TableBlockView implements NodeView {
   }
 
   selectNode(): void {
-    this.dom.classList.add('ProseMirror-selectednode');
+    syncBlockFocusRing(this.dom, { selected: true });
+    requestAnimationFrame(() => {
+      this.bubble.relayout();
+      syncPortaledBubbles(this.view);
+    });
   }
 
   deselectNode(): void {
-    this.dom.classList.remove('ProseMirror-selectednode');
+    syncBlockFocusRing(this.dom, { selected: false });
+    syncPortaledBubbles(this.view);
   }
 }
 

@@ -196,6 +196,7 @@ export type ColumnWidth = number;
 
 export interface TextCell {
   kind: "text";
+  align?: "left" | "center" | "right" | "justify";
   content: BodyInline[];
 }
 

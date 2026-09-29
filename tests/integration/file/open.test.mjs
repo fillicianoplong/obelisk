@@ -23,7 +23,7 @@ import { craftZip, storedEntry } from '../../../scripts/make-hostile-fixtures/zi
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const STAMP = new Date('2020-05-01T12:00:00.000Z');
 
-function documentMessage() {
+function invalidSaveDocument() {
   return {
     view: 'pageless',
     page: {},
@@ -36,7 +36,7 @@ function documentMessage() {
 function saveArgs(handle, statValue = null) {
   return [{
     handle,
-    document: documentMessage(),
+    document: invalidSaveDocument(),
     images: [],
     revision: 1,
     expectedStat: statValue,
@@ -202,7 +202,7 @@ test('a valid file opens with a handle and the file is unchanged', async () => {
     });
     assert.equal(saved.status, 'error');
     assert.equal(saved.code, 'ENCODE_FAILED');
-    assert.equal(saved.message, 'This document is not valid, so it was not saved.');
+    assert.equal(saved.message, 'This document could not be saved. Missing paper.');
     assertUnchanged(before, await snapshot(file), 'invalid document was not written');
     assert.deepEqual(await readdir(directory), ['Lab notes.obk']);
   });

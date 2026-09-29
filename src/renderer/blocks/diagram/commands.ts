@@ -42,7 +42,7 @@ export function insertDiagramCommand(): Command {
     const node = state.schema.nodes.structured_block.create({
       blockId,
       blockType: 'diagram',
-      payload: stringifyPayload({ source: defaultDiagramSource() }),
+      payload: stringifyPayload({ source: ' ' }),
     });
     const index = caretBlockIndex(state);
     const current = state.doc.child(index);
