@@ -49,6 +49,7 @@ export function normalizePreferences(source: Record<string, unknown> | null): Pr
     showPageEdges: booleanField(source.showPageEdges, defaults.showPageEdges),
     zoom: zoomField(source.zoom, defaults.zoom as ZoomPreset),
     view: viewFromSaved(source.view ?? defaults.view),
+    lastFileDirectory: typeof source.lastFileDirectory === 'string' ? source.lastFileDirectory : defaults.lastFileDirectory,
   };
 }
 
@@ -84,6 +85,8 @@ export function preferenceValue(record: PreferencesRecord, key: PreferenceKey): 
       return record.zoom;
     case 'view':
       return record.view;
+    case 'lastFileDirectory':
+      return record.lastFileDirectory;
     default:
       return undefined;
   }

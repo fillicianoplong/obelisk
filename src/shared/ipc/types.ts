@@ -19,6 +19,7 @@ export const PREFERENCE_KEYS = [
   'showPageEdges',
   'zoom',
   'view',
+  'lastFileDirectory',
 ] as const;
 
 export type PreferenceKey = (typeof PREFERENCE_KEYS)[number];
@@ -88,7 +89,8 @@ export type PreferenceEntry =
   | { key: 'restoreTabs'; value: boolean }
   | { key: 'showPageEdges'; value: boolean }
   | { key: 'zoom'; value: ZoomPreset }
-  | { key: 'view'; value: DocumentView };
+  | { key: 'view'; value: DocumentView }
+  | { key: 'lastFileDirectory'; value: string };
 
 export interface RefusedResult {
   status: 'refused';

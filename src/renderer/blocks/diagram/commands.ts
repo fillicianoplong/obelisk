@@ -2,6 +2,7 @@ import type { Command, EditorState } from 'prosemirror-state';
 import type { JsonObject } from '../../../shared/ipc/types.js';
 import { blockPosAtIndex, caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
+import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
 import {
   defaultDiagramSource,
@@ -47,14 +48,18 @@ export function insertDiagramCommand(): Command {
     const index = caretBlockIndex(state);
     const current = state.doc.child(index);
     let tr = state.tr;
+    let structuredIndex = index;
     if (current.type.name === 'paragraph' && current.content.size === 0) {
       const from = blockPosAtIndex(state.doc, index);
       tr = tr.replaceWith(from, from + current.nodeSize, node);
     } else {
-      tr = tr.insert(insertDiagramPos(tr, index), node);
+      const pos = insertDiagramPos(tr, index);
+      tr = tr.insert(pos, node);
+      structuredIndex = tr.doc.resolve(pos).index(0);
     }
+    tr = finishStructuredBlockInsert(tr, blockPosAtIndex(tr.doc, structuredIndex), newBlockId).scrollIntoView();
     if (dispatch) {
-      dispatch(tr.scrollIntoView());
+      dispatch(tr);
     }
     return true;
   };

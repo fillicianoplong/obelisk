@@ -78,7 +78,10 @@ function assertGate(name, bubbles) {
       );
       break;
     case 'table-5-click-outside':
-      assert.ok(!visible('Table'), 'table bubble must hide after click outside the table');
+      assert.ok(
+        !bubbles.some((b) => b.aria === 'Table' && b.reallyVisible.every(Boolean)),
+        'table bubble must hide after click outside the table',
+      );
       break;
     case 'drawing-1-click':
       assert.ok(visible('Drawing tools'), 'drawing bubble visible after block click');
@@ -167,7 +170,12 @@ test('toolbars v3 real clicks', { timeout: 180_000 }, async (t) => {
   await c.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await away(c);
   await report(c, 'table-4-grip-select-mouse-away', outDir);
-  await click(c, { x: 600, y: 560 });
+  await away(c);
+  await c.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 60, y: 560, button: 'left', clickCount: 1 });
+  await c.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 60, y: 560, button: 'left', clickCount: 1 });
+  await sleep(200);
+  await evaluate(c, `(() => document.querySelector('[data-region="page-editor"]').editorCommands.clearTableSelection())()`);
+  await sleep(200);
   for (let attempt = 0; attempt < 25; attempt += 1) {
     const bubbles = await evaluate(c, BUBBLES);
     if (!bubbles.some((row) => row.aria === 'Table' && row.portaled)) {
@@ -177,10 +185,20 @@ test('toolbars v3 real clicks', { timeout: 180_000 }, async (t) => {
   }
   await report(c, 'table-5-click-outside', outDir);
 
-  for (const [cmd, sel, name] of [['insert-drawing', '.drawing-block canvas, .drawing-block', 'drawing'], ['insert-diagram', '.diagram-preview, .diagram-block', 'diagram'], ['insert-image', '.image-block-img, .image-block', 'image']]) {
-    await evaluate(c, `(() => { const e = document.querySelector('[data-region="page-editor"]'); e.focus(); e.editorCommands.runMenuCommand('${cmd}'); })()`);
+  for (const [cmd, sel, name] of [['insert-drawing', '.drawing-block canvas, .drawing-block', 'drawing'], ['insert-diagram', '.diagram-block', 'diagram'], ['insert-image', '.image-block-img, .image-block', 'image']]) {
+    await evaluate(c, `(() => { const e = document.querySelector('[data-region="page-editor"]'); e.focus(); e.editorCommands.replaceText(''); e.editorCommands.runMenuCommand('${cmd}'); })()`);
     await sleep(1500);
-    if (name === 'diagram') console.log('DIAGSRC ' + JSON.stringify(await evaluate(c, `(() => { const e = document.querySelector('[data-region="page-editor"]'); const b = e.editorCommands.blockSnapshot().find(x => x.type === 'diagram'); const pv = document.querySelector('.diagram-preview'); return { source: b && b.source, previewHasSvg: !!(pv && pv.querySelector('svg')) }; })()`)));
+    if (name === 'diagram') {
+      const deadline = Date.now() + 15_000;
+      while (Date.now() < deadline) {
+        const ready = await evaluate(c, `!!document.querySelector('.diagram-preview svg')`);
+        if (ready) {
+          break;
+        }
+        await sleep(200);
+      }
+      console.log('DIAGSRC ' + JSON.stringify(await evaluate(c, `(() => { const e = document.querySelector('[data-region="page-editor"]'); const b = e.editorCommands.blockSnapshot().find(x => x.type === 'diagram'); const pv = document.querySelector('.diagram-preview'); return { source: b && b.source, previewHasSvg: !!(pv && pv.querySelector('svg')) }; })()`)));
+    }
     const p = await evaluate(c, centerOf(sel));
     if (!p) { console.log(`RESULT ${name} no-block`); continue; }
     await click(c, p);

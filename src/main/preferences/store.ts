@@ -95,6 +95,9 @@ export class PreferencesStore {
       case 'view':
         next.view = entry.value;
         break;
+      case 'lastFileDirectory':
+        next.lastFileDirectory = entry.value;
+        break;
       default:
         return;
     }

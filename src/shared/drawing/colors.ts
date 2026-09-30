@@ -9,13 +9,13 @@ function normalize(hex: string): string {
 /** Screen ink on a dark page: stored document colour → readable variant. */
 export const PEN_INK_DARK: Readonly<Record<string, string>> = {
   [normalize(DEFAULT_INK)]: '#E6EAF0',
-  '#b3261e': '#F28B82',
-  '#2b5797': '#8AB4F8',
-  '#0e6b0e': '#81C995',
-  '#8a5100': '#F9AB00',
-  '#5c2d91': '#C58AF9',
-  '#6e4b2a': '#D7A86E',
-  '#4a5361': '#A8B0BD',
+  '#ff0000': '#FF6B6B',
+  '#00ff00': '#69F0AE',
+  '#0000ff': '#82B1FF',
+  '#ffff00': '#FFF176',
+  '#ff00ff': '#EA80FC',
+  '#00ffff': '#80DEEA',
+  '#ff8000': '#FFAB40',
 };
 
 /** Highlighter strokes stay translucent; nudge fills slightly brighter on dark pages. */

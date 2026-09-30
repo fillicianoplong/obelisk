@@ -39,6 +39,30 @@ function isDragHandleTarget(panel: HTMLElement, target: EventTarget | null): boo
   return target.closest(DRAG_HANDLE_SELECTORS) !== null;
 }
 
+function parsePx(value: string): number | null {
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function panelBoxSize(panel: HTMLElement): { width: number; height: number } {
+  const rect = panel.getBoundingClientRect();
+  let width = panel.offsetWidth > 0 ? panel.offsetWidth : rect.width;
+  let height = panel.offsetHeight > 0 ? panel.offsetHeight : rect.height;
+  if (width <= 0) {
+    width = parsePx(panel.style.width) ?? width;
+  }
+  if (height <= 0) {
+    height = parsePx(panel.style.height) ?? height;
+  }
+  return { width, height };
+}
+
+function viewportSize(win: Window): { width: number; height: number } {
+  const width = win.innerWidth > 0 ? win.innerWidth : 800;
+  const height = win.innerHeight > 0 ? win.innerHeight : 600;
+  return { width, height };
+}
+
 function handleHeight(panel: HTMLElement): number {
   const handle = panel.querySelector<HTMLElement>(DRAG_HANDLE_SELECTORS);
   if (handle !== null) {
@@ -57,13 +81,13 @@ export function clampDialogPosition(
   win: Window,
 ): { left: number; top: number } {
   const handleH = handleHeight(panel);
-  const width = panel.offsetWidth;
-  const height = panel.offsetHeight;
+  const { width, height } = panelBoxSize(panel);
+  const viewport = viewportSize(win);
   const margin = 8;
   const minVisible = Math.max(handleH, 24);
-  const maxLeft = win.innerWidth - margin - minVisible;
+  const maxLeft = viewport.width - margin - minVisible;
   const minLeft = margin + minVisible - width;
-  const maxTop = win.innerHeight - margin - minVisible;
+  const maxTop = viewport.height - margin - minVisible;
   const minTop = margin + minVisible - height;
   return {
     left: Math.min(maxLeft, Math.max(minLeft, left)),

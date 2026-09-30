@@ -59,9 +59,7 @@ const SHELL_DOCUMENT = new Set([
   'edit-find',
   'edit-replace',
   'file-print',
-  'file-export-pdf',
-  'file-export-word',
-  'file-export-markdown',
+  'file-export',
   'format-font-dialog',
 ]);
 

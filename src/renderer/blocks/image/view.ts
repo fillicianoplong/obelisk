@@ -254,6 +254,21 @@ export class ImageBlockView implements NodeView {
     this.dom.append(this.imageBubble.root, this.frame, this.drawingToolbar.root);
     this.imageBubble.bindHost(this.frame);
     this.drawingToolbar.bindHost(this.frame);
+    this.frame.addEventListener('mousedown', (event: MouseEvent) => {
+      if (event.button !== 0) {
+        return;
+      }
+      if (!(event.target instanceof HTMLElement)) {
+        return;
+      }
+      if (bubbleInteractionTarget(event.target)) {
+        return;
+      }
+      if (event.target.closest('.image-resize-handle') !== null) {
+        return;
+      }
+      this.selectImageBlock();
+    });
     this.bindDrawOnImageActivation();
     this.drawModeUnsub = subscribeImageDrawMode(() => this.syncDrawMode());
     void this.render(node);
@@ -568,8 +583,38 @@ export class ImageBlockView implements NodeView {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 8;
   }
 
+  private selectImageBlock(): void {
+    const index = this.blockIndex();
+    if (index === null) {
+      return;
+    }
+    let pos = 0;
+    for (let i = 0; i < index; i += 1) {
+      pos += this.view.state.doc.child(i).nodeSize;
+    }
+    const sel = this.view.state.selection;
+    if (sel instanceof NodeSelection && sel.from === pos) {
+      return;
+    }
+    const tr = this.view.state.tr
+      .setSelection(NodeSelection.create(this.view.state.doc, pos))
+      .setMeta('pointer', true);
+    this.view.dispatch(tr);
+  }
+
   private syncToolbarPlacement(): void {
-    if (!this.dom.classList.contains('ProseMirror-selectednode')) {
+    const index = this.blockIndex();
+    if (index !== null) {
+      let pos = 0;
+      for (let i = 0; i < index; i += 1) {
+        pos += this.view.state.doc.child(i).nodeSize;
+      }
+      const sel = this.view.state.selection;
+      const selected = sel instanceof NodeSelection && sel.from === pos;
+      if (!selected && !this.dom.classList.contains('ProseMirror-selectednode')) {
+        return;
+      }
+    } else if (!this.dom.classList.contains('ProseMirror-selectednode')) {
       return;
     }
     const frameRect = this.frame.getBoundingClientRect();
@@ -698,10 +743,9 @@ export class ImageBlockView implements NodeView {
   }
 
   selectNode(): void {
-    if (!blockGripSelectionActive(this.view.state)) {
-      return;
+    if (blockGripSelectionActive(this.view.state)) {
+      syncBlockFocusRing(this.dom, { selected: true });
     }
-    syncBlockFocusRing(this.dom, { selected: true });
     requestAnimationFrame(() => {
       this.syncToolbarPlacement();
     });

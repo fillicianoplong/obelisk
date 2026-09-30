@@ -254,7 +254,7 @@
 
 
 .block-bubble-host {
-  margin: 3.75rem 0 var(--space-m);
+  margin: var(--space-m) 0;
   position: relative;
 }
 
@@ -325,6 +325,7 @@
 .image-block.ProseMirror-selectednode > .bubble:not(.image-drawing-toolbar),
 .image-block.ProseMirror-selectednode .bubble:not(.image-drawing-toolbar),
 .drawing-block.ProseMirror-selectednode > .bubble,
+.drawing-block:focus-within > .bubble.drawing-toolbar,
 .drawing-block:focus-within > .bubble,
 .diagram-block.ProseMirror-selectednode > .bubble {
   display: flex;

@@ -23,6 +23,7 @@ import { createAppHandlers } from './handlers.js';
 import { imageOpenDialogOptions, pickImageFile } from '../images/pick.js';
 import { createIpcRegistry } from './registry.js';
 import { recentsStore } from '../recents/store.js';
+import { preferencesStore } from '../preferences/store.js';
 
 function dialogOwner(): { window: BrowserWindow } | null {
   return pickOpenDialogOwner(
@@ -83,6 +84,16 @@ export function installIpc(
 ): ReturnType<typeof createFileService> {
   const userDataPath = app.getPath('userData');
   const recents = recentsStore(userDataPath);
+  const preferenceStore = preferencesStore(userDataPath);
+  const lastSaveDirectory = (): string | undefined => {
+    const value = preferenceStore.getValue('lastFileDirectory');
+    return typeof value === 'string' && value.length > 0 ? value : undefined;
+  };
+  const rememberSaveDirectory = (directory: string): void => {
+    if (directory.length > 0) {
+      void preferenceStore.applyEntry({ key: 'lastFileDirectory', value: directory });
+    }
+  };
   const files = createFileService({
     showOpenDialog,
     showSaveDialog,
@@ -94,6 +105,8 @@ export function installIpc(
     onDocumentOpened: (filePath, name) => {
       recents.touch(filePath, name);
     },
+    lastSaveDirectory,
+    rememberSaveDirectory,
   });
   const exports = createExportService({
     showExportDialog: showSaveDialog,
@@ -102,6 +115,8 @@ export function installIpc(
     documentsDirectory: () => app.getPath('documents'),
     privateAppData: [userDataPath],
     platform: process.platform,
+    lastSaveDirectory,
+    rememberSaveDirectory,
   });
   registerElectronPdfBackend(__dirname);
   const printing = createPrintService({

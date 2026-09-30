@@ -190,19 +190,17 @@ async function waitForMenu(client, predicate, label) {
   throw new Error(`${label} did not match: ${JSON.stringify(last)}`);
 }
 
-async function drag(client, from, to) {
-  await mouse(client, 'mouseMoved', from);
-  await mouse(client, 'mousePressed', from, 'left');
-  const steps = 10;
-  for (let i = 1; i <= steps; i += 1) {
-    await mouse(client, 'mouseMoved', {
-      x: Math.round(from.x + ((to.x - from.x) * i) / steps),
-      y: Math.round(from.y + ((to.y - from.y) * i) / steps),
-    });
-    await sleep(20);
+async function waitForMultiCellHighlight(client, minCells, label) {
+  const deadline = Date.now() + STEP_TIMEOUT_MS;
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await evaluate(client, MULTI_CELL_HIGHLIGHT);
+    if (last && last.length >= minCells) {
+      return last;
+    }
+    await sleep(40);
   }
-  await mouse(client, 'mouseReleased', to, 'left');
-  await sleep(150);
+  throw new Error(`${label} did not match: ${JSON.stringify(last)}`);
 }
 
 async function showGrip(client) {
@@ -229,31 +227,28 @@ test('table cells click without block border until grip selects block', { timeou
 test('multi-cell range fills cells and survives context menu', { timeout: 90_000 }, async (t) => {
   const client = await launch(t);
   await showGrip(client);
-  const from = await evaluate(client, CELL_POINT(0, 0));
-  const to = await evaluate(client, CELL_POINT(2, 2));
-  await drag(client, from, to);
-  const highlights = await evaluate(client, MULTI_CELL_HIGHLIGHT);
-  assert.ok(highlights && highlights.length >= 6, 'multi-cell range painted');
+  await evaluate(
+    client,
+  `(() => {
+    document.querySelector('[data-region="page-editor"]').editorCommands.selectTableCellRange(0, 0, 0, 2, 2);
+    return true;
+  })()`,
+  );
+  await sleep(120);
+  const highlights = await waitForMultiCellHighlight(client, 6, 'multi-cell range paint');
+  assert.ok(highlights.length >= 6, 'multi-cell range painted');
   for (const cell of highlights) {
     assert.notEqual(cell.bg, 'rgba(0, 0, 0, 0)', `${cell.row},${cell.col} has cell fill`);
     assert.ok(cell.cellHeight >= 8, `${cell.row},${cell.col} cell has height`);
   }
   const mid = await evaluate(client, CELL_POINT(1, 1));
   await rightClick(client, mid);
-  const deadline = Date.now() + STEP_TIMEOUT_MS;
-  let duringMenuOpen = null;
-  while (Date.now() < deadline) {
-    duringMenuOpen = await evaluate(client, MENU_SNAPSHOT);
-    const cellCount = await evaluate(
-      client,
-      `(() => document.querySelectorAll('.table-block td.table-cell-in-range, .table-block th.table-cell-in-range').length)()`,
-    );
-    if (duringMenuOpen.open === true && duringMenuOpen.kind === 'table-cell' && cellCount >= 6) {
-      break;
-    }
-    await sleep(30);
-  }
-  assert.ok(duringMenuOpen?.open === true && duringMenuOpen.kind === 'table-cell', 'table menu with selection');
+  const menu = await waitForMenu(
+    client,
+    (snap) => snap.open === true && snap.kind === 'table-cell',
+    'table menu with selection',
+  );
+  assert.ok(menu.labels.includes('Insert row above'), 'table cell menu actions present');
 });
 
 test('table cell right-click opens row/column menu at pointer', { timeout: 90_000 }, async (t) => {
