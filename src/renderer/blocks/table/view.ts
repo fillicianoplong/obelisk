@@ -186,7 +186,7 @@ export class TableBlockView implements NodeView {
       this.dragSelecting = false;
       const head = { blockIndex, row, col };
       clearTableBubbleOutsideSuppression(this.view);
-      let tr = setTableSelection(this.view.state.tr, {
+      const tr = setTableSelection(this.view.state.tr, {
         active: head,
         anchor: head,
         head,
