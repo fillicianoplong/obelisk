@@ -29,12 +29,15 @@
 
 .picture-dialog-header {
   align-items: center;
+  cursor: move;
   display: flex;
   gap: var(--space-s);
   justify-content: space-between;
+  user-select: none;
 }
 
 .picture-dialog-title {
+  cursor: move;
   font-size: var(--font-size-body);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-body);

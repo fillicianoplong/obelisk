@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { DirModal } from '../dialog/DirModal.js';
 import { KEYBOARD_SHORTCUT_SECTIONS } from './reference.js';
 import { ShortcutKeys } from './ShortcutKeys.js';
 
@@ -16,7 +17,7 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
   }, []);
 
   return (
-    <div className="dir-backdrop dir-backdrop--shortcuts">
+    <DirModal onEscape={onClose}>
       <div
         className="dir-dialog dir-dialog--form dir-dialog--shortcuts"
         role="dialog"
@@ -24,13 +25,6 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
         aria-labelledby={titleId}
         aria-describedby={hintId}
         data-shortcuts-dialog=""
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            onClose();
-          }
-        }}
       >
         <div className="dir-header">
           <div className="dir-header-main">
@@ -70,6 +64,6 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
           </div>
         </div>
       </div>
-    </div>
+    </DirModal>
   );
 }

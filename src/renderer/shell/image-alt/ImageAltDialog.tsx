@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ALT_TEXT_MAX_CHARS } from '../../../shared/schema/limits.js';
+import { DirModal } from '../dialog/DirModal.js';
 
 export interface ImageAltDraft {
   alt: string;
@@ -27,7 +28,7 @@ export function ImageAltDialog({ draft, onCancel, onSubmit }: ImageAltDialogProp
   }
 
   return (
-    <div className="picture-dialog-backdrop">
+    <DirModal onEscape={onCancel}>
       <form
         className="picture-dialog"
         role="dialog"
@@ -37,13 +38,6 @@ export function ImageAltDialog({ draft, onCancel, onSubmit }: ImageAltDialogProp
         onSubmit={(event) => {
           event.preventDefault();
           submit();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            onCancel();
-          }
         }}
       >
         <div className="picture-dialog-header">
@@ -78,6 +72,6 @@ export function ImageAltDialog({ draft, onCancel, onSubmit }: ImageAltDialogProp
           </button>
         </div>
       </form>
-    </div>
+    </DirModal>
   );
 }

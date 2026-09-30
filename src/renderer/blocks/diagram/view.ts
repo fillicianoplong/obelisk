@@ -1,5 +1,4 @@
 import type { Node as ProseNode } from 'prosemirror-model';
-import { NodeSelection } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import { formatDiagramRenderError } from '../../../shared/diagram/error-message.js';
 import { screenDiagramRenderTarget } from '../../../shared/diagram/render-target.js';
@@ -10,6 +9,7 @@ import { stringifyPayload } from '../structured/payload.js';
 import { parseDiagramPayload } from './document.js';
 import { DiagramBubble } from './diagram-bubble.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
+import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import '../bubble/bubble.css';
 
 const SAMPLE_FLOWCHART = `flowchart TD
@@ -112,37 +112,6 @@ export class DiagramBlockView implements NodeView {
     this.source.addEventListener('blur', () => {
       void this.onSourceBlur();
     });
-    const selectDiagramBlock = () => {
-      const pos = this.blockStartSelectionPos();
-      if (pos === null) {
-        return;
-      }
-      const sel = this.view.state.selection;
-      if (!(sel instanceof NodeSelection) || sel.from !== pos) {
-        const tr = this.view.state.tr
-          .setSelection(NodeSelection.create(this.view.state.doc, pos))
-          .setMeta('pointer', true);
-        this.view.dispatch(tr);
-      }
-    };
-    const onDiagramMouseDown = (event: MouseEvent) => {
-      if (event.button !== 0) {
-        return;
-      }
-      const target = event.target;
-      if (!(target instanceof Node)) {
-        return;
-      }
-      if (bubbleInteractionTarget(target)) {
-        return;
-      }
-      selectDiagramBlock();
-    };
-    this.dom.addEventListener('mousedown', onDiagramMouseDown);
-    this.dom.addEventListener('mousedown', onDiagramMouseDown, true);
-    this.preview.addEventListener('mousedown', () => {
-      selectDiagramBlock();
-    });
     this.preview.addEventListener('dblclick', (event) => {
       if (this.mode === 'display') {
         event.preventDefault();
@@ -191,18 +160,6 @@ export class DiagramBlockView implements NodeView {
       return null;
     }
     return this.view.state.doc.resolve(resolved).index(0);
-  }
-
-  private blockStartSelectionPos(): number | null {
-    const index = this.blockIndex();
-    if (index === null) {
-      return null;
-    }
-    let pos = 0;
-    for (let i = 0; i < index; i += 1) {
-      pos += this.view.state.doc.child(i).nodeSize;
-    }
-    return pos;
   }
 
   private blockId(): string {
@@ -319,6 +276,9 @@ export class DiagramBlockView implements NodeView {
   }
 
   selectNode(): void {
+    if (!blockGripSelectionActive(this.view.state)) {
+      return;
+    }
     syncBlockFocusRing(this.dom, { selected: true });
     this.maybeEnterDisplayMode();
     this.dom.classList.add('ProseMirror-selectednode');

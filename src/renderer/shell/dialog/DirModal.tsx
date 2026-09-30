@@ -8,6 +8,7 @@ import {
   setShellInertExcept,
   topmostDirModalBackdrop,
 } from './modal.js';
+import { installDialogDrag } from './dialog-drag.js';
 
 interface DirModalProps {
   onEscape: () => void;
@@ -33,6 +34,7 @@ export function DirModal({ onEscape, children }: DirModalProps) {
     }
     priorFocusRef.current = rememberActiveElement(doc);
     const releaseInert = setShellInertExcept(backdrop);
+    const releaseDrag = installDialogDrag(backdrop);
 
     function isTopmost(): boolean {
       return topmostDirModalBackdrop(doc) === backdrop;
@@ -82,6 +84,7 @@ export function DirModal({ onEscape, children }: DirModalProps) {
     return () => {
       doc.removeEventListener('keydown', onDocumentKeyDown, true);
       win.removeEventListener('focus', onWindowFocus);
+      releaseDrag();
       const prior = priorFocusRef.current;
       queueMicrotask(() => {
         if (backdrop.isConnected) {

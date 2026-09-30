@@ -11,12 +11,28 @@
   z-index: var(--z-index-menu);
 }
 
+.dir-layer.dir-layer--dragging {
+  align-items: flex-start;
+  display: block;
+  justify-content: flex-start;
+}
+
 .dir-backdrop {
   background: transparent;
 }
 
-.dir-layer > .dir-dialog {
+.dir-layer > .dir-dialog,
+.dir-layer > .date-time-dialog,
+.dir-layer > .picture-dialog {
   pointer-events: auto;
+}
+
+.dir-dialog.dir-dialog--placed,
+.date-time-dialog.dir-dialog--placed,
+.picture-dialog.dir-dialog--placed {
+  flex-shrink: 0;
+  margin: 0;
+  position: fixed;
 }
 
 .dir-dialog {
@@ -69,11 +85,22 @@
 
 .dir-header {
   align-items: center;
+  cursor: move;
   display: flex;
   gap: var(--space-s);
   justify-content: space-between;
   min-height: var(--size-control-small);
+  user-select: none;
   width: 100%;
+}
+
+.dir-header .dir-close {
+  cursor: pointer;
+}
+
+.dir-dialog > .dir-title:first-child {
+  cursor: move;
+  user-select: none;
 }
 
 .dir-header-main {

@@ -26,6 +26,7 @@ import { cloneToolIcon } from './icons.js';
 import './drawing.css';
 import '../bubble/bubble.css';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
+import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 
 const MIN_DRAWING_HEIGHT = 120;
 const MAX_DRAWING_HEIGHT = 8000;
@@ -201,11 +202,11 @@ export class DrawingBlockView implements NodeView {
   }
 
   private blockIndex(): number | null {
-    const pos = this.getPos();
-    if (pos === undefined) {
+    const resolved = this.getPos() ?? this.view.posAtDOM(this.dom, 0);
+    if (resolved < 0) {
       return null;
     }
-    return this.view.state.doc.resolve(pos).index(0);
+    return this.view.state.doc.resolve(resolved).index(0);
   }
 
   private drawingData() {
@@ -788,6 +789,9 @@ export class DrawingBlockView implements NodeView {
   }
 
   selectNode(): void {
+    if (!blockGripSelectionActive(this.view.state)) {
+      return;
+    }
     syncBlockFocusRing(this.dom, { selected: true });
   }
 

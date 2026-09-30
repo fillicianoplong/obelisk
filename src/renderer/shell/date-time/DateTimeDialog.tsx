@@ -10,6 +10,7 @@ import {
   type DateChipFormat,
 } from '../../../shared/date-time/format.js';
 import type { DateTimeDraft } from '../../editor/date-time/commands.js';
+import { DirModal } from '../dialog/DirModal.js';
 
 interface DateTimeDialogProps {
   draft: DateTimeDraft;
@@ -68,7 +69,7 @@ export function DateTimeDialog({ draft, onCancel, onSubmit }: DateTimeDialogProp
   }
 
   return (
-    <div className="date-time-dialog-backdrop">
+    <DirModal onEscape={onCancel}>
       <form
         className="date-time-dialog"
         role="dialog"
@@ -79,13 +80,6 @@ export function DateTimeDialog({ draft, onCancel, onSubmit }: DateTimeDialogProp
         onSubmit={(event) => {
           event.preventDefault();
           submit();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            onCancel();
-          }
         }}
       >
         <h2 id={titleId} className="date-time-dialog-title">{title}</h2>
@@ -154,6 +148,6 @@ export function DateTimeDialog({ draft, onCancel, onSubmit }: DateTimeDialogProp
           </button>
         </div>
       </form>
-    </div>
+    </DirModal>
   );
 }

@@ -1,5 +1,5 @@
 import { NodeSelection, Plugin, PluginKey, TextSelection } from 'prosemirror-state';
-import type { EditorState, Transaction } from 'prosemirror-state';
+import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { caretInsideBlock, insertTextBlock } from '../../editor/block-commands.js';
 import { blockIndexAtPos } from '../../editor/block-handle-plugin.js';
@@ -11,8 +11,7 @@ import {
   syncPortaledBubbles,
   unbindBubblePortalListeners,
 } from '../bubble/bubble-portal.js';
-import { bubbleInteractionTarget } from '../bubble/block-focus.js';
-import { imageMenuCommand } from '../image/commands.js';
+import { bubbleInteractionTarget, isElementNode } from '../bubble/block-focus.js';
 
 export interface TableCellAddress {
   blockIndex: number;
@@ -41,32 +40,6 @@ const EMPTY: TableSelectionState = { active: null, anchor: null, head: null };
 /** Suppress stale reaffirm timers after an intentional click outside the table. */
 let tableOutsideDismissedAt = 0;
 
-let suppressStructuredSelectUntil = 0;
-
-let lastPointerClient = { x: 0, y: 0 };
-
-export function suppressStructuredBlockSelect(ms = 150): void {
-  suppressStructuredSelectUntil = Date.now() + ms;
-}
-
-function tryDrawOnImageAt(view: EditorView, x: number, y: number): boolean {
-  if (x === 0 && y === 0) {
-    return false;
-  }
-  const doc = view.dom.ownerDocument;
-  for (const btn of doc.querySelectorAll<HTMLButtonElement>('button[aria-label^="Draw on image"]')) {
-    const rect = btn.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) {
-      continue;
-    }
-    if (x >= rect.left - 2 && x <= rect.right + 2 && y >= rect.top - 2 && y <= rect.bottom + 2) {
-      suppressStructuredBlockSelect(250);
-      return imageMenuCommand('image-draw')?.(view.state, view.dispatch, view) === true;
-    }
-  }
-  return false;
-}
-
 const TABLE_BUBBLE_SUPPRESSED_ATTR = 'data-table-bubble-suppressed';
 
 export function tableBubbleSuppressedByOutsideClick(view: EditorView): boolean {
@@ -87,6 +60,33 @@ export function setTableBubbleOutsideSuppressed(view: EditorView, suppressed: bo
 
 export function clearTableBubbleOutsideSuppression(view: EditorView): void {
   setTableBubbleOutsideSuppressed(view, false);
+}
+
+export function tableSelectionKeymap(): Record<string, Command> {
+  return {
+    Escape: escapeTableNodeSelectionCommand(),
+  };
+}
+
+function escapeTableNodeSelectionCommand(): Command {
+  return (state, dispatch, view) => {
+    if (!(state.selection instanceof NodeSelection)) {
+      return false;
+    }
+    const blockIndex = state.doc.resolve(state.selection.from).index(0);
+    const node = state.doc.child(blockIndex);
+    if (node.type.name !== 'structured_block' || node.attrs.blockType !== 'table') {
+      return false;
+    }
+    const head = { blockIndex, row: 0, col: 0 };
+    if (dispatch) {
+      dispatch(setTableSelection(state.tr, { active: head, anchor: head, head }));
+      if (view !== undefined) {
+        syncPortaledBubbles(view);
+      }
+    }
+    return true;
+  };
 }
 
 export function tableSelectionState(state: EditorState): TableSelectionState {
@@ -166,7 +166,7 @@ function cellInRange(range: TableCellRange, row: number, col: number): boolean {
   return row >= range.top && row <= range.bottom && col >= range.left && col <= range.right;
 }
 
-function paintTableSelectionInDom(root: ParentNode, state: EditorState): void {
+export function paintTableSelectionInDom(root: ParentNode, state: EditorState): void {
   const range = tableSelectionRange(state);
   for (const block of root.querySelectorAll<HTMLElement>('.table-block')) {
     for (const cell of block.querySelectorAll<HTMLElement>('[data-table-cell]')) {
@@ -191,10 +191,23 @@ function paintTableSelectionInDom(root: ParentNode, state: EditorState): void {
   }
 }
 
+function editorMenuChromeOpen(): boolean {
+  if (typeof document === 'undefined') {
+    return false;
+  }
+  return (
+    document.querySelector('[data-region="context-menu"]') !== null
+    || document.querySelector('.bubble.bubble--shown') !== null
+  );
+}
+
 function shouldClearTableSelectionOnEditorChange(
   state: EditorState,
   transactions: readonly Transaction[],
 ): boolean {
+  if (editorMenuChromeOpen()) {
+    return false;
+  }
   const tableSel = tableSelectionState(state);
   if (tableSel.active === null) {
     return false;
@@ -203,6 +216,9 @@ function shouldClearTableSelectionOnEditorChange(
     return false;
   }
   if (transactions.some((tr) => tr.getMeta('tablePointer') === true || tr.getMeta('tableFocusCell') === true)) {
+    return false;
+  }
+  if (transactions.some((tr) => tr.getMeta('tableContextMenu') === true)) {
     return false;
   }
   if (!transactions.some((tr) => tr.selectionSet || tr.docChanged)) {
@@ -296,63 +312,12 @@ function moveSelectionOutsideTable(
   return moveSelectionOutsideTableFromDoc(view.state.apply(tr).doc, tableBlockIndex, tr);
 }
 
-function blockStartPosForIndex(doc: EditorState['doc'], blockIndex: number): number {
-  let pos = 0;
-  for (let i = 0; i < blockIndex; i += 1) {
-    pos += doc.child(i).nodeSize;
+function pointerHitsBubbleChrome(view: EditorView, event: MouseEvent): boolean {
+  if (isElementNode(event.target) && bubbleInteractionTarget(event.target)) {
+    return true;
   }
-  return pos;
-}
-
-function selectStructuredBlockAtPointer(view: EditorView, event: Event): boolean {
-  if (!(event instanceof MouseEvent) || event.button !== 0) {
-    return false;
-  }
-  if (Date.now() < suppressStructuredSelectUntil) {
-    return false;
-  }
-  if (event.target instanceof Element && bubbleInteractionTarget(event.target)) {
-    return false;
-  }
-  const px = event.clientX > 0 ? event.clientX : lastPointerClient.x;
-  const py = event.clientY > 0 ? event.clientY : lastPointerClient.y;
-  const top = view.dom.ownerDocument.elementFromPoint(px, py);
-  if (top instanceof Element && bubbleInteractionTarget(top)) {
-    return false;
-  }
-  const hit = posAtCoordsForEditor(view, px, py);
-  let clickedIndex: number | null = hit !== null ? blockIndexAtPos(view.state.doc, hit.pos) : null;
-  if (clickedIndex === null && top instanceof Element) {
-    const host = top.closest('.diagram-block, .drawing-block, .image-block');
-    if (host instanceof HTMLElement) {
-      const domPos = view.posAtDOM(host, 0);
-      if (domPos >= 0) {
-        clickedIndex = view.state.doc.resolve(domPos).index(0);
-      }
-    }
-  }
-  if (clickedIndex === null) {
-    return false;
-  }
-  const node = view.state.doc.child(clickedIndex);
-  if (node.type.name !== 'structured_block') {
-    return false;
-  }
-  const blockType = node.attrs.blockType;
-  if (blockType === 'table' || typeof blockType !== 'string') {
-    return false;
-  }
-  const nodePos = blockStartPosForIndex(view.state.doc, clickedIndex);
-  const sel = view.state.selection;
-  if (sel instanceof NodeSelection && sel.from === nodePos) {
-    return false;
-  }
-  view.dispatch(
-    view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)).setMeta('pointer', true),
-  );
-  view.focus();
-  clearTableBubbleOutsideSuppression(view);
-  return true;
+  const top = view.dom.ownerDocument.elementFromPoint(event.clientX, event.clientY);
+  return isElementNode(top) && bubbleInteractionTarget(top);
 }
 
 function pointerInsideTableBlock(view: EditorView, event: Event): boolean {
@@ -377,14 +342,15 @@ function clearTableSelectionIfOutside(view: EditorView, event: Event): boolean {
   if (pointerInsideTableBlock(view, event)) {
     return false;
   }
+  if (!(event instanceof MouseEvent)) {
+    return false;
+  }
+  if (pointerHitsBubbleChrome(view, event)) {
+    return false;
+  }
   const target = event.target;
-  if (target instanceof Element) {
-    if (target.closest('.block-handle') !== null) {
-      return false;
-    }
-    if (bubbleInteractionTarget(target)) {
-      return false;
-    }
+  if (isElementNode(target) && target.closest('.block-handle') !== null) {
+    return false;
   }
   const tableHost = view.dom.querySelector('.table-block');
   if (tableHost === null) {
@@ -396,17 +362,15 @@ function clearTableSelectionIfOutside(view: EditorView, event: Event): boolean {
     }
     setTableBubbleOutsideSuppressed(view, true);
     syncPortaledBubbles(view);
-    return true;
+    return false;
   }
-  setTableBubbleOutsideSuppressed(view, true);
   const tableSel = tableSelectionState(view.state);
   const nodeTableIndex = tableBlockIndexFromNodeSelection(view.state);
   const tableBlockIndex = tableSel.active?.blockIndex ?? nodeTableIndex ?? null;
   if (tableBlockIndex === null) {
-    view.dispatch(setTableSelection(view.state.tr, null));
-    syncPortaledBubbles(view);
-    return true;
+    return false;
   }
+  setTableBubbleOutsideSuppressed(view, true);
   if (event instanceof MouseEvent) {
     const hit = posAtCoordsForEditor(view, event.clientX, event.clientY);
     if (hit !== null) {
@@ -416,15 +380,10 @@ function clearTableSelectionIfOutside(view: EditorView, event: Event): boolean {
         const blockType = clicked.attrs.blockType;
         if (typeof blockType === 'string' && blockType !== 'table') {
           tableOutsideDismissedAt = Date.now();
-          let tr = setTableSelection(view.state.tr, null);
-          tr = tr.setSelection(NodeSelection.create(tr.doc, blockStartPosForIndex(tr.doc, clickedIndex))).setMeta(
-            'pointer',
-            true,
-          );
-          view.dispatch(tr);
+          view.dispatch(setTableSelection(view.state.tr, null));
           clearTableBubbleOutsideSuppression(view);
           syncPortaledBubbles(view);
-          return true;
+          return false;
         }
       }
     }
@@ -440,52 +399,18 @@ function clearTableSelectionIfOutside(view: EditorView, event: Event): boolean {
     view.dispatch(tr);
   }
   const active = view.dom.ownerDocument.activeElement;
-  if (active instanceof HTMLElement && active.closest('.table-block') !== null) {
+  if (isElementNode(active) && active.closest('.table-block') !== null) {
     active.blur();
   }
   syncPortaledBubbles(view);
-  return true;
+  return false;
 }
 
 export function tableSelectionPlugin(): Plugin {
   return new Plugin({
     key: tableSelectionKey,
     props: {
-      handleClickOn(view, _pos, node, nodePos, event) {
-        if (Date.now() < suppressStructuredSelectUntil) {
-          return false;
-        }
-        if (event.button !== 0) {
-          return false;
-        }
-        if (node.type.name !== 'structured_block') {
-          return false;
-        }
-        const blockType = node.attrs.blockType;
-        if (blockType === 'table' || typeof blockType !== 'string') {
-          return false;
-        }
-        if (event.target instanceof Element && bubbleInteractionTarget(event.target)) {
-          return false;
-        }
-        const top = view.dom.ownerDocument.elementFromPoint(event.clientX, event.clientY);
-        if (top instanceof Element && bubbleInteractionTarget(top)) {
-          return false;
-        }
-        view.dispatch(
-          view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)).setMeta('pointer', true),
-        );
-        view.focus();
-        clearTableBubbleOutsideSuppression(view);
-        return true;
-      },
       handleDOMEvents: {
-        mousemove(_view, event) {
-          if (event instanceof MouseEvent) {
-            lastPointerClient = { x: event.clientX, y: event.clientY };
-          }
-          return false;
-        },
         mousedown(view, event) {
           if (event.button !== 0) {
             return false;
@@ -497,26 +422,12 @@ export function tableSelectionPlugin(): Plugin {
           if (event.button !== 0) {
             return false;
           }
-          if (event instanceof MouseEvent) {
-            const x = event.clientX || lastPointerClient.x;
-            const y = event.clientY || lastPointerClient.y;
-            if (tryDrawOnImageAt(view, x, y)) {
-              event.preventDefault();
-              return false;
-            }
-          }
           clearTableSelectionIfOutside(view, event);
           return false;
         },
         mouseup(view, event) {
           if (event.button !== 0) {
             return false;
-          }
-          if (event instanceof MouseEvent) {
-            if (event.clientX !== 0 || event.clientY !== 0) {
-              lastPointerClient = { x: event.clientX, y: event.clientY };
-            }
-            selectStructuredBlockAtPointer(view, event);
           }
           clearTableSelectionIfOutside(view, event);
           return false;
@@ -548,35 +459,6 @@ export function tableSelectionPlugin(): Plugin {
       return setTableSelection(newState.tr, null);
     },
     view(view: EditorView) {
-      const doc = view.dom.ownerDocument;
-      const onDocMouseDownCapture = (event: Event) => {
-        if (event instanceof MouseEvent) {
-          lastPointerClient = { x: event.clientX, y: event.clientY };
-          if (tryDrawOnImageAt(view, event.clientX, event.clientY)) {
-            event.preventDefault();
-          }
-        }
-        clearTableSelectionIfOutside(view, event);
-      };
-      const onDocMouseUpCapture = (event: Event) => {
-        if (!(event instanceof MouseEvent) || event.button !== 0) {
-          return;
-        }
-        const x = event.clientX || lastPointerClient.x;
-        const y = event.clientY || lastPointerClient.y;
-        if (!tryDrawOnImageAt(view, x, y)) {
-          selectStructuredBlockAtPointer(view, event);
-        }
-      };
-      const onEditorMouseDownCapture = (event: Event) => {
-        if (event instanceof MouseEvent && event.button === 0) {
-          lastPointerClient = { x: event.clientX, y: event.clientY };
-          tryDrawOnImageAt(view, event.clientX, event.clientY);
-        }
-      };
-      doc.addEventListener('mousedown', onDocMouseDownCapture, true);
-      doc.addEventListener('mouseup', onDocMouseUpCapture, true);
-      view.dom.addEventListener('mousedown', onEditorMouseDownCapture, true);
       paintTableSelectionInDom(view.dom, view.state);
       bindBubblePortalListeners(view);
       syncPortaledBubbles(view);
@@ -592,8 +474,12 @@ export function tableSelectionPlugin(): Plugin {
               blockIndex = nextView.state.doc.resolve(sel.from).index(0);
             }
             if (blockIndex !== null && blockIndex !== active.blockIndex) {
-              nextView.dispatch(setTableSelection(nextView.state.tr, null));
-              syncPortaledBubbles(nextView);
+              if (tableSelectionRange(nextView.state) === null) {
+                nextView.dispatch(setTableSelection(nextView.state.tr, null));
+                syncPortaledBubbles(nextView);
+              } else {
+                paintTableSelectionInDom(nextView.dom, nextView.state);
+              }
             }
           }
           const prev = tableSelectionState(prevState);
@@ -612,9 +498,6 @@ export function tableSelectionPlugin(): Plugin {
           syncPortaledBubbles(nextView);
         },
         destroy() {
-          doc.removeEventListener('mousedown', onDocMouseDownCapture, true);
-          doc.removeEventListener('mouseup', onDocMouseUpCapture, true);
-          view.dom.removeEventListener('mousedown', onEditorMouseDownCapture, true);
           unbindBubblePortalListeners(view);
         },
       };

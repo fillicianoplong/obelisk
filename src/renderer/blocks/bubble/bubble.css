@@ -262,8 +262,6 @@
 .image-block.block-focus,
 .drawing-block.block-focus,
 .diagram-block.block-focus,
-.table-block.ProseMirror-selectednode,
-.table-block.table-block--cell-active,
 .image-block.ProseMirror-selectednode,
 .drawing-block.ProseMirror-selectednode,
 .diagram-block.ProseMirror-selectednode {
@@ -391,5 +389,5 @@
 }
 
 .image-block.image-block--draw-mode > .bubble:first-of-type:not(.image-drawing-toolbar) {
-  display: none;
+  display: flex;
 }
