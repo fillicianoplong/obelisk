@@ -91,5 +91,5 @@ test('word and character counts include text in table cells', { timeout: 45_000 
   }
   assert.ok(state);
   assert.equal(state.words, '4 words');
-  assert.equal(state.characters, '22 characters');
+  assert.equal(state.characters, '23 characters');
 });

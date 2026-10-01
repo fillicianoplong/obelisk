@@ -45,6 +45,7 @@ import {
 } from './layout/paginate-plugin.js';
 import { posAtCoordsForEditor } from './layout/page-pointer.js';
 import {
+  clearTableBubbleOutsideSuppression,
   paintTableSelectionInDom,
   setTableSelection,
   setTableBubbleOutsideSuppressed,
@@ -324,11 +325,15 @@ function installEditorCommands(
       runWithSynchronousEditorUpdate(() => {
         const anchor = { blockIndex, row: fromRow, col: fromCol };
         const head = { blockIndex, row: toRow, col: toCol };
+        clearTableBubbleOutsideSuppression(view);
         view.dispatch(
           setTableSelection(view.state.tr, { active: head, anchor, head }).setMeta('tablePointer', true),
         );
         paintTableSelectionInDom(view.dom, view.state);
         syncPortaledBubbles(view);
+        const syncAgain = () => syncPortaledBubbles(view);
+        queueMicrotask(syncAgain);
+        view.dom.ownerDocument.defaultView?.requestAnimationFrame(syncAgain);
       });
     },
     setChecklistChecked(blockIndex: number, itemIndex: number, checked: boolean) {
