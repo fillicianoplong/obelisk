@@ -208,6 +208,7 @@ export const APP_MENUS: readonly AppMenu[] = [
         accessKey: 'p',
         shortcut: 'Ctrl+P',
         ellipsis: true,
+        enabled: true,
         command: 'print',
       }),
       item({
@@ -216,6 +217,7 @@ export const APP_MENUS: readonly AppMenu[] = [
         accessKey: 'e',
         ellipsis: true,
         shortcut: 'Ctrl+Shift+E',
+        enabled: true,
         command: 'export',
       }),
       separator('file-sep-3'),
