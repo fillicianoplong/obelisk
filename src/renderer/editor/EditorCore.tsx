@@ -306,6 +306,14 @@ function installEditorCommands(
         }
       });
     },
+    selectBlockAtIndex(blockIndex: number) {
+      runWithSynchronousEditorUpdate(() => {
+        const tr = selectBlockByIndex(view.state, blockIndex, false);
+        if (tr !== null) {
+          view.dispatch(tr.setMeta('pointer', true));
+        }
+      });
+    },
     selectTableCellRange(
       blockIndex: number,
       fromRow: number,

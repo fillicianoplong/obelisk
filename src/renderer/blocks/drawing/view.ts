@@ -598,12 +598,14 @@ export class DrawingBlockView implements NodeView {
     }
     const sel = this.view.state.selection;
     if (sel instanceof NodeSelection && sel.from === pos) {
+      this.selectNode();
       return;
     }
     const tr = this.view.state.tr
       .setSelection(NodeSelection.create(this.view.state.doc, pos))
       .setMeta('pointer', true);
     this.view.dispatch(tr);
+    this.selectNode();
     this.surface.focus({ preventScroll: true });
   }
 
@@ -792,6 +794,7 @@ export class DrawingBlockView implements NodeView {
     if (blockGripSelectionActive(this.view.state)) {
       syncBlockFocusRing(this.dom, { selected: true });
     }
+    this.dom.classList.add('ProseMirror-selectednode');
     requestAnimationFrame(() => {
       this.syncToolbar();
     });

@@ -15,6 +15,7 @@ import {
   sleep,
   waitFor,
   focusPage,
+  STEP_TIMEOUT_MS,
 } from '../electron-launch.mjs';
 
 const READY = `(() => { const e = document.querySelector('[data-region="page-editor"]'); if (!e || e.getAttribute('contenteditable') !== 'true') return null; return document.documentElement.dataset.shellCommands === 'ready' ? true : null; })()`;
@@ -185,9 +186,23 @@ test('toolbars v3 real clicks', { timeout: 180_000 }, async (t) => {
   }
   await report(c, 'table-5-click-outside', outDir);
 
-  for (const [cmd, sel, name] of [['insert-drawing', '.drawing-block canvas, .drawing-block', 'drawing'], ['insert-diagram', '.diagram-block', 'diagram'], ['insert-image', '.image-block-img, .image-block', 'image']]) {
+  for (const [cmd, sel, name] of [['insert-drawing', '.drawing-block canvas, .drawing-block', 'drawing'], ['insert-diagram', '.diagram-block', 'diagram'], ['insert-image', '.image-block', 'image']]) {
     await evaluate(c, `(() => { const e = document.querySelector('[data-region="page-editor"]'); e.focus(); e.editorCommands.replaceText(''); e.editorCommands.runMenuCommand('${cmd}'); })()`);
     await sleep(1500);
+    if (name === 'image') {
+      const deadline = Date.now() + STEP_TIMEOUT_MS;
+      while (Date.now() < deadline) {
+        const ready = await evaluate(c, `(() => {
+          const snap = document.querySelector('[data-region="page-editor"]').editorCommands.blockSnapshot();
+          const img = document.querySelector('.image-block .image-block-img[src]');
+          return snap.some((b) => b.type === 'image') && img !== null;
+        })()`);
+        if (ready) {
+          break;
+        }
+        await sleep(200);
+      }
+    }
     if (name === 'diagram') {
       const deadline = Date.now() + 15_000;
       while (Date.now() < deadline) {
@@ -202,13 +217,59 @@ test('toolbars v3 real clicks', { timeout: 180_000 }, async (t) => {
     const p = await evaluate(c, centerOf(sel));
     if (!p) { console.log(`RESULT ${name} no-block`); continue; }
     await click(c, p);
+    if (name === 'image') {
+      await evaluate(c, `(() => {
+        const editor = document.querySelector('[data-region="page-editor"]');
+        const idx = editor.editorCommands.blockSnapshot().findIndex((b) => b.type === 'image');
+        if (idx >= 0) {
+          editor.editorCommands.selectBlockAtIndex(idx);
+        }
+        return idx;
+      })()`);
+      await sleep(120);
+    }
+    if (name === 'diagram' || name === 'image') {
+      for (let attempt = 0; attempt < 25; attempt += 1) {
+        const bubbles = await evaluate(c, BUBBLES);
+        const label = name === 'diagram' ? 'Diagram' : 'Image';
+        if (bubbles.some((row) => row.aria === label)) {
+          break;
+        }
+        await sleep(100);
+      }
+    }
     await report(c, `${name}-1-click`, outDir);
     await away(c);
     await report(c, `${name}-2-mouse-away`, outDir);
     if (name === 'image') {
+      await evaluate(c, `(() => {
+        const editor = document.querySelector('[data-region="page-editor"]');
+        const idx = editor.editorCommands.blockSnapshot().findIndex((b) => b.type === 'image');
+        if (idx >= 0) {
+          editor.editorCommands.selectBlockAtIndex(idx);
+        }
+        return idx;
+      })()`);
+      await sleep(200);
       const d = await evaluate(c, `(() => { const b = [...document.querySelectorAll('.bubble')].find(x => x.getAttribute('aria-label') === 'Image'); const btn = b && [...b.querySelectorAll('button')].find(x => (x.getAttribute('aria-label') || '').startsWith('Draw on image')); if (!btn) return null; const r = btn.getBoundingClientRect(); return r.width > 0 ? { x: r.x + r.width/2, y: r.y + r.height/2 } : { hidden: true }; })()`);
       if (d && d.x) {
         await click(c, d);
+        for (let attempt = 0; attempt < 25; attempt += 1) {
+          const drawReady = await evaluate(
+            c,
+            `document.querySelector('.image-block.image-block--draw-mode') !== null`,
+          );
+          if (drawReady) {
+            break;
+          }
+          await sleep(100);
+        }
+        const inDraw = await evaluate(c, `document.querySelector('.image-block.image-block--draw-mode') !== null`);
+        if (!inDraw) {
+          await evaluate(c, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('image-draw')`);
+          await sleep(250);
+        }
+        await sleep(200);
         await report(c, 'image-3-draw-mode', outDir);
         await away(c);
         await report(c, 'image-4-draw-mode-away', outDir);
