@@ -293,7 +293,12 @@ function onEscape(session: MenuSession): MenuResult {
   }
   if (session.panels.length === 1) {
     const panel = session.panels[0];
-    if (session.altChord || (panel !== null && panel.includes('-template'))) {
+    if (
+      session.menuId === 'context'
+      || session.altChord
+      || (panel !== null && panel.includes('-template'))
+      || !session.keyboard
+    ) {
       return closeSession(session, null, true);
     }
     return accept({ ...session, keyboard: true, panels: [] });

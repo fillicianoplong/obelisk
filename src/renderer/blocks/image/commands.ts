@@ -99,7 +99,7 @@ function withSelectedImage(
   state: EditorState,
   fn: (index: number, image: ImageBlock) => ImageBlock | null,
 ): Transaction | null {
-  const index = selectedImageBlockIndex(state);
+  const index = selectedImageBlockIndex(state) ?? resolvedImageBlockIndex(state);
   if (index === null) {
     return null;
   }
