@@ -269,11 +269,11 @@ test('the grip selects on click; the legacy search menu stays available for test
 
     grip.dispatchEvent(syntheticMouseDown());
     document.dispatchEvent(syntheticMouseUp());
-    const menu = handleRoot(view).querySelector('.block-menu');
-    assert.ok(menu);
-    assert.equal(menu.hidden, true, 'left click on the grip does not open the search menu');
+    assert.equal(handleRoot(view).querySelector('.block-menu'), null);
 
     openLegacyBlockSearchMenu(view, 0, 'pointer');
+    const menu = handleRoot(view).querySelector('.block-menu');
+    assert.ok(menu);
     assert.equal(menu.hidden, false);
     menu.querySelector('[data-action="block-turn-into-heading-1"]').dispatchEvent(new view.dom.ownerDocument.defaultView.Event('click', { bubbles: true }));
     assert.equal(view.state.doc.child(0).type.name, 'heading');

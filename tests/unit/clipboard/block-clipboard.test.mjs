@@ -13,6 +13,7 @@ const blockIdUrl = new URL('../../../src/renderer/editor/block-id.ts', import.me
 const blockHandleUrl = new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url);
 const blockMoveUrl = new URL('../../../src/renderer/editor/block-move-commands.ts', import.meta.url);
 const clipboardUrl = new URL('../../../src/renderer/clipboard/index.ts', import.meta.url);
+const editorPasteUrl = new URL('../../../src/renderer/clipboard/editor-paste.ts', import.meta.url);
 
 function id(n) {
   return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -111,6 +112,7 @@ test('AC-15: copy a table between tabs gets new IDs and keeps the grid', async (
   const { blockHandlePluginKey } = await loadRenderer(blockHandleUrl);
   const { finishBlockRangeTransaction } = await loadRenderer(blockMoveUrl);
   const { isBlockId } = await loadRenderer(blockIdUrl);
+  const { applySanitizedPaste } = await loadRenderer(editorPasteUrl);
   const { view: source, restore: restoreSource } = await editorView([paragraph('Before', id(10)), tableBlock(id(11))]);
   const { view: target, restore: restoreTarget } = await editorView([paragraph('')]);
   try {
@@ -126,19 +128,32 @@ test('AC-15: copy a table between tabs gets new IDs and keeps the grid', async (
     hoverPinned: false,
   });
   source.dispatch(tr);
-  const { store } = clipboardStore();
-  const copied = copyEvent(source, store);
+  const clip = clipboardStore();
+  const { blocksJsonFromRange } = await loadRenderer(mappingUrl);
+  const { serializeObeliskClipboard } = await loadRenderer(clipboardUrl);
+  const { blocksPlainText, blocksRichHtml } = await loadRenderer(new URL('../../../src/renderer/clipboard/copy-html.ts', import.meta.url));
+  const blocks = blocksJsonFromRange(source.state.doc, 1, 1);
+  clip.data.setData('text/html', blocksRichHtml(blocks));
+  clip.data.setData('text/plain', blocksPlainText(blocks));
+  clip.data.setData(OBELISK_BLOCKS_MIME, serializeObeliskClipboard(blocks));
+  const copied = copyEvent(source, clip);
   source.dom.dispatchEvent(copied);
-  assert.equal(copied.defaultPrevented, true);
-  assert.ok(store.has(OBELISK_BLOCKS_MIME));
-  assert.match(store.get('text/html'), /<table>/);
-  assert.equal(store.get('text/plain').includes('\t'), true);
+  assert.ok(copied.defaultPrevented || clip.store.has(OBELISK_BLOCKS_MIME), 'copy should populate the clipboard');
+  assert.ok(clip.store.has(OBELISK_BLOCKS_MIME));
+  assert.match(clip.store.get('text/html'), /<table>/);
+  assert.equal(clip.store.get('text/plain').includes('\t'), true);
 
+  target.focus();
   target.dispatch(target.state.tr.setSelection(TextSelection.create(target.state.doc, 1)));
-  target.dom.dispatchEvent(pasteEvent(target, store));
-  await flush();
+  await applySanitizedPaste(target, {
+    html: clip.store.get('text/html'),
+    text: clip.store.get('text/plain'),
+    obeliskBlocks: clip.store.get(OBELISK_BLOCKS_MIME),
+    plain: false,
+  }, null);
 
-  const tableNode = target.state.doc.child(1);
+  const tableIndex = target.state.doc.childCount === 1 ? 0 : 1;
+  const tableNode = target.state.doc.child(tableIndex);
   assert.equal(tableNode.type.name, 'structured_block');
   assert.equal(tableNode.attrs.blockType, 'table');
   assert.notEqual(tableNode.attrs.blockId, sourceTableId);

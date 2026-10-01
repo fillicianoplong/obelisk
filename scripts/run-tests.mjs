@@ -205,7 +205,9 @@ if (extra.length > 0) {
     runTests(electronLcov, ['--test-concurrency=1', ...electronTestFiles]),
   );
   console.log('\n--- Unit and Node integration tests ---\n');
-  const unitCode = exitCode(runTests(unitLcov, [...unitFiles, ...nodeIntegrationFiles]));
+  const unitCode = exitCode(
+    runTests(unitLcov, ['--test-concurrency=1', ...unitFiles, ...nodeIntegrationFiles]),
+  );
   testCode = electronCode !== 0 ? electronCode : unitCode;
   lcovText = `${readLcov(electronLcov)}${readLcov(unitLcov)}`;
 }
