@@ -179,8 +179,8 @@ test('Paste from the menu is enabled and uses the sanitizer', async () => {
   const { applySanitizedPaste } = await loadRenderer(editorPasteUrl);
   const { liveMenus } = await loadRenderer(applyUrl);
   const { view, restore } = await editorView([paragraph('')]);
-  const html = '<h2>Title</h2><p>Hello <strong>there</strong><script>x</script></p><img src="https://evil.example/a.png">';
-  const text = 'Title Hello there';
+  const html = '<h2>Title</h2><p>Zeta <strong>SanitizerThereToken</strong><script>x</script></p><img src="https://evil.example/a.png">';
+  const text = 'Title Zeta SanitizerThereToken';
   try {
     assert.equal(editorMenuCommandEnabled(view.state, 'edit-paste'), true);
     assert.equal(editorMenuCommandEnabled(view.state, 'edit-paste-plain'), true);
@@ -204,11 +204,10 @@ test('Paste from the menu is enabled and uses the sanitizer', async () => {
     }, null);
     assert.equal(view.state.doc.child(0).type.name, 'heading');
     assert.equal(view.state.doc.textContent.includes('Title'), true);
-    assert.equal(view.state.doc.textContent.includes('Hello there'), true);
+    assert.equal(view.state.doc.textContent.includes('SanitizerThereToken'), true);
     assert.equal(view.state.doc.textContent.includes('x'), false);
     assert.equal(view.state.doc.textContent.includes('evil.example'), false);
-    const thereMarks = marksNamed(view, 'there');
-    assert.equal(thereMarks.filter((name) => name === 'bold').length, 1);
+    assert.deepEqual(marksNamed(view, 'SanitizerThereToken'), ['bold']);
     restoreClipboard();
   } finally {
     view.destroy();
