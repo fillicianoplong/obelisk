@@ -127,15 +127,15 @@ test('arrows, Home, and End skip disabled items and wrap', async () => {
     [keydown('Alt'), keydown('f', { altKey: true })],
     initialMenuSession(),
   ).session;
-  const steps = ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'];
+  const steps = ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'];
   const seen = ['file-new'];
   for (const key of steps) {
     session = reduceMenuKey(APP_MENUS, session, keydown(key)).session;
     seen.push(session.panels[0]);
   }
-  assert.deepEqual(seen, ['file-new', 'file-template', 'file-open', 'file-save', 'file-save-as', 'file-export']);
+  assert.deepEqual(seen, ['file-new', 'file-template', 'file-open', 'file-save', 'file-save-as', 'file-print', 'file-export']);
   session = reduceMenuKey(APP_MENUS, session, keydown('ArrowUp')).session;
-  assert.equal(session.panels[0], 'file-save-as');
+  assert.equal(session.panels[0], 'file-print');
   session = reduceMenuKey(APP_MENUS, session, keydown('Home')).session;
   assert.equal(session.panels[0], 'file-new');
   session = reduceMenuKey(APP_MENUS, session, keydown('End')).session;
@@ -145,19 +145,29 @@ test('arrows, Home, and End skip disabled items and wrap', async () => {
 
 test('Right on Export advances to the next top menu (no submenu)', async () => {
   const { APP_MENUS, initialMenuSession, reduceMenuKey } = await menuModule();
-  let session = play(
+  const opened = play(
     reduceMenuKey,
     APP_MENUS,
-    [keydown('Alt'), keydown('f', { altKey: true }), ...Array.from({ length: 5 }, () => keydown('ArrowDown'))],
+    [
+      keydown('Alt'),
+      keydown('f', { altKey: true }),
+      keydown('ArrowDown'),
+      keydown('ArrowDown'),
+      keydown('ArrowDown'),
+      keydown('ArrowDown'),
+      keydown('ArrowDown'),
+      keydown('ArrowDown'),
+    ],
     initialMenuSession(),
-  ).session;
+  );
+  let session = opened.session;
   assert.equal(session.panels[0], 'file-export');
   session = reduceMenuKey(APP_MENUS, session, keydown('ArrowRight')).session;
   assert.equal(session.menuId, 'edit');
   assert.equal(session.panels.length, 1);
   session = reduceMenuKey(APP_MENUS, session, keydown('ArrowLeft')).session;
   assert.equal(session.menuId, 'file');
-  assert.equal(session.panels[0], 'file-export');
+  assert.equal(session.panels[0], 'file-new');
 });
 
 test('Enter runs an enabled item and does not run a disabled one', async () => {
@@ -186,7 +196,10 @@ test('Enter runs an enabled item and does not run a disabled one', async () => {
   const saveAs = reduceMenuKey(APP_MENUS, opened, keydown('a'));
   assert.equal(saveAs.command, 'save-as');
 
-  const disabled = reduceMenuKey(APP_MENUS, opened, keydown('p'));
+  const printKey = reduceMenuKey(APP_MENUS, opened, keydown('p'));
+  assert.equal(printKey.command, 'print');
+
+  const disabled = reduceMenuKey(APP_MENUS, opened, keydown('q'));
   assert.equal(disabled.command, null);
   assert.equal(disabled.session.menuId, 'file');
   assert.deepEqual(disabled.session.panels, ['file-new']);
