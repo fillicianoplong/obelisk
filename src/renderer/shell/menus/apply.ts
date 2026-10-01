@@ -24,15 +24,6 @@ const NEEDS_RANGE = new Set([
 /** Present in the menu bar but not wired to a handler yet. */
 export const CONTEXT_ONLY_UNWIRED: ReadonlySet<string> = new Set([
   'ctx-spelling',
-  'block-turn-into-text',
-  'block-turn-into-heading-1',
-  'block-turn-into-heading-2',
-  'block-turn-into-heading-3',
-  'block-turn-into-bulleted',
-  'block-turn-into-numbered',
-  'block-turn-into-checklist',
-  'block-turn-into-quote',
-  'block-turn-into-code',
   'image-replace',
   'equation-edit-latex',
   'equation-copy-latex',
@@ -68,9 +59,7 @@ const SHELL_DOCUMENT = new Set([
   'edit-find',
   'edit-replace',
   'file-print',
-  'file-export-pdf',
-  'file-export-word',
-  'file-export-markdown',
+  'file-export',
   'format-font-dialog',
 ]);
 
@@ -117,6 +106,13 @@ function leafEnabled(item: MenuItem, context: LiveMenuContext): boolean {
   }
   if (item.command === 'spell-add' || item.command?.startsWith('spell-replace:') === true) {
     return context.documentTab && context.editorState !== null;
+  }
+  if (item.id.startsWith('block-turn-into-')) {
+    const blockIndex = context.contextBlockIndex;
+    if (blockIndex === null || blockIndex === undefined || context.editorState === null) {
+      return false;
+    }
+    return blockMenuActionEnabled(context.editorState, blockIndex, item.id);
   }
   if (item.command === undefined) {
     return false;

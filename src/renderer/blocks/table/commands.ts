@@ -5,6 +5,7 @@ import type { TableBlock } from '../../../shared/schema/types.js';
 import { deleteBlockRange } from '../../editor/block-move-commands.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
+import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
 import {
@@ -107,9 +108,10 @@ export function insertTableCommand(): Command {
       payload,
     });
     const after = caretBlockIndex(state);
-    const tr = state.tr.insert(insertTablePos(state.tr, after), node);
+    const pos = insertTablePos(state.tr, after);
+    const tr = finishStructuredBlockInsert(state.tr.insert(pos, node), pos, newBlockId).scrollIntoView();
     if (dispatch) {
-      dispatch(tr.scrollIntoView());
+      dispatch(tr);
     }
     return true;
   };

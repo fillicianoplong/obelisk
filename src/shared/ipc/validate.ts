@@ -663,6 +663,11 @@ function parsePreferenceEntry(value: Record<string, unknown>): PreferenceEntry |
         return null;
       }
       return { key: 'view', value: value.value as DocumentView };
+    case 'lastFileDirectory':
+      if (typeof value.value !== 'string' || hasControlChar(value.value)) {
+        return null;
+      }
+      return { key: 'lastFileDirectory', value: value.value };
     default:
       return null;
   }

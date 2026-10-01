@@ -210,11 +210,14 @@ export const APP_MENUS: readonly AppMenu[] = [
         ellipsis: true,
         command: 'print',
       }),
-      submenu('file-export', 'Export', 'e', [
-        item({ id: 'file-export-pdf', label: 'PDF', accessKey: 'p', ellipsis: true, command: 'export-pdf' }),
-        item({ id: 'file-export-word', label: 'Word', accessKey: 'w', ellipsis: true, command: 'export-word' }),
-        item({ id: 'file-export-markdown', label: 'Markdown', accessKey: 'm', ellipsis: true, command: 'export-markdown' }),
-      ], { shortcut: 'Ctrl+Shift+E', command: 'export' }),
+      item({
+        id: 'file-export',
+        label: 'Export',
+        accessKey: 'e',
+        ellipsis: true,
+        shortcut: 'Ctrl+Shift+E',
+        command: 'export',
+      }),
       separator('file-sep-3'),
       item({
         id: 'file-close',

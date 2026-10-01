@@ -159,7 +159,7 @@ export function posAtCoordsForEditor(
     const index = blockIndexAtPos(view.state.doc, raw.pos);
     const onBox = pointerOverBlockContentBox(view, index, clientX, clientY);
     const onPage = clickPage === null || blockOverlapsPageFrame(view, index, clickPage);
-    if (onBox && onPage) {
+    if (onBox && (onPage || view.state.doc.child(index).isTextblock)) {
       return raw;
     }
   }

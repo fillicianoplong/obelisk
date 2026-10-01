@@ -1,9 +1,12 @@
 import { createLucideIcon } from './lucide.js';
+import { bubbleLayoutPaused } from './bubble-pointer-lock.js';
 
 export interface BubbleToolRegistration {
   id: string;
   node: HTMLElement;
   pinned?: boolean;
+  /** When space is tight, hide these slots before other unpinned tools (never before pinned). */
+  overflowFirst?: boolean;
 }
 
 export interface BubbleToolbarOptions {
@@ -15,6 +18,7 @@ interface Slot {
   id: string;
   node: HTMLElement;
   pinned: boolean;
+  overflowFirst: boolean;
   slot: HTMLElement;
 }
 
@@ -48,7 +52,7 @@ export class BubbleToolbar {
     this.root.setAttribute('role', 'toolbar');
     this.root.setAttribute('aria-label', options.ariaLabel);
     this.overflowHost = this.doc.createElement('span');
-    this.overflowHost.className = 'overflow-host';
+    this.overflowHost.className = 'overflow-host bubble-overflow';
     this.overflowHost.hidden = true;
     this.moreButton = this.doc.createElement('button');
     this.moreButton.type = 'button';
@@ -64,11 +68,13 @@ export class BubbleToolbar {
     });
     this.overflowMenu = this.doc.createElement('div');
     this.overflowMenu.className = 'overflow-menu';
-    this.overflowMenu.setAttribute('role', 'menu');
     this.overflowMenu.setAttribute('aria-label', `${options.ariaLabel} overflow`);
     this.overflowMenu.hidden = true;
     this.overflowHost.append(this.moreButton, this.overflowMenu);
     this.root.append(this.overflowHost);
+    this.root.addEventListener('obelisk-bubble-layout', () => {
+      this.layout();
+    });
   }
 
   bindHost(host: HTMLElement): void {
@@ -96,7 +102,13 @@ export class BubbleToolbar {
     }
     slot.append(tool.node);
     this.root.insertBefore(slot, this.overflowHost);
-    this.slots.set(tool.id, { id: tool.id, node: tool.node, pinned: tool.pinned === true, slot });
+    this.slots.set(tool.id, {
+      id: tool.id,
+      node: tool.node,
+      pinned: tool.pinned === true,
+      overflowFirst: tool.overflowFirst === true,
+      slot,
+    });
     this.ordered.push(tool.id);
     const schedule = typeof requestAnimationFrame === 'function'
       ? requestAnimationFrame
@@ -117,14 +129,22 @@ export class BubbleToolbar {
   }
 
   layout(): void {
+    if (bubbleLayoutPaused()) {
+      return;
+    }
     const host = this.hostElement;
+    const hostBox = host?.getBoundingClientRect().width ?? 0;
+    const hostClient = host?.clientWidth ?? 0;
+    const minLayout = host !== null ? Number(host.dataset.bubbleLayoutMinWidth) : 0;
+    const minW = Number.isFinite(minLayout) && minLayout > 0 ? minLayout : 0;
     const maxW = host !== null
-      ? Math.min(host.clientWidth, host.getBoundingClientRect().width)
+      ? Math.max(hostBox, hostClient, minW)
       : this.root.parentElement?.clientWidth ?? 0;
     if (maxW <= 0) {
       return;
     }
     this.root.style.maxWidth = `${maxW}px`;
+    this.root.style.width = 'auto';
     const ids = [...this.ordered];
     const widths = new Map<string, number>();
     for (const id of ids) {
@@ -136,37 +156,128 @@ export class BubbleToolbar {
       row.slot.style.removeProperty('display');
       widths.set(id, row.slot.offsetWidth || row.slot.getBoundingClientRect().width);
     }
-    this.overflowHost.hidden = true;
     const moreWidth = Math.ceil(this.moreButton.getBoundingClientRect().width) || 36;
-    let budget = maxW - 16 - moreWidth;
-    const overflowed: string[] = [];
+    const padding = 16;
     for (const id of ids) {
       const row = this.slots.get(id);
       if (row === undefined) {
         continue;
       }
-      const w = widths.get(id) ?? 0;
-      if (row.pinned || budget - w >= 0) {
-        budget -= w;
-        row.slot.classList.remove('bubble-slot--hidden');
-        row.slot.style.removeProperty('display');
-      } else if (!row.pinned) {
-        overflowed.push(id);
-        row.slot.classList.add('bubble-slot--hidden');
-        row.slot.style.display = 'none';
+      row.slot.classList.remove('bubble-slot--hidden');
+      row.slot.style.removeProperty('display');
+    }
+    this.overflowHost.hidden = true;
+    const overflowed: string[] = [];
+    const visibleWidth = (): number => {
+      let total = padding;
+      for (const id of ids) {
+        const row = this.slots.get(id);
+        if (row === undefined || row.slot.classList.contains('bubble-slot--hidden')) {
+          continue;
+        }
+        total += widths.get(id) ?? 0;
+      }
+      if (overflowed.length > 0) {
+        total += moreWidth;
+      }
+      return total;
+    };
+    const neverOverflow = new Set(['rows-menu', 'cols-menu']);
+    const pickVictim = (overflowFirstOnly: boolean): string | null => {
+      for (let index = ids.length - 1; index >= 0; index -= 1) {
+        const id = ids[index];
+        const row = this.slots.get(id);
+        if (
+          row === undefined
+          || row.slot.classList.contains('bubble-slot--hidden')
+          || row.pinned
+          || neverOverflow.has(id)
+        ) {
+          continue;
+        }
+        if (overflowFirstOnly && !row.overflowFirst) {
+          continue;
+        }
+        return id;
+      }
+      return null;
+    };
+    const hideVictim = (victim: string): void => {
+      const row = this.slots.get(victim);
+      if (row === undefined) {
+        return;
+      }
+      overflowed.unshift(victim);
+      row.slot.classList.add('bubble-slot--hidden');
+      row.slot.style.display = 'none';
+      this.overflowHost.hidden = false;
+    };
+    while (visibleWidth() > maxW) {
+      let victim = pickVictim(true);
+      if (victim === null) {
+        victim = pickVictim(false);
+      }
+      if (victim === null) {
+        break;
+      }
+      hideVictim(victim);
+    }
+    while (this.root.scrollWidth > maxW) {
+      const victim = pickVictim(false);
+      if (victim === null) {
+        break;
+      }
+      hideVictim(victim);
+    }
+    for (const id of neverOverflow) {
+      const row = this.slots.get(id);
+      if (row === undefined) {
+        continue;
+      }
+      row.slot.classList.remove('bubble-slot--hidden');
+      row.slot.style.removeProperty('display');
+      const index = overflowed.indexOf(id);
+      if (index >= 0) {
+        overflowed.splice(index, 1);
       }
     }
     this.overflowMenu.replaceChildren();
     if (overflowed.length === 0) {
       this.overflowHost.hidden = true;
       this.setMoreOpen(false);
-      return;
+    } else {
+      this.overflowHost.hidden = false;
+      for (const id of overflowed) {
+        const row = this.slots.get(id);
+        if (row !== undefined) {
+          this.overflowMenu.append(this.cloneOverflowItem(row));
+        }
+      }
     }
-    this.overflowHost.hidden = false;
-    for (const id of overflowed) {
-      const row = this.slots.get(id);
-      if (row !== undefined) {
-        this.overflowMenu.append(this.cloneOverflowItem(row));
+    let fitted = Math.min(visibleWidth(), maxW);
+    this.root.style.width = `${fitted}px`;
+    while (this.root.scrollWidth > fitted + 1) {
+      const victim = pickVictim(false);
+      if (victim === null) {
+        fitted = Math.min(this.root.scrollWidth, maxW);
+        this.root.style.width = `${fitted}px`;
+        break;
+      }
+      hideVictim(victim);
+      fitted = Math.min(visibleWidth(), maxW);
+      this.root.style.width = `${fitted}px`;
+    }
+    this.overflowMenu.replaceChildren();
+    if (overflowed.length === 0) {
+      this.overflowHost.hidden = true;
+      this.setMoreOpen(false);
+    } else {
+      this.overflowHost.hidden = false;
+      for (const id of overflowed) {
+        const row = this.slots.get(id);
+        if (row !== undefined) {
+          this.overflowMenu.append(this.cloneOverflowItem(row));
+        }
       }
     }
   }
@@ -197,6 +308,11 @@ export class BubbleToolbar {
   setMoreOpen(open: boolean): void {
     this.moreOpen = open;
     this.overflowMenu.hidden = !open;
+    if (open) {
+      this.overflowMenu.setAttribute('role', 'menu');
+    } else {
+      this.overflowMenu.removeAttribute('role');
+    }
     this.moreButton.setAttribute('aria-expanded', open ? 'true' : 'false');
     this.moreButton.classList.toggle('is-on', open);
     if (!open) {

@@ -32,6 +32,8 @@ export interface ExportServiceDeps {
   documentsDirectory?(): string;
   platform?: NodeJS.Platform;
   privateAppData?: readonly string[];
+  lastSaveDirectory?: () => string | undefined;
+  rememberSaveDirectory?: (directory: string) => void;
   atomic?: WriteAtomicOptions;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -125,6 +127,8 @@ export function createExportService(deps: ExportServiceDeps): ExportService {
       format,
       documents,
       deps.privateAppData ?? [],
+      path,
+      deps.lastSaveDirectory?.(),
     );
   }
 
@@ -184,6 +188,7 @@ export function createExportService(deps: ExportServiceDeps): ExportService {
       }
 
       const target = ensureExportName(picked.filePath, request.format);
+      deps.rememberSaveDirectory?.(path.dirname(target));
       const name = exportNameFromPath(target);
       if (name === null) {
         return ipcError('EACCES', EXPORT_NAME_MESSAGE);

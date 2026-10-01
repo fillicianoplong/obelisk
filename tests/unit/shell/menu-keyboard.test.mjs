@@ -143,7 +143,7 @@ test('arrows, Home, and End skip disabled items and wrap', async () => {
   assert.equal(seen.includes('file-open'), true);
 });
 
-test('Right opens a submenu and Left closes it', async () => {
+test('Right on Export advances to the next top menu (no submenu)', async () => {
   const { APP_MENUS, initialMenuSession, reduceMenuKey } = await menuModule();
   let session = play(
     reduceMenuKey,
@@ -153,13 +153,11 @@ test('Right opens a submenu and Left closes it', async () => {
   ).session;
   assert.equal(session.panels[0], 'file-export');
   session = reduceMenuKey(APP_MENUS, session, keydown('ArrowRight')).session;
-  assert.deepEqual(session.panels, ['file-export', null]);
-  session = reduceMenuKey(APP_MENUS, session, keydown('ArrowLeft')).session;
-  assert.deepEqual(session.panels, ['file-export']);
-  session = reduceMenuKey(APP_MENUS, session, keydown('ArrowRight')).session;
-  session = reduceMenuKey(APP_MENUS, session, keydown('ArrowRight')).session;
   assert.equal(session.menuId, 'edit');
   assert.equal(session.panels.length, 1);
+  session = reduceMenuKey(APP_MENUS, session, keydown('ArrowLeft')).session;
+  assert.equal(session.menuId, 'file');
+  assert.equal(session.panels[0], 'file-export');
 });
 
 test('Enter runs an enabled item and does not run a disabled one', async () => {

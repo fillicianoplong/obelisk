@@ -1,7 +1,8 @@
-import type { Command, EditorState, Transaction } from 'prosemirror-state';
+import { NodeSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { ImageBlock } from '../../../shared/schema/types.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
+import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
 import { newBlockId } from '../../editor/block-id.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { cleanAlt } from '../../clipboard/image-bytes.js';
@@ -20,13 +21,13 @@ import {
   imagePayloadString,
   parseImagePayload,
 } from './document.js';
-import { setImageDrawMode, imageDrawModeBlockId } from './draw-mode.js';
+import { setImageDrawMode } from './draw-mode.js';
 import { clampImageWidthInches, naturalWidthInches } from './layout.js';
 import { runImagePick } from './pick.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { selectedImageBlock, selectedImageBlockIndex } from './selection.js';
 
-function resolvedImageBlockIndex(state: EditorState): number | null {
+export function resolvedImageBlockIndex(state: EditorState): number | null {
   const selected = selectedImageBlockIndex(state);
   if (selected !== null) {
     return selected;
@@ -134,9 +135,10 @@ export function insertImageAssetCommand(asset: StoredImageAsset, after?: number)
   return (state, dispatch) => {
     const node = nodeType(state);
     const insertAfter = after ?? caretBlockIndex(state);
-    const tr = state.tr.insert(insertImagePos(state.tr, insertAfter), node);
+    const pos = insertImagePos(state.tr, insertAfter);
+    const tr = finishStructuredBlockInsert(state.tr.insert(pos, node), pos, newBlockId).scrollIntoView();
     if (dispatch) {
-      dispatch(tr.scrollIntoView());
+      dispatch(tr);
     }
     return true;
   };
@@ -276,7 +278,7 @@ export function imageMenuCommand(menuId: string): Command | null {
     case 'image-reset-size':
       return resetImageSizeCommand();
     case 'image-draw':
-      return (state, dispatch, view) => {
+      return (state, dispatch, _view) => {
         const index = resolvedImageBlockIndex(state);
         if (index === null) {
           return false;
@@ -300,12 +302,15 @@ export function imageMenuCommand(menuId: string): Command | null {
             tr = patched;
           }
         }
-        const next = imageDrawModeBlockId() === blockId ? null : blockId;
-        setImageDrawMode(next);
+        setImageDrawMode(blockId);
         if (dispatch) {
+          let nodePos = 0;
+          for (let i = 0; i < index; i += 1) {
+            nodePos += tr.doc.child(i).nodeSize;
+          }
+          tr = tr.setSelection(NodeSelection.create(tr.doc, nodePos)).setMeta('pointer', true);
           dispatch(tr);
         }
-        view?.focus();
         return true;
       };
     case 'image-drawing-clear':

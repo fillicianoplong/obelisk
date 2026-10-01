@@ -4,6 +4,10 @@ import { TextSelection } from 'prosemirror-state';
 import type { JsonObject } from '../../shared/ipc/types.js';
 import type { TextBlockKind } from './schema/index.js';
 import { blockNodeFromJson, cloneBlockWithNewId } from './schema/mapping.js';
+import {
+  blockTypeNeedsTrailingParagraphFromJson,
+  withTrailingParagraphAfterStructured,
+} from './structured-block-trailing.js';
 
 function docInsertPos(doc: ProseNode, after: number | undefined): number {
   if (after === undefined || after < 0 || after >= doc.childCount) {
@@ -109,7 +113,12 @@ export function pasteBlockJson(
     throw new Error('The block could not be inserted.');
   }
   const pos = docInsertPos(tr.doc, after);
-  return tr.insert(pos, node);
+  const next = tr.insert(pos, node);
+  if (!blockTypeNeedsTrailingParagraphFromJson(withId)) {
+    return next;
+  }
+  const blockIndex = next.doc.resolve(pos).index(0);
+  return withTrailingParagraphAfterStructured(next, blockIndex, mint);
 }
 
 export function setChecklistItemChecked(

@@ -170,9 +170,8 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           }
           const { doc } = view.state;
           try {
-            const $pos = doc.resolve(Math.max(0, Math.min(hit.pos, doc.content.size)));
             const tr = view.state.tr
-              .setSelection(TextSelection.near($pos, 1))
+              .setSelection(TextSelection.create(doc, hit.pos))
               .setMeta('pointer', true);
             view.dispatch(tr);
           } catch {

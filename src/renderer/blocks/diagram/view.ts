@@ -1,4 +1,5 @@
 import type { Node as ProseNode } from 'prosemirror-model';
+import { NodeSelection } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import { formatDiagramRenderError } from '../../../shared/diagram/error-message.js';
 import { screenDiagramRenderTarget } from '../../../shared/diagram/render-target.js';
@@ -9,6 +10,7 @@ import { stringifyPayload } from '../structured/payload.js';
 import { parseDiagramPayload } from './document.js';
 import { DiagramBubble } from './diagram-bubble.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
+import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import '../bubble/bubble.css';
 
 const SAMPLE_FLOWCHART = `flowchart TD
@@ -111,7 +113,49 @@ export class DiagramBlockView implements NodeView {
     this.source.addEventListener('blur', () => {
       void this.onSourceBlur();
     });
-    this.preview.addEventListener('pointerdown', (event) => {
+    const selectDiagramBlock = (): void => {
+      const index = this.blockIndex();
+      if (index === null) {
+        return;
+      }
+      let pos = 0;
+      for (let i = 0; i < index; i += 1) {
+        pos += this.view.state.doc.child(i).nodeSize;
+      }
+      const sel = this.view.state.selection;
+      if (sel instanceof NodeSelection && sel.from === pos) {
+        this.selectNode();
+        return;
+      }
+      const tr = this.view.state.tr
+        .setSelection(NodeSelection.create(this.view.state.doc, pos))
+        .setMeta('pointer', true);
+      this.view.dispatch(tr);
+      this.selectNode();
+    };
+    this.preview.addEventListener('click', () => {
+      selectDiagramBlock();
+    });
+    this.dom.addEventListener(
+      'mousedown',
+      (event) => {
+        if (event.button !== 0) {
+          return;
+        }
+        if (!(event.target instanceof Node)) {
+          return;
+        }
+        if (bubbleInteractionTarget(event.target)) {
+          return;
+        }
+        if (event.target === this.source || this.source.contains(event.target)) {
+          return;
+        }
+        selectDiagramBlock();
+      },
+      true,
+    );
+    this.preview.addEventListener('dblclick', (event) => {
       if (this.mode === 'display') {
         event.preventDefault();
         this.setMode('edit');
@@ -154,11 +198,11 @@ export class DiagramBlockView implements NodeView {
   }
 
   private blockIndex(): number | null {
-    const pos = this.getPos();
-    if (pos === undefined) {
+    const resolved = this.getPos() ?? this.view.posAtDOM(this.dom, 0);
+    if (resolved < 0) {
       return null;
     }
-    return this.view.state.doc.resolve(pos).index(0);
+    return this.view.state.doc.resolve(resolved).index(0);
   }
 
   private blockId(): string {
@@ -271,22 +315,26 @@ export class DiagramBlockView implements NodeView {
     if (target === this.source || (target instanceof Node && this.source.contains(target))) {
       return true;
     }
-    if (this.mode === 'display' && target === this.preview) {
-      return true;
-    }
     return false;
   }
 
   selectNode(): void {
-    syncBlockFocusRing(this.dom, { selected: true });
+    if (blockGripSelectionActive(this.view.state)) {
+      syncBlockFocusRing(this.dom, { selected: true });
+    }
+    if (!this.dom.classList.contains('ProseMirror-selectednode')) {
+      this.dom.classList.add('ProseMirror-selectednode');
+    }
     this.maybeEnterDisplayMode();
     requestAnimationFrame(() => {
       this.bubble.syncPlacement(this.dom);
+      this.bubble.toolbar.layout();
     });
   }
 
   deselectNode(): void {
     syncBlockFocusRing(this.dom, { selected: false });
+    this.dom.classList.remove('ProseMirror-selectednode');
     if (document.activeElement !== this.source) {
       this.maybeEnterDisplayMode();
     }

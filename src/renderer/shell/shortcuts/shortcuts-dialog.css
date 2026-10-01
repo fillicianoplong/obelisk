@@ -1,10 +1,5 @@
 /* Shortcuts dialog — Gutter Ledger body scroll and keycap chips. */
 
-.dir-backdrop--shortcuts {
-  box-sizing: border-box;
-  padding: var(--space-xl);
-}
-
 .dir-dialog.dir-dialog--shortcuts {
   flex: 0 1 auto;
   gap: var(--space-s);

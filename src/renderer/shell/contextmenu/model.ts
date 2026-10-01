@@ -105,24 +105,60 @@ export function blockHandleEntries(options: { omitTurnInto?: boolean } = {}): Me
   return entries;
 }
 
-/** Right-click block context menu with grouped sections. */
-export function blockContextEntries(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
-  const blockItems = options.omitTurnInto === true
+const CLIPBOARD_ITEMS: readonly MenuEntry[] = [
+  item({ id: 'edit-cut', label: 'Cut', accessKey: 't', shortcut: 'Ctrl+X', command: 'edit-cut' }),
+  item({ id: 'edit-copy', label: 'Copy', accessKey: 'c', shortcut: 'Ctrl+C', command: 'edit-copy' }),
+  item({ id: 'edit-paste', label: 'Paste', accessKey: 'p', shortcut: 'Ctrl+V', command: 'edit-paste' }),
+];
+
+function blockSubmenuItems(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
+  return options.omitTurnInto === true
     ? BLOCK_ACTION_ITEMS.filter((entry) => !isSeparator(entry) && entry.id !== 'block-turn-into')
     : [...BLOCK_ACTION_ITEMS];
+}
+
+function blockMenuWithClipboard(
+  own: readonly MenuEntry[],
+  options: { omitTurnInto?: boolean } = {},
+): MenuEntry[] {
+  const out: MenuEntry[] = [
+    ...CLIPBOARD_ITEMS,
+    separator('ctx-block-sep-clipboard'),
+  ];
+  if (own.length > 0) {
+    out.push(...own);
+    out.push(separator('ctx-block-sep-specific'));
+  }
+  out.push(submenu('ctx-block', 'Block', 'b', blockSubmenuItems(options)));
+  return out;
+}
+
+/** Clipboard, optional block items, then Block submenu. */
+export function blockContextEntries(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
+  return blockMenuWithClipboard([], options);
+}
+
+const PARAGRAPH_FORMAT_ITEM: MenuItem = item({
+  id: 'format-paragraph',
+  label: 'Paragraph',
+  accessKey: 'p',
+  ellipsis: true,
+  command: 'format-paragraph',
+});
+
+/** Text block: clipboard, Paragraph…, then Block. */
+export function paragraphBlockContextEntries(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
+  return blockMenuWithClipboard([PARAGRAPH_FORMAT_ITEM], options);
+}
+
+/** Table cell context: clipboard, row/column actions, then block submenu. */
+export function tableCellContextEntries(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
   return [
-    item({ id: 'edit-cut', label: 'Cut', accessKey: 't', shortcut: 'Ctrl+X', command: 'edit-cut' }),
-    item({ id: 'edit-copy', label: 'Copy', accessKey: 'c', shortcut: 'Ctrl+C', command: 'edit-copy' }),
-    item({ id: 'edit-paste', label: 'Paste', accessKey: 'p', shortcut: 'Ctrl+V', command: 'edit-paste' }),
-    submenu('ctx-block', 'Block', 'b', blockItems),
-    separator('ctx-block-sep-1'),
-    item({
-      id: 'format-paragraph',
-      label: 'Paragraph',
-      accessKey: 'p',
-      ellipsis: true,
-      command: 'format-paragraph',
-    }),
+    ...CLIPBOARD_ITEMS,
+    separator('ctx-table-sep-clipboard'),
+    ...TABLE_OWN,
+    separator('ctx-table-sep-block'),
+    submenu('ctx-block', 'Block', 'b', blockSubmenuItems(options)),
   ];
 }
 
@@ -279,21 +315,21 @@ export function composeContextMenu(kind: ContextTargetKind): readonly MenuEntry[
     case 'text':
       return TEXT_MENU_ENTRIES;
     case 'block':
-      return blockContextEntries();
+      return paragraphBlockContextEntries();
     case 'table-cell':
-      return joinSections([blockContextEntries(), TABLE_OWN]);
+      return tableCellContextEntries();
     case 'image':
-      return joinSections([blockContextEntries(), IMAGE_OWN]);
+      return blockMenuWithClipboard(IMAGE_OWN);
     case 'equation-block':
-      return joinSections([blockContextEntries(), EQUATION_BLOCK_OWN]);
+      return blockMenuWithClipboard(EQUATION_BLOCK_OWN);
     case 'column-row':
-      return joinSections([blockContextEntries(), COLUMN_OWN]);
+      return blockMenuWithClipboard(COLUMN_OWN);
     case 'drawing-pad':
-      return joinSections([blockContextEntries(), DRAWING_OWN]);
+      return blockMenuWithClipboard(DRAWING_OWN);
     case 'diagram':
-      return joinSections([blockContextEntries(), DIAGRAM_OWN]);
+      return blockMenuWithClipboard(DIAGRAM_OWN);
     case 'signature':
-      return joinSections([blockContextEntries({ omitTurnInto: true }), SIGNATURE_OWN]);
+      return blockMenuWithClipboard(SIGNATURE_OWN, { omitTurnInto: true });
     case 'link':
       return joinSections([TEXT_MENU_ENTRIES, LINK_OWN]);
     case 'inline-equation':

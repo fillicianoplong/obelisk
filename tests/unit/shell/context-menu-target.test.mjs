@@ -56,7 +56,7 @@ test('table context menus require a cell hit target', async () => {
   const editorState = state.createTabEditorState();
   const cell = document.createElement('td');
   cell.dataset.tableCell = 'true';
-  assert.equal(resolveMenuKind(editorState, 'table', null), 'text');
+  assert.equal(resolveMenuKind(editorState, 'table', null), 'table-cell');
   assert.equal(resolveMenuKind(editorState, 'table', cell), 'table-cell');
   restore();
 });
