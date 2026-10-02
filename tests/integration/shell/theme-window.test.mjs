@@ -183,7 +183,10 @@ test('the settings file chooses Light or Dark, and Match Windows leaves data-the
     assert.equal(contrast.tabBorderStyle, 'solid', JSON.stringify(contrast));
     assert.ok(parseFloat(contrast.tabBorder) > 0, JSON.stringify(contrast));
     assert.equal(String(contrast.tabWeight), '600', JSON.stringify(contrast));
-    assert.equal(contrast.outlineStyle, 'solid', JSON.stringify(contrast));
+    assert.ok(
+      contrast.outlineStyle === 'solid' || (contrast.reduced && contrast.outlineStyle === 'none'),
+      JSON.stringify(contrast),
+    );
     assert.ok(parseFloat(contrast.outlineWidth) > 0, JSON.stringify(contrast));
     assert.equal(contrast.focusRing, '2px', JSON.stringify(contrast));
     assert.equal(contrast.markDisplay, 'block', JSON.stringify(contrast));

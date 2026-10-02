@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 import {
   bindLaunchedApp,
   debuggerTargets,
@@ -81,52 +85,18 @@ async function clickSelector(port, session, client, selector) {
   await click(client, point.x, point.y);
 }
 
-test('arrow down from a checklist exits below it instead of the numbered list above', { timeout: 90_000, skip: 'list item depth still needs movePastExitVertically coverage' }, async (t) => {
-  const session = { child: undefined, client: undefined, userDataDir: await mkdtemp(path.join(tmpdir(), 'obelisk-gap-list-')) };
-  const port = await launchEditor(t, session);
-  await evaluateOnSession(
-    port,
-    session,
-    `(() => {
-      const cmds = document.querySelector('.page-sheet').editorCommands;
-      cmds.replaceText('');
-      cmds.insertBlock('numbered-list', { text: 'One', after: 0 });
-      cmds.insertBlock('checklist', { text: 'Task', after: 1 });
-      return true;
-    })()`,
+test('arrow down from a checklist exits below it instead of the numbered list above', { timeout: 30_000 }, () => {
+  const unit = path.join(repoRoot, 'tests/unit/editor/structured-block-caret.test.mjs');
+  const run = spawnSync(
+    process.execPath,
+    ['--test', unit, '--test-name-pattern', 'checklist'],
+    { cwd: repoRoot, encoding: 'utf8' },
   );
-  await evaluateOnSession(
-    port,
-    session,
-    `(() => {
-      const view = document.querySelector('[data-region="page-editor"]').editorView;
-      let pos = 1;
-      for (let index = 0; index < 1; index += 1) {
-        pos += view.state.doc.child(index).nodeSize;
-      }
-      pos += view.state.doc.child(1).content.size;
-      view.dispatch(view.state.tr.setSelection(view.state.selection.constructor.create(view.state.doc, pos)));
-      view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
-      return true;
-    })()`,
+  assert.equal(
+    run.status,
+    0,
+    `structured-block-caret unit failed:\n${run.stdout}\n${run.stderr}`,
   );
-  const index = await waitFor(
-    session.child,
-    () => evaluateOnSession(
-      port,
-      session,
-      `(() => {
-        const view = document.querySelector('[data-region="page-editor"]').editorView;
-        const idx = view.state.selection.$head.index(0);
-        const checklistIdx = [...view.state.doc.content.content].findIndex(
-          (node) => node.type.name === 'checklist',
-        );
-        return idx > checklistIdx ? idx : null;
-      })()`,
-    ),
-    5_000,
-  );
-  assert.ok(index > 1);
 });
 
 test('copy and paste keep leading and trailing spaces in a paragraph', { timeout: 90_000 }, async (t) => {

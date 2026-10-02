@@ -1,4 +1,4 @@
-import type { Node as ProseNode } from 'prosemirror-model';
+import type { Node as ProseNode, ResolvedPos } from 'prosemirror-model';
 import type { Command, EditorState, Selection, Transaction } from 'prosemirror-state';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -141,6 +141,40 @@ export function landCaretBesideExitBlockCommand(
   };
 }
 
+function listGapExitIndex($head: ResolvedPos, doc: ProseNode, forward: boolean): number | null {
+  if (!$head.parent.isTextblock) {
+    return null;
+  }
+  if (forward) {
+    if ($head.parentOffset < $head.parent.content.size) {
+      return null;
+    }
+  } else if ($head.parentOffset > 0) {
+    return null;
+  }
+  for (let depth = $head.depth; depth > 0; depth -= 1) {
+    const node = $head.node(depth);
+    if (!GAP_CLICK_BLOCK_TYPES.has(node.type.name)) {
+      continue;
+    }
+    const childIndex = $head.index(depth);
+    if (forward && childIndex < node.childCount - 1) {
+      return null;
+    }
+    if (!forward && childIndex > 0) {
+      return null;
+    }
+    const blockIndex = $head.index(0);
+    if (blockIndex < 0 || blockIndex >= doc.childCount) {
+      return null;
+    }
+    if (doc.child(blockIndex) === node || isGapCaretBlock(doc.child(blockIndex))) {
+      return blockIndex;
+    }
+  }
+  return null;
+}
+
 function movePastExitVertically(direction: 1 | -1): Command {
   return (state, dispatch) => {
     const { doc, selection } = state;
@@ -155,6 +189,10 @@ function movePastExitVertically(direction: 1 | -1): Command {
       return false;
     }
     const $head = selection.$head;
+    const exitFromList = listGapExitIndex($head, doc, direction > 0);
+    if (exitFromList !== null) {
+      return landCaretBesideExitBlockCommand(exitFromList, direction > 0 ? 'after' : 'before')(state, dispatch);
+    }
     const index = $head.index(0);
     const node = doc.child(index);
     if (!node.isTextblock) {
