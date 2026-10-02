@@ -22,7 +22,7 @@ import { ContextMenu } from './contextmenu/ContextMenu.js';
 import { MenuBar } from './menus/MenuBar.js';
 import { PageArea } from './PageArea.js';
 import { runActiveEditorMenuCommand } from './run-editor-menu.js';
-import { suppressPageFocusRing } from './page-focus.js';
+import { commitPageKeyboardFocus, suppressPageFocusRing } from './page-focus.js';
 import { LinkDialog } from './link/LinkDialog.js';
 import { ImageAltDialog, type ImageAltDraft } from './image-alt/ImageAltDialog.js';
 import { DateTimeDialog } from './date-time/DateTimeDialog.js';
@@ -1105,6 +1105,14 @@ export function Shell() {
           tabsRef.current = next;
           return next;
         });
+        const refocusPage = () => {
+          const page = document.querySelector<HTMLElement>('[data-region="page-editor"]');
+          if (page !== null) {
+            commitPageKeyboardFocus(page);
+          }
+        };
+        queueMicrotask(refocusPage);
+        window.requestAnimationFrame(refocusPage);
         return;
       }
       if (command.startsWith('view-pageless-width-')) {
