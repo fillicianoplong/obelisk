@@ -67,7 +67,6 @@ import {
   releaseBlockSelectionForParagraphDialog,
 } from './block-handle-plugin.js';
 import {
-  isSpuriousBlockEdgeDomSelection,
   isUnpromptedEdgeSelection,
   paragraphCaret,
   paragraphPosition,
@@ -1025,17 +1024,6 @@ export function EditorCore({
     const onSelectionChange = () => {
       if (!placing) {
         wordClicks.onSelectionChange(view);
-      }
-      if (view.hasFocus() && !placing) {
-        const live = selectionFromEditorDom(view);
-        if (
-          live !== null
-          && view.state.selection instanceof TextSelection
-          && isSpuriousBlockEdgeDomSelection(view.state.selection, live)
-        ) {
-          placeSelectionInDom(view);
-          return;
-        }
       }
       // Arrow keys move the DOM caret before ProseMirror records them. After
       // the page blurs, ProseMirror drops that event, so copy it into the tab.

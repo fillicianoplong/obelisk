@@ -1,5 +1,6 @@
 import type { EditorView } from 'prosemirror-view';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
+import { dockBubbleRoot, globalToolbarEnabled } from './global-toolbar-dock.js';
 import { syncBlockFocusRing } from './block-focus.js';
 import { installBubblePointerLock } from './bubble-pointer-lock.js';
 import type { BubbleToolbar } from './bubble-toolbar.js';
@@ -131,6 +132,10 @@ export function syncPortaledBubbles(view: EditorView): void {
     }
     registration.onShow?.(view);
     registration.toolbar.layout();
+    if (globalToolbarEnabled(view.dom.ownerDocument)) {
+      dockBubbleRoot(registration.toolbar.root, 'right');
+      return;
+    }
     const laidOutWidth = registration.toolbar.root.getBoundingClientRect().width;
     if (laidOutWidth > 0) {
       registration.toolbar.root.style.width = `${laidOutWidth}px`;

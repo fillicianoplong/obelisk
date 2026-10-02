@@ -95,5 +95,16 @@ export function codeBlockKeymap(): Record<string, Command> {
   return {
     Tab: codeTabCommand(false),
     'Shift-Tab': codeTabCommand(true),
+    'Shift-Enter': (state, dispatch) => {
+      const block = codeBlock(state);
+      if (block === null) {
+        return false;
+      }
+      if (dispatch) {
+        const tr = state.tr.insertText('\n', state.selection.from, state.selection.to).scrollIntoView();
+        dispatch(tr);
+      }
+      return true;
+    },
   };
 }

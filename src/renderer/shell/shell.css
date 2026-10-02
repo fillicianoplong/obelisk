@@ -7,7 +7,7 @@
   font-family: var(--font-ui);
   font-size: var(--font-size-body);
   font-weight: var(--font-weight-regular);
-  grid-template-rows: var(--size-titlebar) var(--size-menubar) var(--size-tabstrip) minmax(0, 1fr) var(--size-statusbar);
+  grid-template-rows: var(--size-titlebar) var(--size-menubar) var(--size-block-toolbar) var(--size-tabstrip) minmax(0, 1fr) var(--size-statusbar);
   height: 100%;
   line-height: var(--line-height-body);
   min-height: 0;
@@ -60,7 +60,7 @@
   max-width: min(36rem, calc(100% - var(--space-l)));
   padding: var(--space-s) var(--space-m);
   position: fixed;
-  top: calc(var(--size-titlebar) + var(--size-menubar) + var(--space-s));
+  top: calc(var(--size-titlebar) + var(--size-menubar) + var(--size-block-toolbar) + var(--space-s));
   transform: translateX(-50%);
   z-index: 3;
 }

@@ -80,6 +80,7 @@ export const TEXT_MENU_ENTRIES: readonly MenuEntry[] = [
     shortcut: 'Ctrl+Shift+V',
     command: 'edit-paste-plain',
   }),
+  item({ id: 'edit-select-all', label: 'Select all', accessKey: 'a', shortcut: 'Ctrl+A', command: 'edit-select-all' }),
   item({ id: 'insert-link', label: 'Link', accessKey: 'k', shortcut: 'Ctrl+K', ellipsis: true, command: 'insert-link' }),
   item({ id: 'format-clear', label: 'Clear formatting', accessKey: 'r', shortcut: 'Ctrl+Space', command: 'format-clear' }),
 ];
@@ -105,32 +106,29 @@ export function blockHandleEntries(options: { omitTurnInto?: boolean } = {}): Me
   return entries;
 }
 
-const CLIPBOARD_ITEMS: readonly MenuEntry[] = [
-  item({ id: 'edit-cut', label: 'Cut', accessKey: 't', shortcut: 'Ctrl+X', command: 'edit-cut' }),
-  item({ id: 'edit-copy', label: 'Copy', accessKey: 'c', shortcut: 'Ctrl+C', command: 'edit-copy' }),
-  item({ id: 'edit-paste', label: 'Paste', accessKey: 'p', shortcut: 'Ctrl+V', command: 'edit-paste' }),
-];
-
-function blockSubmenuItems(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
+function blockActionsFlat(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
   return options.omitTurnInto === true
     ? BLOCK_ACTION_ITEMS.filter((entry) => !isSeparator(entry) && entry.id !== 'block-turn-into')
     : [...BLOCK_ACTION_ITEMS];
+}
+
+/** Text edits, flat block actions, then block-specific items. */
+export function unifiedBlockContextMenu(
+  own: readonly MenuEntry[],
+  options: { omitTurnInto?: boolean } = {},
+): MenuEntry[] {
+  return joinSections([
+    TEXT_MENU_ENTRIES,
+    blockActionsFlat(options),
+    own,
+  ]);
 }
 
 function blockMenuWithClipboard(
   own: readonly MenuEntry[],
   options: { omitTurnInto?: boolean } = {},
 ): MenuEntry[] {
-  const out: MenuEntry[] = [
-    ...CLIPBOARD_ITEMS,
-    separator('ctx-block-sep-clipboard'),
-  ];
-  if (own.length > 0) {
-    out.push(...own);
-    out.push(separator('ctx-block-sep-specific'));
-  }
-  out.push(submenu('ctx-block', 'Block', 'b', blockSubmenuItems(options)));
-  return out;
+  return unifiedBlockContextMenu(own, options);
 }
 
 /** Clipboard, optional block items, then Block submenu. */
@@ -153,13 +151,7 @@ export function paragraphBlockContextEntries(options: { omitTurnInto?: boolean }
 
 /** Table cell context: clipboard, row/column actions, then block submenu. */
 export function tableCellContextEntries(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
-  return [
-    ...CLIPBOARD_ITEMS,
-    separator('ctx-table-sep-clipboard'),
-    ...TABLE_OWN,
-    separator('ctx-table-sep-block'),
-    submenu('ctx-block', 'Block', 'b', blockSubmenuItems(options)),
-  ];
+  return unifiedBlockContextMenu(TABLE_OWN, options);
 }
 
 const TABLE_OWN: readonly MenuEntry[] = [
@@ -331,7 +323,7 @@ export function composeContextMenu(kind: ContextTargetKind): readonly MenuEntry[
     case 'signature':
       return blockMenuWithClipboard(SIGNATURE_OWN, { omitTurnInto: true });
     case 'link':
-      return joinSections([TEXT_MENU_ENTRIES, LINK_OWN]);
+      return joinSections([TEXT_MENU_ENTRIES, blockActionsFlat(), LINK_OWN]);
     case 'inline-equation':
       return joinSections([TEXT_MENU_ENTRIES, INLINE_EQUATION_OWN]);
     case 'date-time':

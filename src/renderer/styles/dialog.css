@@ -65,8 +65,8 @@
 }
 
 .dir-dialog--paragraph {
-  max-height: var(--size-paragraph-dialog-max-height);
-  overflow: hidden;
+  max-height: none;
+  overflow: visible;
   width: min(var(--size-paragraph-dialog), 100%);
 }
 
@@ -512,7 +512,7 @@
   flex-direction: column;
   gap: 0;
   min-height: 0;
-  overflow: auto;
+  overflow: visible;
 }
 
 .dir-paragraph-section {

@@ -55,7 +55,7 @@ test('the keyboard opener starts a context menu session', async () => {
   assert.equal(opened.session.escToBar, false);
 });
 
-test('ArrowRight opens Turn into on a live block menu', async () => {
+test('ArrowRight opens Turn into on a unified block menu', async () => {
   const keyboard = await loadRenderer(keyboardUrl);
   const model = await loadRenderer(modelUrl);
   const apply = await loadRenderer(applyUrl);
@@ -86,12 +86,12 @@ test('ArrowRight opens Turn into on a live block menu', async () => {
     });
     session = move.session;
     focused = session.panels[session.panels.length - 1];
-    if (focused === 'ctx-block') {
+    if (focused === 'block-turn-into') {
       break;
     }
   }
-  assert.equal(focused, 'ctx-block');
-  const blockMenu = keyboard.reduceMenuKey(menus, session, {
+  assert.equal(focused, 'block-turn-into');
+  const turnInto = keyboard.reduceMenuKey(menus, session, {
     type: 'keydown',
     key: 'ArrowRight',
     altKey: false,
@@ -100,21 +100,7 @@ test('ArrowRight opens Turn into on a live block menu', async () => {
     shiftKey: false,
     repeat: false,
   });
-  session = blockMenu.session;
-  assert.ok(blockMenu.session.panels.includes('ctx-block'));
-  assert.ok(blockMenu.session.panels.length >= 2);
-  const submenu = keyboard.reduceMenuKey(menus, session, {
-    type: 'keydown',
-    key: 'ArrowRight',
-    altKey: false,
-    ctrlKey: false,
-    metaKey: false,
-    shiftKey: false,
-    repeat: false,
-  });
-  assert.equal(submenu.session.panels[0], 'ctx-block');
-  const turnInto = submenu.session.panels.find((panel) => panel === 'block-turn-into' || panel === 'edit-duplicate');
-  assert.ok(turnInto);
+  assert.ok(turnInto.session.panels.includes('block-turn-into'));
 });
 
 test('the context menu host uses stylesheet positioning, not inline style attributes', async () => {
