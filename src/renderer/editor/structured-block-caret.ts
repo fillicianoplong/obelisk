@@ -1,4 +1,4 @@
-import type { Node as ProseNode } from 'prosemirror-model';
+import type { Node as ProseNode, ResolvedPos } from 'prosemirror-model';
 import type { Command, EditorState, Selection, Transaction } from 'prosemirror-state';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -6,10 +6,38 @@ import { caretInsideBlock, insertTextBlock } from './block-commands.js';
 import { blockIndexAtPos, blockPosAtIndex } from './block-handle-plugin.js';
 import { newBlockId } from './block-id.js';
 
-/** Blocks the caret must skip when moving vertically or leaving a nested editor. */
-export const CARET_EXIT_BLOCK_TYPES = new Set(['table', 'drawing', 'diagram', 'image', 'signature']);
+/** Structured blocks the caret must skip when moving vertically or clicking below. */
+export const CARET_EXIT_BLOCK_TYPES = new Set([
+  'table',
+  'drawing',
+  'diagram',
+  'image',
+  'signature',
+  'columns',
+  'formula',
+]);
 
+const GAP_CLICK_BLOCK_TYPES = new Set([
+  'ordered_list',
+  'bullet_list',
+  'checklist',
+  'horizontal_rule',
+  'page_break',
+]);
+
+/** Clicks on the lower half land beside the block, not inside the first list item. */
+export function isGapCaretBlock(node: ProseNode): boolean {
+  if (GAP_CLICK_BLOCK_TYPES.has(node.type.name)) {
+    return true;
+  }
+  return isCaretExitBlock(node);
+}
+
+/** Blocks the caret must skip when moving vertically or leaving a nested editor. */
 export function isCaretExitBlock(node: ProseNode): boolean {
+  if (node.type.name === 'horizontal_rule' || node.type.name === 'page_break') {
+    return true;
+  }
   return node.type.name === 'structured_block'
     && CARET_EXIT_BLOCK_TYPES.has(String(node.attrs.blockType ?? ''));
 }
@@ -24,7 +52,7 @@ export function nextTextBlockIndex(doc: ProseNode, blockIndex: number): number |
     if (doc.child(index).isTextblock) {
       return index;
     }
-    if (!isCaretExitBlock(doc.child(index))) {
+    if (!isGapCaretBlock(doc.child(index))) {
       return null;
     }
   }
@@ -36,7 +64,7 @@ export function previousTextBlockIndex(doc: ProseNode, blockIndex: number): numb
     if (doc.child(index).isTextblock) {
       return index;
     }
-    if (!isCaretExitBlock(doc.child(index))) {
+    if (!isGapCaretBlock(doc.child(index))) {
       return null;
     }
   }
@@ -48,7 +76,7 @@ export function textCaretBesideExitBlock(
   blockIndex: number,
   side: 'before' | 'after',
 ): number | null {
-  if (!isCaretExitBlock(doc.child(blockIndex))) {
+  if (!isGapCaretBlock(doc.child(blockIndex))) {
     return null;
   }
   if (side === 'before') {
@@ -89,10 +117,10 @@ export function landCaretBesideExitBlockCommand(
 ): Command {
   return (state, dispatch) => {
     const node = state.doc.child(exitIndex);
-    if (!isCaretExitBlock(node)) {
-      return false;
-    }
-    if (side === 'before') {
+  if (!isGapCaretBlock(node)) {
+    return false;
+  }
+  if (side === 'before') {
       const prev = previousTextBlockIndex(state.doc, exitIndex);
       if (prev === null) {
         return false;
@@ -113,12 +141,46 @@ export function landCaretBesideExitBlockCommand(
   };
 }
 
+function listGapExitIndex($head: ResolvedPos, doc: ProseNode, forward: boolean): number | null {
+  if (!$head.parent.isTextblock) {
+    return null;
+  }
+  if (forward) {
+    if ($head.parentOffset < $head.parent.content.size) {
+      return null;
+    }
+  } else if ($head.parentOffset > 0) {
+    return null;
+  }
+  for (let depth = $head.depth; depth > 0; depth -= 1) {
+    const node = $head.node(depth);
+    if (!GAP_CLICK_BLOCK_TYPES.has(node.type.name)) {
+      continue;
+    }
+    const childIndex = $head.index(depth);
+    if (forward && childIndex < node.childCount - 1) {
+      return null;
+    }
+    if (!forward && childIndex > 0) {
+      return null;
+    }
+    const blockIndex = $head.index(0);
+    if (blockIndex < 0 || blockIndex >= doc.childCount) {
+      return null;
+    }
+    if (doc.child(blockIndex) === node || isGapCaretBlock(doc.child(blockIndex))) {
+      return blockIndex;
+    }
+  }
+  return null;
+}
+
 function movePastExitVertically(direction: 1 | -1): Command {
   return (state, dispatch) => {
     const { doc, selection } = state;
     if (selection instanceof NodeSelection && selection.$anchor.depth === 0) {
       const index = selection.$anchor.index(0);
-      if (!isCaretExitBlock(doc.child(index))) {
+      if (!isGapCaretBlock(doc.child(index))) {
         return false;
       }
       return landCaretBesideExitBlockCommand(index, direction > 0 ? 'after' : 'before')(state, dispatch);
@@ -127,6 +189,10 @@ function movePastExitVertically(direction: 1 | -1): Command {
       return false;
     }
     const $head = selection.$head;
+    const exitFromList = listGapExitIndex($head, doc, direction > 0);
+    if (exitFromList !== null) {
+      return landCaretBesideExitBlockCommand(exitFromList, direction > 0 ? 'after' : 'before')(state, dispatch);
+    }
     const index = $head.index(0);
     const node = doc.child(index);
     if (!node.isTextblock) {
@@ -137,7 +203,7 @@ function movePastExitVertically(direction: 1 | -1): Command {
         return false;
       }
       const next = index + 1;
-      if (next >= doc.childCount || !isCaretExitBlock(doc.child(next))) {
+      if (next >= doc.childCount || !isGapCaretBlock(doc.child(next))) {
         return false;
       }
       return landCaretBesideExitBlockCommand(next, 'after')(state, dispatch);
@@ -146,7 +212,7 @@ function movePastExitVertically(direction: 1 | -1): Command {
       return false;
     }
     const prev = index - 1;
-    if (prev < 0 || !isCaretExitBlock(doc.child(prev))) {
+    if (prev < 0 || !isGapCaretBlock(doc.child(prev))) {
       return false;
     }
     return landCaretBesideExitBlockCommand(prev, 'before')(state, dispatch);
@@ -170,7 +236,7 @@ function movePastExitHorizontally(direction: 1 | -1): Command {
         return false;
       }
       const next = index + 1;
-      if (next >= doc.childCount || !isCaretExitBlock(doc.child(next))) {
+      if (next >= doc.childCount || !isGapCaretBlock(doc.child(next))) {
         return false;
       }
       return landCaretBesideExitBlockCommand(next, 'after')(state, dispatch);
@@ -179,7 +245,7 @@ function movePastExitHorizontally(direction: 1 | -1): Command {
       return false;
     }
     const prev = index - 1;
-    if (prev < 0 || !isCaretExitBlock(doc.child(prev))) {
+    if (prev < 0 || !isGapCaretBlock(doc.child(prev))) {
       return false;
     }
     return landCaretBesideExitBlockCommand(prev, 'before')(state, dispatch);
@@ -218,7 +284,7 @@ export function resolveExitBlockClick(
 ): boolean {
   const index = blockIndexAtPos(state.doc, pos);
   const node = state.doc.child(index);
-  if (!isCaretExitBlock(node)) {
+  if (!isGapCaretBlock(node)) {
     return false;
   }
   const blockEl = view.nodeDOM(blockPosAtIndex(state.doc, index));

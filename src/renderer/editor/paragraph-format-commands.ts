@@ -43,9 +43,10 @@ function applyCommand(state: EditorState, command: Command): EditorState | null 
   return next;
 }
 
-function paragraphDepth($pos: { depth: number; node: (depth: number) => ProseNode }): number | null {
+function textBlockDepth($pos: { depth: number; node: (depth: number) => ProseNode }): number | null {
   for (let depth = $pos.depth; depth > 0; depth -= 1) {
-    if ($pos.node(depth).type.name === 'paragraph') {
+    const name = $pos.node(depth).type.name;
+    if (name === 'paragraph' || name === 'heading') {
       return depth;
     }
   }
@@ -68,7 +69,7 @@ function setParagraphFieldsCommand(fields: Record<string, unknown>): Command {
     let changed = false;
     const seen = new Set<number>();
     state.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
-      if (node.type.name !== 'paragraph' || seen.has(pos)) {
+      if ((node.type.name !== 'paragraph' && node.type.name !== 'heading') || seen.has(pos)) {
         return;
       }
       seen.add(pos);
@@ -83,7 +84,7 @@ function setParagraphFieldsCommand(fields: Record<string, unknown>): Command {
       changed = true;
     });
     if (!changed) {
-      const depth = paragraphDepth($from);
+      const depth = textBlockDepth($from);
       if (depth === null) {
         return false;
       }
@@ -139,7 +140,7 @@ function setHangingIndentCommand(indentHanging: number): Command {
 
 function stepLeftIndentCommand(deltaSteps: number): Command {
   return (state, dispatch) => {
-    const depth = paragraphDepth(state.selection.$from);
+    const depth = textBlockDepth(state.selection.$from);
     if (depth === null) {
       return false;
     }
@@ -154,7 +155,7 @@ function stepLeftIndentCommand(deltaSteps: number): Command {
 }
 
 function isAtParagraphFirstLineStart(state: EditorState): boolean {
-  const depth = paragraphDepth(state.selection.$from);
+  const depth = textBlockDepth(state.selection.$from);
   if (depth === null) {
     return false;
   }
@@ -164,7 +165,7 @@ function isAtParagraphFirstLineStart(state: EditorState): boolean {
 function tabIndentCommand(): Command {
   return (state, dispatch) => {
     if (isAtParagraphFirstLineStart(state)) {
-      const depth = paragraphDepth(state.selection.$from);
+      const depth = textBlockDepth(state.selection.$from);
       if (depth === null) {
         return false;
       }
@@ -183,7 +184,7 @@ function backspaceRemovesIndent(state: EditorState): boolean {
   if (!empty || $from.parentOffset !== 0) {
     return false;
   }
-  const depth = paragraphDepth($from);
+  const depth = textBlockDepth($from);
   if (depth === null) {
     return false;
   }
@@ -208,7 +209,7 @@ export function backspaceUnindentAtStartCommand(): Command {
     if (!backspaceRemovesIndent(state)) {
       return false;
     }
-    const node = state.selection.$from.node(paragraphDepth(state.selection.$from) as number);
+    const node = state.selection.$from.node(textBlockDepth(state.selection.$from) as number);
     const currentFirst = Number(node.attrs.indentFirst ?? 0);
     const apply = dispatchAsOwnUndo(dispatch);
     if (currentFirst > 0) {
@@ -223,7 +224,7 @@ export function backspaceUnindentAtStartCommand(): Command {
 
 function shiftTabIndentCommand(): Command {
   return (state, dispatch) => {
-    const depth = paragraphDepth(state.selection.$from);
+    const depth = textBlockDepth(state.selection.$from);
     if (depth === null) {
       return false;
     }
@@ -457,14 +458,14 @@ function paragraphsInScope(
       }
     }
     state.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
-      if (node.type.name !== 'paragraph' || seen.has(pos)) {
+      if ((node.type.name !== 'paragraph' && node.type.name !== 'heading') || seen.has(pos)) {
         return;
       }
       seen.add(pos);
       matches.push({ pos, node });
     });
     if (matches.length === 0) {
-      const depth = paragraphDepth($from);
+      const depth = textBlockDepth($from);
       if (depth !== null) {
         matches.push({ pos: $from.before(depth), node: $from.node(depth) });
       }

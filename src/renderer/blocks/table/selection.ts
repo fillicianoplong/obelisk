@@ -278,7 +278,7 @@ function tableBlockIndexFromNodeSelection(state: EditorState): number | null {
   return null;
 }
 
-function moveSelectionOutsideTableFromDoc(
+export function moveSelectionOutsideTableFromDoc(
   doc: EditorState['doc'],
   tableBlockIndex: number,
   tr: Transaction,

@@ -301,11 +301,11 @@ function trimEdges(content: readonly BodyInline[]): BodyInline[] {
   const copy = content.map((item) => ({ ...item }));
   const first = copy[0];
   if (first && (first.type === 'text' || first.type === 'link')) {
-    first.text = first.text.replace(/^[ \t\n]+/, '');
+    first.text = first.text.replace(/^\n+/, '');
   }
   const last = copy[copy.length - 1];
   if (last && (last.type === 'text' || last.type === 'link')) {
-    last.text = last.text.replace(/[ \t\n]+$/, '');
+    last.text = last.text.replace(/\n+$/, '');
   }
   return mergeAdjacent(copy);
 }

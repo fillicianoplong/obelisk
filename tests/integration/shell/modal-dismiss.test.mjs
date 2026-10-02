@@ -124,9 +124,22 @@ test('Export dialog Escape and backdrop does not dismiss after focus leaves the 
   await focusPage(client);
 
   await openExport(port, session, session.child);
-  await evaluateOnSession(port, session, `document.activeElement?.blur()`);
-  await sleep(40);
-  let   state = await evaluateOnSession(port, session, MODAL_STATE);
+  await evaluateOnSession(
+    port,
+    session,
+    `(() => {
+      const panel = document.querySelector('[data-export-dialog]')?.closest('.dir-dialog');
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && panel?.contains(active)) {
+        active.blur();
+      }
+      document.body.tabIndex = -1;
+      document.body.focus();
+      return !panel?.contains(document.activeElement);
+    })()`,
+  );
+  await sleep(80);
+  let state = await evaluateOnSession(port, session, MODAL_STATE);
   assert.equal(state.open, true, 'modal stays open after blur');
   assert.equal(state.activeInPanel, false, 'focus is outside the panel');
   await pressKey(client, 'Escape', 'Escape', 27);

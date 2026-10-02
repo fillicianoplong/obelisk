@@ -54,6 +54,9 @@ for (const align of ALIGNMENTS) {
     continue;
   }
   lines.push(`.page-sheet p[data-align=${cssQuote(align)}] { text-align: ${align}; }`);
+  for (let level = 1; level <= 6; level += 1) {
+    lines.push(`.page-sheet h${level}[data-align=${cssQuote(align)}] { text-align: ${align}; }`);
+  }
 }
 lines.push('');
 

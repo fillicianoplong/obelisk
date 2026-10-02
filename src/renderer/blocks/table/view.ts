@@ -11,6 +11,7 @@ import {
   clearTableBubbleOutsideSuppression,
   reaffirmTableSelection,
   paintTableSelectionInDom,
+  moveSelectionOutsideTableFromDoc,
   setTableSelection,
   tableRangeIsMultiCell,
   tableSelectionState,
@@ -432,7 +433,17 @@ export class TableBlockView implements NodeView {
               const width = grid[nextRow]?.length ?? rowCells.length;
               const targetCol = nextCol < 0 || nextCol >= rowCells.length ? Math.min(wrapCol, width - 1) : nextCol;
               this.focusCell(nextRow, targetCol, true);
+              return;
             }
+            this.commitCellFromInput(row, col, input);
+            this.editing = null;
+            let tr = this.view.state.tr;
+            tr = moveSelectionOutsideTableFromDoc(tr.doc, blockIndex, tr);
+            tr = setTableSelection(tr, null);
+            tr = tr.scrollIntoView();
+            this.view.dispatch(tr);
+            this.view.focus();
+            return;
           }
         });
         td.append(input);
