@@ -1,6 +1,7 @@
 /** Shared linkedom setup for EditorView tests that load the color-styles plugin. */
 
 import assert from 'node:assert/strict';
+import { parseHTML, DOMParser } from 'linkedom';
 
 export function stubConstructableStyleSheets(window, document) {
   if (typeof window.CSSStyleSheet === 'function') {
@@ -45,6 +46,8 @@ function emptyDomSelection() {
     isCollapsed: true,
     collapse() {},
     extend() {},
+    removeAllRanges() {},
+    addRange() {},
     getRangeAt() {
       throw new Error('There is no selection range.');
     },
@@ -77,6 +80,12 @@ function stubEditorViewport(window) {
 
 export function installDomGlobals(document, window) {
   stubEditorViewport(window);
+  if (typeof window.DOMParser !== 'function') {
+    window.DOMParser = DOMParser;
+  }
+  if (typeof globalThis.DOMParser !== 'function') {
+    globalThis.DOMParser = window.DOMParser;
+  }
   if (window.NodeFilter === undefined) {
     window.NodeFilter = { SHOW_TEXT: 4, SHOW_ELEMENT: 1 };
   }
@@ -245,9 +254,19 @@ export function dispatchEditorKeyDownOnDom(view, key, extra = {}) {
   view.dom.dispatchEvent(event);
 }
 
+function stubHtmlDocumentImplementation(document) {
+  const implementation = document.implementation ?? {};
+  if (typeof implementation.createHTMLDocument === 'function') {
+    return;
+  }
+  implementation.createHTMLDocument = () => parseHTML('<!doctype html><html><body></body></html>').document;
+  Object.defineProperty(document, 'implementation', { configurable: true, value: implementation });
+}
+
 export function prepareEditorDom(document, window) {
   stubConstructableStyleSheets(window, document);
   stubEditorViewport(window);
   wireDocumentSelection(document, window);
+  stubHtmlDocumentImplementation(document);
   return installDomGlobals(document, window);
 }

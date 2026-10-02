@@ -22,9 +22,14 @@ function onKeyDown(event: KeyboardEvent): void {
   if (MODIFIER_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) {
     return;
   }
-  // The ring is for a focus move, not for a shortcut or for typing.
-  if (event.key === 'Tab' || event.key === 'F6' || event.key === 'Escape') {
+  if (event.key === 'Tab' || event.key === 'F6') {
     modality = 'keyboard';
+  }
+  if (event.key === 'Escape') {
+    const target = elementFromTarget(event.target);
+    if (target?.closest('[data-region="context-menu"]') === null) {
+      modality = 'keyboard';
+    }
   }
 }
 

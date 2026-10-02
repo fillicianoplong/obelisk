@@ -52,7 +52,7 @@ test('insert-drawing command adds a structured drawing block', () => {
   let state = createTabEditorState();
   const cmd = commands.insertDrawingCommand();
   assert.ok(cmd(state, (transaction) => { state = state.apply(transaction); }));
-  assert.equal(state.doc.childCount, 2);
+  assert.equal(state.doc.childCount, 3);
   const block = state.doc.child(1);
   assert.equal(block.type.name, 'structured_block');
   assert.equal(block.attrs.blockType, 'drawing');

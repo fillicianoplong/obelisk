@@ -6,6 +6,7 @@ import { styleNonceLaunchArgument } from '../shared/style-nonce.js';
 import { THEME_CHANGED_CHANNEL, themeLaunchArgument, type ThemeSetting } from '../shared/theme.js';
 import { openLaunchPaths, sendFileActivated } from './file/activation.js';
 import { sessionPathsForLaunch } from './ipc/session.js';
+import { scheduleLaunchDelivery } from './file/launch-delivery.js';
 import { launchPathsFromArgv } from './file/launchPaths.js';
 import type { FileService } from './file/service.js';
 import { SMOKE_MARKER_FILE } from './security/app-data.js';
@@ -45,8 +46,16 @@ function deliverLaunchPaths(files: FileService, paths: readonly string[]): void 
   if (window === null || window.isDestroyed()) {
     return;
   }
-  void openLaunchPaths(files, paths, (result) => {
-    sendFileActivated(window, result);
+  if (paths.length === 0) {
+    return;
+  }
+  scheduleLaunchDelivery(async () => {
+    if (window.isDestroyed()) {
+      return;
+    }
+    await openLaunchPaths(files, paths, (result) => {
+      sendFileActivated(window, result);
+    });
   });
 }
 

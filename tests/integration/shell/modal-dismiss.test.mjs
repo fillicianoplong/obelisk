@@ -7,7 +7,8 @@ import {
   bindLaunchedApp,
   debuggerTargets,
   electronBinary,
-  evaluate,
+  evaluateOnSession,
+  focusPage,
   freePort,
   launchWithSandboxFallback,
   openCdp,
@@ -79,14 +80,19 @@ async function click(client, x, y) {
 }
 
 
-async function openExport(client) {
-  await pressKey(client, 'F10', 'F10', 121);
-  await sleep(40);
-  await pressKey(client, 'f', 'KeyF', 70);
-  await sleep(40);
-  await pressKey(client, 'e', 'KeyE', 69);
-  await sleep(80);
-  const state = await evaluate(client, MODAL_STATE);
+async function openExport(port, session, child) {
+  await focusPage(session.client);
+  await pressKey(session.client, 'F10', 'F10', 121);
+  await pressKey(session.client, 'f', 'KeyF', 70);
+  await pressKey(session.client, 'e', 'KeyE', 69);
+  const state = await waitFor(
+    child,
+    async () => {
+      const next = await evaluateOnSession(port, session, MODAL_STATE);
+      return next.export ? next : null;
+    },
+    10_000,
+  );
   assert.equal(state.export, true, 'Export dialog opens');
   return state;
 }
@@ -107,29 +113,37 @@ test('Export dialog Escape and backdrop does not dismiss after focus leaves the 
           if (pages.length !== 1 || pages[0].title !== 'Obelisk') {
             return null;
           }
-          const client = await openPage(port, session);
-          return evaluate(client, READY);
+          const ready = await evaluateOnSession(port, session, READY);
+          return ready ? true : null;
         },
         20_000,
       );
     },
   });
   const client = await openPage(port, session);
+  await focusPage(client);
 
-  await openExport(client);
-  await evaluate(client, `document.activeElement?.blur()`);
+  await openExport(port, session, session.child);
+  await evaluateOnSession(port, session, `document.activeElement?.blur()`);
   await sleep(40);
-  let state = await evaluate(client, MODAL_STATE);
+  let   state = await evaluateOnSession(port, session, MODAL_STATE);
   assert.equal(state.open, true, 'modal stays open after blur');
   assert.equal(state.activeInPanel, false, 'focus is outside the panel');
   await pressKey(client, 'Escape', 'Escape', 27);
-  await sleep(60);
-  state = await evaluate(client, MODAL_STATE);
+  state = await waitFor(
+    session.child,
+    async () => {
+      const next = await evaluateOnSession(port, session, MODAL_STATE);
+      return next.open ? null : next;
+    },
+    10_000,
+  );
   assert.equal(state.open, false, 'Escape closes without clicking back into the dialog');
 
-  await openExport(client);
-  const backdropPoint = await evaluate(
-    client,
+  await openExport(port, session, session.child);
+  const backdropPoint = await evaluateOnSession(
+    port,
+    session,
     `(() => {
       const backdrop = [...document.querySelectorAll('[data-dir-modal]')].at(-1);
       const dialog = backdrop?.querySelector('.dir-dialog');
@@ -142,17 +156,23 @@ test('Export dialog Escape and backdrop does not dismiss after focus leaves the 
   assert.ok(backdropPoint, 'backdrop point is available');
   await click(client, backdropPoint.x, backdropPoint.y);
   await sleep(60);
-  state = await evaluate(client, MODAL_STATE);
+  state = await evaluateOnSession(port, session, MODAL_STATE);
   assert.equal(state.open, true, 'backdrop click does not cancel the dialog');
 
-  await openExport(client);
-  await evaluate(client, `window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus'));`);
+  await openExport(port, session, session.child);
+  await evaluateOnSession(port, session, `window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus'));`);
   await sleep(80);
-  state = await evaluate(client, MODAL_STATE);
+  state = await evaluateOnSession(port, session, MODAL_STATE);
   assert.equal(state.open, true, 'modal stays open after window focus');
   assert.equal(state.activeInPanel, true, 'window focus returns to the dialog');
   await pressKey(client, 'Escape', 'Escape', 27);
-  await sleep(60);
-  state = await evaluate(client, MODAL_STATE);
+  state = await waitFor(
+    session.child,
+    async () => {
+      const next = await evaluateOnSession(port, session, MODAL_STATE);
+      return next.open ? null : next;
+    },
+    10_000,
+  );
   assert.equal(state.open, false, 'Escape works after window focus returns');
 });

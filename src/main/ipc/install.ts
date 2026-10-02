@@ -10,6 +10,8 @@ import type { ReplacePromptOptions, SaveDialogOptions, SaveDialogResult } from '
 import { ipcError } from '../../shared/ipc/errors.js';
 import { openAllowedLink } from '../security/links.js';
 import { readClipboardItems } from '../clipboard/read.js';
+import { writeClipboardPayload } from '../clipboard/write.js';
+import { waitForLaunchDelivery } from '../file/launch-delivery.js';
 import { createRecoveryService } from '../recoveryStore/service.js';
 import { handlePrefsGet, handlePrefsSet, type PrefsHandlerOptions } from './prefs.js';
 import {
@@ -167,6 +169,22 @@ export function installIpc(
   registry.setHandler('recovery:list', () => recovery.list());
   registry.setHandler('recovery:restore', (request) => recovery.restore(request));
   registry.setHandler('recovery:drop', (request) => recovery.drop(request));
+  registry.setHandler('file:launchWait', async () => {
+    try {
+      await waitForLaunchDelivery();
+      return { status: 'ok' as const };
+    } catch {
+      return ipcError('EBUSY_EXHAUSTED', 'Launch paths could not finish opening.');
+    }
+  });
+  registry.setHandler('clipboard:write', async (request) => {
+    try {
+      await writeClipboardPayload(request);
+      return { status: 'ok' as const };
+    } catch {
+      return ipcError('EACCES', 'The clipboard could not be written.');
+    }
+  });
   registry.setHandler('clipboard:read', async () => {
     try {
       const [plain, items, native] = await Promise.all([

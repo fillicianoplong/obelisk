@@ -270,6 +270,18 @@ export function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export async function openPage(port, session) {
+  const page = (await debuggerTargets(port)).find((target) => target.type === 'page' && target.webSocketDebuggerUrl);
+  if (!page) {
+    throw new Error('the page has no DevTools socket');
+  }
+  if (!session.client || session.client.url !== page.webSocketDebuggerUrl) {
+    session.client?.close();
+    session.client = openCdp(page.webSocketDebuggerUrl);
+  }
+  return session.client;
+}
+
 export async function debuggerTargets(port, timeoutMs = 2_000) {
   const response = await fetch(`http://127.0.0.1:${port}/json/list`, {
     signal: AbortSignal.timeout(timeoutMs),
@@ -418,6 +430,14 @@ export async function focusPage(client) {
   await evaluate(client, `(() => { window.focus(); return document.hasFocus(); })()`);
 }
 
+function evaluateErrorMessage(details) {
+  return JSON.stringify(details);
+}
+
+function frameLooksDisposed(message) {
+  return /disposed|WebFrameMain|Execution context was destroyed/i.test(message);
+}
+
 export async function evaluate(client, expression) {
   const result = await client.send('Runtime.evaluate', {
     expression,
@@ -425,9 +445,28 @@ export async function evaluate(client, expression) {
     returnByValue: true,
   });
   if (result.exceptionDetails) {
-    throw new Error(JSON.stringify(result.exceptionDetails));
+    throw new Error(evaluateErrorMessage(result.exceptionDetails));
   }
   return result.result.value;
+}
+
+/** Reopen the DevTools page socket when a navigation or frame swap invalidates the client. */
+export async function evaluateOnSession(port, session, expression) {
+  let client = session.client;
+  if (!client) {
+    client = await openPage(port, session);
+  }
+  try {
+    return await evaluate(client, expression);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!frameLooksDisposed(message)) {
+      throw error;
+    }
+    client = await openPage(port, session);
+    session.client = client;
+    return evaluate(client, expression);
+  }
 }
 
 export async function waitFor(child, check, timeoutMs) {

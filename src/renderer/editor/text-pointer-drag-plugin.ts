@@ -36,7 +36,18 @@ export function textPointerDragPlugin(): Plugin {
           if (hit === null || !textblockIndexAtPos(view, hit.pos)) {
             return false;
           }
-          const anchor = hit.pos;
+          let anchor = hit.pos;
+          const { selection } = view.state;
+          if (
+            selection instanceof TextSelection
+            && !selection.empty
+            && selection.$from.parent.isTextblock
+          ) {
+            const $hit = view.state.doc.resolve(hit.pos);
+            if ($hit.parent === selection.$from.parent && hit.pos >= selection.from && hit.pos <= selection.to) {
+              anchor = selection.from;
+            }
+          }
           const doc = view.dom.ownerDocument;
           const startX = event.clientX;
           const startY = event.clientY;

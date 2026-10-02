@@ -127,5 +127,14 @@ export async function readClipboardItems(
   if (image === null && nativeImage !== null) {
     image = clipboardImageFromNativePng(nativeImage);
   }
+  if (text.trim().length === 0 && html.trim().length > 0) {
+    const fragment = clipboardHtmlFragment(html);
+    text = fragment
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/p>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
   return clipboardPayload(text, html, blocks, image);
 }

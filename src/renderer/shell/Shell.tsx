@@ -22,7 +22,7 @@ import { ContextMenu } from './contextmenu/ContextMenu.js';
 import { MenuBar } from './menus/MenuBar.js';
 import { PageArea } from './PageArea.js';
 import { runActiveEditorMenuCommand } from './run-editor-menu.js';
-import { suppressPageFocusRing } from './page-focus.js';
+import { commitPageKeyboardFocus, suppressPageFocusRing } from './page-focus.js';
 import { LinkDialog } from './link/LinkDialog.js';
 import { ImageAltDialog, type ImageAltDraft } from './image-alt/ImageAltDialog.js';
 import { DateTimeDialog } from './date-time/DateTimeDialog.js';
@@ -567,6 +567,7 @@ export function Shell() {
   useLayoutEffect(() => {
     const launchResults: FileOpenResult[] = [];
     let launchFinished = false;
+    let cancelled = false;
 
     const subscriptionId = window.obelisk['file:activated'].subscribe((result) => {
       if (!launchFinished) {
@@ -576,6 +577,15 @@ export function Shell() {
       applyOpen(result);
     });
 
+  void (async () => {
+    try {
+      await window.obelisk['file:launchWait']();
+    } catch {
+      // When launch paths fail, the shell still opens with whatever activated earlier.
+    }
+    if (cancelled) {
+      return;
+    }
     const startup = startupTabsAfterLaunch(launchResults);
     tabsRef.current = startup.tabs;
     activeIdRef.current = startup.activeId;
@@ -585,9 +595,13 @@ export function Shell() {
     setOpenMessage(startup.message);
     launchFinished = true;
     setShellReady(true);
+    document.documentElement.dataset.shellCommands = 'ready';
+  })();
 
     return () => {
+      cancelled = true;
       window.obelisk['file:activated'].unsubscribe(subscriptionId);
+      delete document.documentElement.dataset.shellCommands;
     };
   }, [applyOpen]);
 
@@ -1091,6 +1105,14 @@ export function Shell() {
           tabsRef.current = next;
           return next;
         });
+        const refocusPage = () => {
+          const page = document.querySelector<HTMLElement>('[data-region="page-editor"]');
+          if (page !== null) {
+            commitPageKeyboardFocus(page);
+          }
+        };
+        queueMicrotask(refocusPage);
+        window.requestAnimationFrame(refocusPage);
         return;
       }
       if (command.startsWith('view-pageless-width-')) {
@@ -1281,11 +1303,8 @@ export function Shell() {
       runSave('save-as');
     }
     window.addEventListener('keydown', onKeyDown);
-    // Present before the first paint, so a key cannot arrive before the command exists.
-    document.documentElement.dataset.shellCommands = 'ready';
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      delete document.documentElement.dataset.shellCommands;
     };
   }, [addTab, onMenuCommand, openDocument, openSettings, runSave, runZoomCommand]);
 

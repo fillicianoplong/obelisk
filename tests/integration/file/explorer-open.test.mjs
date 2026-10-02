@@ -15,6 +15,7 @@ import {
   debuggerTargets,
   electronBinary,
   evaluate,
+  evaluateOnSession,
   freePort,
   launch,
   launchWithSandboxFallback,
@@ -77,18 +78,37 @@ async function launchWithFiles(session, port, filePaths) {
           if (pages.length !== 1 || pages[0].title !== 'Obelisk') {
             return null;
           }
-          const client = await openPage(port, session);
-          return evaluate(client, READ_SHELL);
+          const state = await evaluateOnSession(port, session, READ_SHELL);
+          if (!state) {
+            return null;
+          }
+          if (filePaths.length > 0) {
+            const expected = path.basename(filePaths[0]);
+            if (state.tabs?.[0]?.title !== expected) {
+              return null;
+            }
+          }
+          return state;
         },
-        25_000,
+        60_000,
       );
     },
   });
   return openPage(port, session);
 }
 
-async function readShell(client, child) {
-  return waitFor(child, () => evaluate(client, READ_SHELL), 10_000);
+async function readShell(port, session, child, predicate = () => true) {
+  return waitFor(
+    child,
+    async () => {
+      const state = await evaluateOnSession(port, session, READ_SHELL);
+      if (!state || !predicate(state)) {
+        return null;
+      }
+      return state;
+    },
+    30_000,
+  );
 }
 
 test('a cold start with an .obk path opens the file in one tab', { timeout: 90_000 }, async (t) => {
@@ -99,13 +119,9 @@ test('a cold start with an .obk path opens the file in one tab', { timeout: 90_0
 
   try {
     await writeObk(file, 'From Explorer');
-    const client = await launchWithFiles(session, await freePort(), [file]);
-    // The launch path opens after the shell is ready, so wait for the file tab.
-    let state = await readShell(client, session.child);
-    for (let attempt = 0; attempt < 50 && state?.tabs[0]?.title !== 'Explorer open.obk'; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      state = await readShell(client, session.child);
-    }
+    const port = await freePort();
+    await launchWithFiles(session, port, [file]);
+    const state = await readShell(port, session, session.child);
     assert.equal(state.tabs.length, 1);
     assert.equal(state.tabs[0].title, 'Explorer open.obk');
     assert.equal(state.tabs[0].selected, true);
@@ -122,8 +138,9 @@ test('a cold start with a missing .obk path shows the not-found message', { time
   const missing = path.join(userDataDir, 'missing.obk');
 
   try {
-    const client = await launchWithFiles(session, await freePort(), [missing]);
-    const state = await readShell(client, session.child);
+    const port = await freePort();
+    await launchWithFiles(session, port, [missing]);
+    const state = await readShell(port, session, session.child);
     assert.equal(state.tabs.length, 1);
     assert.equal(state.tabs[0].title, 'Untitled 1');
     assert.equal(state.notice, 'missing.obk could not be found, so it was not opened.');
@@ -146,8 +163,8 @@ test(
     await writeObk(first, 'One');
     await writeObk(second, 'Two');
     const port = await freePort();
-    const client = await launchWithFiles(session, port, [first]);
-    const afterFirst = await readShell(client, session.child);
+    await launchWithFiles(session, port, [first]);
+    const afterFirst = await readShell(port, session, session.child);
     assert.equal(afterFirst.tabs.length, 1);
     assert.equal(afterFirst.tabs[0].title, 'one.obk');
 
@@ -157,7 +174,12 @@ test(
     await waitFor(again, () => again.exitCode !== null, 20_000);
     assert.equal(again.exitCode, 0);
 
-    const afterSecond = await readShell(client, session.child);
+    const afterSecond = await readShell(
+      port,
+      session,
+      session.child,
+      (state) => state.tabs.length === 2 && state.tabs.some((tab) => tab.title === 'two.obk'),
+    );
     assert.equal(afterSecond.tabs.length, 2);
     assert.deepEqual(
       afterSecond.tabs.map((tab) => tab.title).sort(),

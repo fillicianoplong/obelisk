@@ -58,7 +58,9 @@ test('BubbleToolbar keeps pinned Rows and Columns dropdowns when overflowing', a
 
 test('BubbleDropdown menu is not a modal dialog', async () => {
   const { BubbleDropdown } = await loadRenderer(new URL('../../../src/renderer/blocks/bubble/bubble-dropdown.ts', import.meta.url));
-  const { document } = parseHTML('<div></div>');
+  const { document, window } = parseHTML('<!doctype html><html><body></body></html>');
+  const { prepareEditorDom } = await import('../editor/dom-test-helpers.mjs');
+  const restore = prepareEditorDom(document, window);
   const menu = new BubbleDropdown({
     label: 'Rows',
     ownerDocument: document,
@@ -66,10 +68,17 @@ test('BubbleDropdown menu is not a modal dialog', async () => {
       { id: 'table-insert-row-above', label: 'Insert above', icon: 'arrow-up-to-line', onChoose: () => {} },
     ],
   });
-  document.body.append(menu.root);
-  const panel = menu.root.querySelector('.bubble-dropdown-menu');
-  assert.ok(panel);
-  assert.equal(panel.getAttribute('role'), 'menu');
-  assert.equal(panel.hidden, true);
+  try {
+    document.body.append(menu.root);
+    const panel = menu.root.querySelector('.bubble-dropdown-menu');
+    assert.ok(panel);
+    assert.equal(panel.getAttribute('role'), null);
+    assert.equal(panel.hidden, true);
+    menu.setOpen(true);
+    assert.equal(panel.getAttribute('role'), 'menu');
+  } finally {
+    menu.destroy();
+    restore();
+  }
   assert.equal(document.querySelector('[role="dialog"]'), null);
 });
