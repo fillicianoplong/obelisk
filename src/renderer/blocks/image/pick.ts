@@ -12,6 +12,7 @@ function readPicker(): (() => Promise<ImagePickResult>) | null {
 export function runImagePick(view: EditorView): void {
   const pick = readPicker();
   if (pick === null) {
+    requestShellCommand('image-notice', view.dom.ownerDocument.defaultView, 'Insert image is not available in this session.');
     return;
   }
   void pick().then((result) => {

@@ -24,6 +24,7 @@ export const paragraphLayoutAttrs: Record<string, AttributeSpec> = {
 export const headingAttrs: Record<string, AttributeSpec> = {
   blockId: blockIdAttr,
   level: { default: 1 },
+  align: { default: 'left' },
 };
 
 export const listAttrs: Record<string, AttributeSpec> = {

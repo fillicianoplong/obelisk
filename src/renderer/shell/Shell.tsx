@@ -77,6 +77,7 @@ import {
 } from './tabs/model.js';
 import type { PageTab } from './tabs/model.js';
 import { applyOpenResult } from './tabs/opened.js';
+import { waitForFileLaunchDelivery } from './tabs/launch-handshake.js';
 import { startupTabsAfterLaunch } from './tabs/launch.js';
 import { SaveConflict } from './tabs/SaveConflict.js';
 import {
@@ -579,7 +580,7 @@ export function Shell() {
 
   void (async () => {
     try {
-      await window.obelisk['file:launchWait']();
+      await waitForFileLaunchDelivery();
     } catch {
       // When launch paths fail, the shell still opens with whatever activated earlier.
     }

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { encodeObk } from '../../../dist/main/codec/encode/index.js';
+import { isObkLaunchPath } from '../../../dist/main/file/launchPaths.js';
 import {
   emptyManifest,
   minimalDocument,
@@ -60,6 +62,8 @@ async function openPage(port, session) {
 }
 
 async function launchWithFiles(session, port, filePaths) {
+  const obkPaths = filePaths.filter(isObkLaunchPath);
+  const expectOpenedTitle = obkPaths.length > 0 && obkPaths.every((entry) => existsSync(entry));
   const binary = electronBinary();
   session.child = await launchWithSandboxFallback({
     binary,
@@ -82,8 +86,8 @@ async function launchWithFiles(session, port, filePaths) {
           if (!state) {
             return null;
           }
-          if (filePaths.length > 0) {
-            const expected = path.basename(filePaths[0]);
+          if (expectOpenedTitle) {
+            const expected = path.basename(obkPaths[0]);
             if (state.tabs?.[0]?.title !== expected) {
               return null;
             }

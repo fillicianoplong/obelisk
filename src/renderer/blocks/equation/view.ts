@@ -53,9 +53,21 @@ export class EquationBlockView implements NodeView {
     this.preview.setAttribute('aria-live', 'polite');
 
     this.dom.append(this.source, this.preview);
+    this.dom.dataset.mode = 'display';
     this.render(node);
     this.source.addEventListener('input', () => this.commitSource());
-    this.source.addEventListener('blur', () => this.commitSource());
+    this.source.addEventListener('blur', () => {
+      this.commitSource();
+      if (!this.dom.contains(document.activeElement)) {
+        this.dom.dataset.mode = 'display';
+      }
+    });
+    this.source.addEventListener('focus', () => {
+      this.dom.dataset.mode = 'edit';
+    });
+    this.dom.addEventListener('mousedown', () => {
+      this.dom.dataset.mode = 'edit';
+    });
   }
 
   private blockIndex(): number | null {

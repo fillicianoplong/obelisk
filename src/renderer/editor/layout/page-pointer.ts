@@ -6,7 +6,7 @@ import {
   dropIndexFromClientY,
   gapCenterY,
 } from '../block-handle-plugin.js';
-import { isCaretExitBlock, textCaretBesideExitBlock } from '../structured-block-caret.js';
+import { isGapCaretBlock, textCaretBesideExitBlock } from '../structured-block-caret.js';
 
 export function pagesViewActive(view: EditorView): boolean {
   return view.dom.closest('.page-canvas')?.getAttribute('data-page-view') === 'pages';
@@ -112,7 +112,7 @@ function caretPosForBlock(view: EditorView, blockIndex: number, clientY: number)
     const mid = rect.top + rect.height / 2;
     clickBelowMid = clientY > mid;
   }
-  if (isCaretExitBlock(node)) {
+  if (isGapCaretBlock(node)) {
     const side = clickBelowMid ? 'after' : 'before';
     const textPos = textCaretBesideExitBlock(doc, blockIndex, side);
     if (textPos !== null) {
@@ -151,14 +151,12 @@ export function posAtCoordsForEditor(
   } catch {
   // ProseMirror could not map the pointer. Fall back to gap geometry below.
   }
-  if (!pagesViewActive(view)) {
-    return raw;
-  }
-  const clickPage = pageNumberAtClientY(view, clientY);
+  const pages = pagesViewActive(view);
+  const clickPage = pages ? pageNumberAtClientY(view, clientY) : null;
   if (raw !== null) {
     const index = blockIndexAtPos(view.state.doc, raw.pos);
     const onBox = pointerOverBlockContentBox(view, index, clientX, clientY);
-    const onPage = clickPage === null || blockOverlapsPageFrame(view, index, clickPage);
+    const onPage = !pages || clickPage === null || blockOverlapsPageFrame(view, index, clickPage);
     if (onBox && (onPage || view.state.doc.child(index).isTextblock)) {
       return raw;
     }

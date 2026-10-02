@@ -7,8 +7,26 @@
 }
 
 .page-sheet p[data-align="center"] { text-align: center; }
+.page-sheet h1[data-align="center"] { text-align: center; }
+.page-sheet h2[data-align="center"] { text-align: center; }
+.page-sheet h3[data-align="center"] { text-align: center; }
+.page-sheet h4[data-align="center"] { text-align: center; }
+.page-sheet h5[data-align="center"] { text-align: center; }
+.page-sheet h6[data-align="center"] { text-align: center; }
 .page-sheet p[data-align="right"] { text-align: right; }
+.page-sheet h1[data-align="right"] { text-align: right; }
+.page-sheet h2[data-align="right"] { text-align: right; }
+.page-sheet h3[data-align="right"] { text-align: right; }
+.page-sheet h4[data-align="right"] { text-align: right; }
+.page-sheet h5[data-align="right"] { text-align: right; }
+.page-sheet h6[data-align="right"] { text-align: right; }
 .page-sheet p[data-align="justify"] { text-align: justify; }
+.page-sheet h1[data-align="justify"] { text-align: justify; }
+.page-sheet h2[data-align="justify"] { text-align: justify; }
+.page-sheet h3[data-align="justify"] { text-align: justify; }
+.page-sheet h4[data-align="justify"] { text-align: justify; }
+.page-sheet h5[data-align="justify"] { text-align: justify; }
+.page-sheet h6[data-align="justify"] { text-align: justify; }
 
 .page-sheet[data-default-line-spacing="single"] p:not([data-line-spacing]) { line-height: 1; }
 .page-canvas[data-default-line-spacing="single"] .page-sheet p:not([data-line-spacing]) { line-height: 1; }

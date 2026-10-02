@@ -14,6 +14,7 @@
 }
 
 .block-handle-layer {
+  isolation: isolate;
   position: absolute;
   inset: 0;
   overflow: visible;
@@ -199,7 +200,9 @@
 }
 
 .page-canvas[data-page-view='pageless'] .page-break::after {
-  background: var(--color-surface-pageless);
+  background: transparent;
+  content: none;
+  padding: 0;
 }
 
 .page-sheet .page-break::after {

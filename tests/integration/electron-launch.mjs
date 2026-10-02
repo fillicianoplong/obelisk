@@ -452,21 +452,27 @@ export async function evaluate(client, expression) {
 
 /** Reopen the DevTools page socket when a navigation or frame swap invalidates the client. */
 export async function evaluateOnSession(port, session, expression) {
-  let client = session.client;
-  if (!client) {
-    client = await openPage(port, session);
-  }
-  try {
-    return await evaluate(client, expression);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (!frameLooksDisposed(message)) {
-      throw error;
+  const attempts = 5;
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    let client = session.client;
+    if (!client) {
+      client = await openPage(port, session);
     }
-    client = await openPage(port, session);
-    session.client = client;
-    return evaluate(client, expression);
+    try {
+      return await evaluate(client, expression);
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : String(error);
+      if (!frameLooksDisposed(message)) {
+        throw error;
+      }
+      session.client?.close();
+      session.client = undefined;
+      await sleep(Math.min(250, 50 * (attempt + 1)));
+    }
   }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
 export async function waitFor(child, check, timeoutMs) {
