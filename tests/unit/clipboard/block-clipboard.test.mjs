@@ -95,19 +95,6 @@ function copyEvent(view, store) {
   return event;
 }
 
-function pasteEvent(view, store, { plain = false } = {}) {
-  const event = new view.dom.ownerDocument.defaultView.Event('paste', { bubbles: true, cancelable: true });
-  event.shiftKey = plain;
-  event.clipboardData = store.data;
-  return event;
-}
-
-async function flush() {
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-}
-
 test('AC-15: copy a table between tabs gets new IDs and keeps the grid', async () => {
   const { blockHandlePluginKey } = await loadRenderer(blockHandleUrl);
   const { finishBlockRangeTransaction } = await loadRenderer(blockMoveUrl);

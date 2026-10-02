@@ -75,6 +75,46 @@ export function editorCopyPlugin(): Plugin {
   });
 }
 
+function menuCopyPayload(view: EditorView): { text: string; html: string; blocks?: string } | null {
+  if (blockSelectionIsActive(view.state)) {
+    const { from, to } = activeBlockRange(view.state);
+    if (from < 0 || to >= view.state.doc.childCount) {
+      return null;
+    }
+    const blocks = blocksJsonFromRange(view.state.doc, from, to);
+    if (blocks.length === 0) {
+      return null;
+    }
+    return {
+      text: blocksPlainText(blocks),
+      html: blocksRichHtml(blocks),
+      blocks: serializeObeliskClipboard(blocks),
+    };
+  }
+  if (view.state.selection.empty) {
+    return null;
+  }
+  const slice = view.state.selection.content();
+  const { dom, text } = view.serializeForClipboard(slice);
+  return { text, html: dom.innerHTML };
+}
+
+async function syncMenuCopyToOs(view: EditorView): Promise<void> {
+  const payload = menuCopyPayload(view);
+  if (payload === null) {
+    return;
+  }
+  const write = view.dom.ownerDocument.defaultView?.obelisk?.['clipboard:write'];
+  if (typeof write !== 'function') {
+    return;
+  }
+  try {
+    await write(payload);
+  } catch {
+    // A clipboard the page cannot reach leaves execCommand as the only path.
+  }
+}
+
 /** Edit, context, and block menu Cut and Copy. The editor's own handlers write the clipboard. */
 export function copyMenuCommand(cut: boolean): Command {
   return (state, dispatch, view) => {
@@ -90,6 +130,7 @@ export function copyMenuCommand(cut: boolean): Command {
     } catch {
       // The editor's cut and copy handlers own the clipboard.
     }
+    void syncMenuCopyToOs(view);
     return true;
   };
 }
