@@ -26,7 +26,7 @@ export const CONTEXT_MENU_REFERENCE: Readonly<Record<string, readonly string[]>>
     'Move up',
     'Move down',
     'Delete',
-    'Paragraph…',
+    'Paragraph',
   ],
   'Table cell': [
     'Cut',
@@ -34,6 +34,7 @@ export const CONTEXT_MENU_REFERENCE: Readonly<Record<string, readonly string[]>>
     'Paste',
     'Turn into',
     'Delete',
+    'Table',
     'Insert row above',
     'Insert row below',
     'Insert column left',

@@ -51,6 +51,7 @@ import {
   setTableBubbleOutsideSuppressed,
 } from '../blocks/table/selection.js';
 import { syncPortaledBubbles } from '../blocks/bubble/bubble-portal.js';
+import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
 import { bindPageOriginScroll } from './layout/page-scroll.js';
 import {
   createWordClickSession,
@@ -330,9 +331,12 @@ function installEditorCommands(
         );
         paintTableSelectionInDom(view.dom, view.state);
         syncPortaledBubbles(view);
-        const syncAgain = () => syncPortaledBubbles(view);
+        const syncAgain = () => {
+          paintTableSelectionInDom(view.dom, view.state);
+          syncPortaledBubbles(view);
+        };
         queueMicrotask(syncAgain);
-        view.dom.ownerDocument.defaultView?.requestAnimationFrame(syncAgain);
+        scheduleFrame(view.dom.ownerDocument, syncAgain);
       });
     },
     setChecklistChecked(blockIndex: number, itemIndex: number, checked: boolean) {

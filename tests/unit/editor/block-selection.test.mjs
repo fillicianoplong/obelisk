@@ -512,14 +512,7 @@ test('the hover bar lines up with the hovered block top and height', async () =>
     assert.equal(Math.round(layout.top), blockTop - regionTop);
     assert.equal(Math.round(layout.height), blockHeight);
     const handle = handleElement(view, 0);
-    await new Promise((resolve) => {
-      const win = view.dom.ownerDocument.defaultView;
-      if (win?.requestAnimationFrame) {
-        win.requestAnimationFrame(() => resolve());
-      } else {
-        resolve();
-      }
-    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const top = parseFloat(handle.style.getPropertyValue('--block-handle-top'));
     const height = parseFloat(handle.style.getPropertyValue('--block-handle-height'));
     assert.ok(height > 0);

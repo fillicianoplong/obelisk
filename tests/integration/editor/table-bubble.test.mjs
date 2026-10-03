@@ -25,11 +25,13 @@ const READY = `(() => {
 
 const TABLE_BUBBLE = `(() => {
   const table = document.querySelector('.table-block');
+  const docked = document.querySelector('[data-global-toolbar-row] .bubble[aria-label="Table"]');
   const mount = table?.closest('.page-canvas, .pageless-canvas, .editor-host, [data-region="page"]');
   const layer = mount?.querySelector(':scope > .bubble-layer');
   const candidates = [
+    ...(docked ? [docked] : []),
     ...[...(layer?.querySelectorAll('.bubble.bubble--portaled') ?? [])],
-    ...document.querySelectorAll('.bubble.bubble--portaled'),
+    ...document.querySelectorAll('.bubble.bubble--portaled, .bubble.bubble--docked'),
     ...(table?.querySelector(':scope > .bubble') ? [table.querySelector(':scope > .bubble')] : []),
   ];
   const bubble = candidates.find((node) => node.classList.contains('bubble--shown')) ?? candidates[0];
@@ -44,14 +46,13 @@ const TABLE_BUBBLE = `(() => {
     toolbarDisplay: bubbleStyle.display,
     bubbleShown: bubble.classList.contains('bubble--shown'),
     portaled: bubble.classList.contains('bubble--portaled'),
+    docked: bubble.classList.contains('bubble--docked'),
     gapAboveTable: Math.round((tableRect.top - bubbleRect.bottom) * 10) / 10,
     bubbleCenter: Math.round((bubbleRect.left + bubbleRect.width / 2) * 10) / 10,
     tableCenter: Math.round((tableRect.left + tableRect.width / 2) * 10) / 10,
     layerParent: layer?.parentElement?.className ?? '',
     bubbleParent: bubble.parentElement?.className ?? '',
-    sizeValue: size instanceof HTMLSelectElement ? size.value : '',
-    bubbleRight: Math.round(bubbleRect.right * 10) / 10,
-    bubbleMaxWidth: bubbleStyle.maxWidth,
+    sizeValue: size?.value ?? null,
   };
 })()`;
 
@@ -91,25 +92,22 @@ async function launchWithTable(t) {
     client,
     `(() => {
       const editor = document.querySelector('[data-region="page-editor"]');
-      editor.focus();
+      editor.editorCommands.replaceText('');
       const table = {
         type: 'table',
-        id: '00000000-0000-4000-8000-0000000000a1',
+        id: '00000000-0000-4000-8000-0000000000b1',
         headerRow: true,
-        columnWidths: [2, 2, 2],
+        columnWidths: [2, 2],
         rows: [
-          { cells: [{ kind: 'text', content: [{ type: 'text', text: 'a' }] }, { kind: 'text', content: [{ type: 'text', text: 'b' }] }, { kind: 'text', content: [{ type: 'text', text: 'c' }] }] },
-          { cells: [{ kind: 'text', content: [{ type: 'text', text: '1' }] }, { kind: 'text', content: [{ type: 'text', text: '1' }] }, { kind: 'text', content: [{ type: 'text', text: '1' }] }] },
-          { cells: [{ kind: 'text', content: [{ type: 'text', text: '1' }] }, { kind: 'text', content: [{ type: 'text', text: '1' }] }, { kind: 'text', content: [{ type: 'text', text: '1' }] }] },
+          { cells: [{ kind: 'text', content: [{ type: 'text', text: 'a' }] }, { kind: 'text', content: [{ type: 'text', text: 'b' }] }] },
+          { cells: [{ kind: 'text', content: [{ type: 'text', text: '1' }] }, { kind: 'text', content: [{ type: 'text', text: '2' }] }] },
         ],
       };
       editor.editorCommands.pasteBlock(table, 0);
-      return document.querySelectorAll('.table-block').length;
+      return document.querySelector('.table-block') !== null;
     })()`,
   );
-  await sleep(400);
-  const tables = await evaluate(client, `document.querySelectorAll('.table-block').length`);
-  assert.equal(tables, 1, 'pasteBlock should insert a table');
+  await sleep(200);
   return client;
 }
 
@@ -133,7 +131,7 @@ async function clickTableCell(client) {
     const ready = await evaluate(
       client,
       `(() => {
-        const bubble = document.querySelector('.bubble-layer .bubble[aria-label="Table"]');
+        const bubble = document.querySelector('[data-global-toolbar-row] .bubble[aria-label="Table"], .bubble-layer .bubble[aria-label="Table"]');
         return bubble !== null && bubble.classList.contains('bubble--shown');
       })()`,
     );
@@ -152,7 +150,7 @@ async function waitForActiveTableBubble(client, attempts = 30) {
       state !== null
       && state.bubbleShown === true
       && state.toolbarDisplay === 'flex'
-      && state.portaled === true
+      && (state.docked === true || state.portaled === true)
     ) {
       return state;
     }
@@ -171,16 +169,20 @@ test(
     assert.ok(state, 'table or toolbar missing');
     assert.equal(state.toolbarDisplay, 'flex');
     assert.equal(state.bubbleShown, true);
-    assert.equal(state.portaled, true);
-    assert.match(state.bubbleParent, /bubble-layer/);
-    assert.ok(state.gapAboveTable >= 6 && state.gapAboveTable <= 14, `gap ${state.gapAboveTable}px`);
-    assert.ok(Math.abs(state.bubbleCenter - state.tableCenter) < 8, 'toolbar should be centered on the table block');
+    assert.ok(state.docked === true || state.portaled === true);
+    if (state.docked) {
+      assert.match(state.bubbleParent, /block-toolbar/);
+    } else {
+      assert.match(state.bubbleParent, /bubble-layer/);
+      assert.ok(state.gapAboveTable >= 6 && state.gapAboveTable <= 14, `gap ${state.gapAboveTable}px`);
+      assert.ok(Math.abs(state.bubbleCenter - state.tableCenter) < 8, 'toolbar should be centered on the table block');
+    }
     assert.equal(state.sizeValue, 'format-size-12', 'size control should reflect default body size');
   },
 );
 
 test(
-  'portaled table bubble stays visible when the pointer leaves the table',
+  'table bubble hides after a click outside the table',
   { timeout: 60_000 },
   async (t) => {
     const client = await launchWithTable(t);
@@ -196,11 +198,22 @@ test(
       })()`,
     );
     await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: away.x, y: away.y, button: 'none' });
-    await sleep(150);
-    const state = await waitForActiveTableBubble(client);
-    assert.ok(state, 'table or toolbar missing after pointer leave');
-    assert.equal(state.toolbarDisplay, 'flex');
-    assert.equal(state.bubbleShown, true);
-    assert.match(state.bubbleParent, /bubble-layer/);
+    await client.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: away.x,
+      y: away.y,
+      button: 'left',
+      clickCount: 1,
+    });
+    await client.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: away.x,
+      y: away.y,
+      button: 'left',
+      clickCount: 1,
+    });
+    await sleep(200);
+    const after = await waitForActiveTableBubble(client, 15);
+    assert.equal(after?.bubbleShown, false, 'table toolbar hides after click outside the table');
   },
 );

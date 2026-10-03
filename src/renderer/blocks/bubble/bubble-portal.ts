@@ -133,7 +133,7 @@ export function syncPortaledBubbles(view: EditorView): void {
     registration.onShow?.(view);
     registration.toolbar.layout();
     if (globalToolbarEnabled(view.dom.ownerDocument)) {
-      dockBubbleRoot(registration.toolbar.root, 'right');
+      dockBubbleRoot(registration.toolbar.root);
       return;
     }
     const laidOutWidth = registration.toolbar.root.getBoundingClientRect().width;

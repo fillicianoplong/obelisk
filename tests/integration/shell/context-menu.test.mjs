@@ -139,16 +139,16 @@ async function focusBlockTurnInto(client) {
     await pressKey(client, 'ArrowDown', 'ArrowDown', 40);
     const snap = await evaluate(client, SNAPSHOT);
     focused = snap.focused ?? '';
+    if (focused === 'block-turn-into') {
+      return focused;
+    }
     if (focused === 'ctx-block') {
-      break;
+      await pressKey(client, 'ArrowRight', 'ArrowRight', 39);
+      const nested = await evaluate(client, SNAPSHOT);
+      return nested.focused ?? '';
     }
   }
-  if (focused !== 'ctx-block') {
-    return focused;
-  }
-  await pressKey(client, 'ArrowRight', 'ArrowRight', 39);
-  const snap = await evaluate(client, SNAPSHOT);
-  return snap.focused ?? '';
+  return focused;
 }
 
 async function launchApp(t) {
@@ -270,7 +270,7 @@ const BLOCK_TYPES = [
   {
     name: 'paragraph',
     setup: `editor.editorCommands.replaceText('Paragraph text');`,
-    kind: 'text',
+    kind: 'block',
     blockType: 'paragraph',
     label: 'Spelling suggestions',
   },
@@ -279,7 +279,7 @@ const BLOCK_TYPES = [
     setup: `editor.editorCommands.replaceText('');
       editor.editorCommands.insertBlock('heading', { level: 1 });
       editor.editorCommands.focusBlock(1);`,
-    kind: 'text',
+    kind: 'block',
     blockType: 'heading',
     label: 'Spelling suggestions',
   },
@@ -288,7 +288,7 @@ const BLOCK_TYPES = [
     setup: `editor.editorCommands.replaceText('');
       editor.editorCommands.insertBlock('bulleted-list');
       editor.editorCommands.focusBlock(1);`,
-    kind: 'text',
+    kind: 'block',
     blockType: 'bulleted-list',
     label: 'Spelling suggestions',
   },
@@ -297,7 +297,7 @@ const BLOCK_TYPES = [
     setup: `editor.editorCommands.replaceText('');
       editor.editorCommands.insertBlock('quote');
       editor.editorCommands.focusBlock(1);`,
-    kind: 'text',
+    kind: 'block',
     blockType: 'quote',
     label: 'Spelling suggestions',
   },
@@ -306,7 +306,7 @@ const BLOCK_TYPES = [
     setup: `editor.editorCommands.replaceText('');
       editor.editorCommands.insertBlock('code');
       editor.editorCommands.focusBlock(1);`,
-    kind: 'text',
+    kind: 'block',
     blockType: 'code',
     label: 'Spelling suggestions',
   },
@@ -411,7 +411,7 @@ test('Escape returns focus to the editor without the page focus ring', { timeout
   );
   const point = await editorPoint(client, 'paragraph');
   await rightClick(client, point);
-  await waitForMenu(client, (state) => state.open && state.kind === 'text', 'text menu');
+  await waitForMenu(client, (state) => state.open && state.kind === 'block', 'block menu');
   await pressKey(client, 'Escape', 'Escape', 27);
   await sleep(120);
   let focus = await evaluate(client, FOCUS_SNAPSHOT);
@@ -471,7 +471,7 @@ test('block handle on a paragraph opens the block menu', { timeout: 60_000 }, as
   await sleep(80);
   await rightClickBlockHandle(client);
   await waitForMenu(client, (state) => state.open && state.kind === 'block' && state.blockType === 'paragraph', 'block menu');
-  assert.ok((await evaluate(client, SNAPSHOT)).labels.includes('Block'));
+  assert.ok((await evaluate(client, SNAPSHOT)).labels.includes('Turn into'));
 });
 
 test('Esc then Shift+F10 opens the block menu', { timeout: 60_000 }, async (t) => {
@@ -488,7 +488,7 @@ test('Esc then Shift+F10 opens the block menu', { timeout: 60_000 }, async (t) =
   await sleep(80);
   await pressKey(client, 'F10', 'F10', 121, 8);
   const menu = await waitForMenu(client, (state) => state.open && state.kind === 'block', 'block menu after Esc');
-  assert.ok(menu.labels.includes('Block'));
+  assert.ok(menu.labels.includes('Turn into'));
 });
 
 const SHELL_ALIVE = `(() => {

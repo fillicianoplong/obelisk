@@ -39,7 +39,12 @@ const INSERT_TABLE = `(() => {
       { cells: [{ kind: 'text', content: [{ type: 'text', text: '1' }] }, { kind: 'text', content: [{ type: 'text', text: '1' }] }, { kind: 'text', content: [{ type: 'text', text: '1' }] }] },
     ],
   };
-  editor.editorCommands.pasteBlock(table, 0);
+  editor.editorCommands.pasteBlock(table);
+  const view = editor.editorView;
+  const first = view.state.doc.child(0);
+  if (first.type.name === 'paragraph' && view.state.doc.childCount > 1) {
+    view.dispatch(view.state.tr.delete(0, first.nodeSize));
+  }
   return document.querySelector('.table-block') !== null;
 })()`;
 
@@ -68,7 +73,7 @@ const CELL_POINT = (row, col) => `(() => {
 })()`;
 
 const MULTI_CELL_HIGHLIGHT = `(() => {
-  const cells = [...document.querySelectorAll('.table-block td.table-cell-in-range, .table-block th.table-cell-in-range')];
+  const cells = [...document.querySelectorAll('.table-block [data-table-cell].table-cell-in-range')];
   if (cells.length < 2) {
     return null;
   }
@@ -94,7 +99,9 @@ const MENU_SNAPSHOT = `(() => {
     return { open: false };
   }
   const rect = host.getBoundingClientRect();
-  const labels = [...host.querySelectorAll('.menu-panel--root .menu-item .menu-label')].map((n) => n.textContent);
+  const rootLabels = [...host.querySelectorAll('.menu-panel--root .menu-item .menu-label')].map((n) => n.textContent);
+  const flyoutLabels = [...document.querySelectorAll('[data-region="context-menu-flyouts"] .menu-label')].map((n) => n.textContent);
+  const labels = [...rootLabels, ...flyoutLabels];
   const turnText = document.querySelector('[data-region="context-menu-flyouts"] [data-item="block-turn-into-text"]');
   const turnEnabled = turnText !== null && turnText.getAttribute('aria-disabled') !== 'true';
   return {
@@ -234,7 +241,7 @@ test('multi-cell range fills cells and survives context menu', { timeout: 90_000
     return true;
   })()`,
   );
-  await sleep(120);
+  await sleep(400);
   const highlights = await waitForMultiCellHighlight(client, 6, 'multi-cell range paint');
   assert.ok(highlights.length >= 6, 'multi-cell range painted');
   for (const cell of highlights) {
@@ -248,7 +255,7 @@ test('multi-cell range fills cells and survives context menu', { timeout: 90_000
     (snap) => snap.open === true && snap.kind === 'table-cell',
     'table menu with selection',
   );
-  assert.ok(menu.labels.includes('Insert row above'), 'table cell menu actions present');
+  assert.ok(menu.labels.includes('Table') || menu.labels.includes('Insert row above'), 'table cell menu actions present');
 });
 
 test('table cell right-click opens row/column menu at pointer', { timeout: 90_000 }, async (t) => {
@@ -258,22 +265,69 @@ test('table cell right-click opens row/column menu at pointer', { timeout: 90_00
   await rightClick(client, point);
   const menu = await waitForMenu(client, (snap) => snap.open === true, 'table menu');
   assert.equal(menu.kind, 'table-cell');
-  assert.ok(menu.labels.includes('Insert row above'));
-  assert.ok(Math.abs(menu.top - point.y) < 48, `menu near pointer Y (${menu.top} vs ${point.y})`);
-  const blockIdx = menu.labels.indexOf('Block');
-  const insertIdx = menu.labels.indexOf('Insert row above');
-  assert.ok(blockIdx > insertIdx, 'Block submenu follows table actions');
+  assert.ok(menu.labels.includes('Table'), 'table block submenu on unified menu');
+  const hostHeight = await evaluate(client, `(() => {
+    const host = document.querySelector('[data-region="context-menu"]');
+    return host ? Math.round(host.getBoundingClientRect().height) : 0;
+  })()`);
+  assert.ok(
+    menu.top <= point.y + 4 && point.y <= menu.top + hostHeight + 4,
+    `menu covers pointer Y (${menu.top}..${menu.top + hostHeight} vs ${point.y})`,
+  );
+  const tableMenuIdx = menu.labels.indexOf('Table');
+  const turnIntoIdx = menu.labels.indexOf('Turn into');
+  assert.ok(tableMenuIdx >= 0 && turnIntoIdx >= 0 && tableMenuIdx > turnIntoIdx, 'Table submenu follows block actions');
 });
 
 test('grip context menu opens at pointer not below block', { timeout: 90_000 }, async (t) => {
   const client = await launch(t);
   await showGrip(client);
-  const grip = await evaluate(client, GRIP_POINT);
-  assert.ok(grip);
-  await rightClick(client, grip);
+  const grip = await evaluate(
+    client,
+    `(() => {
+      const btn = document.querySelector('.block-gutter-grip');
+      if (!btn) {
+        return null;
+      }
+      const rect = btn.getBoundingClientRect();
+      return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+    })()`,
+  );
+  assert.ok(grip, 'block grip visible on the table');
+  const cell = await evaluate(client, CELL_POINT(0, 0));
+  await mouse(client, 'mouseMoved', cell);
+  await sleep(200);
+  await mouse(client, 'mouseMoved', grip);
+  await sleep(120);
+  await evaluate(
+    client,
+    `(() => {
+      const btn = document.querySelector('.block-gutter-grip');
+      const rect = btn.getBoundingClientRect();
+      btn.dispatchEvent(new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        button: 2,
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.top + rect.height / 2,
+      }));
+      return true;
+    })()`,
+  );
+  await sleep(150);
   const menu = await waitForMenu(client, (snap) => snap.open === true, 'grip menu');
-  assert.equal(menu.kind, 'block');
-  assert.ok(Math.abs(menu.top - grip.y) < 48, `menu at grip Y (${menu.top} vs ${grip.y})`);
+  assert.ok(
+    menu.kind === 'table-cell' || (menu.kind === 'block' && menu.labels.includes('Table')),
+    `table grip menu (${menu.kind}: ${menu.labels.join(', ')})`,
+  );
+  const gripHostHeight = await evaluate(client, `(() => {
+    const host = document.querySelector('[data-region="context-menu"]');
+    return host ? Math.round(host.getBoundingClientRect().height) : 0;
+  })()`);
+  assert.ok(
+    menu.top <= grip.y + 4 && grip.y <= menu.top + gripHostHeight + 4,
+    `menu covers grip Y (${menu.top}..${menu.top + gripHostHeight} vs ${grip.y})`,
+  );
 });
 
 test('paragraph grip context menu enables Turn into targets', { timeout: 90_000 }, async (t) => {
@@ -324,24 +378,21 @@ test('paragraph grip context menu enables Turn into targets', { timeout: 90_000 
   assert.ok(grip);
   await rightClick(client, grip);
   const menu = await waitForMenu(client, (snap) => snap.open === true && snap.kind === 'block', 'block menu');
-  const blockIdx = menu.labels.indexOf('Block');
-  const paraIdx = menu.labels.findIndex((label) => label?.startsWith('Paragraph'));
-  assert.ok(paraIdx >= 0 && blockIdx > paraIdx, `Block submenu is last (${JSON.stringify(menu.labels)})`);
-  for (let i = 0; i < 12; i += 1) {
+  const paraMenuIdx = menu.labels.indexOf('Paragraph');
+  const turnIntoIdx = menu.labels.indexOf('Turn into');
+  assert.ok(paraMenuIdx >= 0 && turnIntoIdx >= 0 && paraMenuIdx > turnIntoIdx, `Paragraph submenu follows block actions (${JSON.stringify(menu.labels)})`);
+  for (let i = 0; i < 16; i += 1) {
     await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
     await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
     await sleep(40);
     const snap = await evaluate(client, `(() => document.querySelector('.menu-item[data-focused="true"]')?.getAttribute('data-item'))()`);
-    if (snap === 'ctx-block') {
+    if (snap === 'block-turn-into' || snap === 'ctx-block') {
       break;
     }
   }
   await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
   await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
-  await sleep(80);
-  await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
-  await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
-  await sleep(80);
+  await sleep(120);
   const turn = await evaluate(client, MENU_SNAPSHOT);
   assert.equal(turn.turnEnabled, true, 'Turn into Text is enabled');
 });

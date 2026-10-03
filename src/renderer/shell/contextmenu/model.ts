@@ -112,28 +112,37 @@ function blockActionsFlat(options: { omitTurnInto?: boolean } = {}): MenuEntry[]
     : [...BLOCK_ACTION_ITEMS];
 }
 
-/** Text edits, flat block actions, then block-specific items. */
+function blockSpecificSubmenu(label: string, own: readonly MenuEntry[]): MenuEntry[] {
+  if (own.length === 0) {
+    return [];
+  }
+  return [submenu('ctx-block-specific', label, 'o', own)];
+}
+
+/** Text edits, block actions, then block-specific items in a named submenu. */
 export function unifiedBlockContextMenu(
+  specificLabel: string,
   own: readonly MenuEntry[],
   options: { omitTurnInto?: boolean } = {},
 ): MenuEntry[] {
   return joinSections([
     TEXT_MENU_ENTRIES,
     blockActionsFlat(options),
-    own,
+    blockSpecificSubmenu(specificLabel, own),
   ]);
 }
 
 function blockMenuWithClipboard(
+  specificLabel: string,
   own: readonly MenuEntry[],
   options: { omitTurnInto?: boolean } = {},
 ): MenuEntry[] {
-  return unifiedBlockContextMenu(own, options);
+  return unifiedBlockContextMenu(specificLabel, own, options);
 }
 
 /** Clipboard, optional block items, then Block submenu. */
 export function blockContextEntries(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
-  return blockMenuWithClipboard([], options);
+  return blockMenuWithClipboard('Paragraph', [], options);
 }
 
 const PARAGRAPH_FORMAT_ITEM: MenuItem = item({
@@ -146,12 +155,12 @@ const PARAGRAPH_FORMAT_ITEM: MenuItem = item({
 
 /** Text block: clipboard, Paragraph…, then Block. */
 export function paragraphBlockContextEntries(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
-  return blockMenuWithClipboard([PARAGRAPH_FORMAT_ITEM], options);
+  return blockMenuWithClipboard('Paragraph', [PARAGRAPH_FORMAT_ITEM], options);
 }
 
 /** Table cell context: clipboard, row/column actions, then block submenu. */
 export function tableCellContextEntries(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
-  return unifiedBlockContextMenu(TABLE_OWN, options);
+  return unifiedBlockContextMenu('Table', TABLE_OWN, options);
 }
 
 const TABLE_OWN: readonly MenuEntry[] = [
@@ -305,31 +314,43 @@ export function withSpellingSuggestions(
 export function composeContextMenu(kind: ContextTargetKind): readonly MenuEntry[] {
   switch (kind) {
     case 'text':
-      return TEXT_MENU_ENTRIES;
+      return paragraphBlockContextEntries();
     case 'block':
       return paragraphBlockContextEntries();
     case 'table-cell':
       return tableCellContextEntries();
     case 'image':
-      return blockMenuWithClipboard(IMAGE_OWN);
+      return blockMenuWithClipboard('Image', IMAGE_OWN);
     case 'equation-block':
-      return blockMenuWithClipboard(EQUATION_BLOCK_OWN);
+      return blockMenuWithClipboard('Equation', EQUATION_BLOCK_OWN);
     case 'column-row':
-      return blockMenuWithClipboard(COLUMN_OWN);
+      return blockMenuWithClipboard('Columns', COLUMN_OWN);
     case 'drawing-pad':
-      return blockMenuWithClipboard(DRAWING_OWN);
+      return blockMenuWithClipboard('Drawing', DRAWING_OWN);
     case 'diagram':
-      return blockMenuWithClipboard(DIAGRAM_OWN);
+      return blockMenuWithClipboard('Diagram', DIAGRAM_OWN);
     case 'signature':
-      return blockMenuWithClipboard(SIGNATURE_OWN, { omitTurnInto: true });
+      return blockMenuWithClipboard('Signature', SIGNATURE_OWN, { omitTurnInto: true });
     case 'link':
-      return joinSections([TEXT_MENU_ENTRIES, blockActionsFlat(), LINK_OWN]);
+      return joinSections([
+        TEXT_MENU_ENTRIES,
+        blockActionsFlat(),
+        blockSpecificSubmenu('Link', LINK_OWN),
+      ]);
     case 'inline-equation':
-      return joinSections([TEXT_MENU_ENTRIES, INLINE_EQUATION_OWN]);
+      return joinSections([
+        TEXT_MENU_ENTRIES,
+        blockActionsFlat(),
+        blockSpecificSubmenu('Equation', INLINE_EQUATION_OWN),
+      ]);
     case 'date-time':
-      return joinSections([TEXT_MENU_ENTRIES, DATE_TIME_OWN]);
+      return joinSections([
+        TEXT_MENU_ENTRIES,
+        blockActionsFlat(),
+        blockSpecificSubmenu('Date and time', DATE_TIME_OWN),
+      ]);
     default:
-      return TEXT_MENU_ENTRIES;
+      return paragraphBlockContextEntries();
   }
 }
 

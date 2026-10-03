@@ -13,12 +13,23 @@ export function clampedMenuPoint(
   viewportHeight: number,
   margin = 8,
 ): MenuPoint {
-  const maxLeft = viewportWidth - width - margin;
-  const maxTop = viewportHeight - height - margin;
-  return {
-    left: clientX > maxLeft ? Math.max(margin, maxLeft) : clientX,
-    top: clientY > maxTop ? Math.max(margin, maxTop) : clientY,
-  };
+  let left = clientX;
+  let top = clientY;
+  const overflowRight = left + width - (viewportWidth - margin);
+  if (overflowRight > 0) {
+    left = Math.max(margin, left - overflowRight);
+  }
+  if (left < margin) {
+    left = margin;
+  }
+  const overflowBottom = top + height - (viewportHeight - margin);
+  if (overflowBottom > 0) {
+    top = Math.max(margin, top - overflowBottom);
+  }
+  if (top < margin) {
+    top = margin;
+  }
+  return { left, top };
 }
 
 /** The first measurement wins. A hover or a submenu must not slide the menu. */

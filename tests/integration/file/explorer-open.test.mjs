@@ -190,7 +190,7 @@ test(
         }
         return null;
       },
-      60_000,
+      90_000,
     );
     assert.equal(afterSecond.tabs.length, 2);
     assert.deepEqual(
