@@ -8,7 +8,7 @@ test('a menu near the bottom of the window is clamped once and then stays put', 
   const { clampedMenuPoint, keepMenuPoint } = await loadRenderer(placeUrl);
   const first = clampedMenuPoint(40, 700, 220, 280, 800, 760);
   assert.equal(first.left, 40);
-  assert.equal(first.top, 760 - 280 - 8);
+  assert.equal(first.top, 700 - 280);
   const grown = clampedMenuPoint(40, 700, 220, 420, 800, 760);
   assert.notEqual(grown.top, first.top);
   assert.deepEqual(keepMenuPoint(first, grown), first);

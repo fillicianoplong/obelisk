@@ -26,7 +26,6 @@ export function textFormatBubblePlugin(): Plugin {
       const doc = view.dom.ownerDocument;
       const toolbar = new BubbleToolbar({ ariaLabel: FORMAT_BUBBLE_LABEL, ownerDocument: doc });
       toolbar.root.classList.add('text-format-bubble');
-      toolbar.root.hidden = true;
       const run = (menuId: string) => {
         formatMenuCommand(menuId)?.(view.state, view.dispatch.bind(view));
         view.focus();
@@ -38,7 +37,6 @@ export function textFormatBubblePlugin(): Plugin {
         const useGlobal = globalToolbarEnabled(doc);
         const docFocused = typeof doc.hasFocus === 'function' ? doc.hasFocus() : true;
         const show = caretInSharedFormatContext(view.state) && docFocused;
-        toolbar.root.hidden = !show;
         toolbar.setPortaledVisible(show);
         if (!show) {
           return;
@@ -46,10 +44,10 @@ export function textFormatBubblePlugin(): Plugin {
         const row = doc.querySelector('[data-global-toolbar-row]');
         const layoutHost = row instanceof HTMLElement ? row : view.dom;
         toolbar.bindHost(layoutHost);
-        toolbar.layout();
-        if (useGlobal) {
-          toolbar.root.style.maxWidth = `${layoutHost.clientWidth}px`;
+        if (useGlobal && row instanceof HTMLElement) {
+          toolbar.root.style.maxWidth = `${row.clientWidth}px`;
         }
+        toolbar.layout();
       };
 
       return {

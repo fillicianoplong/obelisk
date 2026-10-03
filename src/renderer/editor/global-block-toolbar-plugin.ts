@@ -63,6 +63,15 @@ function syncBlockToolbarDock(view: EditorView): void {
   if (active !== null) {
     dockBubbleRoot(active);
     active.classList.toggle('text-format-bubble', active.getAttribute('aria-label') === 'Document formatting');
+    if (row instanceof HTMLElement) {
+      active.style.maxWidth = `${row.clientWidth}px`;
+    }
+    scheduleFrame(doc, () => {
+      if (active.isConnected && row instanceof HTMLElement) {
+        active.style.maxWidth = `${row.clientWidth}px`;
+        active.dispatchEvent(new Event('obelisk-bubble-layout', { bubbles: false }));
+      }
+    });
   }
 }
 
