@@ -69,7 +69,7 @@ function nearestBlockOnPage(view: EditorView, clientY: number, pageNumber: numbe
   return best;
 }
 
-function pointerOverBlockContentBox(
+export function pointerOverBlockContentBox(
   view: EditorView,
   blockIndex: number,
   clientX: number,

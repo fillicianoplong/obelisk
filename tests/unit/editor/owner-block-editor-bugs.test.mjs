@@ -58,6 +58,63 @@ test('bug C: click routing keeps textblock hits from gap caret overrides', async
   assert.doesNotMatch(core, /isSpuriousBlockEdgeDomSelection\(view\.state\.selection, live\)/);
 });
 
+test('owner #13: save mapping drops empty inline text runs', async () => {
+  const mappingUrl = new URL('../../../src/renderer/editor/schema/mapping.ts', import.meta.url);
+  const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.url);
+  const kindsUrl = new URL('../../../src/renderer/editor/schema/index.ts', import.meta.url);
+  const blockIdUrl = new URL('../../../src/renderer/editor/block-id.ts', import.meta.url);
+  const { documentFromEditorDoc } = await loadRenderer(mappingUrl);
+  const { createTabEditorState } = await loadRenderer(stateUrl);
+  const { newBlockId } = await loadRenderer(blockIdUrl);
+  const { editorSchema } = await loadRenderer(kindsUrl);
+  let state = createTabEditorState();
+  state = state.apply(state.tr.insertText('ok', 1));
+  const linkType = editorSchema.marks.link;
+  state = state.apply(state.tr
+    .insert(2, editorSchema.text('x', [linkType.create({ address: 'https://example.com' })]))
+    .delete(2, 3));
+  const base = {
+    view: 'pages',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    footer: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    blocks: [],
+  };
+  const built = documentFromEditorDoc(base, state.doc, newBlockId);
+  const content = built.document.blocks[0].content;
+  assert.deepEqual(content, [{ type: 'text', text: 'ok' }]);
+});
+
+test('owner #15: slash menu list click passes the editor view into applySlashMenuItem', async () => {
+  const plugin = await readFile(path.join(root, 'src/renderer/editor/slash/slash-menu-plugin.ts'), 'utf8');
+  assert.match(plugin, /applySlashMenuItem\(editorView\.state, menu\.slashPos, row\.item, editorView\)/);
+});
+
+test('owner #10: paginated mousedown sets text selections from page pointer hits', async () => {
+  const plugin = await readFile(path.join(root, 'src/renderer/editor/layout/paginate-plugin.ts'), 'utf8');
+  assert.match(plugin, /pagesViewActive\(view\)/);
+  assert.match(plugin, /node\.isTextblock/);
+  assert.match(plugin, /setMeta\('pointer', true\)/);
+});
+
+test('owner #17: slash link command keeps the caret after removing the trigger', async () => {
+  const slashUrl = new URL('../../../src/renderer/editor/slash/slash-commands.ts', import.meta.url);
+  const refUrl = new URL('../../../src/renderer/editor/slash/reference.ts', import.meta.url);
+  const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.url);
+  const { applySlashMenuItem } = await loadRenderer(slashUrl);
+  const { SLASH_MENU_ENTRIES } = await loadRenderer(refUrl);
+  const { createTabEditorState, insertText } = await loadRenderer(stateUrl);
+  const linkItem = SLASH_MENU_ENTRIES.find((entry) => entry.type === 'item' && entry.item.id === 'link')?.item;
+  assert.ok(linkItem);
+  let state = createTabEditorState();
+  state = insertText(state, '/link');
+  const tr = applySlashMenuItem(state, 1, linkItem);
+  assert.ok(tr);
+  const next = state.apply(tr);
+  assert.equal(next.doc.textContent, '');
+  assert.equal(next.selection.head, 1);
+});
+
 test('bug B: block context menu uses text, block actions, and a named block submenu', async () => {
   const model = await loadRenderer(ctxUrl);
   const labels = model.menuEntryLabels(model.composeContextMenu('block'));

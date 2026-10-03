@@ -119,7 +119,7 @@ export function insertImageAssetCommand(asset: StoredImageAsset, after?: number)
     type: 'image',
     id: newBlockId(),
     sha256: asset.sha256,
-    width: defaultImageWidth(asset.pixelWidth),
+    width: clampImageWidthInches(defaultImageWidth(asset.pixelWidth)),
     rotation: 0,
     flipHorizontal: false,
     flipVertical: false,
