@@ -18,6 +18,12 @@
   grid-template-rows: var(--size-titlebar) var(--size-menubar) 0px var(--size-tabstrip) minmax(0, 1fr) var(--size-statusbar);
 }
 
+.shell > .start-page,
+.shell > .page-area {
+  min-height: 0;
+  min-width: 0;
+}
+
 .title-bar {
   -webkit-app-region: drag;
   align-items: center;

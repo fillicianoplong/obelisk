@@ -15,7 +15,8 @@
 .shell[data-global-toolbar='on'] .bubble-layer .bubble:not(.bubble--docked),
 .shell[data-global-toolbar='on'] .page-sheet > .bubble:not(.bubble--docked),
 .shell[data-global-toolbar='on'] .pageless-sheet > .bubble:not(.bubble--docked),
-.shell[data-global-toolbar='on'] .text-format-bubble:not(.bubble--docked) {
+.shell[data-global-toolbar='on'] .text-format-bubble:not(.bubble--docked),
+.shell[data-global-toolbar='on'] .drawing-block > .bubble.drawing-toolbar:not(.bubble--docked) {
   display: none !important;
 }
 

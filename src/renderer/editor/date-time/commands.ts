@@ -129,11 +129,11 @@ export function applyDateTimeChipCommand(dateTime: string, format: DateChipForma
     let tr = state.tr;
     if (mode === 'format' && chip !== null) {
       tr = tr.setNodeMarkup(chip.from, undefined, { dateTime: chip.dateTime, format });
-      tr = tr.setSelection(NodeSelection.create(tr.doc, chip.from));
+      tr = tr.setSelection(TextSelection.create(tr.doc, chip.to));
     } else if ((mode === 'edit') && chip !== null) {
       const node = type.create({ dateTime, format });
       tr = tr.replaceWith(chip.from, chip.to, node);
-      tr = tr.setSelection(NodeSelection.create(tr.doc, chip.from));
+      tr = tr.setSelection(TextSelection.create(tr.doc, chip.from + node.nodeSize));
     } else if (mode === 'insert') {
       const target = dateTimeInsertTarget(state);
       if (target === null) {
@@ -141,7 +141,7 @@ export function applyDateTimeChipCommand(dateTime: string, format: DateChipForma
       }
       const node = type.create({ dateTime, format });
       tr = tr.replaceWith(target.from, target.to, node);
-      tr = tr.setSelection(NodeSelection.create(tr.doc, target.from));
+      tr = tr.setSelection(TextSelection.create(tr.doc, target.from + node.nodeSize));
     } else {
       return false;
     }

@@ -117,6 +117,7 @@ import './font/font-dialog.css';
 import './date-time/date-time-dialog.css';
 import '../blocks/signature/signature-dialog.css';
 import { SignatureDialog, type SignatureDialogMode } from '../blocks/signature/SignatureDialog.js';
+import { ImageInsertDialog } from './image/ImageInsertDialog.js';
 import './shortcuts/shortcuts-dialog.css';
 
 type SaveWaitResult = 'saved' | 'cancelled' | 'failed' | 'conflict';
@@ -133,6 +134,7 @@ function editorPageCommands(): {
   dateTimeFormatDraft?: () => DateTimeDraft | null;
   applyDateTime?: (dateTime: string, format: DateChipFormat, mode: DateTimeDraft['mode']) => boolean;
   insertSignaturePng?: (bytes: Uint8Array, replace?: boolean) => Promise<boolean>;
+  insertImageFromBytes?: (bytes: Uint8Array) => Promise<boolean>;
   signatureLabelsDraft?: () => { labels: string[]; line: boolean } | null;
   applySignatureLabels?: (labels: string[], line: boolean) => boolean;
 } | null {
@@ -153,6 +155,7 @@ function editorPageCommands(): {
       dateTimeFormatDraft?: () => DateTimeDraft | null;
       applyDateTime?: (dateTime: string, format: DateChipFormat, mode: DateTimeDraft['mode']) => boolean;
       insertSignaturePng?: (bytes: Uint8Array, replace?: boolean) => Promise<boolean>;
+      insertImageFromBytes?: (bytes: Uint8Array) => Promise<boolean>;
       signatureLabelsDraft?: () => { labels: string[]; line: boolean } | null;
       applySignatureLabels?: (labels: string[], line: boolean) => boolean;
     };
@@ -172,6 +175,9 @@ export function Shell() {
   const [signatureDialog, setSignatureDialog] = useState<SignatureDialogMode | null>(null);
   const linkDialogRef = useRef(linkDialog);
   linkDialogRef.current = linkDialog;
+  const [imageInsertOpen, setImageInsertOpen] = useState(false);
+  const imageInsertOpenRef = useRef(imageInsertOpen);
+  imageInsertOpenRef.current = imageInsertOpen;
   const [imageAltDialog, setImageAltDialog] = useState<ImageAltDraft | null>(null);
   const imageAltDialogRef = useRef(imageAltDialog);
   imageAltDialogRef.current = imageAltDialog;
@@ -1345,6 +1351,10 @@ export function Shell() {
         setOpenMessage(detail.address);
         return;
       }
+      if (command === 'insert-image-dialog' && imageInsertOpenRef.current === false) {
+        setImageInsertOpen(true);
+        return;
+      }
       if (
         (command === 'insert-link' || command === 'link-edit')
         && linkDialogRef.current === null
@@ -1584,6 +1594,22 @@ export function Shell() {
             }
             setLinkDialog(null);
             return null;
+          }}
+        />
+      ) : null}
+      {imageInsertOpen && linkDialog === null && imageAltDialog === null && dateTimeDialog === null
+        && conflict === null && closePromptTab === undefined ? (
+        <ImageInsertDialog
+          onCancel={() => {
+            setImageInsertOpen(false);
+            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+          }}
+          onInsertBytes={async (bytes) => {
+            const applied = await editorPageCommands()?.insertImageFromBytes?.(bytes);
+            if (applied === true) {
+              setImageInsertOpen(false);
+              document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+            }
           }}
         />
       ) : null}

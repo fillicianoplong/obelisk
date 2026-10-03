@@ -114,7 +114,7 @@ import { updateEquationLatexCommand } from '../blocks/equation/commands.js';
 import '../blocks/image/image.css';
 import '../blocks/signature/signature.css';
 import { activeImageStore, assetFromRawBytes, setActiveImageTabId } from '../blocks/image/assets.js';
-import { applyImageAltCommand, imageAltDraftFromState } from '../blocks/image/commands.js';
+import { applyImageAltCommand, imageAltDraftFromState, insertPastedImageBytes } from '../blocks/image/commands.js';
 import {
   insertSignatureAssetCommand,
   replaceSignatureImage,
@@ -561,6 +561,9 @@ function installEditorCommands(
         applied = applyDateTimeChipCommand(dateTime, format, mode)(view.state, dispatch);
       });
       return applied;
+    },
+    async insertImageFromBytes(bytes: Uint8Array) {
+      return insertPastedImageBytes(view, bytes, null);
     },
     async insertSignaturePng(bytes: Uint8Array, replace = false) {
       const asset = await assetFromRawBytes(bytes);

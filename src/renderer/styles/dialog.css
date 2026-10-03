@@ -832,6 +832,58 @@
   width: fit-content;
 }
 
+.image-insert-drop {
+  align-items: center;
+  border: var(--size-focus-inner) dashed var(--color-border-control);
+  border-radius: var(--radius-overlay);
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  min-height: 10rem;
+  padding: var(--space-l);
+  text-align: center;
+}
+
+.image-insert-drop--active {
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  border-color: var(--color-accent);
+}
+
+.image-insert-drop-text {
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.image-insert-link {
+  background: none;
+  border: 0;
+  color: var(--color-accent);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.image-insert-or {
+  color: var(--color-text-secondary);
+  margin: var(--space-m) 0;
+  text-align: center;
+}
+
+.image-insert-link-row {
+  display: flex;
+  gap: var(--space-s);
+}
+
+.image-insert-url {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dir-dialog--image-insert .dir-dialog-body {
+  overflow: visible;
+}
+
 @media (forced-colors: active) {
   .dir-layer,
   .dir-backdrop {

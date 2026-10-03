@@ -64,7 +64,12 @@ function inlineContent(content: JsonValue | undefined, schema: Schema = editorSc
 }
 
 function textRunsFromNode(node: ProseNode): JsonObject[] {
-  return mergeAdjacentRuns(inlineRunsFromFragment(node.content));
+  return mergeAdjacentRuns(inlineRunsFromFragment(node.content)).filter((run) => {
+    if (run.type === 'text' || run.type === 'link') {
+      return String(run.text ?? '').length > 0;
+    }
+    return true;
+  });
 }
 
 function paragraphFieldsFrom(block: JsonObject): Record<string, JsonValue> {

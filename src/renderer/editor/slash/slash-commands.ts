@@ -4,7 +4,6 @@ import { TextSelection } from 'prosemirror-state';
 import { blockIndexAtPos } from '../block-handle-plugin.js';
 import { createEquationNode } from '../../blocks/equation/commands.js';
 import { defaultFormulaLatex } from '../../blocks/equation/document.js';
-import { runImagePick } from '../../blocks/image/pick.js';
 import { createDiagramNode } from '../../blocks/diagram/commands.js';
 import { defaultDiagramSource } from '../../blocks/diagram/document.js';
 import { createDrawingNode } from '../../blocks/drawing/commands.js';
@@ -15,6 +14,7 @@ import { defaultTableBody } from '../../blocks/table/document.js';
 import { createColumnsNode } from '../../blocks/columns/commands.js';
 import { defaultColumnsBody } from '../../blocks/columns/document.js';
 import { caretInsideBlock, createTextBlockNode } from '../block-commands.js';
+import { withTrailingParagraphAfterStructured } from '../structured-block-trailing.js';
 import { newBlockId } from '../block-id.js';
 import type { TextBlockKind } from '../schema/index.js';
 import {
@@ -233,6 +233,9 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
     node = createTextBlockNode(kind, tr.doc.type.schema, () => priorBlockId, { level });
   }
   const replaced = tr.replaceWith(pos, pos + old.nodeSize, node);
+  if (ref.kind === 'divider' || ref.kind === 'page-break') {
+    return withTrailingParagraphAfterStructured(replaced, blockIndex, newBlockId);
+  }
   if (ref.kind === 'table' || ref.kind === 'equation' || ref.kind === 'diagram' || ref.kind === 'columns' || ref.kind === 'drawing') {
     return replaced;
   }
@@ -258,7 +261,7 @@ export function applySlashMenuItem(
   if (item.block.kind === 'image') {
     if (view) {
       queueMicrotask(() => {
-        runImagePick(view);
+        requestShellCommand('insert-image-dialog', view.dom.ownerDocument.defaultView);
       });
     }
     return tr;
