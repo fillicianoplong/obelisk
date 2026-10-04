@@ -1318,6 +1318,7 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
           view.dispatch(tr);
         }
         const rect = grip.getBoundingClientRect();
+        keyboardReturnCaret = restoreAnchor;
         const detail: OpenGripContextMenuDetail = {
           blockIndex,
           clientX: rect.left + rect.width / 2,

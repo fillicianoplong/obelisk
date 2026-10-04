@@ -4,8 +4,9 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { encodeObk } from '../../../dist/main/codec/encode/index.js';
 import { decodeObk } from '../../../dist/main/codec/decode.js';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { gifFrames, jpegHeader, pngHeader, stillWebp } from '../../../scripts/make-hostile-fixtures/images.mjs';
 import { blockId, minimalDocument } from '../../../scripts/make-hostile-fixtures/documents.mjs';
@@ -129,6 +130,13 @@ test('animated GIF bytes round-trip through encode and decode', async () => {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('Insert > Image uses the main-process image picker', async () => {
+  const pickUrl = new URL('../../../src/renderer/blocks/image/pick.ts', import.meta.url);
+  const source = await readFile(fileURLToPath(pickUrl), 'utf8');
+  assert.match(source, /window\.obelisk\['image:pick'\]/);
+  assert.match(source, /applyPickedImage/);
 });
 
 test('slash image removes the typed filter', () => {

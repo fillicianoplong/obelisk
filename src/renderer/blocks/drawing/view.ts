@@ -796,13 +796,15 @@ export class DrawingBlockView implements NodeView {
       syncBlockFocusRing(this.dom, { selected: true });
     }
     this.dom.classList.add('ProseMirror-selectednode');
-    this.toolbar.classList.add('bubble--shown');
+    this.toolbar.classList.add('bubble--shown', 'bubble--portaled');
     const doc = this.view.dom.ownerDocument;
     if (globalToolbarEnabled(doc)) {
       dockBubbleRoot(this.toolbar);
-      this.toolbar.style.maxWidth = doc.querySelector('[data-global-toolbar-row]')?.clientWidth !== undefined
-        ? `${(doc.querySelector('[data-global-toolbar-row]') as HTMLElement).clientWidth}px`
-        : '';
+      const row = doc.querySelector('[data-global-toolbar-row]');
+      if (row instanceof HTMLElement) {
+        this.toolbar.style.maxWidth = `${row.clientWidth}px`;
+      }
+      this.toolbar.dispatchEvent(new Event('obelisk-bubble-layout', { bubbles: false }));
     }
     requestAnimationFrame(() => {
       this.syncToolbar();

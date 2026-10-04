@@ -27,13 +27,16 @@ const READY = `(() => {
 const CANVAS_TOP = `(() => {
   const block = document.querySelector('.drawing-block');
   const surface = block?.querySelector('.drawing-surface');
-  const toolbar = block?.querySelector(':scope > .bubble');
+  const globalOn = document.querySelector('.shell[data-global-toolbar="on"]') !== null;
+  const toolbar = globalOn
+    ? document.querySelector('[data-global-toolbar-row] .bubble[aria-label="Drawing tools"]')
+    : block?.querySelector(':scope > .bubble');
   if (!block || !surface) {
     return null;
   }
   const rect = surface.getBoundingClientRect();
   const toolbarStyle = toolbar ? getComputedStyle(toolbar) : null;
-    return {
+  return {
     top: Math.round(rect.top * 10) / 10,
     toolbarDisplay: toolbarStyle ? toolbarStyle.display : '',
     focusWithin: block.matches(':focus-within'),
