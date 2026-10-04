@@ -347,12 +347,16 @@ export function tableBlockJsonFromAttrs(
 ): JsonObject {
   const payload = parsePayload(attrs.payload);
   const merged = payload ?? {};
-  return {
-    type: 'table',
-    id: blockId,
+  const draft = {
     headerRow: merged.headerRow === true,
     columnWidths: Array.isArray(merged.columnWidths) ? merged.columnWidths : [],
     rows: Array.isArray(merged.rows) ? merged.rows : [],
+  };
+  const sanitized = tablePayloadFromBlock(draft);
+  return {
+    type: 'table',
+    id: blockId,
+    ...sanitized,
   };
 }
 
