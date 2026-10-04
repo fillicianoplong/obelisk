@@ -75,6 +75,10 @@ function syncBlockToolbarDock(view: EditorView): void {
   }
 }
 
+export function syncGlobalBlockToolbar(view: EditorView): void {
+  syncBlockToolbarDock(view);
+}
+
 export function globalBlockToolbarPlugin(): Plugin {
   return new Plugin({
     view(view) {

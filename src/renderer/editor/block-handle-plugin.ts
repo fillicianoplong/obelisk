@@ -14,7 +14,11 @@ import {
   unregisterBlockHandleKeyboard,
 } from './keymap/block-handle-keyboard.js';
 import { resetPageFocusToPointer, commitPageKeyboardFocus } from '../shell/page-focus.js';
-import { OPEN_GRIP_CONTEXT_MENU, type OpenGripContextMenuDetail } from '../shell/contextmenu/events.js';
+import {
+  OPEN_GRIP_CONTEXT_MENU,
+  requestContextMenuDismiss,
+  type OpenGripContextMenuDetail,
+} from '../shell/contextmenu/events.js';
 import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
 import { watchOutsidePress } from '../shell/outside-press.js';
 import {
@@ -1303,6 +1307,13 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     }
     gutter.dataset.input = 'keyboard';
     if (event.key === 'Escape' && !menuOpen) {
+      const contextOpen = view.dom.ownerDocument.querySelector('[data-region="context-menu"]') !== null;
+      if (contextOpen) {
+        event.preventDefault();
+        event.stopPropagation();
+        requestContextMenuDismiss();
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       returnFocusToCaret();
@@ -1328,6 +1339,7 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
           selectionHead: restoreHead,
         };
         view.dom.dispatchEvent(new CustomEvent(OPEN_GRIP_CONTEXT_MENU, { detail, bubbles: true }));
+        grip.blur();
       } else {
         openAddBelowFromKeyboard(blockIndex);
       }

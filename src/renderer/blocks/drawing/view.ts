@@ -26,6 +26,7 @@ import { cloneToolIcon } from './icons.js';
 import './drawing.css';
 import '../bubble/bubble.css';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 
@@ -593,7 +594,10 @@ export class DrawingBlockView implements NodeView {
   }
 
   private selectDrawingBlock(): void {
-    const pos = this.blockStartSelectionPos();
+    const fromPos = this.getPos();
+    const pos = typeof fromPos === 'number' && fromPos >= 0
+      ? fromPos
+      : this.blockStartSelectionPos();
     if (pos === null) {
       return;
     }
@@ -788,6 +792,12 @@ export class DrawingBlockView implements NodeView {
     if (!(target instanceof Node)) {
       return false;
     }
+    if (
+      (event.type === 'mousedown' || event.type === 'click' || event.type === 'pointerdown')
+      && (target === this.surface || this.surface.contains(target) || target === this.resizeHandle)
+    ) {
+      return false;
+    }
     return this.dom.contains(target);
   }
 
@@ -805,14 +815,20 @@ export class DrawingBlockView implements NodeView {
         this.toolbar.style.maxWidth = `${row.clientWidth}px`;
       }
       this.toolbar.dispatchEvent(new Event('obelisk-bubble-layout', { bubbles: false }));
+      syncGlobalBlockToolbar(this.view);
     }
     requestAnimationFrame(() => {
       this.syncToolbar();
+      syncGlobalBlockToolbar(this.view);
     });
   }
 
   deselectNode(): void {
-    this.toolbar.classList.remove('bubble--shown');
+    this.toolbar.classList.remove('bubble--shown', 'bubble--docked', 'bubble--portaled');
+    if (this.toolbar.parentElement !== this.dom) {
+      this.dom.insertBefore(this.toolbar, this.dom.firstChild);
+    }
+    this.toolbar.style.removeProperty('maxWidth');
     syncBlockFocusRing(this.dom, { selected: false });
     this.dom.classList.remove('ProseMirror-selectednode');
   }
