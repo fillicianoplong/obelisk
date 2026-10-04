@@ -31,6 +31,7 @@ import { enterAfterSelectedBlockCommand, structuredBlockCaretKeymap } from './st
 import { structuredBlockCaretPlugin } from './structured-block-caret-plugin.js';
 import { textFormatBubblePlugin } from './text-format-bubble-plugin.js';
 import { globalBlockToolbarPlugin } from './global-block-toolbar-plugin.js';
+import { drawingPointerSelectionPlugin } from '../blocks/drawing/pointer-selection-plugin.js';
 import { textPointerDragPlugin } from './text-pointer-drag-plugin.js';
 import { columnsPlainTextFromNode } from '../blocks/columns/text.js';
 import { formatDateTime } from '../../shared/date-time/format.js';
@@ -88,6 +89,7 @@ export function createTabEditorState(doc?: Node): EditorState {
       textPointerDragPlugin(),
       textFormatBubblePlugin(),
       globalBlockToolbarPlugin(),
+      drawingPointerSelectionPlugin(),
     ],
   });
 }

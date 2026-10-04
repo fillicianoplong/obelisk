@@ -147,7 +147,6 @@ export class DrawingBlockView implements NodeView {
     this.dom.dataset.blockType = 'drawing';
     this.surface = document.createElement('div');
     this.surface.className = 'drawing-surface';
-    this.surface.tabIndex = 0;
     this.surface.setAttribute('role', 'img');
     this.surface.setAttribute('aria-label', 'Drawing pad');
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -161,9 +160,18 @@ export class DrawingBlockView implements NodeView {
     this.resizeHandle.setAttribute('role', 'separator');
     this.resizeHandle.setAttribute('aria-orientation', 'horizontal');
     this.resizeHandle.setAttribute('aria-label', 'Resize drawing pad height');
-    const frame = document.createElement('div');
+    const cell = document.createElement('th');
+    cell.className = 'drawing-pad-cell';
+    cell.setAttribute('scope', 'row');
+    cell.append(this.surface, this.resizeHandle);
+    const row = document.createElement('tr');
+    row.append(cell);
+    const body = document.createElement('tbody');
+    body.append(row);
+    const frame = document.createElement('table');
     frame.className = 'drawing-pad-frame';
-    frame.append(this.surface, this.resizeHandle);
+    frame.setAttribute('role', 'presentation');
+    frame.append(body);
     this.dom.append(this.toolbar, frame);
     this.bindSelectNode();
     this.bindSurface();

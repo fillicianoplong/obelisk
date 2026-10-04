@@ -7,7 +7,18 @@
 }
 
 .drawing-pad-frame {
+  border-collapse: collapse;
+  border-spacing: 0;
   position: relative;
+  width: 100%;
+}
+
+.drawing-pad-cell {
+  font-weight: inherit;
+  padding: 0;
+  position: relative;
+  text-align: left;
+  vertical-align: top;
 }
 
 .drawing-block.ProseMirror-selectednode {
@@ -218,6 +229,7 @@
 .drawing-surface svg {
   display: block;
   height: auto;
+  pointer-events: none;
   vertical-align: top;
   width: 100%;
 }
