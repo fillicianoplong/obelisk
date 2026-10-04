@@ -3,11 +3,13 @@
   background: var(--color-surface-canvas);
   box-sizing: border-box;
   display: flex;
+  align-self: stretch;
   flex: 1 1 auto;
+  height: 100%;
   justify-content: center;
   min-height: 0;
   min-width: 0;
-  overflow: auto;
+  overflow: hidden;
   padding: var(--space-l);
 }
 

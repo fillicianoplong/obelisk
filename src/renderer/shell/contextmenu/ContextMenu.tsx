@@ -21,6 +21,7 @@ import {
   type ContextMenuRequestDetail,
 } from './events.js';
 import { composeContextMenu, withSpellingSuggestions } from './model.js';
+import { scheduleFrame } from '../../blocks/bubble/schedule-frame.js';
 import { rememberSpellingTarget } from '../spellcheck/context.js';
 
 export const CONTEXT_MENU_ID = 'context';
@@ -94,7 +95,10 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
       return menuContext;
     }
     const live = withLiveEditor(menuContext);
-    if (open.target.kind !== 'block' || open.target.blockIndex === null) {
+    if (
+      open.target.blockIndex === null
+      || (open.target.kind !== 'block' && open.target.kind !== 'table-cell')
+    ) {
       return live;
     }
     return { ...live, contextBlockIndex: open.target.blockIndex };
@@ -232,26 +236,40 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
       placedPoint.current = null;
       return;
     }
-    if (!flyoutLayerReady || placedPoint.current !== null) {
-      return;
-    }
     const host = hostRef.current;
     if (host === null) {
       return;
     }
-    const rect = host.getBoundingClientRect();
-    const next = clampedMenuPoint(
-      open.target.clientX,
-      open.target.clientY,
-      rect.width,
-      rect.height,
-      window.innerWidth,
-      window.innerHeight,
-    );
-    const point = keepMenuPoint(placedPoint.current, next);
-    placedPoint.current = point;
-    applyMenuPoint(host, point);
-  }, [flyoutLayerReady, open]);
+    const place = (): void => {
+      const current = openRef.current;
+      if (current === null) {
+        return;
+      }
+      const box = host.getBoundingClientRect();
+      if (box.height < 8) {
+        return;
+      }
+      const next = clampedMenuPoint(
+        current.target.clientX,
+        current.target.clientY,
+        box.width,
+        box.height,
+        window.innerWidth,
+        window.innerHeight,
+      );
+      const previous = placedPoint.current;
+      const snapToPointer = previous !== null
+        && Math.abs(previous.top - current.target.clientY) > 80;
+      const point = snapToPointer ? next : keepMenuPoint(previous, next);
+      placedPoint.current = point;
+      applyMenuPoint(host, point);
+    };
+    if (!flyoutLayerReady) {
+      return undefined;
+    }
+    place();
+    scheduleFrame(document, place);
+  }, [flyoutLayerReady, open, entries]);
 
   useLayoutEffect(() => {
     if (open === null) {

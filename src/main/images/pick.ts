@@ -21,12 +21,11 @@ function forcedImagePickPath(): string | null {
   return value;
 }
 
-async function readPickedImageFile(filePath: string): Promise<ImagePickResult> {
-
 function toBase64(bytes: Uint8Array): string {
   return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
 }
 
+async function readPickedImageFile(filePath: string): Promise<ImagePickResult> {
   let bytes: Buffer;
   try {
     bytes = await readFile(filePath);

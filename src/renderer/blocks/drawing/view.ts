@@ -25,6 +25,7 @@ import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { cloneToolIcon } from './icons.js';
 import './drawing.css';
 import '../bubble/bubble.css';
+import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 
@@ -795,13 +796,25 @@ export class DrawingBlockView implements NodeView {
       syncBlockFocusRing(this.dom, { selected: true });
     }
     this.dom.classList.add('ProseMirror-selectednode');
+    this.toolbar.classList.add('bubble--shown', 'bubble--portaled');
+    const doc = this.view.dom.ownerDocument;
+    if (globalToolbarEnabled(doc)) {
+      dockBubbleRoot(this.toolbar);
+      const row = doc.querySelector('[data-global-toolbar-row]');
+      if (row instanceof HTMLElement) {
+        this.toolbar.style.maxWidth = `${row.clientWidth}px`;
+      }
+      this.toolbar.dispatchEvent(new Event('obelisk-bubble-layout', { bubbles: false }));
+    }
     requestAnimationFrame(() => {
       this.syncToolbar();
     });
   }
 
   deselectNode(): void {
+    this.toolbar.classList.remove('bubble--shown');
     syncBlockFocusRing(this.dom, { selected: false });
+    this.dom.classList.remove('ProseMirror-selectednode');
   }
 
   destroy(): void {

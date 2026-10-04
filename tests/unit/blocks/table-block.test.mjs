@@ -19,7 +19,7 @@ const commandsUrl = new URL('../../../src/renderer/blocks/table/commands.ts', im
 const mappingUrl = new URL('../../../src/renderer/editor/schema/mapping.ts', import.meta.url);
 const slashUrl = new URL('../../../src/renderer/editor/slash/slash-commands.ts', import.meta.url);
 
-const { defaultTableBody } = await loadRenderer(defaultUrl);
+const { defaultTableBody, tablePayloadFromBlock } = await loadRenderer(defaultUrl);
 const model = await loadRenderer(modelUrl);
 const { sortTableRows } = await loadRenderer(sortUrl);
 const commands = await loadRenderer(commandsUrl);
@@ -51,6 +51,20 @@ function tableBlock(rows, options = {}) {
     rows: rows.map((line) => ({ cells: line.map((cell) => (cell.startsWith('=') ? formula(cell) : textCell(cell))) })),
   };
 }
+
+test('table payload strips empty text runs from cells on save', () => {
+  const payload = tablePayloadFromBlock({
+    headerRow: false,
+    columnWidths: [2],
+    rows: [{
+      cells: [{
+        kind: 'text',
+        content: [{ type: 'text', text: '' }, { type: 'text', text: 'ok' }],
+      }],
+    }],
+  });
+  assert.deepEqual(payload.rows[0].cells[0].content, [{ type: 'text', text: 'ok' }]);
+});
 
 test('insert-table builds a 3 by 4 table with a header row', () => {
   const body = defaultTableBody();

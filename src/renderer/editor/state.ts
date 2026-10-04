@@ -27,9 +27,10 @@ import { parseTablePayload, tableCountableText } from '../blocks/table/document.
 import { tableFormatKeymap } from '../blocks/table/format-commands.js';
 import { tableSelectionKeymap, tableSelectionPlugin } from '../blocks/table/selection.js';
 import { columnsEdgeDropPlugin } from '../blocks/columns/edge-drop-plugin.js';
-import { structuredBlockCaretKeymap } from './structured-block-caret.js';
+import { enterAfterSelectedBlockCommand, structuredBlockCaretKeymap } from './structured-block-caret.js';
 import { structuredBlockCaretPlugin } from './structured-block-caret-plugin.js';
 import { textFormatBubblePlugin } from './text-format-bubble-plugin.js';
+import { globalBlockToolbarPlugin } from './global-block-toolbar-plugin.js';
 import { textPointerDragPlugin } from './text-pointer-drag-plugin.js';
 import { columnsPlainTextFromNode } from '../blocks/columns/text.js';
 import { formatDateTime } from '../../shared/date-time/format.js';
@@ -62,7 +63,7 @@ export function createTabEditorState(doc?: Node): EditorState {
       keymap(codeBlockKeymap()),
       keymap({
         ...softBreakKeymap(),
-        Enter: chainCommands(listEnterCommand(), splitParagraphKeepingFormat()),
+        Enter: chainCommands(enterAfterSelectedBlockCommand(), listEnterCommand(), splitParagraphKeepingFormat()),
         Backspace: chainCommands(backspacePageBreak(), backspaceUnindentAtStartCommand(), listBackspaceAtStartCommand()),
         ...tableFormatKeymap(),
         ...editorFormatKeymap(),
@@ -86,6 +87,7 @@ export function createTabEditorState(doc?: Node): EditorState {
       structuredBlockCaretPlugin(),
       textPointerDragPlugin(),
       textFormatBubblePlugin(),
+      globalBlockToolbarPlugin(),
     ],
   });
 }

@@ -51,6 +51,7 @@ import {
   setTableBubbleOutsideSuppressed,
 } from '../blocks/table/selection.js';
 import { syncPortaledBubbles } from '../blocks/bubble/bubble-portal.js';
+import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
 import { bindPageOriginScroll } from './layout/page-scroll.js';
 import {
   createWordClickSession,
@@ -67,7 +68,6 @@ import {
   releaseBlockSelectionForParagraphDialog,
 } from './block-handle-plugin.js';
 import {
-  isSpuriousBlockEdgeDomSelection,
   isUnpromptedEdgeSelection,
   paragraphCaret,
   paragraphPosition,
@@ -114,7 +114,7 @@ import { updateEquationLatexCommand } from '../blocks/equation/commands.js';
 import '../blocks/image/image.css';
 import '../blocks/signature/signature.css';
 import { activeImageStore, assetFromRawBytes, setActiveImageTabId } from '../blocks/image/assets.js';
-import { applyImageAltCommand, imageAltDraftFromState } from '../blocks/image/commands.js';
+import { applyImageAltCommand, imageAltDraftFromState, insertPastedImageBytes } from '../blocks/image/commands.js';
 import {
   insertSignatureAssetCommand,
   replaceSignatureImage,
@@ -331,9 +331,12 @@ function installEditorCommands(
         );
         paintTableSelectionInDom(view.dom, view.state);
         syncPortaledBubbles(view);
-        const syncAgain = () => syncPortaledBubbles(view);
+        const syncAgain = () => {
+          paintTableSelectionInDom(view.dom, view.state);
+          syncPortaledBubbles(view);
+        };
         queueMicrotask(syncAgain);
-        view.dom.ownerDocument.defaultView?.requestAnimationFrame(syncAgain);
+        scheduleFrame(view.dom.ownerDocument, syncAgain);
       });
     },
     setChecklistChecked(blockIndex: number, itemIndex: number, checked: boolean) {
@@ -558,6 +561,9 @@ function installEditorCommands(
         applied = applyDateTimeChipCommand(dateTime, format, mode)(view.state, dispatch);
       });
       return applied;
+    },
+    async insertImageFromBytes(bytes: Uint8Array) {
+      return insertPastedImageBytes(view, bytes, null);
     },
     async insertSignaturePng(bytes: Uint8Array, replace = false) {
       const asset = await assetFromRawBytes(bytes);
@@ -1025,17 +1031,6 @@ export function EditorCore({
     const onSelectionChange = () => {
       if (!placing) {
         wordClicks.onSelectionChange(view);
-      }
-      if (view.hasFocus() && !placing) {
-        const live = selectionFromEditorDom(view);
-        if (
-          live !== null
-          && view.state.selection instanceof TextSelection
-          && isSpuriousBlockEdgeDomSelection(view.state.selection, live)
-        ) {
-          placeSelectionInDom(view);
-          return;
-        }
       }
       // Arrow keys move the DOM caret before ProseMirror records them. After
       // the page blurs, ProseMirror drops that event, so copy it into the tab.

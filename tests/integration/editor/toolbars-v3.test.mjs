@@ -23,7 +23,8 @@ const READY = `(() => { const e = document.querySelector('[data-region="page-edi
 const BUBBLES = `(() => {
   const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0'; };
   const sel = getSelection();
-  return [...document.querySelectorAll('.bubble')].filter(vis).map((b) => {
+  const roots = document.querySelectorAll('[data-global-toolbar-row] .bubble, .bubble-layer .bubble, .page-sheet .bubble, .pageless-sheet .bubble');
+  return [...roots].filter(vis).map((b) => {
     const r = b.getBoundingClientRect();
     const hits = [[r.x + r.width / 2, r.y + r.height / 2], [r.x + 6, r.y + r.height / 2], [r.right - 6, r.y + r.height / 2]].map(([x, y]) => { const e = document.elementFromPoint(x, y); return !!(e && b.contains(e)); });
     const more = b.querySelector('.bubble-more');

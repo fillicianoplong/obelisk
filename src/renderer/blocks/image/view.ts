@@ -18,6 +18,8 @@ import '../drawing/drawing.css';
 import './image.css';
 import '../bubble/bubble.css';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
+import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { scheduleFrame } from '../bubble/schedule-frame.js';
 import { syncBlockFocusRing, bubbleInteractionTarget, isElementNode } from '../bubble/block-focus.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
@@ -455,7 +457,7 @@ export class ImageBlockView implements NodeView {
       this.dom.classList.add('ProseMirror-selectednode');
       this.drawingToolbar.root.hidden = false;
       this.drawSurface.focus({ preventScroll: true });
-      requestAnimationFrame(() => {
+      scheduleFrame(this.view.dom.ownerDocument, () => {
         this.syncToolbarPlacement();
         this.imageBubble.layout();
         this.drawingToolbar.layout();
@@ -646,9 +648,14 @@ export class ImageBlockView implements NodeView {
     const toolbarHeight = this.imageBubble.root.offsetHeight || 36;
     const needed = toolbarHeight + this.toolbarGapPx();
     this.frame.classList.toggle('image-block-frame--toolbar-below', roomAbove < needed);
-    this.imageBubble.placeAboveOrBelow(roomAbove, toolbarHeight, this.toolbarGapPx());
     const column = this.view.dom.closest('.page-sheet') ?? this.view.dom;
-    this.imageBubble.syncHorizontalClamp(column instanceof HTMLElement ? column : null);
+    if (globalToolbarEnabled(this.view.dom.ownerDocument)) {
+      this.imageBubble.setPortaledVisible(true);
+      dockBubbleRoot(this.imageBubble.root);
+    } else {
+      this.imageBubble.placeAboveOrBelow(roomAbove, toolbarHeight, this.toolbarGapPx());
+      this.imageBubble.syncHorizontalClamp(column instanceof HTMLElement ? column : null);
+    }
     this.imageBubble.layout();
     if (this.dom.classList.contains('image-block--draw-mode')) {
       const stackGap = this.toolbarGapPx();
@@ -679,7 +686,7 @@ export class ImageBlockView implements NodeView {
     }
     tr = markCloseHistoryGroup(tr.setSelection(NodeSelection.create(tr.doc, pos)).setMeta('pointer', true));
     this.view.dispatch(tr);
-    requestAnimationFrame(() => {
+    scheduleFrame(this.view.dom.ownerDocument, () => {
       this.syncToolbarPlacement();
     });
   }
@@ -769,7 +776,7 @@ export class ImageBlockView implements NodeView {
       syncBlockFocusRing(this.dom, { selected: true });
     }
     this.dom.classList.add('ProseMirror-selectednode');
-    requestAnimationFrame(() => {
+    scheduleFrame(this.view.dom.ownerDocument, () => {
       this.syncToolbarPlacement();
       this.imageBubble.layout();
     });

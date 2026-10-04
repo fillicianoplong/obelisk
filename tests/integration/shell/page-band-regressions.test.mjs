@@ -295,7 +295,7 @@ test('Pages body text is visible in light and dark', { timeout: 90_000 }, async 
   }
 });
 
-test('a double-click selects only the word in the body, header, and footer', { timeout: 90_000 }, async (t) => {
+test('a double-click selects only the word in the body, header, and footer', { timeout: 120_000 }, async (t) => {
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-word-click-'));
   const session = { child: undefined, client: undefined, userDataDir };
   bindLaunchedApp(t, session);

@@ -69,7 +69,7 @@ function nearestBlockOnPage(view: EditorView, clientY: number, pageNumber: numbe
   return best;
 }
 
-function pointerOverBlockContentBox(
+export function pointerOverBlockContentBox(
   view: EditorView,
   blockIndex: number,
   clientX: number,
@@ -184,17 +184,10 @@ export function posAtCoordsForEditor(
     const node = view.state.doc.child(index);
     const onBox = pointerOverBlockContentBox(view, index, clientX, clientY);
     const onPage = !pages || clickPage === null || blockOverlapsPageFrame(view, index, clickPage);
-    let useRaw = onBox && (onPage || node.isTextblock);
-    if (useRaw && isGapCaretBlock(node)) {
-      const content = blockContentElement(view, index);
-      if (content !== null) {
-        const rect = content.getBoundingClientRect();
-        if (clientY > rect.top + rect.height / 2) {
-          useRaw = false;
-        }
-      }
+    if (onPage && onBox && node.isTextblock) {
+      return raw;
     }
-    if (useRaw) {
+    if (onPage && onBox && !isGapCaretBlock(node)) {
       return raw;
     }
   }

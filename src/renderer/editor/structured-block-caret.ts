@@ -252,6 +252,27 @@ function movePastExitHorizontally(direction: 1 | -1): Command {
   };
 }
 
+function enterAfterSelectedBlock(): Command {
+  return (state, dispatch) => {
+    if (!(state.selection instanceof NodeSelection) || state.selection.$anchor.depth !== 0) {
+      return false;
+    }
+    const index = state.selection.$anchor.index(0);
+    const node = state.doc.child(index);
+    if (node.type.name === 'structured_block' && node.attrs.blockType === 'columns') {
+      return landCaretBesideExitBlockCommand(index, 'after')(state, dispatch);
+    }
+    if (isGapCaretBlock(node) || isCaretExitBlock(node)) {
+      return landCaretBesideExitBlockCommand(index, 'after')(state, dispatch);
+    }
+    return false;
+  };
+}
+
+export function enterAfterSelectedBlockCommand(): Command {
+  return enterAfterSelectedBlock();
+}
+
 export function structuredBlockCaretKeymap(): Record<string, Command> {
   return {
     ArrowDown: movePastExitVertically(1),

@@ -74,6 +74,7 @@ export function DirModal({ onEscape, children }: DirModalProps) {
     }
 
     doc.addEventListener('keydown', onDocumentKeyDown, true);
+    backdrop.addEventListener('keydown', onDocumentKeyDown, true);
     win.addEventListener('focus', onWindowFocus);
     queueMicrotask(() => {
       if (isTopmost()) {
@@ -83,6 +84,7 @@ export function DirModal({ onEscape, children }: DirModalProps) {
 
     return () => {
       doc.removeEventListener('keydown', onDocumentKeyDown, true);
+      backdrop.removeEventListener('keydown', onDocumentKeyDown, true);
       win.removeEventListener('focus', onWindowFocus);
       releaseDrag();
       const prior = priorFocusRef.current;

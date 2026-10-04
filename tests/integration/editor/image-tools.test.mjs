@@ -241,12 +241,16 @@ test('FR-51 and FR-52: rotate, flip, and alt text update the image block', { tim
 });
 
 const TOOLBAR_LAYOUT = `(() => {
-  const pill = document.querySelector('.image-block > .bubble:not(.image-drawing-toolbar)');
+  const pill =
+    document.querySelector('[data-global-toolbar-row] .bubble[aria-label="Image"]')
+    ?? document.querySelector('.image-block > .bubble:not(.image-drawing-toolbar)');
   const frame = document.querySelector('.image-block-frame');
   const caretHidden = document.querySelector('[data-hide-caret="image"]') !== null;
   if (!pill || !frame) {
     return { ok: false, reason: 'toolbar or frame missing' };
   }
+  const docked = pill.classList.contains('bubble--docked') || pill.closest('[data-global-toolbar-row]') !== null;
+  const shown = pill.classList.contains('bubble--shown') && getComputedStyle(pill).display !== 'none';
   const pillRect = pill.getBoundingClientRect();
   const frameRect = frame.getBoundingClientRect();
   const pad = 1;
@@ -264,10 +268,12 @@ const TOOLBAR_LAYOUT = `(() => {
   const tolerance = 2;
   const above = pillRect.bottom <= frameRect.top + tolerance;
   const below = pillRect.top >= frameRect.bottom - tolerance;
-  const clearOfImage = above || below;
+  const clearOfImage = docked || above || below;
   const compactPill = pillRect.width <= frameRect.width + tolerance;
   return {
-    ok: clearOfImage && caretHidden && (insidePill || overflowHost !== null || compactPill),
+    ok: shown && caretHidden && (docked || clearOfImage) && (insidePill || overflowHost !== null || compactPill),
+    docked,
+    shown,
     insidePill,
     clearOfImage,
     caretHidden,
