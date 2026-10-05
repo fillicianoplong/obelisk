@@ -1,11 +1,6 @@
 import type { EditorView } from 'prosemirror-view';
-import { BUNDLED_FONT_FAMILIES } from '../../../shared/fonts/manifest.js';
-import {
-  DEFAULT_FONT_FAMILY,
-  DEFAULT_FONT_SIZE,
-  FONT_SIZE_PT,
-} from '../../editor/format/reference.js';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
+import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { formatMenuCommand } from '../../editor/format-commands.js';
 const SAMPLE_FLOWCHART = `flowchart TD
@@ -71,27 +66,31 @@ export class DiagramBubble {
   }
 
   private build(): void {
+    registerSharedTextFormatTools(this.toolbar, this.doc, (menuId) => this.runFormat(menuId));
+    this.toolbar.divider('div-diagram', true);
+    this.toolbar.section('diagram-section', 'Diagram');
+
     const seg = this.doc.createElement('div');
     seg.className = 'bubble-seg';
     seg.setAttribute('role', 'group');
     seg.setAttribute('aria-label', 'View');
-    this.codeBtn = this.doc.createElement('button');
-    this.codeBtn.type = 'button';
-    this.codeBtn.className = 'bubble-btn';
-    this.codeBtn.textContent = 'Code';
-    this.codeBtn.addEventListener('click', (event) => {
+    this.codeBtn = bubbleButton(this.doc, { label: 'Code', icon: 'Code', title: 'Code' });
+    this.codeBtn.append(this.doc.createTextNode('Code'));
+    this.codeBtn.addEventListener('mousedown', (event) => {
       event.preventDefault();
+      event.stopPropagation();
       this.callbacks.setMode('edit');
     });
-    this.previewBtn = this.doc.createElement('button');
-    this.previewBtn.type = 'button';
-    this.previewBtn.className = 'bubble-btn is-on';
-    this.previewBtn.textContent = 'Preview';
-    this.previewBtn.addEventListener('click', () => this.callbacks.setMode('display'));
+    this.previewBtn = bubbleButton(this.doc, { label: 'Preview', icon: 'Eye', title: 'Preview' });
+    this.previewBtn.classList.add('is-on');
+    this.previewBtn.append(this.doc.createTextNode('Preview'));
+    this.previewBtn.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.callbacks.setMode('display');
+    });
     seg.append(this.codeBtn, this.previewBtn);
     this.toolbar.register({ id: 'view', node: seg, pinned: true });
-
-    this.toolbar.divider('div-view');
 
     const typeWrap = this.doc.createElement('div');
     typeWrap.className = 'select-wrap';
@@ -121,48 +120,6 @@ export class DiagramBubble {
     typeWrap.append(typeSelect);
     this.toolbar.register({ id: 'diagram-type', node: typeWrap });
 
-    this.toolbar.divider('div-type');
-
-    const fontWrap = this.doc.createElement('div');
-    fontWrap.className = 'select-wrap';
-    const fontSelect = this.doc.createElement('select');
-    fontSelect.className = 'bubble-select bubble-select--font';
-    fontSelect.setAttribute('aria-label', 'Font');
-    for (const row of BUNDLED_FONT_FAMILIES) {
-      const option = this.doc.createElement('option');
-      option.value = row.menuId;
-      option.textContent = row.family;
-      if (row.family === DEFAULT_FONT_FAMILY) {
-        option.selected = true;
-      }
-      fontSelect.append(option);
-    }
-    fontSelect.addEventListener('change', () => this.runFormat(fontSelect.value));
-    fontWrap.append(fontSelect);
-    this.toolbar.register({ id: 'font', node: fontWrap });
-
-    const sizeWrap = this.doc.createElement('div');
-    sizeWrap.className = 'select-wrap';
-    const sizeSelect = this.doc.createElement('select');
-    sizeSelect.className = 'bubble-select bubble-select--size';
-    sizeSelect.setAttribute('aria-label', 'Size');
-    for (const pt of FONT_SIZE_PT) {
-      const option = this.doc.createElement('option');
-      option.value = `format-size-${pt}`;
-      option.textContent = String(pt);
-      if (pt === DEFAULT_FONT_SIZE) {
-        option.selected = true;
-      }
-      sizeSelect.append(option);
-    }
-    sizeSelect.addEventListener('change', () => this.runFormat(sizeSelect.value));
-    sizeWrap.append(sizeSelect);
-    this.toolbar.register({ id: 'size', node: sizeWrap });
-
-    const bold = bubbleButton(this.doc, { label: 'Bold', icon: 'Bold' });
-    bold.addEventListener('click', () => this.runFormat('format-bold'));
-    this.toolbar.register({ id: 'bold', node: bold });
-
     const cluster = this.doc.createElement('span');
     cluster.className = 'bubble-cluster';
     cluster.setAttribute('role', 'group');
@@ -187,7 +144,7 @@ export class DiagramBubble {
     del.addEventListener('click', () => {
       deleteSelectedBlocksCommand()(this.view.state, this.view.dispatch.bind(this.view));
     });
-    this.toolbar.register({ id: 'delete', node: del });
+    this.toolbar.register({ id: 'delete', node: del, overflowFirst: true });
   }
 
   syncMode(mode: DiagramViewMode): void {

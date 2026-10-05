@@ -86,6 +86,24 @@
   position: relative;
 }
 
+.overflow-host[hidden],
+.overflow-menu[hidden],
+.bubble-dropdown-menu[hidden] {
+  display: none !important;
+}
+
+.bubble-section {
+  align-items: center;
+  color: var(--color-text-secondary);
+  display: inline-flex;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-caption);
+  padding: 0 var(--space-2xs) 0 var(--space-xs);
+  white-space: nowrap;
+}
+
 .overflow-menu {
   background: var(--color-surface-raised);
   border-radius: var(--radius-overlay);
