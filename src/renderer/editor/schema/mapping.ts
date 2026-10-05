@@ -18,6 +18,7 @@ import {
   formulaPayloadEqual,
 } from '../../blocks/equation/commands.js';
 import { formulaPayloadFromBlock } from '../../blocks/equation/document.js';
+import { isStoredSha256 } from '../../../shared/images/asset.js';
 import { createImageNode, imageBlockJsonFromAttrs } from '../../blocks/image/commands.js';
 import { createDiagramNode, diagramBlockJsonFromAttrs, diagramPayloadEqual } from '../../blocks/diagram/commands.js';
 import { diagramPayloadFromBlock } from '../../blocks/diagram/document.js';
@@ -501,6 +502,13 @@ export function blockIdsFromDocument(document: DocumentMessage): string[] {
   return ids;
 }
 
+function unfilledMediaBlock(block: JsonObject): boolean {
+  if (block.type !== 'image' && block.type !== 'signature') {
+    return false;
+  }
+  return typeof block.sha256 !== 'string' || !isStoredSha256(block.sha256);
+}
+
 export function documentFromEditorDoc(
   base: DocumentMessage,
   doc: ProseNode,
@@ -514,6 +522,11 @@ export function documentFromEditorDoc(
     const node = doc.child(childIndex);
     const baseBlock = index < base.blocks.length ? (base.blocks[index] as JsonObject) : null;
     const next = blockJsonFromNode(node, baseBlock, mint);
+    if (unfilledMediaBlock(next)) {
+      unchanged = false;
+      index += 1;
+      continue;
+    }
     blocks.push(next);
     if (typeof next.id === 'string') {
       ids.push(next.id);
@@ -522,6 +535,19 @@ export function documentFromEditorDoc(
       unchanged = false;
     }
     index += 1;
+  }
+  if (blocks.length === 0) {
+    const id = mint();
+    blocks.push({
+      type: 'paragraph',
+      id,
+      align: 'left',
+      spaceBefore: 0,
+      indents: { left: 0, first: 0, hanging: 0 },
+      content: [],
+    });
+    ids.push(id);
+    unchanged = false;
   }
   if (index !== base.blocks.length) {
     unchanged = false;
