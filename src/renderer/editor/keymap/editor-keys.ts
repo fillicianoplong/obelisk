@@ -71,7 +71,7 @@ function placeCaret(tr: Transaction, pos: number): Transaction {
  * is deleted first, in the same step.
  */
 export function insertPageBreakCommand(): Command {
-  return (state, dispatch) => {
+  return (state, dispatch, view) => {
     const mint = newBlockId;
     let tr = state.tr;
     if (!state.selection.empty) {
@@ -88,6 +88,7 @@ export function insertPageBreakCommand(): Command {
       tr = placeCaret(tr, at + pageBreak.nodeSize + 1);
       if (dispatch) {
         dispatch(closeHistory(tr));
+        view?.focus();
       }
       return true;
     }
@@ -107,6 +108,7 @@ export function insertPageBreakCommand(): Command {
       tr = placeCaret(tr, topTo + pageBreak.nodeSize + textStart(empty));
       if (dispatch) {
         dispatch(closeHistory(tr));
+        view?.focus();
       }
       return true;
     }
@@ -137,6 +139,7 @@ export function insertPageBreakCommand(): Command {
     tr = placeCaret(tr, caret);
     if (dispatch) {
       dispatch(closeHistory(tr));
+      view?.focus();
     }
     return true;
   };
