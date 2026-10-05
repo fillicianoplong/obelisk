@@ -22,6 +22,7 @@ import {
   CONTEXT_MENU_RESTORE_FOCUS,
   OPEN_GRIP_CONTEXT_MENU,
   dispatchContextMenuRequest,
+  requestContextMenuDismiss,
   type OpenGripContextMenuDetail,
   type ContextMenuRestoreDetail,
 } from './events.js';
@@ -360,6 +361,19 @@ export function contextMenuEditorPlugin(tabId: string) {
           spelling: null,
         });
       }
+      const onEscapeDismissContext = (event: Event) => {
+        if (!(event instanceof KeyboardEvent) || event.key !== 'Escape') {
+          return;
+        }
+        const doc = view.dom.ownerDocument;
+        if (doc.querySelector('[data-region="context-menu"]') === null) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        requestContextMenuDismiss();
+      };
+      view.dom.ownerDocument.addEventListener('keydown', onEscapeDismissContext, true);
       view.dom.addEventListener(OPEN_GRIP_CONTEXT_MENU, onOpenGripContextMenu);
       function openContextMenuAtPointer(
         clientX: number,
@@ -408,6 +422,7 @@ export function contextMenuEditorPlugin(tabId: string) {
       return {
         destroy() {
           view.dom.removeEventListener('contextmenu', onTableCellContextMenu, true);
+          view.dom.ownerDocument.removeEventListener('keydown', onEscapeDismissContext, true);
           view.dom.removeEventListener(OPEN_GRIP_CONTEXT_MENU, onOpenGripContextMenu);
           pageRegion?.removeEventListener('contextmenu', onPageRegionContextMenu, true);
           window.removeEventListener(CONTEXT_MENU_RESTORE_FOCUS, onRestore);

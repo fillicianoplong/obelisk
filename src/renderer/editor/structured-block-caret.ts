@@ -33,6 +33,25 @@ export function isGapCaretBlock(node: ProseNode): boolean {
   return isCaretExitBlock(node);
 }
 
+export function pointerPosInListItem(doc: ProseNode, blockIndex: number, pos: number): boolean {
+  const node = doc.child(blockIndex);
+  if (node.type.name !== 'ordered_list' && node.type.name !== 'bullet_list' && node.type.name !== 'checklist') {
+    return false;
+  }
+  const blockPos = blockPosAtIndex(doc, blockIndex);
+  if (pos <= blockPos || pos >= blockPos + node.nodeSize) {
+    return false;
+  }
+  const $pos = doc.resolve(pos);
+  for (let depth = $pos.depth; depth > 0; depth -= 1) {
+    const name = $pos.node(depth).type.name;
+    if (name === 'list_item' || name === 'checklist_item') {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Blocks the caret must skip when moving vertically or leaving a nested editor. */
 export function isCaretExitBlock(node: ProseNode): boolean {
   if (node.type.name === 'horizontal_rule' || node.type.name === 'page_break') {
@@ -306,6 +325,9 @@ export function resolveExitBlockClick(
   const index = blockIndexAtPos(state.doc, pos);
   const node = state.doc.child(index);
   if (!isGapCaretBlock(node)) {
+    return false;
+  }
+  if (pointerPosInListItem(state.doc, index, pos)) {
     return false;
   }
   const blockEl = view.nodeDOM(blockPosAtIndex(state.doc, index));

@@ -26,6 +26,7 @@ import { cloneToolIcon } from './icons.js';
 import './drawing.css';
 import '../bubble/bubble.css';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 
@@ -146,7 +147,6 @@ export class DrawingBlockView implements NodeView {
     this.dom.dataset.blockType = 'drawing';
     this.surface = document.createElement('div');
     this.surface.className = 'drawing-surface';
-    this.surface.tabIndex = 0;
     this.surface.setAttribute('role', 'img');
     this.surface.setAttribute('aria-label', 'Drawing pad');
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -160,9 +160,18 @@ export class DrawingBlockView implements NodeView {
     this.resizeHandle.setAttribute('role', 'separator');
     this.resizeHandle.setAttribute('aria-orientation', 'horizontal');
     this.resizeHandle.setAttribute('aria-label', 'Resize drawing pad height');
-    const frame = document.createElement('div');
+    const cell = document.createElement('th');
+    cell.className = 'drawing-pad-cell';
+    cell.setAttribute('scope', 'row');
+    cell.append(this.surface, this.resizeHandle);
+    const row = document.createElement('tr');
+    row.append(cell);
+    const body = document.createElement('tbody');
+    body.append(row);
+    const frame = document.createElement('table');
     frame.className = 'drawing-pad-frame';
-    frame.append(this.surface, this.resizeHandle);
+    frame.setAttribute('role', 'presentation');
+    frame.append(body);
     this.dom.append(this.toolbar, frame);
     this.bindSelectNode();
     this.bindSurface();
@@ -593,7 +602,10 @@ export class DrawingBlockView implements NodeView {
   }
 
   private selectDrawingBlock(): void {
-    const pos = this.blockStartSelectionPos();
+    const fromPos = this.getPos();
+    const pos = typeof fromPos === 'number' && fromPos >= 0
+      ? fromPos
+      : this.blockStartSelectionPos();
     if (pos === null) {
       return;
     }
@@ -788,6 +800,12 @@ export class DrawingBlockView implements NodeView {
     if (!(target instanceof Node)) {
       return false;
     }
+    if (
+      (event.type === 'mousedown' || event.type === 'click' || event.type === 'pointerdown')
+      && (target === this.surface || this.surface.contains(target) || target === this.resizeHandle)
+    ) {
+      return false;
+    }
     return this.dom.contains(target);
   }
 
@@ -805,14 +823,20 @@ export class DrawingBlockView implements NodeView {
         this.toolbar.style.maxWidth = `${row.clientWidth}px`;
       }
       this.toolbar.dispatchEvent(new Event('obelisk-bubble-layout', { bubbles: false }));
+      syncGlobalBlockToolbar(this.view);
     }
     requestAnimationFrame(() => {
       this.syncToolbar();
+      syncGlobalBlockToolbar(this.view);
     });
   }
 
   deselectNode(): void {
-    this.toolbar.classList.remove('bubble--shown');
+    this.toolbar.classList.remove('bubble--shown', 'bubble--docked', 'bubble--portaled');
+    if (this.toolbar.parentElement !== this.dom) {
+      this.dom.insertBefore(this.toolbar, this.dom.firstChild);
+    }
+    this.toolbar.style.removeProperty('maxWidth');
     syncBlockFocusRing(this.dom, { selected: false });
     this.dom.classList.remove('ProseMirror-selectednode');
   }

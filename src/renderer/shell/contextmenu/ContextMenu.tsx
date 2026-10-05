@@ -16,6 +16,7 @@ import type { MenuResult, MenuSession } from '../menus/keyboard.js';
 import type { AppMenu } from '../menus/model.js';
 import { focusMenuItemId, MenuItems } from '../menus/MenuTree.js';
 import {
+  CONTEXT_MENU_DISMISS,
   CONTEXT_MENU_REQUEST,
   dispatchContextMenuRestoreFocus,
   type ContextMenuRequestDetail,
@@ -158,6 +159,20 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
   };
 
   useEffect(() => {
+    function onDismissRequest() {
+      const current = openRef.current;
+      if (current === null) {
+        return;
+      }
+      applyRef.current(pointerDismissContextMenu(current.session));
+    }
+    window.addEventListener(CONTEXT_MENU_DISMISS, onDismissRequest);
+    return () => {
+      window.removeEventListener(CONTEXT_MENU_DISMISS, onDismissRequest);
+    };
+  }, []);
+
+  useEffect(() => {
     function onRequest(event: Event) {
       if (!(event instanceof CustomEvent)) {
         return;
@@ -188,7 +203,16 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
     }
     function onKey(event: KeyboardEvent) {
       const current = openRef.current;
-      if (event.isComposing || current === null || menus.length === 0) {
+      if (event.isComposing || current === null) {
+        return;
+      }
+      if (event.key === 'Escape') {
+        applyRef.current(pointerDismissContextMenu(current.session));
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (menus.length === 0) {
         return;
       }
       const result = reduceMenuKey(menus, current.session, {
