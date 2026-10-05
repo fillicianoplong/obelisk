@@ -258,8 +258,8 @@ export function MenuBar({ menuContext, onCommand }: MenuBarProps) {
                   noteLiveSelection();
                   applyResult(pointerActivate(menusNow(), sessionRef.current, itemId));
                 }}
-                onHoverItem={(itemId) => {
-                  applyResult(pointerHoverItem(menusNow(), sessionRef.current, itemId));
+                onHoverItem={(itemId, openSubmenu) => {
+                  applyResult(pointerHoverItem(menusNow(), sessionRef.current, itemId, openSubmenu !== false));
                 }}
               />
             ) : null}

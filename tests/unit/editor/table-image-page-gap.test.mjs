@@ -27,6 +27,32 @@ function headerFooter(id) {
   };
 }
 
+test('a caret between a table and an image does not keep a line box or a top margin', async () => {
+  const editorCss = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
+  const imageCss = await readFile(path.join(root, 'src/renderer/blocks/image/image.css'), 'utf8');
+  assert.match(editorCss, /\.page-sheet p\[data-caret-only='true'\]\s*\{[^}]*height:\s*0/);
+  assert.match(imageCss, /\.page-flow-spacer \+ \.image-block/);
+  assert.match(imageCss, /max-width:\s*100%/);
+  const { paginateFlow, letterPageBox, textAreaHeight } = await loadRenderer(
+    new URL('../../../src/renderer/editor/layout/paginate.ts', import.meta.url),
+  );
+  const box = letterPageBox();
+  const limit = textAreaHeight(box);
+  const tableHeight = limit - 30;
+  const imageHeight = 120;
+  const layout = paginateFlow([
+    { pos: 1, blockPos: 0, height: tableHeight, kind: 'line', startsBlock: true },
+    { pos: 20, blockPos: 19, height: 0, kind: 'line', startsBlock: true },
+    { pos: 22, blockPos: 21, height: imageHeight, kind: 'line', startsBlock: true },
+  ], box);
+  assert.equal(layout.unitPage[0], 0);
+  assert.equal(layout.unitPage[2], 1);
+  const spacer = layout.spacers.find((item) => item.pos === 21);
+  assert.ok(spacer, 'image moves with a page spacer');
+  const expected = (limit - tableHeight) + box.marginBottom + box.gap + box.marginTop;
+  assert.equal(spacer.height, expected);
+});
+
 test('owner #13: caret-only paragraph between structured blocks does not reserve layout height', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { createTableNode } = await loadRenderer(commandsUrl);

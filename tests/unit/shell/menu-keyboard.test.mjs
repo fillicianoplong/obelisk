@@ -432,3 +432,42 @@ test('the menu bar uses the raised surface, accent bar, and access-key underline
   assert.match(css, /\.menu-bar\s*\{[^}]*height:\s*var\(--size-menubar\)/);
   assert.match(css, /\.menu-shortcut\s*\{[^}]*color:\s*var\(--color-text-secondary\)/);
 });
+
+test('a nested submenu highlights on hover and opens after a short delay', async () => {
+  const menuUrl = new URL('../../../src/renderer/shell/menus/MenuTree.tsx', import.meta.url);
+  const { scheduleSubmenuHover, SUBMENU_HOVER_DELAY_MS } = await loadRenderer(menuUrl);
+  assert.ok(SUBMENU_HOVER_DELAY_MS >= 200 && SUBMENU_HOVER_DELAY_MS <= 400);
+  const calls = [];
+  const queued = [];
+  scheduleSubmenuHover(true, (open) => {
+    calls.push(open);
+  }, (callback, delay) => {
+    queued.push({ callback, delay });
+  });
+  assert.deepEqual(calls, [false]);
+  assert.equal(queued[0].delay, SUBMENU_HOVER_DELAY_MS);
+  queued[0].callback();
+  assert.deepEqual(calls, [false, true]);
+  const leaf = [];
+  scheduleSubmenuHover(false, (open) => {
+    leaf.push(open);
+  }, () => {
+    throw new Error('a command item must not wait to highlight');
+  });
+  assert.deepEqual(leaf, [true]);
+
+  const { APP_MENUS, pointerHoverItem, reduceMenuKey, initialMenuSession } = await menuModule();
+  const opened = play(
+    reduceMenuKey,
+    APP_MENUS,
+    [keydown('Alt'), keydown('o', { altKey: true }), keyup('o', { altKey: true }), keyup('Alt')],
+    initialMenuSession(),
+  ).session;
+  assert.equal(opened.menuId, 'format');
+  const highlighted = pointerHoverItem(APP_MENUS, opened, 'format-text', false);
+  assert.deepEqual(highlighted.session.panels, ['format-text']);
+  const openedSub = pointerHoverItem(APP_MENUS, highlighted.session, 'format-text', true);
+  assert.equal(openedSub.session.panels[0], 'format-text');
+  assert.equal(openedSub.session.panels.length, 2);
+  assert.notEqual(openedSub.session.panels[1], null);
+});
