@@ -7,7 +7,7 @@ import { parseHTML } from 'linkedom';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { loadRenderer } from './load-renderer.mjs';
-import { dispatchEditorKeyDown, prepareEditorDom, syntheticKeyDown } from './dom-test-helpers.mjs';
+import { dispatchEditorKeyDown, dispatchEditorTextInput, prepareEditorDom, syntheticKeyDown } from './dom-test-helpers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const mappingUrl = new URL('../../../src/renderer/editor/schema/mapping.ts', import.meta.url);
@@ -201,6 +201,44 @@ test('Escape selects the code block, and Tab from there is not handled', async (
     view.destroy();
     restore();
   }
+});
+
+test('after typing in the first line, ArrowDown moves into the code lines below', async () => {
+  const { view, restore } = await editorView([
+    { type: 'code', id: id(4), text: 'header\nbody' },
+  ]);
+  try {
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 1)));
+    dispatchEditorTextInput(view, 'H');
+    assert.equal(codeText(view).startsWith('Hheader'), true);
+    const afterType = view.state.selection.from;
+    const typed = codeText(view);
+    const column = afterType - 1;
+    dispatchEditorKeyDown(view, 'ArrowDown');
+    assert.ok(view.state.selection.from > afterType, 'down arrow stayed put after typing');
+    assert.equal(view.state.selection instanceof TextSelection, true);
+    const offset = view.state.selection.from - 1;
+    const secondLine = typed.indexOf('\n') + 1;
+    assert.equal(offset, secondLine + column, `caret offset ${offset} did not keep the column on the next line`);
+    dispatchEditorKeyDown(view, 'ArrowUp');
+    assert.equal(view.state.selection.from, afterType);
+    dispatchEditorKeyDown(view, 'ArrowRight');
+    assert.equal(view.state.selection instanceof TextSelection, true);
+    dispatchEditorKeyDown(view, 'ArrowLeft');
+    assert.equal(view.state.selection instanceof TextSelection, true);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('a hovered code block keeps its surface instead of the page-colored fill', async () => {
+  const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
+  const hovered = css.match(/\.page-sheet pre\[data-code-block\]\.block-is-hovered\s*\{[^}]*\}/);
+  assert.ok(hovered, 'code block hover rule');
+  assert.match(hovered[0], /background:\s*var\(--color-surface-subtle\)/);
+  assert.match(hovered[0], /box-shadow:\s*none/);
+  assert.doesNotMatch(hovered[0], /--shadow-block-hover-fill/);
 });
 
 test('Tab in a paragraph still indents when a code block is in the document', async () => {

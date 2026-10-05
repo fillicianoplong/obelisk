@@ -38,3 +38,25 @@ export function clampedMenuPoint(
 export function keepMenuPoint(placed: MenuPoint | null, next: MenuPoint): MenuPoint {
   return placed ?? next;
 }
+
+/**
+ * Keep a menu that still fits. If the locked point would run off the window
+ * (the menu grew, or the pointer is near the bottom), use the flipped point.
+ */
+export function menuPointOrReflip(
+  placed: MenuPoint | null,
+  next: MenuPoint,
+  height: number,
+  viewportHeight: number,
+  margin = 8,
+): MenuPoint {
+  if (placed === null) {
+    return next;
+  }
+  const clipsBottom = placed.top + height > viewportHeight - margin;
+  const clipsTop = placed.top < margin;
+  if (clipsBottom || clipsTop) {
+    return next;
+  }
+  return placed;
+}
