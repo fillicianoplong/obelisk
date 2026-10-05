@@ -25,7 +25,7 @@ export function registerSharedTextFormatTools(
   }
   fontSelect.addEventListener('change', () => run(fontSelect.value));
   fontWrap.append(fontSelect);
-  toolbar.register({ id: 'font', node: fontWrap, overflowFirst: true });
+  toolbar.register({ id: 'font', node: fontWrap });
 
   const sizeWrap = doc.createElement('span');
   sizeWrap.className = 'select-wrap';
@@ -47,7 +47,7 @@ export function registerSharedTextFormatTools(
     }
   }
   sizeWrap.append(sizeSelect);
-  toolbar.register({ id: 'size', node: sizeWrap, overflowFirst: true });
+  toolbar.register({ id: 'size', node: sizeWrap });
 
   for (const mark of [
     { id: 'bold', menu: 'format-bold', icon: 'Bold', title: 'Bold' },
@@ -57,18 +57,18 @@ export function registerSharedTextFormatTools(
     const btn = bubbleButton(doc, { label: mark.title, icon: mark.icon, title: mark.title });
     btn.addEventListener('mousedown', (event) => event.preventDefault());
     btn.addEventListener('click', () => run(mark.menu));
-    toolbar.register({ id: mark.id, node: btn, overflowFirst: true });
+    toolbar.register({ id: mark.id, node: btn });
   }
 
   const textColor = bubbleButton(doc, { label: 'Text colour', icon: 'Baseline', title: 'Text colour' });
   textColor.addEventListener('mousedown', (event) => event.preventDefault());
   textColor.addEventListener('click', () => run('format-text-color'));
-  toolbar.register({ id: 'text-color', node: textColor, overflowFirst: true });
+  toolbar.register({ id: 'text-color', node: textColor });
 
   const highlight = bubbleButton(doc, { label: 'Highlight', icon: 'Highlighter', title: 'Highlight' });
   highlight.addEventListener('mousedown', (event) => event.preventDefault());
   highlight.addEventListener('click', () => run('format-highlight'));
-  toolbar.register({ id: 'highlight', node: highlight, overflowFirst: true });
+  toolbar.register({ id: 'highlight', node: highlight });
 
   toolbar.divider('div-align');
 
@@ -81,7 +81,7 @@ export function registerSharedTextFormatTools(
     const btn = bubbleButton(doc, { label: align.title, icon: align.icon, title: align.title });
     btn.addEventListener('mousedown', (event) => event.preventDefault());
     btn.addEventListener('click', () => run(align.menu));
-    toolbar.register({ id: align.id, node: btn, overflowFirst: true });
+    toolbar.register({ id: align.id, node: btn });
   }
 
   const lists = doc.createElement('div');
@@ -98,7 +98,7 @@ export function registerSharedTextFormatTools(
     btn.addEventListener('click', () => run(row.menu));
     lists.append(btn);
   }
-  toolbar.register({ id: 'lists', node: lists, overflowFirst: true });
+  toolbar.register({ id: 'lists', node: lists });
 
   return { fontSelect, sizeSelect };
 }
