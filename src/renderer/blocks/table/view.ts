@@ -20,6 +20,12 @@ import { EquationBlockView } from '../equation/view.js';
 import { DiagramBlockView } from '../diagram/view.js';
 import { stringifyPayload } from '../structured/payload.js';
 import { ColumnsBlockView } from '../columns/view.js';
+import { DrawingBlockView } from '../drawing/view.js';
+import { TableBubble } from './table-bubble.js';
+import { syncPortaledBubbles } from '../bubble/bubble-portal.js';
+import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
+import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
+import '../bubble/bubble.css';
 
 function columnWidthPercent(columnWidths: number[], col: number): string {
   const total = columnWidths.reduce((sum, width) => sum + (width > 0 ? width : 0), 0);
@@ -28,12 +34,6 @@ function columnWidthPercent(columnWidths: number[], col: number): string {
   const unit = typeof part === 'number' && part > 0 ? part : 1;
   return `${(unit / basis) * 100}%`;
 }
-import { DrawingBlockView } from '../drawing/view.js';
-import { TableBubble } from './table-bubble.js';
-import { syncPortaledBubbles } from '../bubble/bubble-portal.js';
-import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
-import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
-import '../bubble/bubble.css';
 
 export class TableBlockView implements NodeView {
   dom: HTMLElement;
@@ -53,6 +53,9 @@ export class TableBlockView implements NodeView {
   private dragAnchor: { row: number; col: number } | null = null;
 
   private dragSelecting = false;
+
+  /** Set while Tab moves the caret so the cell we leave does not blur away the cell we enter. */
+  private suppressCellBlur = false;
 
   private readonly endRangeDrag: () => void;
 
@@ -286,6 +289,28 @@ export class TableBlockView implements NodeView {
     this.view.dispatch(setTableSelection(tr, { active: address, anchor: address, head: address }));
   }
 
+  private moveCellFocus(
+    fromRow: number,
+    fromCol: number,
+    input: HTMLElement,
+    toRow: number,
+    toCol: number,
+  ): void {
+    this.suppressCellBlur = true;
+    try {
+      this.commitCellFromInput(fromRow, fromCol, input);
+      this.focusCell(toRow, toCol, true);
+    } finally {
+      this.suppressCellBlur = false;
+    }
+    const focusTarget = () => {
+      const editable = this.table.rows[toRow]?.cells[toCol]?.querySelector<HTMLElement>('.table-cell-input');
+      editable?.focus();
+    };
+    focusTarget();
+    queueMicrotask(focusTarget);
+  }
+
   private focusCell(row: number, col: number, selectAll = false): void {
     const blockIndex = this.blockIndex();
     if (blockIndex === null) {
@@ -394,8 +419,13 @@ export class TableBlockView implements NodeView {
           }
         });
         input.addEventListener('blur', () => {
+          if (this.suppressCellBlur) {
+            return;
+          }
           this.commitCellFromInput(row, col, input);
-          this.editing = null;
+          if (this.editing?.row === row && this.editing?.col === col) {
+            this.editing = null;
+          }
         });
         input.addEventListener('keydown', (event) => {
           const blockIndex = this.blockIndex();
@@ -437,25 +467,24 @@ export class TableBlockView implements NodeView {
           }
           if (event.key === 'Tab') {
             event.preventDefault();
+            event.stopPropagation();
             const nextCol = event.shiftKey ? col - 1 : col + 1;
             if (nextCol >= 0 && nextCol < rowCells.length) {
-              this.commitCellFromInput(row, col, input);
-              this.editing = null;
-              this.focusCell(row, nextCol, true);
+              this.moveCellFocus(row, col, input, row, nextCol);
               return;
             }
             const nextRow = event.shiftKey ? row - 1 : row + 1;
             const wrapCol = event.shiftKey ? rowCells.length - 1 : 0;
             if (nextRow >= 0 && nextRow < grid.length) {
-              this.commitCellFromInput(row, col, input);
-              this.editing = null;
               const width = grid[nextRow]?.length ?? rowCells.length;
               const targetCol = nextCol < 0 || nextCol >= rowCells.length ? Math.min(wrapCol, width - 1) : nextCol;
-              this.focusCell(nextRow, targetCol, true);
+              this.moveCellFocus(row, col, input, nextRow, targetCol);
               return;
             }
+            this.suppressCellBlur = true;
             this.commitCellFromInput(row, col, input);
             this.editing = null;
+            this.suppressCellBlur = false;
             let tr = this.view.state.tr;
             tr = moveSelectionOutsideTableFromDoc(tr.doc, blockIndex, tr);
             tr = setTableSelection(tr, null);

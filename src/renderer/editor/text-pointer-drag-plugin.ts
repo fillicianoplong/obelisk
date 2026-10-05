@@ -1,7 +1,7 @@
 import { Plugin } from 'prosemirror-state';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { posAtCoordsForEditor } from './layout/page-pointer.js';
+import { placeCaretAroundColumn, placeListItemCaret, posAtCoordsForEditor } from './layout/page-pointer.js';
 import { extendCharacterSelection } from './select-word.js';
 
 const DRAG_PX = 4;
@@ -27,6 +27,10 @@ export function textPointerDragPlugin(): Plugin {
           if (event.target.closest(IGNORE_SELECTOR) !== null) {
             return false;
           }
+          if (placeCaretAroundColumn(view, event)) {
+            event.preventDefault();
+            return true;
+          }
           let hit: ReturnType<typeof posAtCoordsForEditor>;
           try {
             hit = posAtCoordsForEditor(view, event.clientX, event.clientY);
@@ -34,6 +38,10 @@ export function textPointerDragPlugin(): Plugin {
             return false;
           }
           if (hit === null || !textblockIndexAtPos(view, hit.pos)) {
+            if (placeListItemCaret(view, event.clientX, event.clientY)) {
+              event.preventDefault();
+              return true;
+            }
             return false;
           }
           let anchor = hit.pos;
@@ -89,6 +97,10 @@ export function textPointerDragPlugin(): Plugin {
           };
           doc.addEventListener('mousemove', onMove, true);
           doc.addEventListener('mouseup', onUp, true);
+          if (placeListItemCaret(view, event.clientX, event.clientY)) {
+            event.preventDefault();
+            return true;
+          }
           return false;
         },
       },
