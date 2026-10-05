@@ -9,15 +9,7 @@
 }
 
 .equation-block[data-mode='display'] .equation-source {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  border: 0;
-  resize: none;
+  display: none;
 }
 
 .equation-block[data-mode='display'] .equation-preview {
@@ -36,8 +28,9 @@
   border-radius: var(--radius-control);
   background: var(--color-surface-subtle);
   color: inherit;
-  resize: vertical;
-  min-height: 3.25em;
+  resize: none;
+  min-height: 2.25em;
+  height: 2.25em;
 }
 
 .equation-source:focus {

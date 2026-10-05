@@ -1630,13 +1630,17 @@ export function Shell() {
       {dateTimeDialog !== null && linkDialog === null && imageAltDialog === null && fontDialogDraft === null && conflict === null && closePromptTab === undefined ? (
         <DateTimeDialog
           draft={dateTimeDialog}
-          onCancel={() => setDateTimeDialog(null)}
+          onCancel={() => {
+            setDateTimeDialog(null);
+            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+          }}
           onSubmit={(dateTime, format) => {
             const applied = editorPageCommands()?.applyDateTime?.(dateTime, format, dateTimeDialog.mode) === true;
             if (!applied) {
               return 'Date and time could not be applied.';
             }
             setDateTimeDialog(null);
+            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
             return null;
           }}
         />
