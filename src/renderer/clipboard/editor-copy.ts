@@ -1,4 +1,4 @@
-import { Plugin } from 'prosemirror-state';
+import { Plugin, TextSelection } from 'prosemirror-state';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
@@ -6,6 +6,7 @@ import {
   blockSelectionIsActive,
   emptyBlockHandleState,
 } from '../editor/block-handle-plugin.js';
+import { newBlockId } from '../editor/block-id.js';
 import { activeBlockRange, deleteBlockRange } from '../editor/block-move-commands.js';
 import { blocksJsonFromRange } from '../editor/schema/mapping.js';
 import { OBELISK_BLOCKS_MIME, serializeObeliskClipboard } from './blocks-json.js';
@@ -25,13 +26,30 @@ function writeBlockClipboard(data: DataTransfer, view: EditorView, from: number,
   return true;
 }
 
+function emptyParagraph(view: EditorView) {
+  return view.state.schema.nodes.paragraph.create({
+    blockId: newBlockId(),
+    align: 'left',
+    lineSpacing: null,
+    spaceBefore: 0,
+    spaceAfter: 0,
+    indentLeft: 0,
+    indentFirst: 0,
+    indentHanging: 0,
+  });
+}
+
 function deleteBlockSelection(view: EditorView, from: number, to: number): void {
-  if (view.state.doc.childCount === 1 && from === 0 && to === 0) {
-    return;
-  }
-  let tr = deleteBlockRange(view.state.tr, from, to);
+  const coversDocument = from === 0 && to === view.state.doc.childCount - 1;
+  let tr = coversDocument
+    ? view.state.tr.replaceWith(0, view.state.doc.content.size, emptyParagraph(view))
+    : deleteBlockRange(view.state.tr, from, to);
   if (tr.doc.childCount === 0) {
-    return;
+    tr = tr.insert(0, emptyParagraph(view));
+  }
+  const paragraph = tr.doc.firstChild;
+  if (coversDocument && paragraph?.isTextblock) {
+    tr = tr.setSelection(TextSelection.create(tr.doc, 1));
   }
   tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState());
   view.dispatch(tr.scrollIntoView().setMeta('uiEvent', 'cut'));
@@ -53,8 +71,70 @@ function handleBlockClipboard(view: EditorView, event: ClipboardEvent, cut: bool
     return false;
   }
   event.preventDefault();
+  // Read the selection before a cut removes it.
+  void syncMenuCopyToOs(view);
   if (cut) {
     deleteBlockSelection(view, from, to);
+  }
+  return true;
+}
+
+function clipboardKeyFromEvent(event: Event): 'copy' | 'cut' | null {
+  if (!('key' in event) || typeof event.key !== 'string') {
+    return null;
+  }
+  const keyEvent = event as KeyboardEvent;
+  if (keyEvent.altKey || keyEvent.shiftKey || keyEvent.isComposing || keyEvent.repeat) {
+    return null;
+  }
+  if (!(keyEvent.ctrlKey || keyEvent.metaKey)) {
+    return null;
+  }
+  const key = keyEvent.key.toLowerCase();
+  if (key === 'c') {
+    return 'copy';
+  }
+  if (key === 'x') {
+    return 'cut';
+  }
+  return null;
+}
+
+/**
+ * Ctrl+C / Ctrl+X on a block selection. A node selection often has no DOM
+ * range, so the browser may not emit copy or cut. execCommand does when it
+ * can; otherwise the OS clipboard is written directly.
+ */
+function copyBlocksFromKey(view: EditorView, cut: boolean): boolean {
+  if (!blockSelectionIsActive(view.state)) {
+    return false;
+  }
+  const payload = menuCopyPayload(view);
+  if (payload === null || payload.blocks === undefined) {
+    return false;
+  }
+  const { from, to } = activeBlockRange(view.state);
+  const doc = view.dom.ownerDocument;
+  let copied = false;
+  const mark = (event: Event) => {
+    if (event.defaultPrevented) {
+      copied = true;
+    }
+  };
+  doc.addEventListener('copy', mark);
+  doc.addEventListener('cut', mark);
+  try {
+    doc.execCommand(cut ? 'cut' : 'copy');
+  } catch {
+    // The OS write below still places the blocks.
+  }
+  doc.removeEventListener('copy', mark);
+  doc.removeEventListener('cut', mark);
+  if (!copied) {
+    void writeOsClipboard(view, payload);
+    if (cut) {
+      deleteBlockSelection(view, from, to);
+    }
   }
   return true;
 }
@@ -64,6 +144,14 @@ export function editorCopyPlugin(): Plugin {
   return new Plugin({
     props: {
       handleDOMEvents: {
+        keydown(view, event) {
+          const key = clipboardKeyFromEvent(event);
+          if (key === null || !blockSelectionIsActive(view.state)) {
+            return false;
+          }
+          event.preventDefault();
+          return copyBlocksFromKey(view, key === 'cut');
+        },
         copy(view, event) {
           return handleBlockClipboard(view, event, false);
         },
@@ -99,11 +187,10 @@ function menuCopyPayload(view: EditorView): { text: string; html: string; blocks
   return { text, html: dom.innerHTML };
 }
 
-async function syncMenuCopyToOs(view: EditorView): Promise<void> {
-  const payload = menuCopyPayload(view);
-  if (payload === null) {
-    return;
-  }
+async function writeOsClipboard(
+  view: EditorView,
+  payload: { text: string; html: string; blocks?: string },
+): Promise<void> {
   const write = view.dom.ownerDocument.defaultView?.obelisk?.['clipboard:write'];
   if (typeof write !== 'function') {
     return;
@@ -113,6 +200,14 @@ async function syncMenuCopyToOs(view: EditorView): Promise<void> {
   } catch {
     // A clipboard the page cannot reach leaves execCommand as the only path.
   }
+}
+
+async function syncMenuCopyToOs(view: EditorView): Promise<void> {
+  const payload = menuCopyPayload(view);
+  if (payload === null) {
+    return;
+  }
+  await writeOsClipboard(view, payload);
 }
 
 /** Edit, context, and block menu Cut and Copy. The editor's own handlers write the clipboard. */
