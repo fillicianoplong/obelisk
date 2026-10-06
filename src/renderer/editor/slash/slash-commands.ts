@@ -203,6 +203,33 @@ function blockRefToKind(ref: SlashMenuBlockRef): { kind: TextBlockKind; level?: 
   }
 }
 
+function slashBlockNeedsTrailingParagraph(kind: SlashMenuBlockRef['kind']): boolean {
+  switch (kind) {
+    case 'divider':
+    case 'page-break':
+    case 'columns':
+    case 'image':
+    case 'signature':
+    case 'equation':
+    case 'table':
+    case 'diagram':
+    case 'drawing':
+      return true;
+    case 'paragraph':
+    case 'heading':
+    case 'bulleted-list':
+    case 'numbered-list':
+    case 'checklist':
+    case 'quote':
+    case 'code':
+      return false;
+    default: {
+      const unreachable: never = kind;
+      return unreachable;
+    }
+  }
+}
+
 function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMenuBlockRef, mint: () => string): Transaction {
   const old = tr.doc.child(blockIndex);
   const priorBlockId = typeof old.attrs.blockId === 'string' ? old.attrs.blockId : mint();
@@ -260,18 +287,8 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
     node = createTextBlockNode(kind, tr.doc.type.schema, () => priorBlockId, { level });
   }
   const replaced = tr.replaceWith(pos, pos + old.nodeSize, node);
-  if (
-    ref.kind === 'divider'
-    || ref.kind === 'page-break'
-    || ref.kind === 'columns'
-    || ref.kind === 'image'
-    || ref.kind === 'signature'
-    || ref.kind === 'equation'
-  ) {
+  if (slashBlockNeedsTrailingParagraph(ref.kind)) {
     return withTrailingParagraphAfterStructured(replaced, blockIndex, newBlockId);
-  }
-  if (ref.kind === 'table' || ref.kind === 'diagram' || ref.kind === 'drawing') {
-    return replaced;
   }
   const selection = caretInsideBlock(replaced.doc, blockIndex, 0);
   return replaced.setSelection(selection);

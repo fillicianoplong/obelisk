@@ -2,7 +2,7 @@ import { redo, undo } from 'prosemirror-history';
 import { AllSelection } from 'prosemirror-state';
 import type { Command, EditorState } from 'prosemirror-state';
 import { insertTextBlock } from './block-commands.js';
-import { withPlainParagraphAfter } from './structured-block-trailing.js';
+import { withTrailingParagraphAfterStructured } from './structured-block-trailing.js';
 import type { TextBlockKind } from './schema/index.js';
 import { newBlockId } from './block-id.js';
 import { applyBlockMenuAction, blockMenuActionEnabled } from './block-gutter.js';
@@ -172,7 +172,7 @@ export function editorMenuCommand(menuId: string): Command | null {
         level: insert.level,
       });
       if (insert.kind === 'divider') {
-        tr = withPlainParagraphAfter(tr, index + 1, newBlockId);
+        tr = withTrailingParagraphAfterStructured(tr, index + 1, newBlockId);
       }
       if (dispatch) {
         dispatch(tr);
