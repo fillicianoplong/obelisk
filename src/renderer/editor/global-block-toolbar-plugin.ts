@@ -9,6 +9,7 @@ const TOOLBAR_PRIORITY = [
   'Image',
   'Diagram',
   'Drawing tools',
+  'Code',
   'Document formatting',
 ] as const;
 

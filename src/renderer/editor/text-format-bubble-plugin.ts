@@ -9,9 +9,17 @@ import { formatMenuCommand } from './format-commands.js';
 
 const FORMAT_BUBBLE_LABEL = 'Document formatting';
 
+function caretInCodeBlock(state: EditorState): boolean {
+  const { selection } = state;
+  if (selection instanceof NodeSelection) {
+    return selection.node.type.spec.code === true;
+  }
+  return selection instanceof TextSelection && selection.$from.parent.type.spec.code === true;
+}
+
 function caretInSharedFormatContext(state: EditorState): boolean {
   const { selection } = state;
-  if (tableSelectionState(state).active !== null) {
+  if (tableSelectionState(state).active !== null || caretInCodeBlock(state)) {
     return false;
   }
   if (selection instanceof NodeSelection) {

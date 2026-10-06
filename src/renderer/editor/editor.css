@@ -173,6 +173,23 @@
   tab-size: 4;
 }
 
+.page-sheet pre[data-code-block] .code-token-keyword {
+  color: var(--color-accent);
+}
+
+.page-sheet pre[data-code-block] .code-token-string {
+  color: var(--color-text-primary);
+}
+
+.page-sheet pre[data-code-block] .code-token-comment {
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+.page-sheet pre[data-code-block] .code-token-number {
+  color: var(--color-text-secondary);
+}
+
 .page-sheet pre[data-code-block].block-is-hovered {
   background: var(--color-surface-subtle);
   border-color: var(--color-border-strong);
