@@ -117,6 +117,8 @@
 .columns-nested-editable {
   outline: none;
   min-height: 1.25rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .columns-nested-h1 {
