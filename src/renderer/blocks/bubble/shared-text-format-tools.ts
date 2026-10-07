@@ -56,6 +56,15 @@ export function registerSharedTextFormatTools(
     fontSelect.append(option);
   }
   fontSelect.addEventListener('change', () => run(fontSelect.value));
+  if (view !== undefined) {
+    const fontMemory = rememberSelection(view);
+    fontSelect.addEventListener('mousedown', () => {
+      fontMemory.capture();
+    });
+    fontSelect.addEventListener('change', () => {
+      fontMemory.restore();
+    }, true);
+  }
   fontWrap.append(fontSelect);
   toolbar.register({ id: 'font', node: fontWrap });
 
