@@ -88,6 +88,7 @@ export class TableBubble {
       this.toolbar,
       this.doc,
       (menuId) => runFormat(this.host.view, menuId),
+      this.host.view,
     );
 
     this.toolbar.divider('div-structure', true);
