@@ -1,3 +1,4 @@
+import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { dockBubbleRoot, globalToolbarEnabled } from './global-toolbar-dock.js';
@@ -122,7 +123,12 @@ export function syncPortaledBubbles(view: EditorView): void {
         '.table-cell-in-range, .table-cell-range-anchor',
       );
       const nodeSelected = registration.host.classList.contains('ProseMirror-selectednode');
-      show = !tableBubbleSuppressedByOutsideClick(view)
+      const selection = view.state.selection;
+      const otherBlock = selection instanceof NodeSelection
+        && selection.node.type.name === 'structured_block'
+        && selection.node.attrs.blockType !== 'table';
+      show = !otherBlock
+        && !tableBubbleSuppressedByOutsideClick(view)
         && (nodeSelected || (active !== null && paintedCell !== null));
       syncTableHostChrome(registration, view);
     }
