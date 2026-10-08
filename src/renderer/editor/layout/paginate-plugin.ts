@@ -551,6 +551,8 @@ function emptyParagraphBetweenStructured(doc: ProseNode, blockIndex: number, nod
   }
   const prev = blockIndex > 0 ? doc.child(blockIndex - 1) : null;
   const next = blockIndex < doc.childCount - 1 ? doc.child(blockIndex + 1) : null;
+  // Only the gap sandwiched between two structured blocks collapses.
+  // The paragraph after the last one is the line the caret stays on.
   return prev?.type.name === 'structured_block' && next?.type.name === 'structured_block';
 }
 
