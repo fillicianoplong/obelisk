@@ -1,7 +1,7 @@
-import { Plugin } from 'prosemirror-state';
+import { NodeSelection, Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
-import { tableBubbleSuppressedByOutsideClick } from '../blocks/table/selection.js';
+import { tableBubbleSuppressedByOutsideClick, tableSelectionState } from '../blocks/table/selection.js';
 import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
 
 const TOOLBAR_PRIORITY = [
@@ -9,28 +9,57 @@ const TOOLBAR_PRIORITY = [
   'Image',
   'Diagram',
   'Drawing tools',
+  'Code',
   'Document formatting',
 ] as const;
 
+function preferredToolbarLabel(view: EditorView): string | null {
+  const selection = view.state.selection;
+  if (selection instanceof NodeSelection && selection.node.type.name === 'structured_block') {
+    const blockType = selection.node.attrs.blockType;
+    if (blockType === 'drawing') {
+      return 'Drawing tools';
+    }
+    if (blockType === 'diagram') {
+      return 'Diagram';
+    }
+    if (blockType === 'image') {
+      return 'Image';
+    }
+    if (blockType === 'table') {
+      return 'Table';
+    }
+  }
+  if (tableSelectionState(view.state).active !== null && !tableBubbleSuppressedByOutsideClick(view)) {
+    return 'Table';
+  }
+  return null;
+}
+
 function pickActiveBubble(view: EditorView, doc: Document): HTMLElement | null {
+  const preferred = preferredToolbarLabel(view);
+  const shown = [...doc.querySelectorAll<HTMLElement>('.bubble.bubble--shown')];
+  if (preferred !== null) {
+    const match = shown.find((root) => root.getAttribute('aria-label') === preferred && root.isConnected);
+    if (match !== undefined) {
+      return match;
+    }
+  }
   if (tableBubbleSuppressedByOutsideClick(view)) {
-    const shown = [...doc.querySelectorAll<HTMLElement>('.bubble.bubble--shown')].filter(
-      (root) => root.getAttribute('aria-label') !== 'Table',
-    );
+    const visible = shown.filter((root) => root.getAttribute('aria-label') !== 'Table');
     for (const label of TOOLBAR_PRIORITY.filter((name) => name !== 'Table')) {
-      const match = shown.find((root) => root.getAttribute('aria-label') === label && root.isConnected);
+      const match = visible.find((root) => root.getAttribute('aria-label') === label && root.isConnected);
       if (match !== undefined) {
         return match;
       }
     }
-    for (const bubble of shown) {
+    for (const bubble of visible) {
       if (bubble.isConnected && bubble.getBoundingClientRect().width > 0) {
         return bubble;
       }
     }
     return null;
   }
-  const shown = [...doc.querySelectorAll<HTMLElement>('.bubble.bubble--shown')];
   for (const label of TOOLBAR_PRIORITY) {
     const match = shown.find((root) => root.getAttribute('aria-label') === label && root.isConnected);
     if (match !== undefined) {

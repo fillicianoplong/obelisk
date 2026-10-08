@@ -180,6 +180,7 @@ export interface CodeBlock {
   type: "code";
   id: BlockId;
   text: string;
+  language?: string;
 }
 
 export interface DividerBlock {

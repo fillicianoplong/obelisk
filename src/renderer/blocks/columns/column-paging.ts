@@ -291,8 +291,25 @@ function applyGutterBandLines(gutter: HTMLElement, rect: DOMRect, bands: readonl
 }
 
 function applyColumnChromeClip(block: HTMLElement, textBands: readonly LineBand[]): void {
+  const shells = [...block.querySelectorAll<HTMLElement>('.column-shell')];
+  const spansPages = textBands.length > 1 && shells.some((element) => (
+    shouldApplyShellChromeMask(element.getBoundingClientRect(), textBands)
+  ));
+  if (!spansPages) {
+    delete block.dataset.columnChromeClip;
+    for (const element of shells) {
+      element.style.removeProperty('mask-image');
+      element.style.removeProperty('-webkit-mask-image');
+      element.style.removeProperty('mask-repeat');
+      element.style.removeProperty('mask-size');
+    }
+    block.querySelectorAll('.column-gutter-band-line').forEach((node) => {
+      node.remove();
+    });
+    return;
+  }
   block.dataset.columnChromeClip = 'true';
-  block.querySelectorAll<HTMLElement>('.column-shell').forEach((element) => {
+  shells.forEach((element) => {
     const rect = element.getBoundingClientRect();
     if (!shouldApplyShellChromeMask(rect, textBands)) {
       element.style.removeProperty('mask-image');

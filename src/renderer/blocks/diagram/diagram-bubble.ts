@@ -2,7 +2,10 @@ import type { EditorView } from 'prosemirror-view';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
 import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
+import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
+import { editorMenuCommand } from '../../editor/menu-commands.js';
 import { formatMenuCommand } from '../../editor/format-commands.js';
+
 const SAMPLE_FLOWCHART = `flowchart TD
   Start([Start]) --> Decide{Ready?}
   Decide -->|Yes| Done([Done])
@@ -62,13 +65,35 @@ export class DiagramBubble {
   }
 
   private runFormat(menuId: string): void {
-    formatMenuCommand(menuId)?.(this.view.state, this.view.dispatch.bind(this.view));
+    if (menuId.startsWith('block-turn-into-')) {
+      const index = caretBlockIndex(this.view.state);
+      const node = index >= 0 && index < this.view.state.doc.childCount
+        ? this.view.state.doc.child(index)
+        : null;
+      const name = node?.type.name ?? '';
+      const textish = node !== null && (
+        node.isTextblock
+        || name === 'bullet_list'
+        || name === 'ordered_list'
+        || name === 'checklist'
+        || name === 'blockquote'
+      );
+      if (!textish) {
+        return;
+      }
+      editorMenuCommand(menuId)?.(this.view.state, this.view.dispatch.bind(this.view), this.view);
+      this.view.focus();
+      return;
+    }
+    const applied = formatMenuCommand(menuId)?.(this.view.state, this.view.dispatch.bind(this.view)) ?? false;
+    if (!applied) {
+      editorMenuCommand(menuId)?.(this.view.state, this.view.dispatch.bind(this.view), this.view);
+    }
   }
 
   private build(): void {
-    registerSharedTextFormatTools(this.toolbar, this.doc, (menuId) => this.runFormat(menuId));
+    registerSharedTextFormatTools(this.toolbar, this.doc, (menuId) => this.runFormat(menuId), this.view);
     this.toolbar.divider('div-diagram', true);
-    this.toolbar.section('diagram-section', 'Diagram');
 
     const seg = this.doc.createElement('div');
     seg.className = 'bubble-seg';

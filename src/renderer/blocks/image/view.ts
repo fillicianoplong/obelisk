@@ -283,6 +283,14 @@ export class ImageBlockView implements NodeView {
         if (event.target.closest('.image-resize-handle') !== null) {
           return;
         }
+        if (this.isPlaceholder() && this.placeholder.root.contains(event.target)) {
+          return;
+        }
+        if (this.dom.classList.contains('image-block--draw-mode')) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
         this.selectImageBlock();
       },
       true,
@@ -534,14 +542,24 @@ export class ImageBlockView implements NodeView {
     const frameWidthIn = rotated ? contentHeightIn : contentWidthIn;
     const frameHeightIn = rotated ? contentWidthIn : contentHeightIn;
     const fitted = `min(${frameWidthIn}in, 100%)`;
-    this.dom.style.width = fitted;
+    this.dom.style.width = '100%';
     this.dom.style.maxWidth = '100%';
-    this.frame.style.width = '100%';
+    const placeholder = !isStoredSha256(image.sha256);
+    if (placeholder) {
+      this.frame.style.width = '100%';
+      this.frame.style.maxWidth = '100%';
+      this.frame.style.height = 'auto';
+      this.frame.style.aspectRatio = 'auto';
+      this.frame.style.minHeight = '1.75in';
+      return;
+    }
+    this.frame.style.width = fitted;
     this.frame.style.maxWidth = '100%';
     this.frame.style.height = 'auto';
+    this.frame.style.minHeight = '';
     this.frame.style.aspectRatio = frameHeightIn > 0 ? `${frameWidthIn} / ${frameHeightIn}` : 'auto';
     const orientShare = frameWidthIn > 0 ? (contentWidthIn / frameWidthIn) * 100 : 100;
-    this.orient.style.width = rotated ? `${orientShare}%` : '100%';
+    this.orient.style.width = rotated ? `${orientShare}%` : `${contentWidthIn}in`;
     this.orient.style.maxWidth = '100%';
     this.orient.style.transform = orientationTransform(image);
     this.figure.style.width = '100%';
@@ -567,7 +585,11 @@ export class ImageBlockView implements NodeView {
       this.resizeStartX = event.clientX;
       this.resizeStartWidthIn = image.width;
       this.resizeLiveWidthIn = image.width;
-      handle.setPointerCapture(event.pointerId);
+      try {
+        handle.setPointerCapture(event.pointerId);
+      } catch {
+        // Synthetic drags and a pointer that is already released still resize from the handle.
+      }
     });
     handle.addEventListener('pointermove', (event) => {
       if (this.resizeCorner !== corner) {
@@ -820,7 +842,13 @@ export class ImageBlockView implements NodeView {
     if (this.isPlaceholder() && this.placeholder.root.contains(event.target)) {
       return true;
     }
-    return event.target.closest('.image-resize-handle, .image-drawing-toolbar') !== null;
+    if (event.target.closest('.image-resize-handle, .image-drawing-toolbar') !== null) {
+      return true;
+    }
+    const onPicture = event.target.closest(
+      '.image-block-img, .image-block-figure, .image-block-orient, .image-block-frame',
+    ) !== null;
+    return onPicture;
   }
 
   selectNode(): void {

@@ -1,0 +1,156 @@
+import { NodeSelection, Plugin, TextSelection } from 'prosemirror-state';
+import type { EditorState } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
+import { BubbleToolbar } from '../blocks/bubble/bubble-toolbar.js';
+import { registerSharedTextFormatTools } from '../blocks/bubble/shared-text-format-tools.js';
+import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
+import { CODE_LANGUAGE_OPTIONS } from './code-highlight.js';
+import { formatMenuCommand } from './format-commands.js';
+
+const CODE_BUBBLE_LABEL = 'Code';
+
+interface CodeBlockHit {
+  pos: number;
+  language: string;
+}
+
+function codeBlockHit(state: EditorState): CodeBlockHit | null {
+  const { selection } = state;
+  if (selection instanceof NodeSelection && selection.node.type.spec.code === true) {
+    const language = typeof selection.node.attrs.language === 'string' ? selection.node.attrs.language : '';
+    return { pos: selection.from, language };
+  }
+  if (!(selection instanceof TextSelection) || selection.$from.parent.type.spec.code !== true) {
+    return null;
+  }
+  const language = typeof selection.$from.parent.attrs.language === 'string'
+    ? selection.$from.parent.attrs.language
+    : '';
+  return { pos: selection.$from.before(), language };
+}
+
+function selectValue(select: HTMLSelectElement): string {
+  const chosen = [...select.querySelectorAll('option')].find((option) => option.selected);
+  if (chosen !== undefined) {
+    return chosen.value;
+  }
+  try {
+    return select.value;
+  } catch {
+    return '';
+  }
+}
+
+function setSelectValue(select: HTMLSelectElement, value: string): void {
+  for (const option of select.querySelectorAll('option')) {
+    option.selected = option.value === value;
+  }
+  try {
+    select.value = value;
+  } catch {
+    // Some DOM stubs expose value as a getter until an option is selected.
+  }
+}
+
+function documentFocused(doc: Document, view: EditorView, toolbar: HTMLElement): boolean {
+  if (typeof doc.hasFocus === 'function' && doc.hasFocus()) {
+    return true;
+  }
+  const active = doc.activeElement;
+  if (active !== null && (view.dom.contains(active) || toolbar.contains(active))) {
+    return true;
+  }
+  return view.hasFocus();
+}
+
+export function codeBlockToolbarPlugin(): Plugin {
+  return new Plugin({
+    view(view) {
+      const doc = view.dom.ownerDocument;
+      const toolbar = new BubbleToolbar({ ariaLabel: CODE_BUBBLE_LABEL, ownerDocument: doc });
+      const run = (menuId: string) => {
+        formatMenuCommand(menuId)?.(view.state, view.dispatch.bind(view));
+        view.focus();
+      };
+      registerSharedTextFormatTools(toolbar, doc, run);
+      toolbar.divider('code-tools', true);
+      toolbar.section('code-section', 'Code');
+
+      const wrap = doc.createElement('span');
+      wrap.className = 'select-wrap';
+      const select = doc.createElement('select');
+      select.className = 'bubble-select';
+      select.setAttribute('aria-label', 'Language');
+      for (const option of CODE_LANGUAGE_OPTIONS) {
+        const item = doc.createElement('option');
+        item.value = option.id;
+        item.textContent = option.label;
+        select.append(item);
+      }
+      let pinnedPos: number | null = null;
+      select.addEventListener('pointerdown', () => {
+        pinnedPos = codeBlockHit(view.state)?.pos ?? pinnedPos;
+      });
+      select.addEventListener('change', () => {
+        const hit = codeBlockHit(view.state);
+        const pos = hit?.pos ?? pinnedPos;
+        if (pos === null) {
+          return;
+        }
+        const node = view.state.doc.nodeAt(pos);
+        if (node === null || node.type.spec.code !== true) {
+          return;
+        }
+        view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, {
+          ...node.attrs,
+          language: selectValue(select),
+        }));
+        view.focus();
+      });
+      wrap.append(select);
+      toolbar.register({ id: 'code-language', node: wrap, pinned: true });
+      doc.body.append(toolbar.root);
+
+      const sync = () => {
+        const hit = codeBlockHit(view.state);
+        const show = hit !== null && documentFocused(doc, view, toolbar.root);
+        toolbar.setPortaledVisible(show);
+        if (!show) {
+          if (toolbar.root.classList.contains('bubble--docked')) {
+            parkBubble(toolbar.root);
+          }
+          return;
+        }
+        if (doc.activeElement !== select && selectValue(select) !== hit.language) {
+          setSelectValue(select, hit.language);
+        }
+        const row = doc.querySelector('[data-global-toolbar-row]');
+        const layoutHost = row instanceof HTMLElement ? row : view.dom;
+        toolbar.bindHost(layoutHost);
+        if (globalToolbarEnabled(doc)) {
+          if (!toolbar.root.isConnected) {
+            doc.body.append(toolbar.root);
+          }
+          dockBubbleRoot(toolbar.root);
+          if (row instanceof HTMLElement) {
+            toolbar.root.style.maxWidth = `${row.clientWidth}px`;
+          }
+        }
+        toolbar.layout();
+      };
+
+      doc.addEventListener('focusin', sync);
+      sync();
+      return {
+        update() {
+          sync();
+        },
+        destroy() {
+          doc.removeEventListener('focusin', sync);
+          toolbar.destroy();
+          toolbar.root.remove();
+        },
+      };
+    },
+  });
+}
