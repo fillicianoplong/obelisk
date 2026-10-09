@@ -211,7 +211,7 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
 function startApp(): void {
   const gotLock = app.requestSingleInstanceLock();
   if (!gotLock) {
-    app.quit();
+    app.exit(0);
     return;
   }
 
