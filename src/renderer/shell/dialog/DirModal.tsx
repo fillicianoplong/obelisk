@@ -77,9 +77,16 @@ export function DirModal({ onEscape, children }: DirModalProps) {
     backdrop.addEventListener('keydown', onDocumentKeyDown, true);
     win.addEventListener('focus', onWindowFocus);
     queueMicrotask(() => {
-      if (isTopmost()) {
-        retainDialogFocus(backdrop);
+      if (!isTopmost()) {
+        return;
       }
+      // Initial focus belongs in the dialog, but do not steal it back if the
+      // user or a script has already moved it to the document body.
+      const active = doc.activeElement;
+      if (active === doc.body || active === doc.documentElement) {
+        return;
+      }
+      retainDialogFocus(backdrop);
     });
 
     return () => {
