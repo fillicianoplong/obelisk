@@ -1,5 +1,6 @@
 import type { MenuEntry, MenuItem } from '../menus/model.js';
 import { isSeparator, itemLabel } from '../menus/model.js';
+import { BLOCK_KIND_CHOICES } from '../../editor/slash/reference.js';
 
 interface ItemInit {
   id: string;
@@ -28,44 +29,53 @@ function submenu(id: string, label: string, accessKey: string, entries: readonly
   return item({ id, label, accessKey, enabled: true, submenu: entries, ...extra });
 }
 
-const TURN_INTO_ITEMS: readonly MenuEntry[] = [
-  item({ id: 'block-turn-into-text', label: 'Text', accessKey: 'x' }),
-  item({ id: 'block-turn-into-heading-1', label: 'Heading 1', accessKey: '1' }),
-  item({ id: 'block-turn-into-heading-2', label: 'Heading 2', accessKey: '2' }),
-  item({ id: 'block-turn-into-heading-3', label: 'Heading 3', accessKey: '3' }),
-  item({ id: 'block-turn-into-bulleted', label: 'Bulleted list', accessKey: 'b' }),
-  item({ id: 'block-turn-into-numbered', label: 'Numbered list', accessKey: 'n' }),
-  item({ id: 'block-turn-into-checklist', label: 'Checklist', accessKey: 'k' }),
-  item({ id: 'block-turn-into-quote', label: 'Quote', accessKey: 'q' }),
-  item({ id: 'block-turn-into-code', label: 'Code block', accessKey: 'c' }),
-];
+const TURN_INTO_ITEMS: readonly MenuEntry[] = BLOCK_KIND_CHOICES.map((choice) => item({
+  id: `block-turn-into-${choice.id}`,
+  label: choice.label,
+  accessKey: choice.accessKey,
+  command: `block-turn-into-${choice.id}`,
+}));
 
-const BLOCK_ACTION_ITEMS: readonly MenuEntry[] = [
-  submenu('block-turn-into', 'Turn into', 'u', TURN_INTO_ITEMS),
-  separator('ctx-block-actions-sep-1'),
-  item({ id: 'edit-duplicate', label: 'Duplicate', accessKey: 'd', shortcut: 'Ctrl+Shift+D', command: 'edit-duplicate' }),
-  separator('ctx-block-actions-sep-2'),
-  item({ id: 'block-insert-above', label: 'Insert above', accessKey: 'a', command: 'block-insert-above' }),
-  item({ id: 'block-insert-below', label: 'Insert below', accessKey: 'b', accessOccurrence: 1, command: 'block-insert-below' }),
-  separator('ctx-block-actions-sep-3'),
-  item({
-    id: 'block-move-up',
-    label: 'Move up',
-    accessKey: 'u',
-    accessOccurrence: 1,
-    shortcut: 'Alt+Shift+Up',
-    command: 'block-move-up',
-  }),
-  item({
-    id: 'block-move-down',
-    label: 'Move down',
-    accessKey: 'w',
-    shortcut: 'Alt+Shift+Down',
-    command: 'block-move-down',
-  }),
-  separator('ctx-block-actions-sep-4'),
-  item({ id: 'block-delete', label: 'Delete', accessKey: 'e', shortcut: 'Del', command: 'block-delete' }),
-];
+function insertBlockItems(side: 'above' | 'below'): readonly MenuEntry[] {
+  return BLOCK_KIND_CHOICES.map((choice) => item({
+    id: `insert-block-${side}-${choice.id}`,
+    label: choice.label,
+    accessKey: choice.accessKey,
+    command: `insert-block-${side}-${choice.id}`,
+  }));
+}
+
+export type InsertBlockSide = 'above' | 'below';
+
+function blockActionItems(insertSide: InsertBlockSide): MenuEntry[] {
+  return [
+    submenu('block-turn-into', 'Turn into', 'u', TURN_INTO_ITEMS),
+    separator('ctx-block-actions-sep-1'),
+    item({ id: 'edit-duplicate', label: 'Duplicate', accessKey: 'd', shortcut: 'Ctrl+Shift+D', command: 'edit-duplicate' }),
+    separator('ctx-block-actions-sep-2'),
+    item({ id: 'block-insert-above', label: 'Insert above', accessKey: 'a', command: 'block-insert-above' }),
+    item({ id: 'block-insert-below', label: 'Insert below', accessKey: 'b', accessOccurrence: 1, command: 'block-insert-below' }),
+    submenu('block-insert-block', 'Insert block', 'i', insertBlockItems(insertSide)),
+    separator('ctx-block-actions-sep-3'),
+    item({
+      id: 'block-move-up',
+      label: 'Move up',
+      accessKey: 'u',
+      accessOccurrence: 1,
+      shortcut: 'Alt+Shift+Up',
+      command: 'block-move-up',
+    }),
+    item({
+      id: 'block-move-down',
+      label: 'Move down',
+      accessKey: 'w',
+      shortcut: 'Alt+Shift+Down',
+      command: 'block-move-down',
+    }),
+    separator('ctx-block-actions-sep-4'),
+    item({ id: 'block-delete', label: 'Delete', accessKey: 'e', shortcut: 'Del', command: 'block-delete' }),
+  ];
+}
 
 export const TEXT_MENU_ENTRIES: readonly MenuEntry[] = [
   item({ id: 'ctx-spelling', label: 'Spelling suggestions', accessKey: 's' }),
@@ -106,10 +116,11 @@ export function blockHandleEntries(options: { omitTurnInto?: boolean } = {}): Me
   return entries;
 }
 
-function blockActionsFlat(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
+function blockActionsFlat(options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {}): MenuEntry[] {
+  const items = blockActionItems(options.insertSide ?? 'below');
   return options.omitTurnInto === true
-    ? BLOCK_ACTION_ITEMS.filter((entry) => !isSeparator(entry) && entry.id !== 'block-turn-into')
-    : [...BLOCK_ACTION_ITEMS];
+    ? items.filter((entry) => !isSeparator(entry) && entry.id !== 'block-turn-into')
+    : items;
 }
 
 function blockSpecificSubmenu(label: string, own: readonly MenuEntry[]): MenuEntry[] {
@@ -123,7 +134,7 @@ function blockSpecificSubmenu(label: string, own: readonly MenuEntry[]): MenuEnt
 export function unifiedBlockContextMenu(
   specificLabel: string,
   own: readonly MenuEntry[],
-  options: { omitTurnInto?: boolean } = {},
+  options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {},
 ): MenuEntry[] {
   return joinSections([
     TEXT_MENU_ENTRIES,
@@ -135,13 +146,13 @@ export function unifiedBlockContextMenu(
 function blockMenuWithClipboard(
   specificLabel: string,
   own: readonly MenuEntry[],
-  options: { omitTurnInto?: boolean } = {},
+  options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {},
 ): MenuEntry[] {
   return unifiedBlockContextMenu(specificLabel, own, options);
 }
 
 /** Clipboard, optional block items, then Block submenu. */
-export function blockContextEntries(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
+export function blockContextEntries(options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {}): MenuEntry[] {
   return blockMenuWithClipboard('Paragraph', [], options);
 }
 
@@ -154,12 +165,12 @@ const PARAGRAPH_FORMAT_ITEM: MenuItem = item({
 });
 
 /** Text block: clipboard, Paragraph…, then Block. */
-export function paragraphBlockContextEntries(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
+export function paragraphBlockContextEntries(options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {}): MenuEntry[] {
   return blockMenuWithClipboard('Paragraph', [PARAGRAPH_FORMAT_ITEM], options);
 }
 
 /** Table cell context: clipboard, row/column actions, then block submenu. */
-export function tableCellContextEntries(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
+export function tableCellContextEntries(options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {}): MenuEntry[] {
   return unifiedBlockContextMenu('Table', TABLE_OWN, options);
 }
 
@@ -311,46 +322,53 @@ export function withSpellingSuggestions(
   return out;
 }
 
-export function composeContextMenu(kind: ContextTargetKind): readonly MenuEntry[] {
+export function composeContextMenu(
+  kind: ContextTargetKind,
+  options: { insertSide?: InsertBlockSide } = {},
+): readonly MenuEntry[] {
+  const insertSide = options.insertSide ?? 'below';
   switch (kind) {
     case 'text':
-      return paragraphBlockContextEntries();
+      return paragraphBlockContextEntries({ insertSide });
     case 'block':
-      return paragraphBlockContextEntries();
+      return paragraphBlockContextEntries({ insertSide });
     case 'table-cell':
-      return tableCellContextEntries();
+      return tableCellContextEntries({ insertSide });
     case 'image':
-      return blockMenuWithClipboard('Image', IMAGE_OWN);
+      return blockMenuWithClipboard('Image', IMAGE_OWN, { insertSide });
     case 'equation-block':
-      return blockMenuWithClipboard('Equation', EQUATION_BLOCK_OWN);
+      return blockMenuWithClipboard('Equation', EQUATION_BLOCK_OWN, { insertSide });
     case 'column-row':
-      return blockMenuWithClipboard('Columns', COLUMN_OWN);
+      return blockMenuWithClipboard('Columns', COLUMN_OWN, { insertSide });
     case 'drawing-pad':
-      return blockMenuWithClipboard('Drawing', DRAWING_OWN);
+      return blockMenuWithClipboard('Drawing', DRAWING_OWN, { insertSide });
     case 'diagram':
-      return blockMenuWithClipboard('Diagram', DIAGRAM_OWN);
+      return blockMenuWithClipboard('Diagram', DIAGRAM_OWN, { insertSide });
     case 'signature':
-      return blockMenuWithClipboard('Signature', SIGNATURE_OWN, { omitTurnInto: true });
+      return blockMenuWithClipboard('Signature', SIGNATURE_OWN, { omitTurnInto: true, insertSide });
     case 'link':
       return joinSections([
         TEXT_MENU_ENTRIES,
-        blockActionsFlat(),
+        blockActionsFlat({ insertSide }),
         blockSpecificSubmenu('Link', LINK_OWN),
       ]);
     case 'inline-equation':
       return joinSections([
         TEXT_MENU_ENTRIES,
-        blockActionsFlat(),
+        blockActionsFlat({ insertSide }),
         blockSpecificSubmenu('Equation', INLINE_EQUATION_OWN),
       ]);
     case 'date-time':
       return joinSections([
         TEXT_MENU_ENTRIES,
-        blockActionsFlat(),
+        blockActionsFlat({ insertSide }),
         blockSpecificSubmenu('Date and time', DATE_TIME_OWN),
       ]);
-    default:
-      return paragraphBlockContextEntries();
+    default: {
+      const leftover: never = kind;
+      void leftover;
+      return paragraphBlockContextEntries({ insertSide });
+    }
   }
 }
 
