@@ -101,7 +101,7 @@ Local-first modular monolith. Dialogs, disk writes, print, and export stay in ma
 |---|---|---|
 | Shell and Tabs | Renderer | Window regions, menus, tab strip, status bar (including Autosave paused), Settings and About tabs, prompts. |
 | EditorCore | Renderer | Document model, typing, shortcuts, slash menu, undo, selection, block moves, find and replace, page layout. New block IDs on paste and duplicate. |
-| BlockViews | Renderer | Views for tables (with the TableMath module), images, columns, drawing, signatures, date and time items, and diagrams (Mermaid, strict). Makes first-frame PNGs of animated images for export. |
+| BlockViews | Renderer | Views for tables (with the TableMath module), images, columns, drawing, signatures, date and time items, and diagrams (a shape canvas, or Mermaid in strict mode). Makes first-frame PNGs of animated images for export. |
 | FormulaRenderer | Renderer | KaTeX rendering for equation blocks and inline equations with fixed settings (section 6.4), live preview, errors; MathML and PNG for export. |
 | ClipboardBridge | Renderer | Copy and paste of blocks. Pasted HTML is parsed inert and mapped into the schema; pasted Obelisk blocks are checked like an opened file. |
 | AutosaveService | Renderer | Per-tab 30 s timer after the last edit. Saved tabs: calls file:save like Ctrl+S. Never-saved tabs: sends recovery:put. Pauses on conflict. |
@@ -386,6 +386,7 @@ Format version 1. One machine-readable schema file in the repository is the sing
 | drawing (Should) | Strokes of points, width, color; size | Up to 2,000 strokes and 100,000 points |
 | signature (Should) | PNG sha256; line; width; label lines; alignment; blank mode | Label up to 100 characters per line, 2 lines |
 | diagram (Should) | Mermaid source | Up to 50,000 characters |
+| diagram (Should) | Shape canvas | Up to 200 shapes and 400 connectors; shape text up to 500 characters; canvas 80 to 4000 pixels on a side |
 
 **Inline content**
 

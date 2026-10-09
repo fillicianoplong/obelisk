@@ -97,12 +97,48 @@ test('diagram block renders a flowchart and shows parse errors', { timeout: 120_
     );
     assert.equal(hints, 0, 'empty-block hint should not show when a diagram is present');
 
+    const inserted = await evaluate(
+      session.client,
+      `(() => {
+        const block = document.querySelector('.diagram-block');
+        const placeholder = block?.querySelector('.diagram-placeholder');
+        return {
+          editor: block?.dataset.diagramEditor ?? '',
+          placeholder: placeholder && !placeholder.hidden ? placeholder.textContent : '',
+          surface: block?.querySelector('.diagram-surface') !== null,
+          mermaid: block?.querySelector('.diagram-preview svg') !== null,
+        };
+      })()`,
+    );
+    assert.equal(inserted.editor, 'shapes');
+    assert.equal(inserted.placeholder, 'Drag a shape onto the canvas');
+    assert.equal(inserted.surface, true);
+    assert.equal(inserted.mermaid, false);
+
+    await evaluate(
+      session.client,
+      `(() => {
+        const view = document.querySelector('[data-region="page-editor"]').editorView;
+        let pos = 0;
+        for (let index = 0; index < view.state.doc.childCount; index += 1) {
+          const node = view.state.doc.child(index);
+          if (node.attrs && node.attrs.blockType === 'diagram') {
+            view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, {
+              ...node.attrs,
+              payload: JSON.stringify({ source: ${JSON.stringify(FLOWCHART)} }),
+            }));
+            return true;
+          }
+          pos += node.nodeSize;
+        }
+        return false;
+      })()`,
+    );
     let previews = await evaluate(
       session.client,
       '(() => document.querySelector("[data-region=page-editor]").editorCommands.diagramPreviews())()',
     );
     assert.equal(previews.length, 1);
-    assert.equal(previews[0].svg, true, 'insert should ship default flowchart source');
 
     await evaluate(
       session.client,
