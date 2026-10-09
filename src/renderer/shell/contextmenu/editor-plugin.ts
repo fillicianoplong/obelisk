@@ -405,6 +405,11 @@ export function contextMenuEditorPlugin(tabId: string) {
         if (!(event.target instanceof Node) || view.dom.contains(event.target)) {
           return;
         }
+        // The block handle layer lives in the page region, outside the editor
+        // DOM. Leave those clicks to the gutter's own context-menu handler.
+        if (event.target instanceof Element && event.target.closest('.block-handle-layer') !== null) {
+          return;
+        }
         const region = view.dom.closest('.page-region');
         if (!(region instanceof HTMLElement) || !region.contains(event.target)) {
           return;
@@ -412,7 +417,11 @@ export function contextMenuEditorPlugin(tabId: string) {
         event.preventDefault();
         event.stopPropagation();
         if (selectedBlockRange(view.state) === null) {
-          view.dispatch(textSelectionForEditorPointer(view, event));
+          try {
+            view.dispatch(textSelectionForEditorPointer(view, event));
+          } catch {
+            // A pointer in the page margin may not map to a text position.
+          }
         }
         openContextMenuAtPointer(event.clientX, event.clientY, event.target);
       }
