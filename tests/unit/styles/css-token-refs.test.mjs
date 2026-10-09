@@ -90,6 +90,8 @@ const RUNTIME_TOKENS = new Set([
   '--link-tooltip-top',
   '--menu-flyout-left',
   '--menu-flyout-top',
+  '--menu-max-height',
+  '--menu-max-width',
   '--page-margin',
   '--page-gap',
   '--page-height',
