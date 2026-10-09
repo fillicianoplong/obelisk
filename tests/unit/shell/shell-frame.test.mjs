@@ -12,7 +12,8 @@ function stripComments(css) {
 
 function ruleBody(css, prelude) {
   const source = stripComments(css);
-  const pattern = new RegExp(`${prelude.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`);
+  const escaped = prelude.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`(?:^|[\\n,{])\\s*${escaped}\\s*\\{([^}]*)\\}`);
   const match = source.match(pattern);
   assert.ok(match, `missing ${prelude}`);
   return match[1];

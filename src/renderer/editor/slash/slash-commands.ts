@@ -230,6 +230,68 @@ function slashBlockNeedsTrailingParagraph(kind: SlashMenuBlockRef['kind']): bool
   }
 }
 
+/** A new block for a slash, Turn into, or Insert block choice. */
+export function nodeForSlashRef(
+  schema: ProseNode['type']['schema'],
+  ref: SlashMenuBlockRef,
+  blockId: string,
+  text = '',
+): ProseNode {
+  if (ref.kind === 'table') {
+    const body = defaultTableBody();
+    return createTableNode(schema, { type: 'table', id: blockId, ...body } as never, blockId);
+  }
+  if (ref.kind === 'equation') {
+    return createEquationNode(
+      schema,
+      { type: 'formula', id: blockId, latex: defaultFormulaLatex(), editing: true },
+      blockId,
+    );
+  }
+  if (ref.kind === 'diagram') {
+    return createDiagramNode(
+      schema,
+      { type: 'diagram', id: blockId, source: defaultDiagramSource() },
+      blockId,
+    );
+  }
+  if (ref.kind === 'columns') {
+    const count = ref.count ?? 2;
+    const body = defaultColumnsBody(count);
+    return createColumnsNode(schema, { type: 'columns', id: blockId, ...body } as never, blockId);
+  }
+  if (ref.kind === 'drawing') {
+    const body = defaultDrawingBody();
+    return createDrawingNode(schema, { type: 'drawing', id: blockId, ...body } as never, blockId);
+  }
+  if (ref.kind === 'image') {
+    return createImageNode(schema, {
+      type: 'image',
+      id: blockId,
+      sha256: '',
+      width: 4,
+      rotation: 0,
+      flipHorizontal: false,
+      flipVertical: false,
+      alt: '',
+    }, blockId);
+  }
+  if (ref.kind === 'signature') {
+    return createSignatureNode(schema, {
+      type: 'signature',
+      id: blockId,
+      sha256: '',
+      line: true,
+      width: DEFAULT_SIGNATURE_WIDTH,
+      labels: [],
+      align: 'left',
+      blank: false,
+    }, blockId);
+  }
+  const { kind, level } = blockRefToKind(ref);
+  return createTextBlockNode(kind, schema, () => blockId, { level, text });
+}
+
 function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMenuBlockRef, mint: () => string): Transaction {
   const old = tr.doc.child(blockIndex);
   const priorBlockId = typeof old.attrs.blockId === 'string' ? old.attrs.blockId : mint();
@@ -237,55 +299,7 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
   for (let index = 0; index < blockIndex; index += 1) {
     pos += tr.doc.child(index).nodeSize;
   }
-  let node;
-  if (ref.kind === 'table') {
-    const body = defaultTableBody();
-    node = createTableNode(tr.doc.type.schema, { type: 'table', id: priorBlockId, ...body } as never, priorBlockId);
-  } else if (ref.kind === 'equation') {
-    node = createEquationNode(
-      tr.doc.type.schema,
-      { type: 'formula', id: priorBlockId, latex: defaultFormulaLatex(), editing: true },
-      priorBlockId,
-    );
-  } else if (ref.kind === 'diagram') {
-    node = createDiagramNode(
-      tr.doc.type.schema,
-      { type: 'diagram', id: priorBlockId, source: defaultDiagramSource() },
-      priorBlockId,
-    );
-  } else if (ref.kind === 'columns') {
-    const count = ref.count ?? 2;
-    const body = defaultColumnsBody(count);
-    node = createColumnsNode(tr.doc.type.schema, { type: 'columns', id: priorBlockId, ...body } as never, priorBlockId);
-  } else if (ref.kind === 'drawing') {
-    const body = defaultDrawingBody();
-    node = createDrawingNode(tr.doc.type.schema, { type: 'drawing', id: priorBlockId, ...body } as never, priorBlockId);
-  } else if (ref.kind === 'image') {
-    node = createImageNode(tr.doc.type.schema, {
-      type: 'image',
-      id: priorBlockId,
-      sha256: '',
-      width: 4,
-      rotation: 0,
-      flipHorizontal: false,
-      flipVertical: false,
-      alt: '',
-    }, priorBlockId);
-  } else if (ref.kind === 'signature') {
-    node = createSignatureNode(tr.doc.type.schema, {
-      type: 'signature',
-      id: priorBlockId,
-      sha256: '',
-      line: true,
-      width: DEFAULT_SIGNATURE_WIDTH,
-      labels: [],
-      align: 'left',
-      blank: false,
-    }, priorBlockId);
-  } else {
-    const { kind, level } = blockRefToKind(ref);
-    node = createTextBlockNode(kind, tr.doc.type.schema, () => priorBlockId, { level });
-  }
+  const node = nodeForSlashRef(tr.doc.type.schema, ref, priorBlockId);
   const replaced = tr.replaceWith(pos, pos + old.nodeSize, node);
   if (slashBlockNeedsTrailingParagraph(ref.kind)) {
     return withTrailingParagraphAfterStructured(replaced, blockIndex, newBlockId);

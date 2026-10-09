@@ -164,7 +164,7 @@ function submenuParentEnabled(item: MenuItem, context: LiveMenuContext): boolean
   if (item.id === 'file-template') {
     return true;
   }
-  if (item.id === 'block-turn-into' || item.id === 'ctx-block') {
+  if (item.id === 'block-turn-into' || item.id === 'block-insert-block' || item.id === 'ctx-block') {
     return context.documentTab && context.editorState !== null;
   }
   if (item.id.startsWith('format-') && hasSubmenu(item)) {
