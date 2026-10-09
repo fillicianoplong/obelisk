@@ -305,7 +305,7 @@ Blocks can be moved and copied as whole units, within a document, between tabs, 
 | FR-38 | The system shall select a block by its handle or Esc, and a range by Shift+clicking another handle. | Must | Test: select three blocks with Shift+click. |
 | FR-39 | The system shall cut, copy, and paste selected blocks with Ctrl+X, Ctrl+C, and Ctrl+V, including between tabs. | Must | Test: copy a table from one tab to another. |
 | FR-40 | The system shall duplicate the selected blocks directly below them on Ctrl+D. | Must | Test: duplicate two blocks; order is kept. |
-| FR-41 | The system shall put copied blocks on the Windows clipboard as rich text, with plain text as a fallback. | Must | Test: paste into Word (rich) and Notepad (plain). |
+| FR-41 | The system shall put copied blocks on the Windows clipboard as rich text, with plain text as a fallback, and keep the blocks intact when they are pasted into another Obelisk tab. | Must | Test: paste into Word (rich) and Notepad (plain); paste into a second tab and compare the blocks. |
 | FR-42 | The system shall move selected blocks by dragging the handle or with Alt+Shift+Up and Alt+Shift+Down. | Must | Test: move a block up two places by keyboard. |
 
 **UNVERIFIED:** FR-41 assumes Word accepts the HTML clipboard format Electron writes. Check with current Word for Windows.
@@ -443,14 +443,14 @@ A signature block is a visual signature: an image of a signature on a page. It i
 
 ### 6.18 Diagram block
 
-A diagram block draws a diagram from short text, for example a flowchart.
+A diagram block is a shape editor. The user drags a shape onto the canvas, moves and scales it, joins shapes with arrows, types text in a shape, and sets fill, outline, and text colors. A diagram can also be written as Mermaid text, for example a flowchart, in a source mode.
 
 | ID | Requirement | Priority | Verification |
 |---|---|---|---|
-| FR-82 | The system shall render a diagram block from Mermaid text offline, showing the source while editing. | Should | Test: a flowchart renders with the network off. |
+| FR-82 | The system shall let the user build a diagram block from shapes, connectors, text, and colors on a canvas, and shall render a diagram block from Mermaid text offline, showing the source while editing. | Should | Test: draw two shapes and an arrow with the network off; a Mermaid flowchart renders with the network off. |
 | FR-83 | The system shall show an error message in place of a diagram whose source does not parse. | Should | Test: a broken source shows the message. |
 
-Spike S-04 checked Mermaid 12.2.0. The license is MIT. The renderer bundle was 12,325,210 bytes, plus 1,076,572 bytes of KaTeX fonts. A sandboxed Electron 45 renderer made no network request.
+A shape diagram stores its shapes and connectors in a `canvas` field on the block, with source `shape`. Shape kinds are rectangle, rounded rectangle, ellipse, diamond, parallelogram, cylinder, and text. A canvas holds up to 200 shapes and 400 connectors, on a canvas from 80 to 4000 pixels on a side. Shape text is up to 500 characters and a connector label up to 200. Exports draw the canvas as an image, and the Mermaid source mode keeps the rules below. The license is MIT. The renderer bundle was 12,325,210 bytes, plus 1,076,572 bytes of KaTeX fonts. A sandboxed Electron 45 renderer made no network request.
 
 A readable flowchart uses a post-process: style attributes move into the diagram stylesheet, only drawing properties are kept, every selector is prefixed with the diagram id, and one style element is allowed with a per-render nonce. `style-src-elem` is `app:` plus that nonce. `style-src-attr` is `'none'`. There is no `'unsafe-inline'`.
 
