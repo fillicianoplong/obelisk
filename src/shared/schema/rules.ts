@@ -18,6 +18,7 @@ import { failure, type SchemaFailure } from './result.js';
 import type {
   Block,
   BodyInline,
+  DiagramCanvas,
   Document,
   DrawingLayer,
   HeaderInline,
@@ -190,6 +191,39 @@ function drawingIssue(drawing: DrawingLayer, path: string): SchemaFailure | null
   return null;
 }
 
+function diagramCanvasIssue(canvas: DiagramCanvas, path: string): SchemaFailure | null {
+  const ids = new Set<string>();
+  const shapeIds = new Set<string>();
+  for (let index = 0; index < canvas.shapes.length; index += 1) {
+    const shape = canvas.shapes[index];
+    if (!shape) {
+      continue;
+    }
+    if (ids.has(shape.id)) {
+      return failure('invalid', `${path}/shapes/${index}/id`, 'Diagram id is repeated.');
+    }
+    ids.add(shape.id);
+    shapeIds.add(shape.id);
+    if (shape.x + shape.width > canvas.width || shape.y + shape.height > canvas.height) {
+      return failure('out-of-range', `${path}/shapes/${index}`, 'Shape is outside the diagram.');
+    }
+  }
+  for (let index = 0; index < canvas.connectors.length; index += 1) {
+    const connector = canvas.connectors[index];
+    if (!connector) {
+      continue;
+    }
+    if (ids.has(connector.id)) {
+      return failure('invalid', `${path}/connectors/${index}/id`, 'Diagram id is repeated.');
+    }
+    ids.add(connector.id);
+    if (connector.from === connector.to || !shapeIds.has(connector.from) || !shapeIds.has(connector.to)) {
+      return failure('invalid', `${path}/connectors/${index}`, 'Connector must join two shapes.');
+    }
+  }
+  return null;
+}
+
 function blockIssue(block: Block, path: string, ids: Set<string>): SchemaFailure | null {
   const idIssue = takeId(ids, block.id, `${path}/id`);
   if (idIssue) {
@@ -300,6 +334,9 @@ function blockIssue(block: Block, path: string, ids: Set<string>): SchemaFailure
     case 'diagram': {
       if (characterLength(block.source) > DIAGRAM_MAX_CHARS) {
         return failure('out-of-range', `${path}/source`, `Use at most ${DIAGRAM_MAX_CHARS} characters.`);
+      }
+      if (block.canvas !== undefined) {
+        return diagramCanvasIssue(block.canvas, `${path}/canvas`);
       }
       return null;
     }

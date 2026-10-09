@@ -50,8 +50,9 @@ const BUBBLES = `(() => {
 })()`;
 
 const DIAGRAM_SOURCE = `(() => {
-  const source = document.querySelector('.diagram-source');
-  return source instanceof HTMLTextAreaElement ? source.value.trim() : '';
+  const surface = document.querySelector('.diagram-surface');
+  const placeholder = document.querySelector('.diagram-placeholder');
+  return surface && placeholder && !placeholder.hidden ? 'shape' : '';
 })()`;
 
 const TABLE_CELL_ACTIVE = `document.querySelector('.table-block.table-block--cell-active') !== null`;
@@ -200,9 +201,9 @@ test('toolbars v2 real clicks', { timeout: 180_000 }, async (t) => {
     await sleep(1500);
     if (sourceCheck !== null) {
       const source = await evaluate(c, sourceCheck);
-      assert.ok(source.length > 0, 'new diagram should include default flowchart source');
+      assert.equal(source, 'shape', 'new diagram should start as an empty shape canvas');
       for (let attempt = 0; attempt < 40; attempt += 1) {
-        const painted = await evaluate(c, `document.querySelector('.diagram-block:last-of-type .diagram-preview svg') !== null`);
+        const painted = await evaluate(c, `document.querySelector('.diagram-block:last-of-type .diagram-surface') !== null`);
         if (painted) {
           break;
         }
