@@ -201,6 +201,19 @@ test('table cell borders use a defined theme token', async () => {
   assert.match(tokens, /@media \(forced-colors: active\)[\s\S]*--color-table-grid:/);
 });
 
+test('dark table gridlines stay visible on hover and when the table is selected', async () => {
+  const css = await readFile(path.join(root, 'src/renderer/blocks/table/table.css'), 'utf8');
+  const tokens = await readFile(path.join(root, 'src/renderer/styles/tokens.css'), 'utf8');
+  assert.doesNotMatch(tokens, /--color-table-grid:\s*#6E7785/i);
+  assert.match(tokens, /:root\[data-theme="dark"\][\s\S]*--color-table-grid:\s*#9AA4B2/);
+  assert.match(css, /background-clip:\s*padding-box/);
+  assert.match(
+    css,
+    /\.table-block\.block-is-hovered \.obelisk-table td[\s\S]*border-color:\s*var\(--color-table-grid\)/,
+  );
+  assert.match(css, /\.pageless-sheet \.table-block\.block-is-selected::before/);
+});
+
 test('the table view sizes columns as percentages of the block width', async () => {
   const viewSource = await readFile(path.join(root, 'src/renderer/blocks/table/view.ts'), 'utf8');
   assert.doesNotMatch(viewSource, /\*\s*96\)px/);

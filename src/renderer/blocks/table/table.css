@@ -44,6 +44,8 @@
 .obelisk-table td,
 .obelisk-table th {
   border: 1px solid var(--color-table-grid);
+  /* Keep the grid on top of hover and selection fills in the collapsed model. */
+  background-clip: padding-box;
   padding: 0;
   vertical-align: top;
   background-color: transparent;
@@ -60,10 +62,13 @@
   color: inherit;
 }
 
-.page-sheet .table-block.block-is-selected::before {
+.page-sheet .table-block.block-is-selected::before,
+.pageless-sheet .table-block.block-is-selected::before {
   display: none;
 }
 
+.table-block.block-is-hovered .obelisk-table td,
+.table-block.block-is-hovered .obelisk-table th,
 .table-block.block-is-selected .obelisk-table td,
 .table-block.block-is-selected .obelisk-table th,
 .table-block.ProseMirror-selectednode .obelisk-table td,
