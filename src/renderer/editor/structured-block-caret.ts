@@ -271,8 +271,23 @@ function movePastExitHorizontally(direction: 1 | -1): Command {
   };
 }
 
+function nestedColumnFieldIsActive(view?: EditorView): boolean {
+  if (view === undefined) {
+    return false;
+  }
+  const active = view.dom.ownerDocument.activeElement;
+  if (!(active instanceof HTMLElement)) {
+    return false;
+  }
+  const field = active.closest('[data-nested-editable]');
+  return field !== null && view.dom.contains(field);
+}
+
 function enterAfterSelectedBlock(): Command {
-  return (state, dispatch) => {
+  return (state, dispatch, view) => {
+    if (nestedColumnFieldIsActive(view)) {
+      return false;
+    }
     if (!(state.selection instanceof NodeSelection) || state.selection.$anchor.depth !== 0) {
       return false;
     }
