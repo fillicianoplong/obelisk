@@ -1376,7 +1376,7 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       return;
     }
     const target = eventElement(event.target);
-    if (target === null || target.closest('.block-gutter-add') !== null) {
+    if (target === null) {
       return;
     }
     event.preventDefault();
