@@ -20,6 +20,8 @@ import '../drawing/drawing.css';
 import './image.css';
 import '../bubble/bubble.css';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
+import { runFormat } from '../bubble/run-format.js';
+import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { scheduleFrame } from '../bubble/schedule-frame.js';
 import { syncBlockFocusRing, bubbleInteractionTarget, isElementNode } from '../bubble/block-focus.js';
@@ -496,6 +498,8 @@ export class ImageBlockView implements NodeView {
     const doc = this.view.dom.ownerDocument;
     const bubble = new BubbleToolbar({ ariaLabel: 'Image', ownerDocument: doc });
     const run = (id: string) => this.runImageCommand(id);
+    registerSharedTextFormatTools(bubble, doc, (menuId) => runFormat(this.view, menuId), this.view);
+    bubble.divider('div-common', true);
     const rotateLeft = bubbleButton(doc, { label: 'Rotate left', icon: 'RotateCcw' });
     rotateLeft.addEventListener('click', () => run('image-rotate-left'));
     bubble.register({ id: 'rotate-left', node: rotateLeft });

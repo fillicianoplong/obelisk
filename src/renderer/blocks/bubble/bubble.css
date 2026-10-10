@@ -40,6 +40,12 @@
   width: var(--size-focus-inner);
 }
 
+.bubble-slot > .bubble-divider {
+  align-self: auto;
+  display: block;
+  height: var(--size-control);
+}
+
 .bubble-btn {
   align-items: center;
   background: transparent;
@@ -212,6 +218,12 @@
   white-space: nowrap;
 }
 
+.bubble-group {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--space-2xs);
+}
+
 .bubble-seg {
   background: var(--color-surface-subtle);
   border: var(--size-focus-inner) solid var(--color-border-subtle);
@@ -254,6 +266,17 @@
 
 .bubble .select-wrap {
   width: auto;
+}
+
+.bubble .bubble-select--font {
+  min-width: 0;
+  text-overflow: ellipsis;
+  width: 8.5rem;
+}
+
+.bubble .bubble-select--size {
+  min-width: 0;
+  width: 3.75rem;
 }
 
 .bubble .select-wrap::after {

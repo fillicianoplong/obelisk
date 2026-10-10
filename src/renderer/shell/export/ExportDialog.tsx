@@ -23,7 +23,7 @@ export function ExportDialog({ onCancel, onChoose }: ExportDialogProps) {
       <div
         className="dir-dialog dir-dialog--compact"
         role="dialog"
-        aria-modal="true"
+        aria-modal="false"
         aria-labelledby={titleId}
         aria-describedby={hintId}
         data-export-dialog=""

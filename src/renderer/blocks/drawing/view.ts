@@ -26,6 +26,8 @@ import { cloneToolIcon } from './icons.js';
 import './drawing.css';
 import '../bubble/bubble.css';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { runFormat } from '../bubble/run-format.js';
+import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
@@ -270,6 +272,21 @@ export class DrawingBlockView implements NodeView {
     bar.className = 'bubble drawing-toolbar';
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Drawing tools');
+
+    registerSharedTextFormatTools(
+      {
+        register: (tool) => {
+          bar.append(tool.node);
+        },
+        divider: () => {
+          bar.append(this.makeDivider());
+        },
+      },
+      document,
+      (menuId) => runFormat(this.view, menuId),
+      this.view,
+    );
+    bar.append(this.makeDivider());
 
     const tools: { id: DrawingTool; tooltip: string }[] = [
       { id: 'pen', tooltip: 'Pen' },
