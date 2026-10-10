@@ -360,6 +360,43 @@ test('toggle bold applies to every cell in the table range', async () => {
   assert.equal(next.rows[1].cells[0].content[0]?.marks?.bold, undefined);
 });
 
+test('a click on cell text does not select the table block', async () => {
+  const { EditorView } = await import('prosemirror-view');
+  const { parseHTML } = await import('linkedom');
+  const { prepareEditorDom } = await import('../editor/dom-test-helpers.mjs');
+  const { document, window } = parseHTML('<!DOCTYPE html><html><body></body></html>');
+  const restore = prepareEditorDom(document, window);
+  const { structuredNodeViews } = await loadRenderer(new URL('../../../src/renderer/blocks/table/view.ts', import.meta.url));
+  const block = tableBlock([['Alpha', 'Beta'], ['One', 'Two']]);
+  const state = createTabEditorState(mapping.editorDocFromDocument({
+    view: 'pages',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    footer: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    blocks: [block],
+  }));
+  const host = document.createElement('div');
+  host.className = 'page-sheet';
+  document.body.append(host);
+  const view = new EditorView(host, { state, nodeViews: structuredNodeViews() });
+  try {
+    const input = view.dom.querySelector('.table-cell-input');
+    assert.ok(input);
+    const text = input.firstChild;
+    assert.ok(text);
+    const blockEl = view.dom.querySelector('.table-block');
+    const spec = blockEl.pmViewDesc?.spec;
+    assert.equal(typeof spec?.stopEvent, 'function');
+    assert.equal(spec.stopEvent({ type: 'mousedown', target: text, button: 0 }), true);
+    assert.equal(spec.stopEvent({ type: 'mouseup', target: text, button: 0 }), true);
+    const outside = document.createElement('div');
+    assert.equal(spec.stopEvent({ type: 'mousedown', target: outside, button: 0 }), false);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
 test('insert row below keeps the table selection on the new geometry', async () => {
   const selection = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
   const block = tableBlock([['a'], ['b']]);

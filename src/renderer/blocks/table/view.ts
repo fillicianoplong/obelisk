@@ -27,6 +27,16 @@ import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-foc
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import '../bubble/bubble.css';
 
+function domEventElement(target: EventTarget | null): HTMLElement | null {
+  if (target instanceof HTMLElement) {
+    return target;
+  }
+  if (target instanceof Node) {
+    return target.parentElement;
+  }
+  return null;
+}
+
 function columnWidthPercent(columnWidths: number[], col: number): string {
   const total = columnWidths.reduce((sum, width) => sum + (width > 0 ? width : 0), 0);
   const basis = total > 0 ? total : columnWidths.length;
@@ -200,10 +210,11 @@ export class TableBlockView implements NodeView {
       ) {
         return;
       }
-      if (!(event.target instanceof HTMLElement)) {
+      const target = domEventElement(event.target);
+      if (target === null) {
         return;
       }
-      const cell = event.target.closest('[data-table-cell]');
+      const cell = target.closest('[data-table-cell]');
       if (!(cell instanceof HTMLElement) || !this.table.contains(cell)) {
         return;
       }
@@ -594,17 +605,21 @@ export class TableBlockView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
-    if (bubbleInteractionTarget(event.target)) {
+    const target = domEventElement(event.target);
+    if (target !== null && bubbleInteractionTarget(target)) {
       return true;
     }
-    const target = event.target;
-    if (target instanceof HTMLElement) {
-      if (target.closest('.table-cell-input') !== null) {
-        return true;
-      }
-      if (event.type === 'mousedown' && target.closest('[data-table-cell]') !== null) {
-        return true;
-      }
+    if (target === null) {
+      return false;
+    }
+    if (target.closest('.table-cell-input') !== null) {
+      return true;
+    }
+    if (
+      (event.type === 'mousedown' || event.type === 'mouseup' || event.type === 'click')
+      && target.closest('[data-table-cell]') !== null
+    ) {
+      return true;
     }
     return false;
   }
