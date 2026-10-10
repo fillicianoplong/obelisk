@@ -54,3 +54,25 @@ test('the font and size fields are only as wide as their text', async () => {
   assert.match(css, /\.bubble \.bubble-select--font \{[^}]*min-width: 0;[^}]*width: 8\.5rem;/);
   assert.match(css, /\.bubble \.bubble-select--size \{[^}]*min-width: 0;[^}]*width: 3\.75rem;/);
 });
+
+test('the common tools can go into a plain bar for a block with its own tools', async () => {
+  const { registerSharedTextFormatTools } = await loadRenderer(new URL('../../../src/renderer/blocks/bubble/shared-text-format-tools.ts', import.meta.url));
+  const { document } = parseHTML('<div id="bar"></div>');
+  const bar = document.getElementById('bar');
+  registerSharedTextFormatTools(
+    {
+      register: (tool) => bar.append(tool.node),
+      divider: () => {
+        const rule = document.createElement('span');
+        rule.className = 'drawing-toolbar-divider';
+        bar.append(rule);
+      },
+    },
+    document,
+    () => {},
+  );
+  const labels = [...bar.querySelectorAll('[aria-label]')].map((node) => node.getAttribute('aria-label'));
+  assert.ok(labels.indexOf('Font') === 0 && labels.includes('Bold') && labels.includes('Lists'), labels.join(','));
+  assert.equal(bar.querySelectorAll('.drawing-toolbar-divider').length, 3);
+});
+
