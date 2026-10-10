@@ -70,3 +70,17 @@
   font-size: var(--font-size-caption);
   height: calc(var(--size-block-toolbar) - var(--space-xs));
 }
+
+.shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked .bubble-seg {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  gap: var(--space-2xs);
+  overflow: visible;
+}
+
+.shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked .bubble-seg .bubble-btn,
+.shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked .bubble-seg .bubble-btn + .bubble-btn {
+  border: var(--size-focus-inner) solid transparent;
+  border-radius: var(--radius-control);
+}
