@@ -104,13 +104,16 @@ export function topmostDirModalBackdrop(doc: Document = document): HTMLElement |
   return null;
 }
 
-export function retainDialogFocus(backdrop: Element): void {
+export function retainDialogFocus(backdrop: Element, options?: { takeFromBody?: boolean }): void {
   const panel = dialogPanelFromBackdrop(backdrop);
   if (panel === null) {
     return;
   }
   const doc = backdrop.ownerDocument;
   const active = doc.activeElement;
+  if (!options?.takeFromBody && (active === doc.body || active === doc.documentElement)) {
+    return;
+  }
   if (active !== null && htmlElement(active, doc) && panel.contains(active)) {
     return;
   }
