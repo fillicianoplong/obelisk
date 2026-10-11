@@ -44,14 +44,18 @@
 .obelisk-table td,
 .obelisk-table th {
   border: 1px solid var(--color-table-grid);
+  /* Keep the grid on top of hover and selection fills in the collapsed model. */
+  background-clip: padding-box;
   padding: 0;
   vertical-align: top;
   background-color: transparent;
 }
 
 .obelisk-table td.table-cell-in-range,
-.obelisk-table th.table-cell-in-range {
-  background-color: color-mix(in srgb, var(--color-selection) 55%, transparent);
+.obelisk-table th.table-cell-in-range,
+.obelisk-table td.table-cell-in-range .table-cell-input,
+.obelisk-table th.table-cell-in-range .table-cell-input {
+  background-color: color-mix(in srgb, var(--color-selection) 55%, var(--color-surface-page));
 }
 
 .obelisk-table td.table-cell-in-range .table-cell-input::selection,
@@ -60,10 +64,13 @@
   color: inherit;
 }
 
-.page-sheet .table-block.block-is-selected::before {
+.page-sheet .table-block.block-is-selected::before,
+.pageless-sheet .table-block.block-is-selected::before {
   display: none;
 }
 
+.table-block.block-is-hovered .obelisk-table td,
+.table-block.block-is-hovered .obelisk-table th,
 .table-block.block-is-selected .obelisk-table td,
 .table-block.block-is-selected .obelisk-table th,
 .table-block.ProseMirror-selectednode .obelisk-table td,
@@ -78,7 +85,9 @@
 }
 
 .table-cell-input {
-  min-height: 1.5em;
+  box-sizing: border-box;
+  display: block;
+  min-height: 100%;
   padding: var(--space-2xs) var(--space-xs);
   outline: none;
   white-space: pre-wrap;

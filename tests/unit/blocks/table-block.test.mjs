@@ -201,6 +201,19 @@ test('table cell borders use a defined theme token', async () => {
   assert.match(tokens, /@media \(forced-colors: active\)[\s\S]*--color-table-grid:/);
 });
 
+test('dark table gridlines stay visible on hover and when the table is selected', async () => {
+  const css = await readFile(path.join(root, 'src/renderer/blocks/table/table.css'), 'utf8');
+  const tokens = await readFile(path.join(root, 'src/renderer/styles/tokens.css'), 'utf8');
+  assert.doesNotMatch(tokens, /--color-table-grid:\s*#6E7785/i);
+  assert.match(tokens, /:root\[data-theme="dark"\][\s\S]*--color-table-grid:\s*#9AA4B2/);
+  assert.match(css, /background-clip:\s*padding-box/);
+  assert.match(
+    css,
+    /\.table-block\.block-is-hovered \.obelisk-table td[\s\S]*border-color:\s*var\(--color-table-grid\)/,
+  );
+  assert.match(css, /\.pageless-sheet \.table-block\.block-is-selected::before/);
+});
+
 test('the table view sizes columns as percentages of the block width', async () => {
   const viewSource = await readFile(path.join(root, 'src/renderer/blocks/table/view.ts'), 'utf8');
   assert.doesNotMatch(viewSource, /\*\s*96\)px/);
@@ -337,6 +350,16 @@ test('table selection range normalizes anchor and head', async () => {
   });
 });
 
+test('a selected cell range fills the cell and bold applies to that range', async () => {
+  const css = await readFile(path.join(root, 'src/renderer/blocks/table/table.css'), 'utf8');
+  const viewSource = await readFile(path.join(root, 'src/renderer/blocks/table/view.ts'), 'utf8');
+  assert.match(css, /\.table-cell-in-range \.table-cell-input/);
+  assert.match(css, /min-height:\s*100%/);
+  assert.match(viewSource, /event\.button !== 0/);
+  assert.match(viewSource, /keepsRange/);
+  assert.match(viewSource, /this\.view\.dispatch\(tr\)/);
+});
+
 test('toggle bold applies to every cell in the table range', async () => {
   const format = await loadRenderer(new URL('../../../src/renderer/blocks/table/format.ts', import.meta.url));
   const block = tableBlock([['a', 'b'], ['c', 'd']]);
@@ -345,6 +368,69 @@ test('toggle bold applies to every cell in the table range', async () => {
   assert.equal(next.rows[0].cells[0].content[0]?.marks?.bold, true);
   assert.equal(next.rows[0].cells[1].content[0]?.marks?.bold, true);
   assert.equal(next.rows[1].cells[0].content[0]?.marks?.bold, undefined);
+});
+
+test('a click on cell text does not select the table block', async () => {
+  const { EditorView } = await import('prosemirror-view');
+  const { parseHTML } = await import('linkedom');
+  const { prepareEditorDom } = await import('../editor/dom-test-helpers.mjs');
+  const { document, window } = parseHTML('<!DOCTYPE html><html><body></body></html>');
+  const restore = prepareEditorDom(document, window);
+  const { structuredNodeViews } = await loadRenderer(new URL('../../../src/renderer/blocks/table/view.ts', import.meta.url));
+  const block = tableBlock([['Alpha', 'Beta'], ['One', 'Two']]);
+  const state = createTabEditorState(mapping.editorDocFromDocument({
+    view: 'pages',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    footer: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    blocks: [block],
+  }));
+  const host = document.createElement('div');
+  host.className = 'page-sheet';
+  document.body.append(host);
+  const view = new EditorView(host, { state, nodeViews: structuredNodeViews() });
+  try {
+    const input = view.dom.querySelector('.table-cell-input');
+    assert.ok(input);
+    const text = input.firstChild;
+    assert.ok(text);
+    const blockEl = view.dom.querySelector('.table-block');
+    const spec = blockEl.pmViewDesc?.spec;
+    assert.equal(typeof spec?.stopEvent, 'function');
+    assert.equal(spec.stopEvent({ type: 'mousedown', target: text, button: 0 }), true);
+    assert.equal(spec.stopEvent({ type: 'mouseup', target: text, button: 0 }), true);
+    const outside = document.createElement('div');
+    assert.equal(spec.stopEvent({ type: 'mousedown', target: outside, button: 0 }), false);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('insert and delete rows and columns work from a selected table block', async () => {
+  const { NodeSelection } = await import('prosemirror-state');
+  const block = tableBlock([['a', 'b'], ['c', 'd']]);
+  const shell = {
+    view: 'pages',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    footer: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    blocks: [block],
+  };
+  let state = createTabEditorState(mapping.editorDocFromDocument(shell));
+  state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 0)));
+  let inserted = null;
+  assert.equal(commands.tableInsertRowBelowCommand()(state, (tr) => { inserted = tr; }), true);
+  assert.ok(inserted);
+  const grown = state.apply(inserted);
+  const rows = mapping.documentFromEditorDoc({ ...shell, blocks: [] }, grown.doc, newBlockId).document.blocks[0];
+  assert.equal(rows.type, 'table');
+  assert.equal(rows.rows.length, 3);
+  let removed = null;
+  assert.equal(commands.tableDeleteColumnCommand()(grown, (tr) => { removed = tr; }), true);
+  const shrunk = grown.apply(removed);
+  const cols = mapping.documentFromEditorDoc({ ...shell, blocks: [] }, shrunk.doc, newBlockId).document.blocks[0];
+  assert.equal(cols.rows[0].cells.length, 1);
 });
 
 test('insert row below keeps the table selection on the new geometry', async () => {
