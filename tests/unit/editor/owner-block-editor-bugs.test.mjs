@@ -115,15 +115,15 @@ test('owner #17: slash link command keeps the caret after removing the trigger',
   assert.equal(next.selection.head, 1);
 });
 
-test('bug B: block context menu uses text, block actions, and a named block submenu', async () => {
+test('bug B: block context menu puts block-specific items before the Block submenu', async () => {
   const model = await loadRenderer(ctxUrl);
   const labels = model.menuEntryLabels(model.composeContextMenu('block'));
-  const turnIntoIndex = labels.indexOf('Turn into');
-  const deleteIndex = labels.indexOf('Delete');
+  const cutIndex = labels.indexOf('Cut');
   const paragraphMenu = labels.indexOf('Paragraph');
-  assert.ok(turnIntoIndex >= 0 && deleteIndex >= 0);
-  assert.ok(labels.indexOf('Cut') < turnIntoIndex);
-  assert.ok(paragraphMenu > turnIntoIndex);
-  assert.equal(labels.includes('Block'), false);
-  assert.ok(labels.includes('Paragraph'));
+  const blockMenu = labels.indexOf('Block');
+  const turnIntoIndex = labels.indexOf('Turn into');
+  assert.ok(cutIndex >= 0 && paragraphMenu > cutIndex);
+  assert.ok(blockMenu > paragraphMenu);
+  assert.ok(turnIntoIndex > blockMenu);
+  assert.ok(labels.includes('Delete'));
 });

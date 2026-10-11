@@ -21,10 +21,12 @@ test('the block context menu groups clipboard, format, and block actions', async
   const { composeContextMenu, menuEntryLabels } = await loadRenderer(ctxUrl);
   const labels = menuEntryLabels(composeContextMenu('block'));
   const pasteAt = labels.indexOf('Paste');
-  const turnIntoAt = labels.indexOf('Turn into');
   const paragraphAt = labels.indexOf('Paragraph');
-  assert.ok(pasteAt >= 0 && turnIntoAt > pasteAt);
-  assert.ok(paragraphAt > turnIntoAt);
+  const blockAt = labels.indexOf('Block');
+  const turnIntoAt = labels.indexOf('Turn into');
+  assert.ok(pasteAt >= 0 && paragraphAt > pasteAt);
+  assert.ok(blockAt > paragraphAt);
+  assert.ok(turnIntoAt > blockAt);
   assert.equal(labels.indexOf('Font…'), -1, 'Font dialog is only on the Format menu');
   assert.ok(labels.includes('Turn into'));
   assert.ok(labels.includes('Duplicate'));

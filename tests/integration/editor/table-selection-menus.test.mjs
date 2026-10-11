@@ -275,8 +275,8 @@ test('table cell right-click opens row/column menu at pointer', { timeout: 90_00
     `menu covers pointer Y (${menu.top}..${menu.top + hostHeight} vs ${point.y})`,
   );
   const tableMenuIdx = menu.labels.indexOf('Table');
-  const turnIntoIdx = menu.labels.indexOf('Turn into');
-  assert.ok(tableMenuIdx >= 0 && turnIntoIdx >= 0 && tableMenuIdx > turnIntoIdx, 'Table submenu follows block actions');
+  const blockMenuIdx = menu.labels.indexOf('Block');
+  assert.ok(tableMenuIdx >= 0 && blockMenuIdx > tableMenuIdx, 'Block submenu follows table items');
 });
 
 test('grip context menu opens at pointer not below block', { timeout: 90_000 }, async (t) => {
@@ -379,8 +379,8 @@ test('paragraph grip context menu enables Turn into targets', { timeout: 90_000 
   await rightClick(client, grip);
   const menu = await waitForMenu(client, (snap) => snap.open === true && snap.kind === 'block', 'block menu');
   const paraMenuIdx = menu.labels.indexOf('Paragraph');
-  const turnIntoIdx = menu.labels.indexOf('Turn into');
-  assert.ok(paraMenuIdx >= 0 && turnIntoIdx >= 0 && paraMenuIdx > turnIntoIdx, `Paragraph submenu follows block actions (${JSON.stringify(menu.labels)})`);
+  const blockMenuIdx = menu.labels.indexOf('Block');
+  assert.ok(paraMenuIdx >= 0 && blockMenuIdx > paraMenuIdx, `Block submenu follows Paragraph (${JSON.stringify(menu.labels)})`);
   for (let i = 0; i < 16; i += 1) {
     await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
     await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
@@ -392,6 +392,12 @@ test('paragraph grip context menu enables Turn into targets', { timeout: 90_000 
   }
   await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
   await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+  await sleep(40);
+  const openedBlock = await evaluate(client, `(() => document.querySelector('.menu-item[data-focused="true"]')?.getAttribute('data-item'))()`);
+  if (openedBlock === 'block-turn-into') {
+    await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+    await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+  }
   await sleep(120);
   const turn = await evaluate(client, MENU_SNAPSHOT);
   assert.equal(turn.turnEnabled, true, 'Turn into Text is enabled');

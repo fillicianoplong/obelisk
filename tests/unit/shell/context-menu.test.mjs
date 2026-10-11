@@ -74,21 +74,36 @@ test('ArrowRight opens Turn into on a unified block menu', async () => {
   const opened = keyboard.pointerOpenContextMenu('context');
   let session = opened.session;
   let focused = null;
-  for (let step = 0; step < 12; step += 1) {
-    const move = keyboard.reduceMenuKey(menus, session, {
-      type: 'keydown',
-      key: 'ArrowDown',
-      altKey: false,
-      ctrlKey: false,
-      metaKey: false,
-      shiftKey: false,
-      repeat: false,
-    });
+  const down = {
+    type: 'keydown',
+    key: 'ArrowDown',
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    repeat: false,
+  };
+  const right = {
+    type: 'keydown',
+    key: 'ArrowRight',
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    repeat: false,
+  };
+  for (let step = 0; step < 16; step += 1) {
+    const move = keyboard.reduceMenuKey(menus, session, down);
     session = move.session;
     focused = session.panels[session.panels.length - 1];
-    if (focused === 'block-turn-into') {
+    if (focused === 'ctx-block' || focused === 'block-turn-into') {
       break;
     }
+  }
+  if (focused === 'ctx-block') {
+    const intoBlock = keyboard.reduceMenuKey(menus, session, right);
+    session = intoBlock.session;
+    focused = session.panels[session.panels.length - 1];
   }
   assert.equal(focused, 'block-turn-into');
   const turnInto = keyboard.reduceMenuKey(menus, session, {
