@@ -54,6 +54,51 @@ test('a caret between a table and an image does not keep a line box or a top mar
   assert.equal(spacer.height, expected);
 });
 
+test('a paragraph after a table stays visible for the caret', async () => {
+  const { createTabEditorState } = await loadRenderer(stateUrl);
+  const { insertTableCommand } = await loadRenderer(commandsUrl);
+  const { syncParagraphSpacingDom } = await loadRenderer(spacingUrl);
+  const { document, window } = parseHTML('<!DOCTYPE html><html><head></head><body></body></html>');
+  const restore = prepareEditorDom(document, window);
+  const host = document.createElement('div');
+  host.className = 'page-sheet';
+  document.body.append(host);
+  let state = createTabEditorState();
+  let inserted = state;
+  assert.equal(insertTableCommand()(state, (tr) => {
+    inserted = state.apply(tr);
+  }), true);
+  let tableIndex = -1;
+  inserted.doc.forEach((node, _offset, index) => {
+    if (node.type.name === 'structured_block' && node.attrs.blockType === 'table') {
+      tableIndex = index;
+    }
+  });
+  assert.ok(tableIndex >= 0);
+  const after = inserted.doc.child(tableIndex + 1);
+  assert.equal(after.type.name, 'paragraph');
+  assert.equal(after.content.size, 0);
+  assert.equal(inserted.selection.$from.parent.type.name, 'paragraph');
+  assert.equal(inserted.selection.$from.parentOffset, 0);
+  assert.equal(inserted.selection.$from.index(0), tableIndex + 1);
+  const view = new EditorView(host, { state: inserted });
+  try {
+    syncParagraphSpacingDom(view, {
+      view: 'pages',
+      page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+      header: headerFooter(newBlockId()),
+      footer: headerFooter(newBlockId()),
+      blocks: [],
+    });
+    const paragraphs = [...host.querySelectorAll('p')];
+    assert.ok(paragraphs.length >= 1);
+    assert.equal(paragraphs.every((node) => node.dataset.caretOnly !== 'true'), true);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
 test('owner #13: caret-only paragraph between structured blocks does not reserve layout height', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { createTableNode } = await loadRenderer(commandsUrl);

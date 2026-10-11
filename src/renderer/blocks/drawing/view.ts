@@ -31,6 +31,7 @@ import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tool
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
+import { drawingPassesHoverEvent } from './hover-events.js';
 
 const MIN_DRAWING_HEIGHT = 120;
 const MAX_DRAWING_HEIGHT = 8000;
@@ -810,6 +811,9 @@ export class DrawingBlockView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
+    if (drawingPassesHoverEvent(event.type)) {
+      return false;
+    }
     if (bubbleInteractionTarget(event.target)) {
       return true;
     }

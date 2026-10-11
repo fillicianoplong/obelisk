@@ -214,6 +214,16 @@ test('dark table gridlines stay visible on hover and when the table is selected'
   assert.match(css, /\.pageless-sheet \.table-block\.block-is-selected::before/);
 });
 
+test('table and drawing blocks do not reserve a gap above the block', async () => {
+  const css = await readFile(path.join(root, 'src/renderer/blocks/table/table.css'), 'utf8');
+  const drawing = await readFile(path.join(root, 'src/renderer/blocks/drawing/drawing.css'), 'utf8');
+  const layout = await readFile(path.join(root, 'src/renderer/editor/layout/paginate-plugin.ts'), 'utf8');
+  assert.match(css, /\.page-sheet \.table-block\.block-bubble-host[\s\S]*margin-block:\s*0/);
+  assert.match(drawing, /\.page-sheet \.drawing-block\.block-bubble-host[\s\S]*margin-block:\s*0/);
+  assert.match(drawing, /\.drawing-block > \.bubble\.drawing-toolbar[\s\S]*bottom:\s*auto/);
+  assert.match(layout, /closest\('\.page-flow-spacer, \.bubble, \.drawing-toolbar, \.bubble-layer'\)/);
+});
+
 test('the table view sizes columns as percentages of the block width', async () => {
   const viewSource = await readFile(path.join(root, 'src/renderer/blocks/table/view.ts'), 'utf8');
   assert.doesNotMatch(viewSource, /\*\s*96\)px/);

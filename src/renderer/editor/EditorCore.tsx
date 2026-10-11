@@ -69,7 +69,7 @@ import {
   releaseBlockSelectionForParagraphDialog,
 } from './block-handle-plugin.js';
 import {
-  isUnpromptedEdgeSelection,
+  shouldDropEdgeSelection,
   paragraphCaret,
   paragraphPosition,
 } from './state.js';
@@ -895,6 +895,8 @@ export function EditorCore({
       ],
     });
     const wordClicks = createWordClickSession();
+    let focusEdgeGuard = false;
+    let focusGuardToken = 0;
     const view = new EditorView(host, {
       state: viewState,
       nodeViews: structuredNodeViews(),
@@ -923,7 +925,7 @@ export function EditorCore({
         ) {
           return;
         }
-        if (!placing && isUnpromptedEdgeSelection(transaction, view.state.selection)) {
+        if (!placing && shouldDropEdgeSelection(transaction, view.state.selection, focusEdgeGuard)) {
           if (places < 5 && !placeQueued) {
             places += 1;
             placeQueued = true;
@@ -1058,6 +1060,30 @@ export function EditorCore({
         adoptDomSelection(view);
       }
     };
+    const armFocusEdgeGuard = () => {
+      const token = ++focusGuardToken;
+      const win = view.dom.ownerDocument.defaultView;
+      if (win === null) {
+        focusEdgeGuard = false;
+        return;
+      }
+      // Commands in the focus turn, such as moving into a new block, run first.
+      // The browser's edge caret arrives on a later frame.
+      win.queueMicrotask(() => {
+        if (token !== focusGuardToken) {
+          return;
+        }
+        focusEdgeGuard = true;
+        win.requestAnimationFrame(() => {
+          win.requestAnimationFrame(() => {
+            if (token === focusGuardToken) {
+              focusEdgeGuard = false;
+            }
+          });
+        });
+      });
+    };
+    view.dom.addEventListener('focus', armFocusEdgeGuard);
     view.dom.ownerDocument.addEventListener('selectionchange', onSelectionChange);
     const unbindPageFocus = bindPageFocus(view.dom);
     view.focus();
@@ -1108,6 +1134,7 @@ export function EditorCore({
       viewRef.current = null;
       unbindPageScroll();
       unbindPageFocus();
+      view.dom.removeEventListener('focus', armFocusEdgeGuard);
       view.dom.ownerDocument.removeEventListener('selectionchange', onSelectionChange);
       adoptDomSelection(view);
       onChangeRef.current(ownedTabId, view.state);
