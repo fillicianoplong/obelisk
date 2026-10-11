@@ -63,10 +63,13 @@ test('table context menus require a cell hit target', async () => {
   const host = document.createElement('div');
   host.className = 'table-block';
   host.append(cell);
+  const grip = document.createElement('button');
+  grip.className = 'block-gutter-grip block-handle';
   assert.equal(resolveMenuKind(editorState, 'table', null), 'table-cell');
   assert.equal(resolveMenuKind(editorState, 'table', cell), 'table-cell');
   assert.equal(resolveMenuKind(editorState, 'paragraph', text), 'table-cell');
   assert.equal(resolveMenuKind(editorState, 'table', host), 'table-cell');
+  assert.equal(resolveMenuKind(editorState, 'table', grip), 'table-cell');
   assert.equal(resolveMenuKind(editorState, 'table', outside), 'block');
   restore();
 });
