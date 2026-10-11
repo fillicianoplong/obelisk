@@ -175,3 +175,18 @@ test('a selection that jumps to either edge without input is not user input', as
   );
   assert.equal(isUnpromptedEdgeSelection(state.tr.setSelection(current), current), false);
 });
+
+test('arrow and click moves to a document edge are kept once focus has settled', async () => {
+  const { createTabEditorState, insertText, setCaret, shouldDropEdgeSelection } = await editorModule();
+  let state = insertText(createTabEditorState(), 'Hello');
+  state = setCaret(state, 1);
+  const current = state.selection;
+  const jumpToEnd = state.tr.setSelection(TextSelection.atEnd(state.doc));
+  assert.equal(shouldDropEdgeSelection(jumpToEnd, current, true), true);
+  assert.equal(shouldDropEdgeSelection(jumpToEnd, current, false), false);
+  const otherBlock = state.tr.insert(state.doc.content.size, state.schema.nodes.paragraph.create());
+  const jumpedDoc = state.apply(otherBlock);
+  const fromFirst = TextSelection.create(jumpedDoc.doc, 1);
+  const toEnd = jumpedDoc.tr.setSelection(TextSelection.atEnd(jumpedDoc.doc));
+  assert.equal(shouldDropEdgeSelection(toEnd, fromFirst, false), true);
+});
