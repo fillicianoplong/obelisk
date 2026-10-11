@@ -52,8 +52,10 @@
 }
 
 .obelisk-table td.table-cell-in-range,
-.obelisk-table th.table-cell-in-range {
-  background-color: color-mix(in srgb, var(--color-selection) 55%, transparent);
+.obelisk-table th.table-cell-in-range,
+.obelisk-table td.table-cell-in-range .table-cell-input,
+.obelisk-table th.table-cell-in-range .table-cell-input {
+  background-color: color-mix(in srgb, var(--color-selection) 55%, var(--color-surface-page));
 }
 
 .obelisk-table td.table-cell-in-range .table-cell-input::selection,
@@ -83,7 +85,9 @@
 }
 
 .table-cell-input {
-  min-height: 1.5em;
+  box-sizing: border-box;
+  display: block;
+  min-height: 100%;
   padding: var(--space-2xs) var(--space-xs);
   outline: none;
   white-space: pre-wrap;

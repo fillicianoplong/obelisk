@@ -210,6 +210,9 @@ export class TableBlockView implements NodeView {
       ) {
         return;
       }
+      if (event.button !== 0) {
+        return;
+      }
       const target = domEventElement(event.target);
       if (target === null) {
         return;
@@ -501,16 +504,26 @@ export class TableBlockView implements NodeView {
           if (blockIndex === null) {
             return;
           }
-          const active = tableSelectionState(this.view.state).active;
+          const current = tableSelectionState(this.view.state);
+          const active = current.active;
           if (active?.blockIndex === blockIndex && active.row === row && active.col === col) {
             return;
           }
           const address = { blockIndex, row, col };
-          this.view.dispatch(setTableSelection(this.view.state.tr, {
-            active: address,
-            anchor: address,
-            head: address,
-          }));
+          const anchor = current.anchor;
+          const head = current.head;
+          const keepsRange = anchor !== null
+            && head !== null
+            && anchor.blockIndex === blockIndex
+            && head.blockIndex === blockIndex
+            && (anchor.row !== head.row || anchor.col !== head.col)
+            && row >= Math.min(anchor.row, head.row)
+            && row <= Math.max(anchor.row, head.row)
+            && col >= Math.min(anchor.col, head.col)
+            && col <= Math.max(anchor.col, head.col);
+          this.view.dispatch(setTableSelection(this.view.state.tr, keepsRange
+            ? { active: address, anchor, head }
+            : { active: address, anchor: address, head: address }).setMeta('tableFocusCell', true));
         });
         input.addEventListener('blur', () => {
           if (this.suppressCellBlur || !input.isConnected) {
@@ -552,11 +565,11 @@ export class TableBlockView implements NodeView {
             return;
           }
           const mod = event.ctrlKey || event.metaKey;
-          if (mod && event.key === 'b') {
-            if (tableRangeIsMultiCell(this.view.state)) {
-              event.preventDefault();
-              tableFormatMenuCommand('format-bold')?.(this.view.state, this.view.dispatch);
-            }
+          if (mod && !event.altKey && event.key.toLowerCase() === 'b') {
+            event.preventDefault();
+            tableFormatMenuCommand('format-bold')?.(this.view.state, (tr) => {
+              this.view.dispatch(tr);
+            });
             return;
           }
           if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
