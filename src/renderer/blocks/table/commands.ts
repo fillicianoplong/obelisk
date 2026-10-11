@@ -1,5 +1,5 @@
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
-import { TextSelection } from 'prosemirror-state';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { JsonObject } from '../../../shared/ipc/types.js';
 import type { TableBlock } from '../../../shared/schema/types.js';
 import { deleteBlockRange } from '../../editor/block-move-commands.js';
@@ -81,16 +81,27 @@ function withTableAt(
   return replaceTablePayload(state.tr, blockIndex, next);
 }
 
+function tableAt(state: EditorState, blockIndex: number): boolean {
+  if (blockIndex < 0 || blockIndex >= state.doc.childCount) {
+    return false;
+  }
+  const node = state.doc.child(blockIndex);
+  return node.type.name === 'structured_block' && node.attrs.blockType === 'table';
+}
+
 function activeTableAddress(state: EditorState): { blockIndex: number; row: number; col: number } | null {
   const active = tableSelectionState(state).active;
-  if (active === null) {
-    return null;
+  if (active !== null && tableAt(state, active.blockIndex)) {
+    return active;
   }
-  const node = state.doc.child(active.blockIndex);
-  if (node.type.name !== 'structured_block' || node.attrs.blockType !== 'table') {
-    return null;
+  const { selection } = state;
+  if (selection instanceof NodeSelection && selection.$anchor.depth === 0) {
+    const blockIndex = selection.$anchor.index(0);
+    if (tableAt(state, blockIndex)) {
+      return { blockIndex, row: 0, col: 0 };
+    }
   }
-  return active;
+  return null;
 }
 
 export function insertTableCommand(): Command {

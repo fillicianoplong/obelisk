@@ -407,6 +407,32 @@ test('a click on cell text does not select the table block', async () => {
   }
 });
 
+test('insert and delete rows and columns work from a selected table block', async () => {
+  const { NodeSelection } = await import('prosemirror-state');
+  const block = tableBlock([['a', 'b'], ['c', 'd']]);
+  const shell = {
+    view: 'pages',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    footer: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    blocks: [block],
+  };
+  let state = createTabEditorState(mapping.editorDocFromDocument(shell));
+  state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 0)));
+  let inserted = null;
+  assert.equal(commands.tableInsertRowBelowCommand()(state, (tr) => { inserted = tr; }), true);
+  assert.ok(inserted);
+  const grown = state.apply(inserted);
+  const rows = mapping.documentFromEditorDoc({ ...shell, blocks: [] }, grown.doc, newBlockId).document.blocks[0];
+  assert.equal(rows.type, 'table');
+  assert.equal(rows.rows.length, 3);
+  let removed = null;
+  assert.equal(commands.tableDeleteColumnCommand()(grown, (tr) => { removed = tr; }), true);
+  const shrunk = grown.apply(removed);
+  const cols = mapping.documentFromEditorDoc({ ...shell, blocks: [] }, shrunk.doc, newBlockId).document.blocks[0];
+  assert.equal(cols.rows[0].cells.length, 1);
+});
+
 test('insert row below keeps the table selection on the new geometry', async () => {
   const selection = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
   const block = tableBlock([['a'], ['b']]);
