@@ -1,3 +1,4 @@
+import { BorderStyle } from 'docx';
 import {
   DEFAULT_FONT_SIZE_PT,
   LETTER_HEIGHT_IN,
@@ -18,6 +19,5 @@ export const CODE_FONT = 'Liberation Mono';
 export const BODY_FONT = DEFAULT_DEFAULT_FONT;
 export const BODY_SIZE_HALF_PT = DEFAULT_FONT_SIZE_PT * 2;
 
-import { BorderStyle } from 'docx';
-
-export const TABLE_BORDER = { style: BorderStyle.SINGLE, size: 1, color: 'C8C8C8' };
+// App table grid is 1px #9AA4B2. Word sizes borders in eighths of a point; 6 is 0.75pt.
+export const TABLE_BORDER = { style: BorderStyle.SINGLE, size: 6, color: '9AA4B2' };
