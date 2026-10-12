@@ -4,15 +4,66 @@ import JSZip from 'jszip';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { readPngSize } from '../../../dist/main/codec/images/png.js';
 import { exportWordDocument } from '../../../dist/main/export/word/index.js';
 import { DEFAULT_DIAGRAM_SOURCE } from '../../../dist/shared/diagram/default-source.js';
 import { DEFAULT_DRAWING_HEIGHT, DEFAULT_DRAWING_WIDTH } from '../../../dist/shared/drawing/pad-size.js';
+import { rasterizeStrokesRgba } from '../../../dist/main/export/raster-png.js';
 import { blockId, minimalDocument, paragraph, textRun } from '../../../scripts/make-hostile-fixtures/documents.mjs';
 
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADvbycTT0AAAAAElFTkSuQmCC',
   'base64',
 );
+
+test('stroke raster paints ink on a white pad', () => {
+  const { width, height, rgba } = rasterizeStrokesRgba({
+    width: 48,
+    height: 24,
+    strokes: [{ points: [{ x: 4, y: 12 }, { x: 44, y: 12 }], width: 4, color: '#112233' }],
+  });
+  assert.equal(width, 48);
+  assert.equal(height, 24);
+  const pixel = (x, y) => {
+    const index = (y * width + x) * 4;
+    return [rgba[index], rgba[index + 1], rgba[index + 2]];
+  };
+  assert.deepEqual(pixel(2, 2), [255, 255, 255]);
+  const ink = pixel(24, 12);
+  assert.ok(ink[0] < 40 && ink[1] < 60 && ink[2] < 80, ink.join(','));
+});
+
+test('Word export draws a stroke when the renderer did not send a PNG', async () => {
+  const document = minimalDocument([
+    {
+      type: 'drawing',
+      id: blockId(4),
+      width: 48,
+      height: 24,
+      strokes: [{ points: [{ x: 4, y: 12 }, { x: 44, y: 12 }], width: 4, color: '#112233' }],
+    },
+  ]);
+  const { bytes } = await exportWordDocument(document, {
+    mathml: [],
+    formulaPngs: [],
+    firstFramePngs: [],
+    images: [],
+  }, {});
+  const zip = await JSZip.loadAsync(bytes);
+  const xml = await zip.file('word/document.xml')?.async('string');
+  assert.equal(typeof xml, 'string');
+  assert.match(xml, /<w:drawing/);
+  assert.doesNotMatch(xml, /<w:t[^>]*>Drawing<\/w:t>/);
+  const media = Object.keys(zip.files).filter((name) => name.startsWith('word/media/') && name.endsWith('.png'));
+  assert.equal(media.length, 1);
+  const png = await zip.file(media[0])?.async('nodebuffer');
+  const header = readPngSize(png);
+  assert.equal(header.ok, true);
+  if (header.ok) {
+    assert.equal(header.size.width, 48);
+    assert.equal(header.size.height, 24);
+  }
+});
 
 test('Word export embeds prepared drawing and diagram PNGs', async () => {
   const drawing = { width: DEFAULT_DRAWING_WIDTH, height: DEFAULT_DRAWING_HEIGHT, strokes: [] };

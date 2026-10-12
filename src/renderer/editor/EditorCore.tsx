@@ -26,6 +26,7 @@ import {
   PROBE_FLOWCHART_WITH_EDGE,
   probeDiagramEdgeStroke,
 } from '../blocks/diagram/probe.js';
+import { diagramExportPng } from '../shell/export/diagram-png.js';
 import { sampleDiagramEdgeStroke } from '../../shared/diagram/mermaid-palette.js';
 import type { DiagramRenderTarget } from '../../shared/diagram/render-target.js';
 import { editorBlockSnapshot } from './schema/mapping.js';
@@ -348,6 +349,9 @@ function installEditorCommands(
     },
     blockSnapshot() {
       return editorBlockSnapshot(view.state.doc);
+    },
+    diagramExportRaster(source: string) {
+      return diagramExportPng(source);
     },
     diagramPreviews() {
       const blocks = view.dom.querySelectorAll('.diagram-block');

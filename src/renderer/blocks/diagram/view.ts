@@ -350,6 +350,7 @@ class MermaidDiagramView implements NodeView {
 
   private render(node: ProseNode): void {
     this.node = node;
+    this.dom.dataset.blockId = this.blockId();
     const diagram = parseDiagramPayload(node.attrs);
     const source = diagram?.source ?? '';
     if (this.source.value !== source) {

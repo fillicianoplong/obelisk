@@ -1,6 +1,8 @@
 import type { DiagramCanvas } from '../../../shared/diagram/shape-model.js';
 import { drawDemoFlowchart } from '../../../shared/print/diagram-draw.js';
 import { drawShapeDiagram } from '../../blocks/diagram/shape-draw.js';
+import { renderDiagramSource } from '../../blocks/diagram/render.js';
+import { pngFromSvg } from './svg-png.js';
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -8,6 +10,11 @@ function bytesToBase64(bytes: Uint8Array): string {
     binary += String.fromCharCode(bytes[index]!);
   }
   return btoa(binary);
+}
+
+function diagramStyleNonce(): string {
+  const nonce = (globalThis as { window?: { obeliskStyleNonce?: string } }).window?.obeliskStyleNonce;
+  return typeof nonce === 'string' && nonce.length > 0 ? nonce : '';
 }
 
 export async function shapeDiagramPng(canvas: DiagramCanvas): Promise<string> {
@@ -22,8 +29,40 @@ export async function shapeDiagramPng(canvas: DiagramCanvas): Promise<string> {
   return blobToBase64(surface);
 }
 
-/** Theme-independent diagram raster for export (stroke uses print colours). */
-export async function diagramExportPng(): Promise<string> {
+/** PNG of the Mermaid source, using the export palette. Empty when it cannot be drawn. */
+async function mermaidDiagramPng(source: string): Promise<string> {
+  const trimmed = source.trim();
+  if (trimmed.length === 0 || typeof document === 'undefined') {
+    return '';
+  }
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;background:#ffffff';
+  document.body.append(host);
+  try {
+    const result = await renderDiagramSource(trimmed, 'word-export', host, diagramStyleNonce(), 'export');
+    if (!result.ok) {
+      return '';
+    }
+    const svg = host.querySelector('svg');
+    if (!(svg instanceof SVGSVGElement)) {
+      return '';
+    }
+    return (await pngFromSvg(svg)) ?? '';
+  } catch {
+    return '';
+  } finally {
+    host.remove();
+  }
+}
+
+/**
+ * Theme-independent diagram raster for export (stroke uses print colours).
+ * With a Mermaid source it draws that source; without one it draws the sample flowchart.
+ */
+export async function diagramExportPng(source?: string): Promise<string> {
+  if (source !== undefined) {
+    return mermaidDiagramPng(source);
+  }
   const canvas = document.createElement('canvas');
   canvas.width = 320;
   canvas.height = 120;
