@@ -1,4 +1,4 @@
-import { chainCommands, splitBlockAs } from 'prosemirror-commands';
+import { splitBlockAs } from 'prosemirror-commands';
 import type { Node as ProseNode } from 'prosemirror-model';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { INDENT_FIRST_MAX_IN } from '../../shared/schema/limits.js';
@@ -203,11 +203,7 @@ function inListItem(state: EditorState): boolean {
 
 function tabIndentCommand(): Command {
   return (state, dispatch) => {
-    if (inListItem(state)) {
-      stepListLevelCommand(1)(state, dispatch);
-      return true;
-    }
-    if (isAtParagraphFirstLineStart(state)) {
+    if (state.selection.empty && isAtParagraphFirstLineStart(state) && !inListItem(state)) {
       const depth = textBlockDepth(state.selection.$from);
       if (depth === null) {
         return false;
@@ -218,7 +214,7 @@ function tabIndentCommand(): Command {
         return setFirstLineIndentCommand(INDENT_STEP_IN)(state, dispatch);
       }
     }
-    return stepLeftIndentCommand(1)(state, dispatch);
+    return indentSelectionCommand(1)(state, dispatch);
   };
 }
 
@@ -267,19 +263,17 @@ export function backspaceUnindentAtStartCommand(): Command {
 
 function shiftTabIndentCommand(): Command {
   return (state, dispatch) => {
-    if (inListItem(state) && stepListLevelCommand(-1)(state, dispatch)) {
+    if (indentSelectionCommand(-1)(state, dispatch)) {
       return true;
+    }
+    if (!state.selection.empty || inListItem(state)) {
+      return false;
     }
     const depth = textBlockDepth(state.selection.$from);
     if (depth === null) {
       return false;
     }
     const node = state.selection.$from.node(depth);
-    const currentLeft = Number(node.attrs.indentLeft ?? 0);
-    // Undo a whole-paragraph step before the first-line step.
-    if (currentLeft > 0) {
-      return stepLeftIndentCommand(-1)(state, dispatch);
-    }
     const currentFirst = Number(node.attrs.indentFirst ?? 0);
     if (currentFirst > 0) {
       const next = stepIndentInches(currentFirst, -1, INDENT_LEFT_MIN_IN, INDENT_FIRST_MAX_IN);
@@ -334,15 +328,47 @@ export function paragraphFormatKeymap(): Record<string, Command> {
   };
 }
 
-// The toolbar and menu indent whatever holds the caret: code lines, list
-// items, or a paragraph. Tab and Shift+Tab take the same routes.
+// The toolbar and menu indent every block in the selection: code lines,
+// list items, and paragraphs. Tab and Shift+Tab take the same route.
 function indentCommand(deltaSteps: number): Command {
+  return indentSelectionCommand(deltaSteps);
+}
+
+function indentSelectionCommand(deltaSteps: number): Command {
   const code = codeBlockKeymap()[deltaSteps > 0 ? 'Tab' : 'Shift-Tab'];
-  return chainCommands(
-    code ?? (() => false),
-    stepListLevelCommand(deltaSteps),
-    stepLeftIndentCommand(deltaSteps),
-  );
+  return (state, dispatch) => {
+    if (code?.(state, undefined) === true) {
+      return (code ?? (() => false))(state, dispatch);
+    }
+    const { $from, $to } = state.selection;
+    const tr = state.tr;
+    let changed = false;
+    state.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
+      if (node.type.name === 'list_item' || node.type.name === 'checklist_item') {
+        const current = Number(node.attrs.level ?? 0);
+        const next = Math.min(LIST_LEVEL_MAX, Math.max(0, current + deltaSteps));
+        if (next !== current) {
+          tr.setNodeMarkup(pos, undefined, { ...node.attrs, level: next });
+          changed = true;
+        }
+        return false;
+      }
+      if (node.type.name !== 'paragraph' && node.type.name !== 'heading') {
+        return;
+      }
+      const current = Number(node.attrs.indentLeft ?? 0);
+      const next = stepIndentInches(current, deltaSteps, INDENT_LEFT_MIN_IN, INDENT_LEFT_MAX_IN);
+      if (next !== current) {
+        tr.setNodeMarkup(pos, undefined, { ...node.attrs, indentLeft: next });
+        changed = true;
+      }
+    });
+    if (!changed) {
+      return false;
+    }
+    dispatch?.(markCloseHistoryGroup(tr.scrollIntoView()));
+    return true;
+  };
 }
 
 export function paragraphMenuCommand(menuId: string): Command | null {
