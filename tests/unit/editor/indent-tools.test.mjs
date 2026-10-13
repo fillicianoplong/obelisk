@@ -196,3 +196,77 @@ test('Increase indent and Tab indent a paragraph and nest list items in one sele
   assert.equal(leftIndentOf(state, 'numbered list'), 0);
   assert.deepEqual(levelsOf(state), [0, 0]);
 });
+
+function heading(text, blockId, level = 1) {
+  return {
+    type: 'heading',
+    id: blockId,
+    level,
+    content: [{ type: 'text', text }],
+  };
+}
+
+test('Increase and Decrease indent and Tab step a heading', async () => {
+  const { formatMenuCommand } = await loadRenderer(formatUrl);
+  const { paragraphFormatKeymap } = await loadRenderer(paragraphUrl);
+  let state = caretInside(await stateWith([heading('Title', id(3))]), 'Title');
+  let step = run(state, formatMenuCommand('format-indent-increase'));
+  assert.equal(step.handled, true);
+  assert.ok(Number(step.state.doc.child(0).attrs.indentLeft) > 0, 'heading is indented');
+  step = run(step.state, formatMenuCommand('format-indent-decrease'));
+  assert.equal(Number(step.state.doc.child(0).attrs.indentLeft), 0);
+
+  const keys = paragraphFormatKeymap();
+  state = caretInside(await stateWith([heading('Title', id(3))]), 'Title');
+  state = run(state, keys.Tab).state;
+  assert.ok(Number(state.doc.child(0).attrs.indentFirst) > 0, 'Tab at the start adds a first-line indent');
+  assert.equal(Number(state.doc.child(0).attrs.indentLeft), 0);
+  state = run(state, keys['Shift-Tab']).state;
+  assert.equal(Number(state.doc.child(0).attrs.indentFirst), 0);
+});
+
+test('Tab and indent tools indent a heading, paragraph, and list in one selection', async () => {
+  const { formatMenuCommand } = await loadRenderer(formatUrl);
+  const { paragraphFormatKeymap } = await loadRenderer(paragraphUrl);
+  const blocks = [heading('Title', id(3)), paragraph('Body', id(4)), list];
+  let state = selectFromTo(await stateWith(blocks), 'Title', 'Two');
+  let step = run(state, formatMenuCommand('format-indent-increase'));
+  assert.equal(step.handled, true);
+  assert.ok(leftIndentOf(step.state, 'Title') > 0, 'heading is indented');
+  assert.ok(leftIndentOf(step.state, 'Body') > 0, 'paragraph is indented');
+  assert.deepEqual(levelsOf(step.state), [1, 1]);
+  step = run(step.state, formatMenuCommand('format-indent-decrease'));
+  assert.equal(leftIndentOf(step.state, 'Title'), 0);
+  assert.equal(leftIndentOf(step.state, 'Body'), 0);
+  assert.deepEqual(levelsOf(step.state), [0, 0]);
+
+  const keys = paragraphFormatKeymap();
+  state = selectFromTo(await stateWith(blocks), 'Title', 'Two');
+  state = run(state, keys.Tab).state;
+  assert.ok(leftIndentOf(state, 'Title') > 0, 'Tab indents the heading');
+  assert.ok(leftIndentOf(state, 'Body') > 0, 'Tab indents the paragraph');
+  assert.deepEqual(levelsOf(state), [1, 1]);
+  state = run(state, keys['Shift-Tab']).state;
+  assert.equal(leftIndentOf(state, 'Title'), 0);
+  assert.equal(leftIndentOf(state, 'Body'), 0);
+  assert.deepEqual(levelsOf(state), [0, 0]);
+});
+
+test('heading indent is written back into the document JSON', async () => {
+  const { formatMenuCommand } = await loadRenderer(formatUrl);
+  const { documentFromEditorDoc, editorDocFromDocument } = await loadRenderer(mappingUrl);
+  const source = {
+    view: 'pageless',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: { id: id(1), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    footer: { id: id(2), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    blocks: [heading('Title', id(3))],
+  };
+  let state = caretInside(await stateWith(source.blocks), 'Title');
+  state = run(state, formatMenuCommand('format-indent-increase')).state;
+  const saved = documentFromEditorDoc(source, state.doc, () => id(9)).document;
+  const left = Number(saved.blocks[0].indents.left);
+  assert.ok(left > 0, 'saved heading keeps indent');
+  const reloaded = editorDocFromDocument(saved);
+  assert.equal(Number(reloaded.child(0).attrs.indentLeft), left);
+});

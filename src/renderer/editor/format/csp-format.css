@@ -85,197 +85,197 @@
 .paragraph-dialog-preview-sheet p[data-effective-space-after="24"] { margin-block-end: 24pt; }
 
 
-.page-sheet p[data-indent-left="0.25"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 0.25in; }
-.page-sheet p[data-indent-left="0.5"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 0.5in; }
-.page-sheet p[data-indent-left="0.75"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 0.75in; }
-.page-sheet p[data-indent-left="1"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 1in; }
-.page-sheet p[data-indent-left="1.25"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 1.25in; }
-.page-sheet p[data-indent-left="1.5"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 1.5in; }
-.page-sheet p[data-indent-left="1.75"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 1.75in; }
-.page-sheet p[data-indent-left="2"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 2in; }
-.page-sheet p[data-indent-left="2.25"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 2.25in; }
-.page-sheet p[data-indent-left="2.5"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 2.5in; }
-.page-sheet p[data-indent-left="2.75"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 2.75in; }
-.page-sheet p[data-indent-left="3"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 3in; }
-.page-sheet p[data-indent-left="0"][data-indent-first="0.25"][data-indent-hanging="0"] { text-indent: 0.25in; }
-.page-sheet p[data-indent-left="0.25"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 0.25in; text-indent: 0.25in; }
-.page-sheet p[data-indent-left="0.5"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 0.5in; text-indent: 0.25in; }
-.page-sheet p[data-indent-left="0.75"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 0.75in; text-indent: 0.25in; }
-.page-sheet p[data-indent-left="1"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 1in; text-indent: 0.25in; }
-.page-sheet p[data-indent-left="1.25"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 1.25in; text-indent: 0.25in; }
-.page-sheet p[data-indent-left="1.5"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 1.5in; text-indent: 0.25in; }
-.page-sheet p[data-indent-left="1.75"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 1.75in; text-indent: 0.25in; }
-.page-sheet p[data-indent-left="2"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 2in; text-indent: 0.25in; }
-.page-sheet p[data-indent-left="2.25"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 2.25in; text-indent: 0.25in; }
-.page-sheet p[data-indent-left="2.5"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 2.5in; text-indent: 0.25in; }
-.page-sheet p[data-indent-left="2.75"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 2.75in; text-indent: 0.25in; }
-.page-sheet p[data-indent-left="3"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 3in; text-indent: 0.25in; }
-.page-sheet p[data-indent-left="0"][data-indent-first="0.5"][data-indent-hanging="0"] { text-indent: 0.5in; }
-.page-sheet p[data-indent-left="0.25"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 0.25in; text-indent: 0.5in; }
-.page-sheet p[data-indent-left="0.5"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 0.5in; text-indent: 0.5in; }
-.page-sheet p[data-indent-left="0.75"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 0.75in; text-indent: 0.5in; }
-.page-sheet p[data-indent-left="1"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 1in; text-indent: 0.5in; }
-.page-sheet p[data-indent-left="1.25"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 1.25in; text-indent: 0.5in; }
-.page-sheet p[data-indent-left="1.5"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 1.5in; text-indent: 0.5in; }
-.page-sheet p[data-indent-left="1.75"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 1.75in; text-indent: 0.5in; }
-.page-sheet p[data-indent-left="2"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 2in; text-indent: 0.5in; }
-.page-sheet p[data-indent-left="2.25"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 2.25in; text-indent: 0.5in; }
-.page-sheet p[data-indent-left="2.5"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 2.5in; text-indent: 0.5in; }
-.page-sheet p[data-indent-left="2.75"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 2.75in; text-indent: 0.5in; }
-.page-sheet p[data-indent-left="3"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 3in; text-indent: 0.5in; }
-.page-sheet p[data-indent-left="0"][data-indent-first="0.75"][data-indent-hanging="0"] { text-indent: 0.75in; }
-.page-sheet p[data-indent-left="0.25"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 0.25in; text-indent: 0.75in; }
-.page-sheet p[data-indent-left="0.5"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 0.5in; text-indent: 0.75in; }
-.page-sheet p[data-indent-left="0.75"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 0.75in; text-indent: 0.75in; }
-.page-sheet p[data-indent-left="1"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 1in; text-indent: 0.75in; }
-.page-sheet p[data-indent-left="1.25"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 1.25in; text-indent: 0.75in; }
-.page-sheet p[data-indent-left="1.5"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 1.5in; text-indent: 0.75in; }
-.page-sheet p[data-indent-left="1.75"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 1.75in; text-indent: 0.75in; }
-.page-sheet p[data-indent-left="2"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 2in; text-indent: 0.75in; }
-.page-sheet p[data-indent-left="2.25"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 2.25in; text-indent: 0.75in; }
-.page-sheet p[data-indent-left="2.5"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 2.5in; text-indent: 0.75in; }
-.page-sheet p[data-indent-left="2.75"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 2.75in; text-indent: 0.75in; }
-.page-sheet p[data-indent-left="3"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 3in; text-indent: 0.75in; }
-.page-sheet p[data-indent-left="0"][data-indent-first="1"][data-indent-hanging="0"] { text-indent: 1in; }
-.page-sheet p[data-indent-left="0.25"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 0.25in; text-indent: 1in; }
-.page-sheet p[data-indent-left="0.5"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 0.5in; text-indent: 1in; }
-.page-sheet p[data-indent-left="0.75"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 0.75in; text-indent: 1in; }
-.page-sheet p[data-indent-left="1"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 1in; text-indent: 1in; }
-.page-sheet p[data-indent-left="1.25"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 1.25in; text-indent: 1in; }
-.page-sheet p[data-indent-left="1.5"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 1.5in; text-indent: 1in; }
-.page-sheet p[data-indent-left="1.75"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 1.75in; text-indent: 1in; }
-.page-sheet p[data-indent-left="2"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 2in; text-indent: 1in; }
-.page-sheet p[data-indent-left="2.25"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 2.25in; text-indent: 1in; }
-.page-sheet p[data-indent-left="2.5"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 2.5in; text-indent: 1in; }
-.page-sheet p[data-indent-left="2.75"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 2.75in; text-indent: 1in; }
-.page-sheet p[data-indent-left="3"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 3in; text-indent: 1in; }
-.page-sheet p[data-indent-left="0"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 0.25in; text-indent: -0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.25"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.5"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.75"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.25"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 1.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.5"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 1.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.75"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 1.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 2in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.25"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 2.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.5"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 2.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.75"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 2.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="3"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: 3in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0"][data-indent-first="0.25"][data-indent-hanging="0"] { text-indent: 0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.25"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 0.25in; text-indent: 0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.5"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 0.5in; text-indent: 0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.75"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 0.75in; text-indent: 0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 1in; text-indent: 0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.25"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 1.25in; text-indent: 0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.5"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 1.5in; text-indent: 0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.75"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 1.75in; text-indent: 0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 2in; text-indent: 0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.25"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 2.25in; text-indent: 0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.5"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 2.5in; text-indent: 0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.75"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 2.75in; text-indent: 0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="3"][data-indent-first="0.25"][data-indent-hanging="0"] { padding-inline-start: 3in; text-indent: 0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0"][data-indent-first="0.5"][data-indent-hanging="0"] { text-indent: 0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.25"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 0.25in; text-indent: 0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.5"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 0.5in; text-indent: 0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.75"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 0.75in; text-indent: 0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 1in; text-indent: 0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.25"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 1.25in; text-indent: 0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.5"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 1.5in; text-indent: 0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.75"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 1.75in; text-indent: 0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 2in; text-indent: 0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.25"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 2.25in; text-indent: 0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.5"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 2.5in; text-indent: 0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.75"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 2.75in; text-indent: 0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="3"][data-indent-first="0.5"][data-indent-hanging="0"] { padding-inline-start: 3in; text-indent: 0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0"][data-indent-first="0.75"][data-indent-hanging="0"] { text-indent: 0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.25"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 0.25in; text-indent: 0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.5"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 0.5in; text-indent: 0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.75"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 0.75in; text-indent: 0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 1in; text-indent: 0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.25"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 1.25in; text-indent: 0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.5"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 1.5in; text-indent: 0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.75"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 1.75in; text-indent: 0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 2in; text-indent: 0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.25"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 2.25in; text-indent: 0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.5"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 2.5in; text-indent: 0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.75"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 2.75in; text-indent: 0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="3"][data-indent-first="0.75"][data-indent-hanging="0"] { padding-inline-start: 3in; text-indent: 0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0"][data-indent-first="1"][data-indent-hanging="0"] { text-indent: 1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.25"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 0.25in; text-indent: 1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.5"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 0.5in; text-indent: 1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.75"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 0.75in; text-indent: 1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 1in; text-indent: 1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.25"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 1.25in; text-indent: 1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.5"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 1.5in; text-indent: 1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.75"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 1.75in; text-indent: 1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 2in; text-indent: 1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.25"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 2.25in; text-indent: 1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.5"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 2.5in; text-indent: 1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.75"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 2.75in; text-indent: 1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="3"][data-indent-first="1"][data-indent-hanging="0"] { padding-inline-start: 3in; text-indent: 1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 0.25in; text-indent: -0.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 0.25in; text-indent: -0.25in; }
-.page-sheet p[data-indent-left="0.25"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 0.5in; text-indent: -0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.25"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 0.5in; text-indent: -0.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0.25"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 0.5in; text-indent: -0.25in; }
-.page-sheet p[data-indent-left="0.5"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 0.75in; text-indent: -0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.5"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 0.75in; text-indent: -0.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0.5"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 0.75in; text-indent: -0.25in; }
-.page-sheet p[data-indent-left="0.75"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 1in; text-indent: -0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.75"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 1in; text-indent: -0.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0.75"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 1in; text-indent: -0.25in; }
-.page-sheet p[data-indent-left="1"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 1.25in; text-indent: -0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 1.25in; text-indent: -0.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 1.25in; text-indent: -0.25in; }
-.page-sheet p[data-indent-left="1.25"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 1.5in; text-indent: -0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.25"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 1.5in; text-indent: -0.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1.25"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 1.5in; text-indent: -0.25in; }
-.page-sheet p[data-indent-left="1.5"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 1.75in; text-indent: -0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.5"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 1.75in; text-indent: -0.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1.5"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 1.75in; text-indent: -0.25in; }
-.page-sheet p[data-indent-left="1.75"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 2in; text-indent: -0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.75"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 2in; text-indent: -0.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1.75"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 2in; text-indent: -0.25in; }
-.page-sheet p[data-indent-left="2"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 2.25in; text-indent: -0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 2.25in; text-indent: -0.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 2.25in; text-indent: -0.25in; }
-.page-sheet p[data-indent-left="2.25"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 2.5in; text-indent: -0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.25"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 2.5in; text-indent: -0.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2.25"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 2.5in; text-indent: -0.25in; }
-.page-sheet p[data-indent-left="2.5"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 2.75in; text-indent: -0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.5"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 2.75in; text-indent: -0.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2.5"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 2.75in; text-indent: -0.25in; }
-.page-sheet p[data-indent-left="2.75"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 3in; text-indent: -0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.75"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 3in; text-indent: -0.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2.75"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 3in; text-indent: -0.25in; }
-.page-sheet p[data-indent-left="3"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 3.25in; text-indent: -0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="3"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 3.25in; text-indent: -0.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="3"][data-indent-first="0"][data-indent-hanging="0.25"] { padding-inline-start: 3.25in; text-indent: -0.25in; }
-.page-sheet p[data-indent-left="0"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 0.5in; text-indent: -0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 0.5in; text-indent: -0.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 0.5in; text-indent: -0.5in; }
-.page-sheet p[data-indent-left="0.25"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 0.75in; text-indent: -0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.25"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 0.75in; text-indent: -0.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0.25"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 0.75in; text-indent: -0.5in; }
-.page-sheet p[data-indent-left="0.5"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 1in; text-indent: -0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.5"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 1in; text-indent: -0.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0.5"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 1in; text-indent: -0.5in; }
-.page-sheet p[data-indent-left="0.75"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 1.25in; text-indent: -0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.75"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 1.25in; text-indent: -0.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0.75"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 1.25in; text-indent: -0.5in; }
-.page-sheet p[data-indent-left="1"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 1.5in; text-indent: -0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 1.5in; text-indent: -0.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 1.5in; text-indent: -0.5in; }
-.page-sheet p[data-indent-left="1.25"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 1.75in; text-indent: -0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.25"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 1.75in; text-indent: -0.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1.25"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 1.75in; text-indent: -0.5in; }
-.page-sheet p[data-indent-left="1.5"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 2in; text-indent: -0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.5"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 2in; text-indent: -0.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1.5"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 2in; text-indent: -0.5in; }
-.page-sheet p[data-indent-left="1.75"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 2.25in; text-indent: -0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.75"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 2.25in; text-indent: -0.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1.75"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 2.25in; text-indent: -0.5in; }
-.page-sheet p[data-indent-left="2"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 2.5in; text-indent: -0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 2.5in; text-indent: -0.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 2.5in; text-indent: -0.5in; }
-.page-sheet p[data-indent-left="2.25"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 2.75in; text-indent: -0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.25"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 2.75in; text-indent: -0.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2.25"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 2.75in; text-indent: -0.5in; }
-.page-sheet p[data-indent-left="2.5"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 3in; text-indent: -0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.5"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 3in; text-indent: -0.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2.5"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 3in; text-indent: -0.5in; }
-.page-sheet p[data-indent-left="2.75"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 3.25in; text-indent: -0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.75"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 3.25in; text-indent: -0.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2.75"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 3.25in; text-indent: -0.5in; }
-.page-sheet p[data-indent-left="3"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 3.5in; text-indent: -0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="3"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 3.5in; text-indent: -0.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="3"][data-indent-first="0"][data-indent-hanging="0.5"] { padding-inline-start: 3.5in; text-indent: -0.5in; }
-.page-sheet p[data-indent-left="0"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 0.75in; text-indent: -0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 0.75in; text-indent: -0.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 0.75in; text-indent: -0.75in; }
-.page-sheet p[data-indent-left="0.25"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 1in; text-indent: -0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.25"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 1in; text-indent: -0.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0.25"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 1in; text-indent: -0.75in; }
-.page-sheet p[data-indent-left="0.5"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 1.25in; text-indent: -0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.5"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 1.25in; text-indent: -0.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0.5"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 1.25in; text-indent: -0.75in; }
-.page-sheet p[data-indent-left="0.75"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 1.5in; text-indent: -0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.75"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 1.5in; text-indent: -0.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0.75"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 1.5in; text-indent: -0.75in; }
-.page-sheet p[data-indent-left="1"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 1.75in; text-indent: -0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 1.75in; text-indent: -0.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 1.75in; text-indent: -0.75in; }
-.page-sheet p[data-indent-left="1.25"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 2in; text-indent: -0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.25"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 2in; text-indent: -0.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1.25"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 2in; text-indent: -0.75in; }
-.page-sheet p[data-indent-left="1.5"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 2.25in; text-indent: -0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.5"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 2.25in; text-indent: -0.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1.5"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 2.25in; text-indent: -0.75in; }
-.page-sheet p[data-indent-left="1.75"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 2.5in; text-indent: -0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.75"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 2.5in; text-indent: -0.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1.75"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 2.5in; text-indent: -0.75in; }
-.page-sheet p[data-indent-left="2"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 2.75in; text-indent: -0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 2.75in; text-indent: -0.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 2.75in; text-indent: -0.75in; }
-.page-sheet p[data-indent-left="2.25"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 3in; text-indent: -0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.25"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 3in; text-indent: -0.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2.25"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 3in; text-indent: -0.75in; }
-.page-sheet p[data-indent-left="2.5"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 3.25in; text-indent: -0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.5"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 3.25in; text-indent: -0.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2.5"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 3.25in; text-indent: -0.75in; }
-.page-sheet p[data-indent-left="2.75"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 3.5in; text-indent: -0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.75"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 3.5in; text-indent: -0.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2.75"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 3.5in; text-indent: -0.75in; }
-.page-sheet p[data-indent-left="3"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 3.75in; text-indent: -0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="3"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 3.75in; text-indent: -0.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="3"][data-indent-first="0"][data-indent-hanging="0.75"] { padding-inline-start: 3.75in; text-indent: -0.75in; }
-.page-sheet p[data-indent-left="0"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 1in; text-indent: -1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 1in; text-indent: -1in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 1in; text-indent: -1in; }
-.page-sheet p[data-indent-left="0.25"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 1.25in; text-indent: -1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.25"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 1.25in; text-indent: -1in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0.25"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 1.25in; text-indent: -1in; }
-.page-sheet p[data-indent-left="0.5"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 1.5in; text-indent: -1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.5"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 1.5in; text-indent: -1in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0.5"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 1.5in; text-indent: -1in; }
-.page-sheet p[data-indent-left="0.75"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 1.75in; text-indent: -1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="0.75"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 1.75in; text-indent: -1in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="0.75"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 1.75in; text-indent: -1in; }
-.page-sheet p[data-indent-left="1"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 2in; text-indent: -1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 2in; text-indent: -1in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 2in; text-indent: -1in; }
-.page-sheet p[data-indent-left="1.25"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 2.25in; text-indent: -1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.25"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 2.25in; text-indent: -1in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1.25"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 2.25in; text-indent: -1in; }
-.page-sheet p[data-indent-left="1.5"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 2.5in; text-indent: -1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.5"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 2.5in; text-indent: -1in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1.5"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 2.5in; text-indent: -1in; }
-.page-sheet p[data-indent-left="1.75"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 2.75in; text-indent: -1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="1.75"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 2.75in; text-indent: -1in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="1.75"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 2.75in; text-indent: -1in; }
-.page-sheet p[data-indent-left="2"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 3in; text-indent: -1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 3in; text-indent: -1in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 3in; text-indent: -1in; }
-.page-sheet p[data-indent-left="2.25"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 3.25in; text-indent: -1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.25"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 3.25in; text-indent: -1in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2.25"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 3.25in; text-indent: -1in; }
-.page-sheet p[data-indent-left="2.5"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 3.5in; text-indent: -1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.5"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 3.5in; text-indent: -1in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2.5"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 3.5in; text-indent: -1in; }
-.page-sheet p[data-indent-left="2.75"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 3.75in; text-indent: -1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="2.75"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 3.75in; text-indent: -1in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="2.75"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 3.75in; text-indent: -1in; }
-.page-sheet p[data-indent-left="3"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 4in; text-indent: -1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-left="3"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 4in; text-indent: -1in; }
 .paragraph-dialog-preview-sheet p[data-indent-left="3"][data-indent-first="0"][data-indent-hanging="1"] { padding-inline-start: 4in; text-indent: -1in; }
-.page-sheet p[data-indent-right="0.25"] { padding-inline-end: 0.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-right="0.25"] { padding-inline-end: 0.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-right="0.25"] { padding-inline-end: 0.25in; }
-.page-sheet p[data-indent-right="0.5"] { padding-inline-end: 0.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-right="0.5"] { padding-inline-end: 0.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-right="0.5"] { padding-inline-end: 0.5in; }
-.page-sheet p[data-indent-right="0.75"] { padding-inline-end: 0.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-right="0.75"] { padding-inline-end: 0.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-right="0.75"] { padding-inline-end: 0.75in; }
-.page-sheet p[data-indent-right="1"] { padding-inline-end: 1in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-right="1"] { padding-inline-end: 1in; }
 .paragraph-dialog-preview-sheet p[data-indent-right="1"] { padding-inline-end: 1in; }
-.page-sheet p[data-indent-right="1.25"] { padding-inline-end: 1.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-right="1.25"] { padding-inline-end: 1.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-right="1.25"] { padding-inline-end: 1.25in; }
-.page-sheet p[data-indent-right="1.5"] { padding-inline-end: 1.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-right="1.5"] { padding-inline-end: 1.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-right="1.5"] { padding-inline-end: 1.5in; }
-.page-sheet p[data-indent-right="1.75"] { padding-inline-end: 1.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-right="1.75"] { padding-inline-end: 1.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-right="1.75"] { padding-inline-end: 1.75in; }
-.page-sheet p[data-indent-right="2"] { padding-inline-end: 2in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-right="2"] { padding-inline-end: 2in; }
 .paragraph-dialog-preview-sheet p[data-indent-right="2"] { padding-inline-end: 2in; }
-.page-sheet p[data-indent-right="2.25"] { padding-inline-end: 2.25in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-right="2.25"] { padding-inline-end: 2.25in; }
 .paragraph-dialog-preview-sheet p[data-indent-right="2.25"] { padding-inline-end: 2.25in; }
-.page-sheet p[data-indent-right="2.5"] { padding-inline-end: 2.5in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-right="2.5"] { padding-inline-end: 2.5in; }
 .paragraph-dialog-preview-sheet p[data-indent-right="2.5"] { padding-inline-end: 2.5in; }
-.page-sheet p[data-indent-right="2.75"] { padding-inline-end: 2.75in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-right="2.75"] { padding-inline-end: 2.75in; }
 .paragraph-dialog-preview-sheet p[data-indent-right="2.75"] { padding-inline-end: 2.75in; }
-.page-sheet p[data-indent-right="3"] { padding-inline-end: 3in; }
+.page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-right="3"] { padding-inline-end: 3in; }
 .paragraph-dialog-preview-sheet p[data-indent-right="3"] { padding-inline-end: 3in; }
 
 .page-sheet span[data-underline="true"] { text-decoration: underline; }
