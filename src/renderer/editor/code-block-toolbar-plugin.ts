@@ -2,7 +2,7 @@ import { NodeSelection, Plugin, TextSelection } from 'prosemirror-state';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { BubbleToolbar } from '../blocks/bubble/bubble-toolbar.js';
-import { registerSharedTextFormatTools } from '../blocks/bubble/shared-text-format-tools.js';
+import { registerSharedTextFormatTools, syncSharedTextFormatTools } from '../blocks/bubble/shared-text-format-tools.js';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { CODE_LANGUAGE_OPTIONS } from './code-highlight.js';
 import { formatMenuCommand } from './format-commands.js';
@@ -151,6 +151,7 @@ export function codeBlockToolbarPlugin(): Plugin {
           }
         }
         toolbar.layout();
+        syncSharedTextFormatTools(toolbar.root, view.state);
       };
 
       doc.addEventListener('focusin', sync);

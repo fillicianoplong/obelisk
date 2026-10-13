@@ -132,11 +132,30 @@
   width: 16px;
 }
 
+.bubble-btn:hover {
+  background: var(--color-control-fill-hover);
+  color: var(--color-text-primary);
+}
+
+.bubble-btn:active {
+  background: var(--color-control-fill-pressed);
+}
+
 .bubble-btn[aria-pressed="true"],
 .bubble-btn.is-on {
-  background: var(--color-control-fill);
+  background: var(--color-accent-subtle);
   border-color: var(--color-border-control);
   color: var(--color-text-primary);
+}
+
+.bubble-btn[aria-pressed="true"]:hover,
+.bubble-btn.is-on:hover {
+  background: var(--color-control-fill-hover);
+}
+
+.bubble-color-swatch:hover,
+.bubble-color-swatch:active {
+  box-shadow: 0 0 0 var(--size-focus-inner) var(--color-border-control-hover);
 }
 
 
