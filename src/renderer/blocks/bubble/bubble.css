@@ -100,11 +100,25 @@
 }
 
 .bubble-color-input {
-  background: transparent;
-  border: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--color-surface-raised);
+  border: var(--size-focus-inner) solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  box-sizing: border-box;
   height: 1.25rem;
   padding: 0;
   width: 1.5rem;
+}
+
+.bubble-color-input::-webkit-color-swatch-wrapper {
+  border: 0;
+  padding: 0;
+}
+
+.bubble-color-input::-webkit-color-swatch {
+  border: 0;
+  border-radius: calc(var(--radius-control) - var(--size-focus-inner));
 }
 
 .bubble-btn svg {

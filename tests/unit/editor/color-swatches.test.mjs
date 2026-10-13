@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { loadRenderer } from './load-renderer.mjs';
 
 const fontUrl = new URL('../../../src/renderer/editor/font-dialog.ts', import.meta.url);
@@ -39,4 +42,13 @@ test('text and highlight swatches are full-strength open colors', async () => {
   assert.equal(highlight.has(DEFAULT_HIGHLIGHT_COLOR), false);
   assert.equal(FONT_HIGHLIGHT_COLORS.includes('#FDE68A'), false);
   assert.equal(FONT_HIGHLIGHT_COLORS.includes('#BBF7D0'), false);
+});
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+
+test('the custom color input uses theme borders and hides the native white frame', async () => {
+  const css = (await readFile(path.join(root, 'src/renderer/blocks/bubble/bubble.css'), 'utf8')).replaceAll('\r\n', '\n');
+  assert.match(css, /\.bubble-color-input \{[^}]*appearance: none;[^}]*border: var\(--size-focus-inner\) solid var\(--color-border-control\);/);
+  assert.match(css, /\.bubble-color-input::-webkit-color-swatch-wrapper \{[^}]*border: 0;[^}]*padding: 0;/);
+  assert.match(css, /\.bubble-color-input::-webkit-color-swatch \{[^}]*border: 0;/);
 });
