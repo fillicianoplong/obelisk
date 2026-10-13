@@ -38,22 +38,37 @@ export const FONT_STYLE_LABELS: readonly { id: FontStyleId; label: string }[] = 
   { id: 'bold-italic', label: 'Bold Italic' },
 ];
 
+// Tailwind CSS default palette (MIT). Text uses the 500 / 900 hues plus black
+// and white so the swatches stay at full strength. Highlight uses the 400 hues,
+// which read as highlighter ink without washing out.
 export const FONT_TEXT_COLORS: readonly string[] = [
-  DEFAULT_TEXT_COLOR,
-  '#1F2630',
-  '#2563EB',
-  '#15803D',
-  '#9333EA',
-  '#C2410C',
+  '#000000',
+  '#111827',
+  '#6B7280',
+  '#FFFFFF',
+  '#EF4444',
+  '#F97316',
+  '#F59E0B',
+  '#EAB308',
+  '#84CC16',
+  '#22C55E',
+  '#14B8A6',
+  '#06B6D4',
+  '#3B82F6',
+  '#6366F1',
+  '#A855F7',
+  '#EC4899',
 ];
 
 export const FONT_HIGHLIGHT_COLORS: readonly string[] = [
-  DEFAULT_HIGHLIGHT_COLOR,
-  '#FDE68A',
-  '#BBF7D0',
-  '#BFDBFE',
-  '#E9D5FF',
-  '#1B2838',
+  '#FACC15',
+  '#FB923C',
+  '#A3E635',
+  '#4ADE80',
+  '#22D3EE',
+  '#60A5FA',
+  '#C084FC',
+  '#F472B6',
 ];
 
 const MARK_ORDER = [
