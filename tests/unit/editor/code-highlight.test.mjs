@@ -25,6 +25,95 @@ test('javascript highlighting marks keywords, strings, and comments', async () =
   assert.equal(highlightCode('', text).length, 0);
 });
 
+function kindsOf(highlightCode, language, text) {
+  return highlightCode(language, text).map((token) => [text.slice(token.from, token.to), token.kind]);
+}
+
+test('C++ gets preprocessor, types, functions, strings, numbers, and punctuation', async () => {
+  const { highlightCode } = await loadRenderer(highlightUrl);
+  const text = '#include <iostream>\nint main() {\n  std::cout << "Hello, world!" << 0; // done\n  return 0;\n}';
+  const tokens = kindsOf(highlightCode, 'cpp', text);
+  const has = (word, kind) => assert.ok(tokens.some(([w, k]) => w === word && k === kind), `${word} is ${kind}`);
+  has('#include', 'preprocessor');
+  has('<iostream>', 'string');
+  has('int', 'type');
+  has('main', 'function');
+  has('std', 'type');
+  has('"Hello, world!"', 'string');
+  has('0', 'number');
+  has('return', 'keyword');
+  has('// done', 'comment');
+  assert.ok(tokens.some(([, kind]) => kind === 'punctuation'));
+  const kinds = new Set(tokens.map(([, kind]) => kind));
+  assert.ok(kinds.size >= 7, `C++ sample uses ${kinds.size} token kinds`);
+});
+
+test('the chosen language changes the colors', async () => {
+  const { highlightCode } = await loadRenderer(highlightUrl);
+  const text = '#include <x>\nstd::string name = ; // note';
+  const cpp = JSON.stringify(highlightCode('cpp', text));
+  assert.notEqual(cpp, JSON.stringify(highlightCode('python', text)));
+  assert.notEqual(cpp, JSON.stringify(highlightCode('css', text)));
+  assert.equal(highlightCode('', text).length, 0);
+  assert.equal(highlightCode('nonsense', text).length, 0);
+});
+
+test('Python, Java, Go, Rust, SQL, and shell color their own keywords and types', async () => {
+  const { highlightCode } = await loadRenderer(highlightUrl);
+  const expectKind = (language, text, word, kind) => {
+    const hit = kindsOf(highlightCode, language, text).find(([w]) => w === word);
+    assert.equal(hit?.[1], kind, `${language}: ${word}`);
+  };
+  expectKind('python', 'def run(x):\n    return None  # note', 'def', 'keyword');
+  expectKind('python', 'def run(x):\n    return None  # note', 'run', 'function');
+  expectKind('python', 'def run(x):\n    return None  # note', '# note', 'comment');
+  expectKind('java', '@Override\npublic String name() { return "a"; }', '@Override', 'preprocessor');
+  expectKind('java', '@Override\npublic String name() { return "a"; }', 'String', 'type');
+  expectKind('go', 'func main() { var n int = 3 }', 'int', 'type');
+  expectKind('rust', "fn show<'a>(s: &'a str) -> i32 { 1 }", "'a", 'type');
+  expectKind('rust', 'fn show() -> i32 { 1 }', 'fn', 'keyword');
+  expectKind('sql', 'SELECT name FROM users WHERE id = 7 -- c', 'SELECT', 'keyword');
+  expectKind('sql', 'SELECT name FROM users WHERE id = 7 -- c', '7', 'number');
+  expectKind('shell', '#!/bin/sh\necho "$HOME" && ls', '#!/bin/sh', 'preprocessor');
+  expectKind('shell', '#!/bin/sh\necho "$HOME" && ls', 'echo', 'function');
+  expectKind('typescript', 'const n: number = 1', 'number', 'type');
+});
+
+test('JSON, HTML, CSS, and Markdown get structure colors', async () => {
+  const { highlightCode } = await loadRenderer(highlightUrl);
+  const kind = (language, text, word) => kindsOf(highlightCode, language, text).find(([w]) => w === word)?.[1];
+  assert.equal(kind('json', '{"a": [1, true, "b"]}', '"a"'), 'property');
+  assert.equal(kind('json', '{"a": [1, true, "b"]}', '"b"'), 'string');
+  assert.equal(kind('json', '{"a": [1, true, "b"]}', 'true'), 'keyword');
+  assert.equal(kind('html', '<a href="x">hi</a>', 'a'), 'tag');
+  assert.equal(kind('html', '<a href="x">hi</a>', 'href'), 'attribute');
+  assert.equal(kind('html', '<a href="x">hi</a>', '"x"'), 'string');
+  const css = '.card { color: #fff; margin: 4px; background: rgb(0, 0, 0) !important; }';
+  assert.equal(kind('css', css, '.card'), 'type');
+  assert.equal(kind('css', css, 'color'), 'property');
+  assert.equal(kind('css', css, '#fff'), 'number');
+  assert.equal(kind('css', css, '4px'), 'number');
+  assert.equal(kind('css', css, 'rgb'), 'function');
+  assert.equal(kind('css', css, 'important'), 'keyword');
+  const md = '# Title\n- item with `code` and [link](http://x)';
+  assert.equal(kind('markdown', md, '# Title'), 'keyword');
+  assert.equal(kind('markdown', md, '`code`'), 'string');
+  assert.equal(kind('markdown', md, 'link'), 'function');
+});
+
+test('tokens never overlap and stay in range', async () => {
+  const { highlightCode, CODE_LANGUAGE_OPTIONS } = await loadRenderer(highlightUrl);
+  const text = '#include <a>\nint f(char *s) { /* c */ return s[0] + 1.5e3; }\n"unterminated';
+  for (const option of CODE_LANGUAGE_OPTIONS) {
+    let last = 0;
+    for (const token of highlightCode(option.id, text)) {
+      assert.ok(token.from >= last, `${option.id} overlaps`);
+      assert.ok(token.to > token.from && token.to <= text.length, `${option.id} range`);
+      last = token.to;
+    }
+  }
+});
+
 test('choosing a language stores it and paints token classes', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { editorDocFromDocument } = await loadRenderer(mappingUrl);

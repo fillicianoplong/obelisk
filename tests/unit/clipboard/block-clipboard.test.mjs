@@ -127,7 +127,7 @@ test('AC-15: copy a table between tabs gets new IDs and keeps the grid', async (
   source.dom.dispatchEvent(copied);
   assert.ok(copied.defaultPrevented || clip.store.has(OBELISK_BLOCKS_MIME), 'copy should populate the clipboard');
   assert.ok(clip.store.has(OBELISK_BLOCKS_MIME));
-  assert.match(clip.store.get('text/html'), /<table>/);
+  assert.match(clip.store.get('text/html'), /<table[\s>]/);
   assert.equal(clip.store.get('text/plain').includes('\t'), true);
 
   target.focus();
@@ -197,9 +197,9 @@ test('rich HTML and plain text flavors are written for copied blocks', async () 
     const blocks = blocksJsonFromRange(view.state.doc, 0, 1);
     const html = blocksRichHtml(blocks);
     const text = blocksPlainText(blocks);
-    assert.match(html, /<p>Hello<\/p>/);
-    assert.match(html, /<table>/);
-    assert.match(html, /<th>/);
+    assert.match(html, /<p[^>]*>Hello<\/p>/);
+    assert.match(html, /<table[\s>]/);
+    assert.match(html, /<th[\s>]/);
     assert.equal(text.includes('Hello'), true);
     assert.equal(text.includes('\t'), true);
     const payload = serializeObeliskClipboard(blocks);
@@ -322,8 +322,8 @@ test('AC-15: Ctrl+C copies a table onto rich HTML and plain text, and paste mint
     assert.equal(copied.defaultPrevented, true);
     const html = clip.store.get('text/html');
     const text = clip.store.get('text/plain');
-    assert.match(html, /<table>/);
-    assert.match(html, /<th>/);
+    assert.match(html, /<table[\s>]/);
+    assert.match(html, /<th[\s>]/);
     assert.match(html, />A</);
     assert.equal(html.includes('<script'), false);
     assert.equal(text.includes('A'), true);
@@ -437,7 +437,7 @@ test('Ctrl+C on a block selection copies when the browser emits no copy event', 
     assert.equal(writes.length, 1);
     assert.equal(writes[0].text, 'Alpha block');
     assert.match(writes[0].html, /Alpha block/);
-    assert.match(writes[0].html, /<p>/);
+    assert.match(writes[0].html, /<p[\s>]/);
     assert.equal(writes[0].html.includes('<'), true);
     assert.equal(view.state.doc.textContent, 'Alpha block');
   } finally {

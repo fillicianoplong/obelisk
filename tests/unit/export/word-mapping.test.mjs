@@ -121,6 +121,35 @@ test('formula PNG fallback keeps raster height at least twice the layout height'
   assert.ok(raster.size.height >= layout.height * 2);
 });
 
+test('table borders use the app grid on the table and each cell', async () => {
+  const { bytes } = await exportWordDocument({
+    view: 'pageless',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: { id: 'h', align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    footer: { id: 'f', align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    blocks: [{
+      type: 'table',
+      id: 't',
+      headerRow: false,
+      columnWidths: [1, 1],
+      rows: [{
+        cells: [
+          { kind: 'text', content: [{ type: 'text', text: 'A' }] },
+          { kind: 'text', content: [{ type: 'text', text: 'B' }] },
+        ],
+      }],
+    }],
+  }, emptyAssets);
+  const zip = await JSZip.loadAsync(bytes);
+  const xml = await zip.file('word/document.xml').async('string');
+  const table = xml.slice(xml.indexOf('<w:tbl'), xml.indexOf('</w:tbl>') + 8);
+  assert.match(table, /w:color="9AA4B2"/);
+  assert.match(table, /w:sz="6"/);
+  assert.match(table, /<w:tcBorders>/);
+  assert.doesNotMatch(table, /w:color="000000"/);
+  assert.doesNotMatch(table, /w:color="auto"/);
+});
+
 test('hostile paragraph text survives in the .docx as literal characters (H-26)', async () => {
   const hostile = `a<b>&c]]>${String.fromCharCode(0, 0xd800)}`;
   const { bytes } = await exportWordDocument({
@@ -153,4 +182,25 @@ test('hostile paragraph text survives in the .docx as literal characters (H-26)'
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('heading indent is written into Word export', async () => {
+  const document = {
+    view: 'pageless',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: { id: 'h', align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    footer: { id: 'f', align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    blocks: [{
+      type: 'heading',
+      id: 'hd',
+      level: 1,
+      indents: { left: 0.5, first: 0, hanging: 0 },
+      content: [{ type: 'text', text: 'Title' }],
+    }],
+  };
+  const { bytes } = await exportWordDocument(document, emptyAssets);
+  const zip = await JSZip.loadAsync(bytes);
+  const xml = await zip.file('word/document.xml').async('string');
+  assert.match(xml, /w:ind[^>]*w:(?:left|start)="720"/);
+  assert.match(xml, />Title</);
 });
