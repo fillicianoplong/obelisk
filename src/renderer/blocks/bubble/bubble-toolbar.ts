@@ -255,6 +255,15 @@ export class BubbleToolbar {
     this.paintOverflow(overflowed);
   }
 
+  private isDividerSlot(row: Slot): boolean {
+    const id = row.id;
+    return row.node.classList.contains('bubble-divider')
+      || row.node.getAttribute('aria-hidden') === 'true' && row.node.classList.contains('bubble-divider')
+      || id.startsWith('div-')
+      || id.endsWith('-div')
+      || id === 'motion-div';
+  }
+
   private paintOverflow(overflowed: string[]): void {
     this.overflowMenu.replaceChildren();
     if (overflowed.length === 0) {
@@ -263,38 +272,78 @@ export class BubbleToolbar {
       return;
     }
     this.overflowHost.hidden = false;
+    let lastWasSeparator = true;
     for (const id of overflowed) {
       const row = this.slots.get(id);
-      if (row !== undefined) {
-        this.overflowMenu.append(this.cloneOverflowItem(row));
+      if (row === undefined) {
+        continue;
       }
+      if (this.isDividerSlot(row)) {
+        if (lastWasSeparator) {
+          continue;
+        }
+        const separator = this.doc.createElement('div');
+        separator.className = 'overflow-separator';
+        separator.setAttribute('role', 'separator');
+        separator.setAttribute('aria-hidden', 'true');
+        this.overflowMenu.append(separator);
+        lastWasSeparator = true;
+        continue;
+      }
+      const controls = this.overflowControls(row);
+      if (controls.length === 0) {
+        continue;
+      }
+      for (const control of controls) {
+        this.overflowMenu.append(this.cloneOverflowControl(control));
+        lastWasSeparator = false;
+      }
+    }
+    const last = this.overflowMenu.lastElementChild;
+    if (last !== null && last.getAttribute('role') === 'separator') {
+      last.remove();
+    }
+    if (this.overflowMenu.childElementCount === 0) {
+      this.overflowHost.hidden = true;
+      this.setMoreOpen(false);
+      return;
     }
     if (this.moreOpen) {
       placeMenuInFront(this.overflowMenu, this.moreButton);
     }
   }
 
-  private cloneOverflowItem(row: Slot): HTMLElement {
-    const tag = row.node.tagName;
-    const interactive = tag === 'BUTTON' || tag === 'SELECT'
-      ? row.node as HTMLButtonElement | HTMLSelectElement
-      : row.node.querySelector<HTMLButtonElement | HTMLSelectElement>('button, select');
+  private overflowControls(row: Slot): HTMLElement[] {
+    const node = row.node;
+    const tag = node.tagName;
+    if (tag === 'BUTTON' || tag === 'SELECT') {
+      return [node];
+    }
+    return [...node.querySelectorAll('button, select')];
+  }
+
+  private cloneOverflowControl(interactive: HTMLElement): HTMLElement {
     const item = this.doc.createElement('button');
     item.type = 'button';
     item.className = 'overflow-item';
     item.setAttribute('role', 'menuitem');
-    const label = interactive?.getAttribute('aria-label')
-      ?? interactive?.getAttribute('title')
-      ?? interactive?.textContent?.trim()
-      ?? row.id;
-    const icon = row.node.querySelector('svg');
-    if (icon !== null) {
+    const label = interactive.getAttribute('aria-label')
+      ?? interactive.getAttribute('title')
+      ?? interactive.textContent?.trim()
+      ?? '';
+    const icon = interactive.querySelector('svg') ?? interactive.parentElement?.querySelector('svg');
+    if (icon !== null && icon !== undefined) {
       item.append(icon.cloneNode(true));
     }
-    item.append(this.doc.createTextNode(label));
+    if (label.length > 0) {
+      item.append(this.doc.createTextNode(label));
+    }
+    item.title = label;
+    item.addEventListener('mousedown', (event) => event.preventDefault());
     item.addEventListener('click', (event) => {
+      event.preventDefault();
       event.stopPropagation();
-      interactive?.click();
+      interactive.click();
       this.setMoreOpen(false);
     });
     return item;
