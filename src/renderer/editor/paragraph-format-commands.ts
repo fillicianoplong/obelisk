@@ -25,6 +25,8 @@ import {
 } from './format/reference.js';
 import { newBlockId } from './block-id.js';
 import { markCloseHistoryGroup } from './history/groups.js';
+import { parseImagePayload, imagePayloadFromBlock } from '../blocks/image/document.js';
+import { stringifyPayload } from '../blocks/structured/payload.js';
 import { blockPosAtIndex } from './block-handle-plugin.js';
 import { codeBlockKeymap } from './keymap/code-tab.js';
 
@@ -349,6 +351,31 @@ function indentSelectionCommand(deltaSteps: number): Command {
         const next = Math.min(LIST_LEVEL_MAX, Math.max(0, current + deltaSteps));
         if (next !== current) {
           tr.setNodeMarkup(pos, undefined, { ...node.attrs, level: next });
+          changed = true;
+        }
+        return false;
+      }
+      if (node.type.name === 'structured_block' && node.attrs.blockType === 'image') {
+        const image = parseImagePayload({ blockId: node.attrs.blockId, payload: node.attrs.payload });
+        if (image === null) {
+          return false;
+        }
+        const current = Number(image.indents?.left ?? 0);
+        const nextLeft = stepIndentInches(current, deltaSteps, INDENT_LEFT_MIN_IN, INDENT_LEFT_MAX_IN);
+        if (nextLeft !== current) {
+          const right = Number(image.indents?.right ?? 0);
+          const first = Number(image.indents?.first ?? 0);
+          const hanging = Number(image.indents?.hanging ?? 0);
+          const indents = nextLeft === 0 && right === 0 && first === 0 && hanging === 0
+            ? undefined
+            : {
+                left: nextLeft,
+                first,
+                hanging,
+                ...(right !== 0 ? { right } : {}),
+              };
+          const payload = stringifyPayload(imagePayloadFromBlock({ ...image, indents } as never));
+          tr.setNodeMarkup(pos, undefined, { ...node.attrs, payload });
           changed = true;
         }
         return false;

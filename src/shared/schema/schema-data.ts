@@ -588,6 +588,17 @@ export const documentSchema: JsonSchema = {
           "minimum": 1,
           "maximum": 6
         },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right",
+            "justify"
+          ]
+        },
+        "indents": {
+          "$ref": "#/$defs/indents"
+        },
         "content": {
           "type": "array",
           "items": {
@@ -985,6 +996,16 @@ export const documentSchema: JsonSchema = {
         },
         "drawingHidden": {
           "type": "boolean"
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "indents": {
+          "$ref": "#/$defs/indents"
         }
       }
     },

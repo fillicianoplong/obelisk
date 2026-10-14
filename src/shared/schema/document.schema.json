@@ -473,7 +473,9 @@
         "flipVertical": { "type": "boolean" },
         "alt": { "type": "string", "maxLength": 500 },
         "drawing": { "$ref": "#/$defs/drawingLayer" },
-        "drawingHidden": { "type": "boolean" }
+        "drawingHidden": { "type": "boolean" },
+        "align": { "enum": ["left", "center", "right"] },
+        "indents": { "$ref": "#/$defs/indents" }
       }
     },
     "formulaBlock": {

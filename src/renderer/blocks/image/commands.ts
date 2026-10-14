@@ -23,6 +23,7 @@ import {
   parseImagePayload,
 } from './document.js';
 import { setImageDrawMode } from './draw-mode.js';
+import { INDENT_LEFT_MAX_IN, INDENT_LEFT_MIN_IN, INDENT_STEP_IN, stepIndentInches } from '../../editor/format/reference.js';
 import { clampImageWidthInches, naturalWidthInches } from './layout.js';
 import { runImagePick } from './pick.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
@@ -289,6 +290,73 @@ function resetImageSizeCommand(): Command {
     }
     return true;
   };
+}
+
+
+export function applyImageAlignCommand(align: 'left' | 'center' | 'right'): Command {
+  return (state, dispatch) => {
+    const tr = withSelectedImage(state, (_index, image) => ({
+      ...image,
+      align: align === 'left' ? undefined : align,
+    }));
+    if (tr === null) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(markCloseHistoryGroup(tr));
+    }
+    return true;
+  };
+}
+
+export function stepImageIndentCommand(deltaSteps: number): Command {
+  return (state, dispatch) => {
+    const tr = withSelectedImage(state, (_index, image) => {
+      const current = Number(image.indents?.left ?? 0);
+      const next = stepIndentInches(current, deltaSteps, INDENT_LEFT_MIN_IN, INDENT_LEFT_MAX_IN);
+      if (next === current) {
+        return null;
+      }
+      const right = Number(image.indents?.right ?? 0);
+      const first = Number(image.indents?.first ?? 0);
+      const hanging = Number(image.indents?.hanging ?? 0);
+      const indents = next === 0 && right === 0 && first === 0 && hanging === 0
+        ? undefined
+        : {
+            left: next,
+            first,
+            hanging,
+            ...(right !== 0 ? { right } : {}),
+          };
+      return { ...image, indents };
+    });
+    if (tr === null) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(markCloseHistoryGroup(tr));
+    }
+    return true;
+  };
+}
+
+export function imageLayoutMenuCommand(menuId: string): Command | null {
+  if (menuId === 'format-align-left') {
+    return applyImageAlignCommand('left');
+  }
+  if (menuId === 'format-align-center') {
+    return applyImageAlignCommand('center');
+  }
+  if (menuId === 'format-align-right') {
+    return applyImageAlignCommand('right');
+  }
+  if (menuId === 'format-indent-increase') {
+    return stepImageIndentCommand(1);
+  }
+  if (menuId === 'format-indent-decrease') {
+    return stepImageIndentCommand(-1);
+  }
+  return null;
 }
 
 export function imageMenuCommand(menuId: string): Command | null {

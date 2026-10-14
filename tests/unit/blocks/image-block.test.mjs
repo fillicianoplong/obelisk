@@ -275,3 +275,49 @@ test('menu rotate and flip update the selected image block', async () => {
   const flipped = parseImagePayload(state.doc.child(imageIndex).attrs);
   assert.equal(flipped?.flipHorizontal, true);
 });
+
+test('Tab and align move an image inside its block', async () => {
+  const formatUrl = new URL('../../../src/renderer/editor/format-commands.ts', import.meta.url);
+  const paragraphUrl = new URL('../../../src/renderer/editor/paragraph-format-commands.ts', import.meta.url);
+  const { formatMenuCommand } = await loadRenderer(formatUrl);
+  const { paragraphFormatKeymap } = await loadRenderer(paragraphUrl);
+  const documentMod = await loadRenderer(documentUrl);
+  const bytes = pngHeader(8, 8);
+  assets.setActiveImageTabId('indent-tab');
+  assets.imageStoreForTab('indent-tab').put(sampleAsset(bytes, 'png'));
+  let state = createTabEditorState();
+  insertImageAssetCommand(sampleAsset(bytes, 'png'))(state, (tr) => { state = state.apply(tr); });
+  let imageIndex = -1;
+  for (let i = 0; i < state.doc.childCount; i += 1) {
+    const node = state.doc.child(i);
+    if (node.type.name === 'structured_block' && node.attrs.blockType === 'image') {
+      imageIndex = i;
+      break;
+    }
+  }
+  assert.ok(imageIndex >= 0);
+  let pos = 0;
+  for (let i = 0; i < imageIndex; i += 1) {
+    pos += state.doc.child(i).nodeSize;
+  }
+  state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, pos)));
+  const run = (command) => {
+    let next = state;
+    const handled = command(state, (tr) => { next = state.apply(tr); });
+    return { handled, state: next };
+  };
+  let step = run(formatMenuCommand('format-indent-increase'));
+  assert.equal(step.handled, true);
+  let image = documentMod.parseImagePayload(step.state.doc.child(imageIndex).attrs);
+  assert.ok(Number(image.indents.left) > 0, 'image is indented');
+  state = step.state;
+  step = run(formatMenuCommand('format-align-center'));
+  assert.equal(step.handled, true);
+  image = documentMod.parseImagePayload(step.state.doc.child(imageIndex).attrs);
+  assert.equal(image.align, 'center');
+  const keys = (await loadRenderer(paragraphUrl)).paragraphFormatKeymap();
+  state = step.state;
+  step = run(keys['Shift-Tab']);
+  image = documentMod.parseImagePayload(step.state.doc.child(imageIndex).attrs);
+  assert.equal(Number(image.indents?.left ?? 0), 0);
+});
