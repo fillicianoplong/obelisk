@@ -869,6 +869,10 @@ export class ImageBlockView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
+    if (event.type === 'contextmenu') {
+      this.selectImageBlock();
+      return false;
+    }
     if (!(event.target instanceof HTMLElement)) {
       return false;
     }
