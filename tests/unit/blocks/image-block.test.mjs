@@ -321,3 +321,47 @@ test('Tab and align move an image inside its block', async () => {
   image = documentMod.parseImagePayload(step.state.doc.child(imageIndex).attrs);
   assert.equal(Number(image.indents?.left ?? 0), 0);
 });
+
+test('rotate keeps the selection on the same image when another image follows', async () => {
+  const documentMod = await loadRenderer(documentUrl);
+  const first = sampleAsset(pngHeader(8, 8), 'png');
+  const secondBytes = pngHeader(10, 10);
+  const second = sampleAsset(secondBytes, 'png');
+  assets.setActiveImageTabId('rotate-stay-tab');
+  const store = assets.imageStoreForTab('rotate-stay-tab');
+  store.put(first);
+  store.put(second);
+  let state = createTabEditorState();
+  insertImageAssetCommand(first)(state, (tr) => { state = state.apply(tr); });
+  insertImageAssetCommand(second)(state, (tr) => { state = state.apply(tr); });
+  const indexes = [];
+  for (let i = 0; i < state.doc.childCount; i += 1) {
+    const node = state.doc.child(i);
+    if (node.type.name === 'structured_block' && node.attrs.blockType === 'image') {
+      indexes.push(i);
+    }
+  }
+  assert.equal(indexes.length >= 2, true);
+  let pos = 0;
+  for (let i = 0; i < indexes[0]; i += 1) {
+    pos += state.doc.child(i).nodeSize;
+  }
+  state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, pos)));
+  const rotate = imageMenuCommand('image-rotate-right');
+  let next = state;
+  assert.equal(rotate(state, (tr) => { next = state.apply(tr); }), true);
+  state = next;
+  const selected = state.selection;
+  assert.equal(selected instanceof NodeSelection, true);
+  assert.equal(selected.from, pos);
+  const firstImage = documentMod.parseImagePayload(state.doc.child(indexes[0]).attrs);
+  const secondImage = documentMod.parseImagePayload(state.doc.child(indexes[1]).attrs);
+  assert.equal(firstImage.rotation, 90);
+  assert.equal(secondImage.rotation, 0);
+  next = state;
+  assert.equal(rotate(state, (tr) => { next = state.apply(tr); }), true);
+  state = next;
+  assert.equal(state.selection.from, pos);
+  assert.equal(documentMod.parseImagePayload(state.doc.child(indexes[0]).attrs).rotation, 180);
+  assert.equal(documentMod.parseImagePayload(state.doc.child(indexes[1]).attrs).rotation, 0);
+});
