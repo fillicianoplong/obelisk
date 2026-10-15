@@ -1,5 +1,39 @@
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { preferredClipboardImageIndex } from '../../../shared/clipboard-image-types.js';
+
+function imageFilesFromTransfer(data: DataTransfer): File[] {
+  const files: File[] = [];
+  const list = data.files;
+  if (list !== undefined) {
+    for (let index = 0; index < list.length; index += 1) {
+      const file = list.item(index);
+      if (file !== null && file.type.startsWith('image/')) {
+        files.push(file);
+      }
+    }
+  }
+  if (files.length === 0) {
+    const items = data.items;
+    if (items !== undefined) {
+      for (let index = 0; index < items.length; index += 1) {
+        const item = items[index];
+        if (item === undefined || item.kind !== 'file' || !item.type.startsWith('image/')) {
+          continue;
+        }
+        const file = item.getAsFile();
+        if (file !== null) {
+          files.push(file);
+        }
+      }
+    }
+  }
+  const preferred = preferredClipboardImageIndex(files.map((file) => file.type));
+  if (preferred <= 0) {
+    return files;
+  }
+  return [files[preferred], ...files.slice(0, preferred), ...files.slice(preferred + 1)];
+}
 
 export function transferHasImage(data: DataTransfer | null): boolean {
   if (data === null) {
@@ -31,28 +65,9 @@ export async function imageBytesFromTransfer(data: DataTransfer | null): Promise
   if (data === null) {
     return null;
   }
-  const files = data.files;
-  if (files !== undefined && files.length > 0) {
-    for (let index = 0; index < files.length; index += 1) {
-      const file = files.item(index);
-      if (file !== null && file.type.startsWith('image/')) {
-        return new Uint8Array(await file.arrayBuffer());
-      }
-    }
-  }
-  const items = data.items;
-  if (items === undefined) {
-    return null;
-  }
-  for (let index = 0; index < items.length; index += 1) {
-    const item = items[index];
-    if (item === undefined || item.kind !== 'file' || !item.type.startsWith('image/')) {
-      continue;
-    }
-    const file = item.getAsFile();
-    if (file !== null) {
-      return new Uint8Array(await file.arrayBuffer());
-    }
+  const files = imageFilesFromTransfer(data);
+  if (files.length > 0) {
+    return new Uint8Array(await files[0].arrayBuffer());
   }
   return null;
 }
