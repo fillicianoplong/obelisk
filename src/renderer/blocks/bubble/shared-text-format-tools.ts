@@ -156,6 +156,7 @@ export function registerSharedTextFormatTools(
   const fontSelect = doc.createElement('select');
   fontSelect.className = 'bubble-select bubble-select--font';
   fontSelect.setAttribute('aria-label', 'Font');
+  fontSelect.title = 'Font';
   for (const row of BUNDLED_FONT_FAMILIES) {
     const option = doc.createElement('option');
     option.value = row.menuId;
@@ -180,6 +181,7 @@ export function registerSharedTextFormatTools(
   const sizeSelect = doc.createElement('select');
   sizeSelect.className = 'bubble-select bubble-select--size';
   sizeSelect.setAttribute('aria-label', 'Size');
+  sizeSelect.title = 'Size';
   for (const pt of FONT_SIZE_PT) {
     const option = doc.createElement('option');
     option.value = `format-size-${pt}`;
@@ -209,11 +211,11 @@ export function registerSharedTextFormatTools(
   toolbar.divider('div-style');
 
   for (const mark of [
-    { id: 'bold', menu: 'format-bold', icon: 'Bold', title: 'Bold' },
-    { id: 'italic', menu: 'format-italic', icon: 'Italic', title: 'Italic' },
-    { id: 'underline', menu: 'format-underline', icon: 'Underline', title: 'Underline' },
+    { id: 'bold', menu: 'format-bold', icon: 'Bold', title: 'Bold', shortcut: 'Ctrl+B' },
+    { id: 'italic', menu: 'format-italic', icon: 'Italic', title: 'Italic', shortcut: 'Ctrl+I' },
+    { id: 'underline', menu: 'format-underline', icon: 'Underline', title: 'Underline', shortcut: 'Ctrl+U' },
   ] as const) {
-    const btn = bubbleButton(doc, { label: mark.title, icon: mark.icon, title: mark.title });
+    const btn = bubbleButton(doc, { label: mark.title, icon: mark.icon, title: mark.title, shortcut: mark.shortcut });
     btn.addEventListener('mousedown', (event) => event.preventDefault());
     btn.addEventListener('click', () => run(mark.menu));
     toolbar.register({ id: mark.id, node: btn });
@@ -287,10 +289,10 @@ export function registerSharedTextFormatTools(
   indent.setAttribute('role', 'group');
   indent.setAttribute('aria-label', 'Indent');
   for (const row of [
-    { menu: 'format-indent-decrease', icon: 'IndentDecrease', title: 'Decrease indent' },
-    { menu: 'format-indent-increase', icon: 'IndentIncrease', title: 'Increase indent' },
+    { menu: 'format-indent-decrease', icon: 'IndentDecrease', title: 'Decrease indent', shortcut: 'Shift+Tab' },
+    { menu: 'format-indent-increase', icon: 'IndentIncrease', title: 'Increase indent', shortcut: 'Tab' },
   ] as const) {
-    const btn = bubbleButton(doc, { label: row.title, icon: row.icon, title: row.title });
+    const btn = bubbleButton(doc, { label: row.title, icon: row.icon, title: row.title, shortcut: row.shortcut });
     btn.addEventListener('mousedown', (event) => event.preventDefault());
     btn.addEventListener('click', () => run(row.menu));
     indent.append(btn);
