@@ -505,10 +505,6 @@
   display: none !important;
 }
 
-.image-block.image-block--draw-mode > .bubble.image-drawing-toolbar {
-  display: flex;
-}
-
-.image-block.image-block--draw-mode > .bubble:first-of-type:not(.image-drawing-toolbar) {
-  display: flex;
+.image-block.image-block--draw-mode > .bubble.image-drawing-toolbar:not(.bubble--docked) {
+  display: none;
 }
