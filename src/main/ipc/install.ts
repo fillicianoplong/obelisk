@@ -191,10 +191,15 @@ export function installIpc(
         clipboard.readText().catch(() => ''),
         clipboard.read().catch(() => []),
         Promise.resolve().then(() => {
-          const formats = typeof clipboard.availableFormats === 'function'
-            ? clipboard.availableFormats()
+          const clipboardEx = clipboard as {
+            availableFormats?: () => string[];
+            readBuffer?: (type: string) => Buffer;
+            readImage?: () => Electron.NativeImage;
+          };
+          const formats = typeof clipboardEx.availableFormats === 'function'
+            ? clipboardEx.availableFormats()
             : [];
-          const readBuffer = (clipboard as { readBuffer?: (type: string) => Buffer }).readBuffer;
+          const readBuffer = clipboardEx.readBuffer;
           if (typeof readBuffer === 'function') {
             for (const type of ['image/gif', 'image/webp']) {
               if (!formats.includes(type)) {
