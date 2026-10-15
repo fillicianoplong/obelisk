@@ -18,13 +18,34 @@ function pointerPressure(event: PointerEvent): number | undefined {
   return event.pressure;
 }
 
+/** Map a screen point through a CTM, including CSS rotation and flips. */
+export function mapClientThroughCtm(
+  clientX: number,
+  clientY: number,
+  ctm: { a: number; b: number; c: number; d: number; e: number; f: number; inverse: () => { a: number; b: number; c: number; d: number; e: number; f: number } },
+): Point {
+  const inverse = ctm.inverse();
+  return {
+    x: inverse.a * clientX + inverse.c * clientY + inverse.e,
+    y: inverse.b * clientX + inverse.d * clientY + inverse.f,
+  };
+}
+
 export function clientToLocalSvg(svg: SVGSVGElement, clientX: number, clientY: number): Point {
+  const ctm = typeof svg.getScreenCTM === 'function' ? svg.getScreenCTM() : null;
+  if (ctm !== null && typeof ctm.inverse === 'function') {
+    try {
+      return mapClientThroughCtm(clientX, clientY, ctm);
+    } catch {
+      // Fall through to the untransformed box when the matrix is not invertible.
+    }
+  }
   const rect = svg.getBoundingClientRect();
   const viewBox = svg.viewBox.baseVal;
   const width = viewBox.width > 0 ? viewBox.width : rect.width;
   const height = viewBox.height > 0 ? viewBox.height : rect.height;
-  const scaleX = width / rect.width;
-  const scaleY = height / rect.height;
+  const scaleX = width / Math.max(rect.width, 1);
+  const scaleY = height / Math.max(rect.height, 1);
   return {
     x: (clientX - rect.left) * scaleX,
     y: (clientY - rect.top) * scaleY,
