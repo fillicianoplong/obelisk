@@ -319,7 +319,7 @@ export class BubbleToolbar {
     if (tag === 'BUTTON' || tag === 'SELECT') {
       return [node];
     }
-    return [...node.querySelectorAll('button, select')];
+    return [...node.querySelectorAll('button, select')] as HTMLElement[];
   }
 
   private cloneOverflowControl(interactive: HTMLElement): HTMLElement {

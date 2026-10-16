@@ -190,7 +190,7 @@ function listToHtml(block: Extract<Block, { type: 'list' }>): string {
     const pad = 24 + level * 24;
     let body = inlineToHtml(item.content);
     if (checklist) {
-      const mark = item.checked === true ? '☑' : '☐';
+      const mark = 'checked' in item && item.checked === true ? '☑' : '☐';
       body = `${mark} ${body}`;
     }
     return `<li style="margin-left: ${pad}px; color: ${TEXT_COLOR}">${body}</li>`;
@@ -242,8 +242,8 @@ function placeholder(label: string, extra = ''): string {
 
 function blockToHtml(block: Block | JsonObject): string {
   const type = block.type;
-  const align = typeof block.align === 'string' ? block.align : undefined;
-  const indents = block.indents as Indents | undefined;
+  const align = 'align' in block && typeof block.align === 'string' ? block.align : undefined;
+  const indents = 'indents' in block ? block.indents as Indents | undefined : undefined;
   if (type === 'paragraph') {
     return `<p${styleAttr(indentStyle(indents, align))}>${inlineToHtml(block.content as BodyInline[])}</p>`;
   }
@@ -261,7 +261,7 @@ function blockToHtml(block: Block | JsonObject): string {
     return `<blockquote${styleAttr(styles)}>${inlineToHtml(block.content as BodyInline[])}</blockquote>`;
   }
   if (type === 'list') {
-    return listToHtml(block as ListBlock);
+    return listToHtml(block as Extract<Block, { type: 'list' }>);
   }
   if (type === 'code' && typeof block.text === 'string') {
     const language = typeof block.language === 'string' ? block.language : '';

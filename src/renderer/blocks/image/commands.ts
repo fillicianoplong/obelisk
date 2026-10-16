@@ -23,7 +23,7 @@ import {
   parseImagePayload,
 } from './document.js';
 import { setImageDrawMode } from './draw-mode.js';
-import { INDENT_LEFT_MAX_IN, INDENT_LEFT_MIN_IN, INDENT_STEP_IN, stepIndentInches } from '../../editor/format/reference.js';
+import { INDENT_LEFT_MAX_IN, INDENT_LEFT_MIN_IN, stepIndentInches } from '../../editor/format/reference.js';
 import { clampImageWidthInches, naturalWidthInches } from './layout.js';
 import { runImagePick } from './pick.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
