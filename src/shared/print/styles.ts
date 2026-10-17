@@ -11,7 +11,7 @@ function cssIn(pixels: number): string {
 
 function printListIndentCss(): string {
   const rules = [
-    `.print-list { margin: 0 0 6pt 0; padding-inline-start: ${INDENT_STEP_IN}in; list-style-position: outside; }`,
+    `.print-list { margin: 0 0 6pt 0; padding-inline-start: 0; list-style-position: outside; }`,
     '.print-list.print-list-checklist { list-style: none; padding-inline-start: 0; }',
     '.print-list li { margin-block: 2pt; }',
   ];
