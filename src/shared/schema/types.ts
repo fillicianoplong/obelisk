@@ -265,6 +265,7 @@ export interface Stroke {
   points: Point[];
   width: number;
   color: Color;
+  highlighter?: boolean;
 }
 
 export interface DrawingLayer {

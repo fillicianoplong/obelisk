@@ -542,7 +542,10 @@
           "items": { "$ref": "#/$defs/point" }
         },
         "width": { "type": "number", "exclusiveMinimum": 0, "maximum": 8000 },
-        "color": { "$ref": "#/$defs/color" }
+        "color": { "$ref": "#/$defs/color" },
+        "highlighter": {
+          "type": "boolean"
+        }
       }
     },
     "drawingLayer": {
