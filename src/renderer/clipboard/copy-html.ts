@@ -94,6 +94,7 @@ function marksStyle(marks: TextMarks | undefined): string {
   }
   if (marks.highlight) {
     styles['background-color'] = marks.highlight;
+    styles['mso-highlight'] = marks.highlight;
   }
   if (marks.superscript) {
     styles['vertical-align'] = 'super';
