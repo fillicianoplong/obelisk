@@ -183,3 +183,24 @@ test('hostile paragraph text survives in the .docx as literal characters (H-26)'
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('heading indent is written into Word export', async () => {
+  const document = {
+    view: 'pageless',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: { id: 'h', align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    footer: { id: 'f', align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    blocks: [{
+      type: 'heading',
+      id: 'hd',
+      level: 1,
+      indents: { left: 0.5, first: 0, hanging: 0 },
+      content: [{ type: 'text', text: 'Title' }],
+    }],
+  };
+  const { bytes } = await exportWordDocument(document, emptyAssets);
+  const zip = await JSZip.loadAsync(bytes);
+  const xml = await zip.file('word/document.xml').async('string');
+  assert.match(xml, /w:ind[^>]*w:(?:left|start)="720"/);
+  assert.match(xml, />Title</);
+});

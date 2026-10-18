@@ -135,6 +135,8 @@ export interface HeadingBlock {
   type: "heading";
   id: BlockId;
   level: number;
+  align?: "left" | "center" | "right" | "justify";
+  indents?: Indents;
   content: BodyInline[];
 }
 
@@ -233,6 +235,8 @@ export interface ImageBlock {
   alt: string;
   drawing?: DrawingLayer;
   drawingHidden?: boolean;
+  align?: "left" | "center" | "right";
+  indents?: Indents;
 }
 
 export interface FormulaBlock {

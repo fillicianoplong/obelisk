@@ -6,6 +6,7 @@ import type { Block, BodyInline } from '../../shared/schema/types.js';
 import { blockNodeFromJson } from '../editor/schema/mapping.js';
 import { activeImageStore } from '../blocks/image/assets.js';
 import { OBELISK_BLOCKS_MIME, parseObeliskClipboard, remintObeliskBlocks } from './blocks-json.js';
+import { preferredClipboardImageIndex } from '../../shared/clipboard-image-types.js';
 import { parseDetachedHtml, sanitizePaste } from './sanitize.js';
 import type { PasteInput } from './types.js';
 
@@ -30,18 +31,23 @@ async function imageBytes(data: DataTransfer | null): Promise<Uint8Array | undef
   if (!items) {
     return undefined;
   }
+  const files: File[] = [];
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index];
     if (!item || item.kind !== 'file' || !item.type.startsWith('image/')) {
       continue;
     }
     const file = item.getAsFile();
-    if (!file) {
-      continue;
+    if (file) {
+      files.push(file);
     }
-    return new Uint8Array(await file.arrayBuffer());
   }
-  return undefined;
+  const preferred = preferredClipboardImageIndex(files.map((file) => file.type));
+  const file = preferred >= 0 ? files[preferred] : files[0];
+  if (!file) {
+    return undefined;
+  }
+  return new Uint8Array(await file.arrayBuffer());
 }
 
 function textOf(content: readonly BodyInline[] | undefined): string {

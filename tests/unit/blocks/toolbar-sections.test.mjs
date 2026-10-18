@@ -39,7 +39,7 @@ test('shared text tools are grouped into sections with a divider between each', 
   assert.ok(at('div-style') < at('bold') && at('highlight') < at('div-align'), ids.join(','));
   assert.ok(at('div-align') < at('align-left') && at('align-justify') < at('div-lists'), ids.join(','));
   assert.ok(at('div-lists') < at('lists'), ids.join(','));
-  for (const id of ['div-style', 'div-align', 'div-lists']) {
+  for (const id of ['div-style', 'div-align', 'div-lists', 'div-indent']) {
     assert.ok(toolbar.root.querySelector(`[data-tool-id="${id}"] .bubble-divider`), id);
   }
 });
@@ -73,6 +73,13 @@ test('the common tools can go into a plain bar for a block with its own tools', 
   );
   const labels = [...bar.querySelectorAll('[aria-label]')].map((node) => node.getAttribute('aria-label'));
   assert.ok(labels.indexOf('Font') === 0 && labels.includes('Bold') && labels.includes('Lists'), labels.join(','));
-  assert.equal(bar.querySelectorAll('.drawing-toolbar-divider').length, 3);
+  assert.ok(labels.includes('Increase indent') && labels.includes('Decrease indent'), labels.join(','));
+  assert.equal(bar.querySelectorAll('.drawing-toolbar-divider').length, 4);
 });
 
+
+test('docked font and size fields use the small control height', async () => {
+  const css = await readFile(path.join(root, 'src/renderer/shell/toolbar/global-block-toolbar.css'), 'utf8');
+  assert.match(css, /bubble--docked \.bubble-select \{[^}]*height: var\(--size-control-small\);/);
+  assert.doesNotMatch(css, /bubble--docked \.bubble-select \{[^}]*height: calc\(var\(--size-block-toolbar\) - var\(--space-xs\)\);/);
+});

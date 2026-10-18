@@ -92,6 +92,7 @@ lines.push('');
 // Advanced line spacing uses inline styles from paragraph-spacing-plugin.
 lines.push('');
 
+const INDENT_BLOCKS = ':is(p, h1, h2, h3, h4, h5, h6)';
 const leftValues = indentSteps(INDENT_LEFT_MIN_IN, INDENT_LEFT_MAX_IN);
 const firstValues = indentSteps(INDENT_STEP_IN, INDENT_FIRST_MAX_IN);
 const hangingValues = indentSteps(INDENT_STEP_IN, INDENT_HANGING_MAX_IN);
@@ -101,13 +102,13 @@ for (const left of leftValues) {
     continue;
   }
   lines.push(
-    `.page-sheet p[data-indent-left="${indentKey(left)}"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: ${left}in; }`,
+    `.page-sheet ${INDENT_BLOCKS}[data-indent-left="${indentKey(left)}"][data-indent-first="0"][data-indent-hanging="0"] { padding-inline-start: ${left}in; }`,
   );
 }
 
 for (const first of firstValues) {
   for (const left of leftValues) {
-    const selector = `.page-sheet p[data-indent-left="${indentKey(left)}"][data-indent-first="${indentKey(first)}"][data-indent-hanging="0"]`;
+    const selector = `.page-sheet ${INDENT_BLOCKS}[data-indent-left="${indentKey(left)}"][data-indent-first="${indentKey(first)}"][data-indent-hanging="0"]`;
     if (left > 0) {
       lines.push(`${selector} { padding-inline-start: ${left}in; text-indent: ${first}in; }`);
     } else {
@@ -120,7 +121,7 @@ for (const hanging of hangingValues) {
   for (const left of leftValues) {
     const total = left + hanging;
     lines.push(
-      `.page-sheet p[data-indent-left="${indentKey(left)}"][data-indent-first="0"][data-indent-hanging="${indentKey(hanging)}"] { padding-inline-start: ${total}in; text-indent: -${hanging}in; }`,
+      `.page-sheet ${INDENT_BLOCKS}[data-indent-left="${indentKey(left)}"][data-indent-first="0"][data-indent-hanging="${indentKey(hanging)}"] { padding-inline-start: ${total}in; text-indent: -${hanging}in; }`,
     );
     lines.push(
       `.paragraph-dialog-preview-sheet p[data-indent-left="${indentKey(left)}"][data-indent-first="0"][data-indent-hanging="${indentKey(hanging)}"] { padding-inline-start: ${total}in; text-indent: -${hanging}in; }`,
@@ -130,7 +131,7 @@ for (const hanging of hangingValues) {
 
 const rightValues = indentSteps(INDENT_STEP_IN, INDENT_RIGHT_MAX_IN);
 for (const right of rightValues) {
-  lines.push(`.page-sheet p[data-indent-right="${indentKey(right)}"] { padding-inline-end: ${right}in; }`);
+  lines.push(`.page-sheet ${INDENT_BLOCKS}[data-indent-right="${indentKey(right)}"] { padding-inline-end: ${right}in; }`);
   lines.push(`.paragraph-dialog-preview-sheet p[data-indent-right="${indentKey(right)}"] { padding-inline-end: ${right}in; }`);
 }
 lines.push('');

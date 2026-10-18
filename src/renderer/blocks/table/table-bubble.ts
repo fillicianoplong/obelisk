@@ -12,7 +12,7 @@ import { blockStartPos } from './position.js';
 import { BubbleDropdown } from '../bubble/bubble-dropdown.js';
 import { registerPortaledBubble } from '../bubble/bubble-portal.js';
 import { runFormat } from '../bubble/run-format.js';
-import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
+import { registerSharedTextFormatTools, syncSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
 import { globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { parseTablePayload } from './document.js';
@@ -136,6 +136,7 @@ export class TableBubble {
   }
 
   syncFromEditorState(state: EditorState): void {
+    syncSharedTextFormatTools(this.toolbar.root, state);
     const blockIndex = this.host.blockIndex();
     if (blockIndex === null) {
       return;
