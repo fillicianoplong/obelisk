@@ -19,7 +19,7 @@ export function parkBubble(root: HTMLElement): void {
   }
 }
 
-export function dockBubbleRoot(root: HTMLElement): boolean {
+export function dockBubbleRoot(root: HTMLElement, keep: HTMLElement | null = null): boolean {
   const doc = root.ownerDocument;
   if (!globalToolbarEnabled(doc)) {
     return false;
@@ -32,7 +32,7 @@ export function dockBubbleRoot(root: HTMLElement): boolean {
     doc.body.append(root);
   }
   for (const child of [...host.children]) {
-    if (child !== root && child instanceof HTMLElement) {
+    if (child !== root && child !== keep && child instanceof HTMLElement) {
       parkBubble(child);
     }
   }
