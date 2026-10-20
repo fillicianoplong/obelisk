@@ -427,8 +427,12 @@ test('find highlight tokens stay distinct in light, dark, and high contrast', as
   assert.match(findCss, /padding-right:\s*var\(--size-find-padding\)/);
   assert.equal(findCss.includes('justify-content: flex-start'), false);
   assert.equal(findCss.includes('justify-content: flex-end'), false);
-  assert.match(findBar, /M3\.75 4 L9 8 L3\.75 12/);
-  assert.match(findBar, /M3\.75 3\.75 L12\.25 12\.25 M12\.25 3\.75 L3\.75 12\.25/);
+  assert.match(findBar, /createLucideIcon\(snap\.showReplace \? 'ChevronDown' : 'ChevronRight'/);
+  assert.match(findBar, /createLucideIcon\('ChevronUp'/);
+  assert.match(findBar, /createLucideIcon\('ChevronDown'/);
+  assert.match(findBar, /createLucideIcon\('X'/);
+  assert.match(findBar, /createLucideIcon\('Replace'/);
+  assert.match(findBar, /createLucideIcon\('ReplaceAll'/);
 });
 
 test('find match count is announced through a polite live region', async () => {

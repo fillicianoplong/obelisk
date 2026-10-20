@@ -1,4 +1,4 @@
-import { createElement, type ReactElement, type SVGAttributes } from 'react';
+import { createElement, type ReactElement, type Ref, type SVGAttributes } from 'react';
 import { icons, type IconNode } from 'lucide';
 
 const LUCIDE_ICON_SIZE = 16;
@@ -40,9 +40,15 @@ function iconNodeToReact(node: IconNode, keyPrefix: string): ReactElement[] {
 /**
  * Renders a Lucide icon as a 16px SVG with stroke 1.5 and currentColor.
  */
+type LucideIconAttrs = SVGAttributes<SVGSVGElement> & {
+  ref?: Ref<SVGSVGElement>;
+  'data-save-icon'?: string;
+  'data-tab-glyph'?: string;
+};
+
 export function createLucideIcon(
   name: string,
-  attrs?: SVGAttributes<SVGSVGElement>,
+  attrs?: LucideIconAttrs,
 ): ReactElement {
   const iconNode = icons[name as keyof typeof icons];
   if (iconNode === undefined) {
