@@ -32,6 +32,8 @@ export interface DrawingToolbarCallbacks {
   onRedo: () => void;
   onClear: () => void;
   ownerDocument: Document;
+  /** Called after the bubble is created and before the ink tools are registered. */
+  prepare?: (bubble: BubbleToolbar) => void;
 }
 
 type InkTool = 'pen' | 'highlighter';
@@ -90,6 +92,7 @@ export class DrawingToolbar {
       ariaLabel: 'Drawing tools',
       ownerDocument: callbacks.ownerDocument,
     });
+    callbacks.prepare?.(this.bubble);
     this.build();
     this.sync();
   }
