@@ -1,4 +1,5 @@
 import type { Node as ProseNode } from 'prosemirror-model';
+import { zoomedInches } from '../image/layout.js';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
 import { activeImageStore, assetFromRawBytes } from '../image/assets.js';
@@ -73,7 +74,7 @@ export class SignatureBlockView implements NodeView {
       return;
     }
     this.wrap.style.textAlign = signature.align;
-    this.wrap.style.width = `${signature.width}in`;
+    this.wrap.style.width = zoomedInches(signature.width);
     const pending = !isStoredSha256(signature.sha256);
     this.dom.classList.toggle('signature-block--pending', pending);
     this.composer.root.hidden = !pending;
