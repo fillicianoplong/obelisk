@@ -8,8 +8,9 @@ import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { redo, undo } from 'prosemirror-history';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
 import { activeImageStore, type StoredImageAsset } from './assets.js';
-import { fillImagePlaceholder, imageMenuCommand, updateImageAt } from './commands.js';
-import { createImagePlaceholderUi, type ImagePlaceholderUi } from './placeholder-ui.js';
+import { fillImagePlaceholder, imageMenuCommand, replaceImageBytesAt, updateImageAt } from './commands.js';
+import { runImageReplace } from './pick.js';
+import { createImagePlaceholderUi, imageBytesFromTransfer, transferHasImage, type ImagePlaceholderUi } from './placeholder-ui.js';
 import { defaultImageDrawingLayer, parseImagePayload } from './document.js';
 import { clampImageWidthInches, pageZoomFactor, pixelsPerInch, zoomedInches } from './layout.js';
 import { tableNodeViews } from '../table/view.js';
@@ -319,6 +320,7 @@ export class ImageBlockView implements NodeView {
       }
       this.selectImageBlock();
     });
+    this.bindReplaceDrop();
     this.bindDrawOnImageActivation();
     this.drawModeUnsub = subscribeImageDrawMode(() => this.syncDrawMode());
     void this.render(node);
@@ -573,7 +575,7 @@ export class ImageBlockView implements NodeView {
     const replace = bubbleButton(doc, { label: 'Replace image', icon: 'Replace', title: 'Replace image' });
     onTool(replace);
     replace.addEventListener('click', () => {
-      requestShellCommand('image-replace', doc.defaultView);
+      runImageReplace(this.view, this.currentBlockId());
     });
     bubble.register({ id: 'replace', node: replace });
     const del = bubbleButton(doc, { label: 'Delete image', icon: 'Trash2', title: 'Delete image' });
@@ -707,6 +709,39 @@ export class ImageBlockView implements NodeView {
     const value = getComputedStyle(this.dom).getPropertyValue('--space-s').trim();
     const parsed = Number.parseFloat(value);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 8;
+  }
+
+  private currentBlockId(): string {
+    return typeof this.node.attrs.blockId === 'string' ? this.node.attrs.blockId : '';
+  }
+
+  /** Dropping an image file on a picture swaps it in place. */
+  private bindReplaceDrop(): void {
+    this.frame.addEventListener('dragover', (event) => {
+      if (this.isPlaceholder() || !transferHasImage(event.dataTransfer)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      this.dom.classList.add('image-block--drop-target');
+    });
+    this.frame.addEventListener('dragleave', () => {
+      this.dom.classList.remove('image-block--drop-target');
+    });
+    this.frame.addEventListener('drop', (event) => {
+      this.dom.classList.remove('image-block--drop-target');
+      if (this.isPlaceholder() || !transferHasImage(event.dataTransfer)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      void imageBytesFromTransfer(event.dataTransfer).then((bytes) => {
+        if (bytes === null || this.destroyed) {
+          return;
+        }
+        void replaceImageBytesAt(this.view, this.currentBlockId(), bytes);
+      });
+    });
   }
 
   private selectImageBlock(): void {
