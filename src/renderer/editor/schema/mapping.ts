@@ -3,6 +3,8 @@ import { formattedInlineText } from '../../../shared/date-time/format.js';
 import type { BodyInline } from '../../../shared/schema/types.js';
 import type { JsonObject, JsonValue } from '../../../shared/ipc/types.js';
 import type { DocumentMessage } from '../../../shared/ipc/types.js';
+import { repairRepeatedBlockIds, withNewBlockIds } from '../../../shared/document/block-ids.js';
+import { newBlockId } from '../block-id.js';
 import { editorSchema } from './index.js';
 import {
   inlineContentFromJson,
@@ -229,7 +231,8 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
   return null;
 }
 
-export function editorDocFromDocument(document: DocumentMessage, schema: Schema = editorSchema): ProseNode {
+export function editorDocFromDocument(opened: DocumentMessage, schema: Schema = editorSchema): ProseNode {
+  const document = repairRepeatedBlockIds(opened, newBlockId).document;
   const blocks = document.blocks.length === 0
     ? [schema.nodes.paragraph.create({ blockId: '' })]
     : document.blocks.map((block) => {
@@ -620,13 +623,13 @@ export function documentFromEditorDoc(
   if (unchanged) {
     return { document: base, blockIds: blockIdsFromDocument(base), unchanged: true };
   }
-  const nextDocument: DocumentMessage = {
+  const nextDocument: DocumentMessage = repairRepeatedBlockIds({
     view: base.view,
     page: base.page,
     header: base.header,
     footer: base.footer,
     blocks,
-  };
+  } as DocumentMessage, mint).document;
   if (base.pagelessWidth !== undefined) {
     nextDocument.pagelessWidth = base.pagelessWidth;
   }
@@ -718,9 +721,7 @@ export function editorBlockSnapshot(doc: ProseNode): EditorBlockSnapshot[] {
 }
 
 export function cloneBlockWithNewId(block: JsonObject, mint: () => string): JsonObject {
-  const copy = structuredClone(block) as JsonObject;
-  copy.id = mint();
-  return copy;
+  return withNewBlockIds(structuredClone(block) as JsonObject, mint);
 }
 
 export function blocksJsonFromRange(doc: ProseNode, fromIndex: number, toIndex: number): JsonObject[] {
