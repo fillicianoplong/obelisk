@@ -32,7 +32,7 @@ import {
   tableSelectionState,
 } from '../../blocks/table/selection.js';
 import { scheduleFrame } from '../../blocks/bubble/schedule-frame.js';
-import { insertSideForBlock, pointerInTextContent, proseBlockType, resolveContextTarget, resolveMenuKind } from './target.js';
+import { imageBlockIndexFromDom, insertSideForBlock, pointerInTextContent, proseBlockType, resolveContextTarget, resolveMenuKind } from './target.js';
 
 function clearNativeTextSelection(view: EditorView): void {
   view.dom.ownerDocument.getSelection()?.removeAllRanges();
@@ -279,6 +279,12 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
       view.dispatch(view.state.tr.setMeta('tableContextMenu', true));
       queueMicrotask(() => paintTableSelectionInDom(view.dom, view.state));
     } else if (target.kind === 'block' && target.blockIndex !== null && !inTextContent) {
+      const tr = selectBlockByIndex(view.state, target.blockIndex, false);
+      if (tr !== null) {
+        view.dispatch(tr);
+        clearNativeTextSelection(view);
+      }
+    } else if (target.blockIndex !== null && imageBlockIndexFromDom(view, event.target) === target.blockIndex) {
       const tr = selectBlockByIndex(view.state, target.blockIndex, false);
       if (tr !== null) {
         view.dispatch(tr);
