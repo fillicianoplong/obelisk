@@ -11,7 +11,7 @@ import { activeImageStore, type StoredImageAsset } from './assets.js';
 import { fillImagePlaceholder, imageMenuCommand, updateImageAt } from './commands.js';
 import { createImagePlaceholderUi, type ImagePlaceholderUi } from './placeholder-ui.js';
 import { defaultImageDrawingLayer, parseImagePayload } from './document.js';
-import { clampImageWidthInches, pixelsPerInch } from './layout.js';
+import { clampImageWidthInches, pageZoomFactor, pixelsPerInch, zoomedInches } from './layout.js';
 import { tableNodeViews } from '../table/view.js';
 import { cloneToolIcon } from '../drawing/icons.js';
 import { DrawingToolbar, type DrawingToolbarToolState } from '../drawing/toolbar.js';
@@ -592,7 +592,7 @@ export class ImageBlockView implements NodeView {
     const rotated = image.rotation === 90 || image.rotation === 270;
     const frameWidthIn = rotated ? contentHeightIn : contentWidthIn;
     const frameHeightIn = rotated ? contentWidthIn : contentHeightIn;
-    const fitted = `min(${frameWidthIn}in, 100%)`;
+    const fitted = `min(${zoomedInches(frameWidthIn)}, 100%)`;
     this.dom.style.width = '100%';
     this.dom.style.maxWidth = '100%';
     const placeholder = !isStoredSha256(image.sha256);
@@ -601,7 +601,7 @@ export class ImageBlockView implements NodeView {
       this.frame.style.maxWidth = '100%';
       this.frame.style.height = 'auto';
       this.frame.style.aspectRatio = 'auto';
-      this.frame.style.minHeight = '1.75in';
+      this.frame.style.minHeight = zoomedInches(1.75);
       return;
     }
     this.frame.style.width = fitted;
@@ -613,9 +613,9 @@ export class ImageBlockView implements NodeView {
     this.dom.style.display = 'flex';
     this.dom.style.justifyContent = image.align === 'center' ? 'center' : image.align === 'right' ? 'flex-end' : 'flex-start';
     const indentLeft = Number(image.indents?.left ?? 0);
-    this.dom.style.paddingInlineStart = indentLeft > 0 ? `${indentLeft}in` : '';
+    this.dom.style.paddingInlineStart = indentLeft > 0 ? zoomedInches(indentLeft) : '';
     const orientShare = frameWidthIn > 0 ? (contentWidthIn / frameWidthIn) * 100 : 100;
-    this.orient.style.width = rotated ? `${orientShare}%` : `${contentWidthIn}in`;
+    this.orient.style.width = rotated ? `${orientShare}%` : zoomedInches(contentWidthIn);
     this.orient.style.maxWidth = '100%';
     this.orient.style.transform = orientationTransform(image);
     this.figure.style.width = '100%';
@@ -653,7 +653,7 @@ export class ImageBlockView implements NodeView {
       }
       const deltaPx = event.clientX - this.resizeStartX;
       const horizontalFactor = corner === 'nw' || corner === 'sw' ? -1 : 1;
-      const deltaIn = (deltaPx * horizontalFactor) / pixelsPerInch();
+      const deltaIn = (deltaPx * horizontalFactor) / (pixelsPerInch() * pageZoomFactor(this.dom));
       const next = clampImageWidthInches(this.resizeStartWidthIn + deltaIn);
       this.resizeLiveWidthIn = next;
       const image = parseImagePayload(this.node.attrs);

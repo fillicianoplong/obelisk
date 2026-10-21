@@ -26,6 +26,18 @@ export function naturalWidthInches(pixelWidth: number): number {
   return fitImageWidthInches(pixelWidth / PX_PER_IN);
 }
 
+/** A length in inches that grows and shrinks with the page zoom, the way text does. */
+export function zoomedInches(inches: number): string {
+  return `calc(${inches}in * var(--page-zoom, 1))`;
+}
+
+/** The page zoom as a factor, 1 at 100%. */
+export function pageZoomFactor(element: Element): number {
+  const raw = element.ownerDocument.defaultView?.getComputedStyle(element).getPropertyValue('--page-zoom') ?? '';
+  const factor = Number.parseFloat(raw);
+  return Number.isFinite(factor) && factor > 0 ? factor : 1;
+}
+
 export function pixelsPerInch(): number {
   return PX_PER_IN;
 }
