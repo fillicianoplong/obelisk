@@ -3,6 +3,39 @@ import { placeMenuInFront, restoreParkedMenu } from './place-floating-menu.js';
 
 export { FONT_HIGHLIGHT_COLORS, FONT_TEXT_COLORS };
 
+const PICKER_FLAG = 'colorPickerOpen';
+
+/** True while the native colour dialog of a Custom swatch is up, so a toolbar tied to focus stays put. */
+export function colorPickerOpen(doc: Document): boolean {
+  return doc.documentElement.dataset[PICKER_FLAG] === '1';
+}
+
+function trackNativePicker(input: HTMLInputElement): void {
+  const doc = input.ownerDocument;
+  const win = doc.defaultView;
+  const clear = (): void => {
+    delete doc.documentElement.dataset[PICKER_FLAG];
+    win?.removeEventListener('focus', onWindowFocus);
+    doc.removeEventListener('pointerdown', onOtherPointer, true);
+  };
+  const onWindowFocus = (): void => {
+    win?.setTimeout(clear, 200);
+  };
+  const onOtherPointer = (event: Event): void => {
+    if (event.target !== input) {
+      clear();
+    }
+  };
+  const arm = (): void => {
+    doc.documentElement.dataset[PICKER_FLAG] = '1';
+    win?.addEventListener('focus', onWindowFocus);
+    doc.addEventListener('pointerdown', onOtherPointer, true);
+  };
+  input.addEventListener('mousedown', arm);
+  input.addEventListener('click', arm);
+  input.addEventListener('focus', arm);
+}
+
 export function attachColorSwatchMenu(
   button: HTMLButtonElement,
   colors: readonly string[],
@@ -47,6 +80,7 @@ export function attachColorSwatchMenu(
   input.addEventListener('mousedown', (event) => {
     event.stopPropagation();
   });
+  trackNativePicker(input);
   input.addEventListener('input', () => {
     onPick(input.value.toLowerCase());
   });

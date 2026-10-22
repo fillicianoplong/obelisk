@@ -1,4 +1,5 @@
 import { NodeSelection, Plugin, TextSelection } from 'prosemirror-state';
+import { colorPickerOpen } from '../blocks/bubble/color-swatch-menu.js';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { tableSelectionState } from '../blocks/table/selection.js';
@@ -33,6 +34,9 @@ function caretInSharedFormatContext(state: EditorState): boolean {
 }
 
 function documentFocused(doc: Document, view: EditorView): boolean {
+  if (colorPickerOpen(doc)) {
+    return true;
+  }
   if (typeof doc.hasFocus === 'function' && doc.hasFocus()) {
     return true;
   }
