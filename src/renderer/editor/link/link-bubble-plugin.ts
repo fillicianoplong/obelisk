@@ -4,6 +4,7 @@ import type { EditorView } from 'prosemirror-view';
 import { watchOutsidePress } from '../../shell/outside-press.js';
 import { requestShellCommand } from '../editor-command-event.js';
 import { linkAround, removeLinkCommand } from './commands.js';
+import { createLucideIcon } from '../../blocks/bubble/lucide.js';
 
 /**
  * Link bubble: a plain click on a link (or Alt+Enter with the caret on one) shows a
@@ -38,11 +39,11 @@ const CONTROL_LABELS: Readonly<Record<Exclude<ControlId, 'address'>, string>> = 
   remove: 'Remove link',
 };
 
-const GLYPHS: Readonly<Record<'link' | Exclude<ControlId, 'address'>, readonly string[]>> = {
-  link: ['M6.5 9.5l3-3', 'M7 4.5l1-1a2.5 2.5 0 013.5 3.5l-1 1', 'M9 11.5l-1 1A2.5 2.5 0 014.5 9l1-1'],
-  open: ['M9.5 2.5h4v4', 'M13.5 2.5L8 8', 'M11.5 9.5v3a1 1 0 01-1 1h-7a1 1 0 01-1-1v-7a1 1 0 011-1h3'],
-  edit: ['M10.5 2.5l3 3-8 8h-3v-3z', 'M9 4l3 3'],
-  remove: ['M7 4.5l1-1a2.5 2.5 0 013.5 3.5l-1 1', 'M9 11.5l-1 1A2.5 2.5 0 014.5 9l1-1', 'M2.5 2.5l11 11'],
+const GLYPH_NAMES: Readonly<Record<'link' | Exclude<ControlId, 'address'>, string>> = {
+  link: 'Link',
+  open: 'ExternalLink',
+  edit: 'Pencil',
+  remove: 'Unlink',
 };
 
 export function linkBubbleState(state: EditorState): LinkBubbleState {
@@ -135,18 +136,10 @@ export function linkBubbleKeymap(): Record<string, Command> {
   };
 }
 
-function glyph(doc: Document, name: keyof typeof GLYPHS): SVGSVGElement {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = doc.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('aria-hidden', 'true');
+function glyph(doc: Document, name: keyof typeof GLYPH_NAMES): SVGSVGElement {
+  const svg = createLucideIcon(GLYPH_NAMES[name], doc);
   svg.classList.add('link-bubble-glyph');
-  for (const d of GLYPHS[name]) {
-    const path = doc.createElementNS(ns, 'path');
-    path.setAttribute('d', d);
-    svg.append(path);
-  }
-  return svg;
+  return svg as SVGSVGElement;
 }
 
 interface BubbleDom {

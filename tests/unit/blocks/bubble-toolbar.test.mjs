@@ -82,3 +82,93 @@ test('BubbleDropdown menu is not a modal dialog', async () => {
   }
   assert.equal(document.querySelector('[role="dialog"]'), null);
 });
+
+test('overflow menu runs commands and renders dividers, not raw ids', async () => {
+  const { BubbleToolbar, bubbleButton } = await loadRenderer(new URL('../../../src/renderer/blocks/bubble/bubble-toolbar.ts', import.meta.url));
+  const { document } = parseHTML('<div id="host" style="width:80px"></div>');
+  const host = document.getElementById('host');
+  const bubble = new BubbleToolbar({ ariaLabel: 'Image', ownerDocument: document });
+  host.append(bubble.root);
+  Object.defineProperty(host, 'clientWidth', { configurable: true, get: () => 80 });
+  Object.defineProperty(host, 'getBoundingClientRect', { configurable: true, value: () => ({ width: 80, left: 0, right: 80, top: 0, bottom: 36, height: 36 }) });
+  bubble.bindHost(host);
+  const clicks = [];
+  const rotate = bubbleButton(document, { label: 'Rotate left', icon: 'RotateCcw', title: 'Rotate left' });
+  rotate.addEventListener('click', () => clicks.push('rotate'));
+  bubble.register({ id: 'rotate-left', node: rotate });
+  bubble.divider('div-1');
+  const flip = bubbleButton(document, { label: 'Flip horizontal', icon: 'FlipHorizontal2', title: 'Flip horizontal' });
+  flip.addEventListener('click', () => clicks.push('flip'));
+  bubble.register({ id: 'flip-h', node: flip });
+  bubble.divider('div-edit');
+  // Force every unpinned slot into overflow.
+  for (const slot of bubble.root.querySelectorAll('[data-tool-id]')) {
+    slot.classList.add('bubble-slot--hidden');
+  }
+  if (typeof bubble.layout === 'function') {
+    // Fall back to calling the private painter through a narrow layout by
+    // making slots report a large width.
+    for (const slot of bubble.root.querySelectorAll('.bubble-slot, [data-tool-id]')) {
+      Object.defineProperty(slot, 'offsetWidth', { configurable: true, get: () => 80 });
+      Object.defineProperty(slot, 'getBoundingClientRect', { configurable: true, value: () => ({ width: 80, left: 0, right: 80, top: 0, bottom: 36, height: 36 }) });
+    }
+    Object.defineProperty(bubble.root, 'parentElement', { configurable: true, get: () => host });
+    bubble.layout();
+  }
+  const menu = bubble.root.querySelector('.overflow-menu') || document.querySelector('.overflow-menu');
+  assert.ok(menu, 'overflow menu exists');
+  const text = menu.textContent ?? '';
+  assert.equal(text.includes('div-1'), false, text);
+  assert.equal(text.includes('div-edit'), false, text);
+  assert.ok((menu.textContent ?? '').includes('Rotate left') || menu.querySelector('[title="Rotate left"]') || menu.querySelector('[aria-label="Rotate left"]') || [...menu.querySelectorAll('button')].some((btn) => (btn.textContent ?? '').includes('Rotate')), menu.innerHTML);
+  const separator = menu.querySelector('[role="separator"], .overflow-separator');
+  assert.ok(separator, 'divider is a separator, not a label');
+  const item = [...menu.querySelectorAll('button')].find((btn) => (btn.textContent ?? '').includes('Rotate') || btn.title === 'Rotate left');
+  assert.ok(item, 'rotate item is in the overflow');
+  item.click();
+  assert.deepEqual(clicks, ['rotate']);
+});
+
+test('clicking an overflow item still runs its command after a layout during pointerup', async () => {
+  const { BubbleToolbar, bubbleButton } = await loadRenderer(new URL('../../../src/renderer/blocks/bubble/bubble-toolbar.ts', import.meta.url));
+  const { document } = parseHTML('<div id="host" style="width:80px"></div>');
+  const host = document.getElementById('host');
+  const bubble = new BubbleToolbar({ ariaLabel: 'Code', ownerDocument: document });
+  host.append(bubble.root);
+  Object.defineProperty(host, 'clientWidth', { configurable: true, get: () => 80 });
+  Object.defineProperty(host, 'getBoundingClientRect', { configurable: true, value: () => ({ width: 80, left: 0, right: 80, top: 0, bottom: 36, height: 36 }) });
+  bubble.bindHost(host);
+  const clicks = [];
+  const bullets = bubbleButton(document, { label: 'Bulleted list', icon: 'List', title: 'Bulleted list' });
+  bullets.addEventListener('click', () => clicks.push('bullets'));
+  bubble.register({ id: 'lists', node: bullets });
+  for (const slot of bubble.root.querySelectorAll('.bubble-slot, [data-tool-id]')) {
+    Object.defineProperty(slot, 'offsetWidth', { configurable: true, get: () => 80 });
+    Object.defineProperty(slot, 'getBoundingClientRect', { configurable: true, value: () => ({ width: 80, left: 0, right: 80, top: 0, bottom: 36, height: 36 }) });
+  }
+  Object.defineProperty(bubble.root, 'parentElement', { configurable: true, get: () => host });
+  bubble.layout();
+  const more = bubble.root.querySelector('.bubble-more');
+  assert.ok(more);
+  more.click();
+  const menu = [...document.querySelectorAll('.overflow-menu')].find((node) => node.getAttribute('role') === 'menu');
+  assert.ok(menu, 'overflow menu is open');
+  const item = [...menu.querySelectorAll('button')].find((btn) => (btn.textContent ?? '').includes('Bulleted list') || btn.title === 'Bulleted list');
+  assert.ok(item, 'list item is in the overflow');
+  item.dispatchEvent(new document.defaultView.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  item.dispatchEvent(new document.defaultView.MouseEvent('pointerup', { bubbles: true, cancelable: true }));
+  // The dock plugin layouts the toolbar in a microtask after pointerup.
+  bubble.layout();
+  assert.equal(item.isConnected, true, 'layout during pointerup must keep the overflow item');
+  item.dispatchEvent(new document.defaultView.MouseEvent('click', { bubbles: true, cancelable: true }));
+  assert.deepEqual(clicks, ['bullets']);
+});
+
+test('bubbleButton sets a tooltip from the label and optional shortcut', async () => {
+  const { bubbleButton } = await loadRenderer(new URL('../../../src/renderer/blocks/bubble/bubble-toolbar.ts', import.meta.url));
+  const { document } = parseHTML('<div></div>');
+  const plain = bubbleButton(document, { label: 'Rotate left', icon: 'RotateCcw' });
+  assert.equal(plain.title, 'Rotate left');
+  const withShortcut = bubbleButton(document, { label: 'Bold', icon: 'Bold', shortcut: 'Ctrl+B' });
+  assert.equal(withShortcut.title, 'Bold (Ctrl+B)');
+});

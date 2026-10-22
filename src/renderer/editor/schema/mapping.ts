@@ -3,6 +3,8 @@ import { formattedInlineText } from '../../../shared/date-time/format.js';
 import type { BodyInline } from '../../../shared/schema/types.js';
 import type { JsonObject, JsonValue } from '../../../shared/ipc/types.js';
 import type { DocumentMessage } from '../../../shared/ipc/types.js';
+import { repairRepeatedBlockIds, withNewBlockIds } from '../../../shared/document/block-ids.js';
+import { newBlockId } from '../block-id.js';
 import { editorSchema } from './index.js';
 import {
   inlineContentFromJson,
@@ -146,7 +148,16 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
   if (type === 'heading') {
     const level = typeof block.level === 'number' ? block.level : 1;
     const inline = inlineContent(block.content, schema);
-    return schema.nodes.heading.create({ blockId, level }, inline);
+    const layout = paragraphAttrsFrom(block, blockId);
+    return schema.nodes.heading.create({
+      blockId,
+      level,
+      align: layout.align,
+      indentLeft: layout.indentLeft,
+      indentRight: layout.indentRight,
+      indentFirst: layout.indentFirst,
+      indentHanging: layout.indentHanging,
+    }, inline);
   }
   if (type === 'list') {
     const style = block.style;
@@ -220,7 +231,8 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
   return null;
 }
 
-export function editorDocFromDocument(document: DocumentMessage, schema: Schema = editorSchema): ProseNode {
+export function editorDocFromDocument(opened: DocumentMessage, schema: Schema = editorSchema): ProseNode {
+  const document = repairRepeatedBlockIds(opened, newBlockId).document;
   const blocks = document.blocks.length === 0
     ? [schema.nodes.paragraph.create({ blockId: '' })]
     : document.blocks.map((block) => {
@@ -260,24 +272,72 @@ function paragraphBlockJson(node: ProseNode, base: JsonObject | null, mint: () =
   };
 }
 
+function headingLayoutFields(node: ProseNode): Record<string, JsonValue> {
+  const align = typeof node.attrs.align === 'string' ? node.attrs.align : 'left';
+  const right = Number(node.attrs.indentRight ?? 0);
+  const indents: Record<string, JsonValue> = {
+    left: Number(node.attrs.indentLeft ?? 0),
+    first: Number(node.attrs.indentFirst ?? 0),
+    hanging: Number(node.attrs.indentHanging ?? 0),
+  };
+  if (right !== 0) {
+    indents.right = right;
+  }
+  const fields: Record<string, JsonValue> = {};
+  if (align !== 'left') {
+    fields.align = align;
+  }
+  if (Number(indents.left) !== 0 || Number(indents.first) !== 0 || Number(indents.hanging) !== 0 || right !== 0) {
+    fields.indents = indents;
+  }
+  return fields;
+}
+
 function headingBlockJson(node: ProseNode, base: JsonObject | null, mint: () => string): JsonObject {
   const blockId = node.attrs.blockId || mint();
   const level = Number(node.attrs.level) || 1;
   const content = textRunsFromNode(node);
+  const fields = headingLayoutFields(node);
+  const next = {
+    type: 'heading',
+    id: blockId,
+    level,
+    ...fields,
+    content,
+  };
   const unchanged = base
     && base.type === 'heading'
     && base.id === blockId
     && base.level === level
-    && inlineJsonEqual(base.content, content);
+    && inlineJsonEqual(base.content, content)
+    && paragraphFieldsEqual(headingLayoutFromBlock(base), fields);
   if (unchanged) {
     return base;
   }
-  return {
-    type: 'heading',
-    id: blockId,
-    level,
-    content,
-  };
+  return next;
+}
+
+function headingLayoutFromBlock(block: JsonObject): Record<string, JsonValue> {
+  const fields: Record<string, JsonValue> = {};
+  if (typeof block.align === 'string' && block.align !== 'left') {
+    fields.align = block.align;
+  }
+  const raw = block.indents;
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const rec = raw as JsonObject;
+    const left = Number(rec.left ?? 0);
+    const first = Number(rec.first ?? 0);
+    const hanging = Number(rec.hanging ?? 0);
+    const right = Number(rec.right ?? 0);
+    if (left !== 0 || first !== 0 || hanging !== 0 || right !== 0) {
+      const indents: Record<string, JsonValue> = { left, first, hanging };
+      if (right !== 0) {
+        indents.right = right;
+      }
+      fields.indents = indents;
+    }
+  }
+  return fields;
 }
 
 function listItemsToJson(node: ProseNode, checklist: boolean): JsonObject[] {
@@ -563,13 +623,13 @@ export function documentFromEditorDoc(
   if (unchanged) {
     return { document: base, blockIds: blockIdsFromDocument(base), unchanged: true };
   }
-  const nextDocument: DocumentMessage = {
+  const nextDocument: DocumentMessage = repairRepeatedBlockIds({
     view: base.view,
     page: base.page,
     header: base.header,
     footer: base.footer,
     blocks,
-  };
+  } as DocumentMessage, mint).document;
   if (base.pagelessWidth !== undefined) {
     nextDocument.pagelessWidth = base.pagelessWidth;
   }
@@ -661,9 +721,7 @@ export function editorBlockSnapshot(doc: ProseNode): EditorBlockSnapshot[] {
 }
 
 export function cloneBlockWithNewId(block: JsonObject, mint: () => string): JsonObject {
-  const copy = structuredClone(block) as JsonObject;
-  copy.id = mint();
-  return copy;
+  return withNewBlockIds(structuredClone(block) as JsonObject, mint);
 }
 
 export function blocksJsonFromRange(doc: ProseNode, fromIndex: number, toIndex: number): JsonObject[] {

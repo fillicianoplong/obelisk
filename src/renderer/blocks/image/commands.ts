@@ -23,8 +23,9 @@ import {
   parseImagePayload,
 } from './document.js';
 import { setImageDrawMode } from './draw-mode.js';
+import { INDENT_LEFT_MAX_IN, INDENT_LEFT_MIN_IN, stepIndentInches } from '../../editor/format/reference.js';
 import { clampImageWidthInches, naturalWidthInches } from './layout.js';
-import { runImagePick } from './pick.js';
+import { runImagePick, runImageReplace } from './pick.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { selectedImageBlock, selectedImageBlockIndex } from './selection.js';
 
@@ -33,11 +34,13 @@ export function resolvedImageBlockIndex(state: EditorState): number | null {
   if (selected !== null) {
     return selected;
   }
-  for (let index = 0; index < state.doc.childCount; index += 1) {
-    const node = state.doc.child(index);
-    if (node.type.name === 'structured_block' && node.attrs.blockType === 'image') {
-      return index;
-    }
+  const index = caretBlockIndex(state);
+  if (index < 0 || index >= state.doc.childCount) {
+    return null;
+  }
+  const node = state.doc.child(index);
+  if (node.type.name === 'structured_block' && node.attrs.blockType === 'image') {
+    return index;
   }
   return null;
 }
@@ -61,12 +64,13 @@ function replaceImagePayload(tr: Transaction, blockIndex: number, image: ImageBl
   const pos = blockStartPos(tr.doc, blockIndex);
   const node = tr.doc.child(blockIndex);
   const payload = stringifyPayload(imagePayloadFromBlock(image as never));
-  return tr.setNodeMarkup(pos, undefined, {
+  const next = tr.setNodeMarkup(pos, undefined, {
     ...node.attrs,
     blockId: image.id,
     blockType: 'image',
     payload,
   });
+  return next.setSelection(NodeSelection.create(next.doc, pos));
 }
 
 export function updateImageAt(
@@ -200,6 +204,44 @@ export async function fillImagePlaceholder(
   return null;
 }
 
+function replacementPatch(image: ImageBlock, asset: StoredImageAsset): Partial<Omit<ImageBlock, 'type' | 'id'>> {
+  const old = activeImageStore().get(image.sha256);
+  const sameShape = old !== undefined
+    && old.pixelWidth === asset.pixelWidth
+    && old.pixelHeight === asset.pixelHeight;
+  return {
+    sha256: asset.sha256,
+    ...(sameShape ? {} : { drawing: undefined, drawingHidden: undefined }),
+  };
+}
+
+/** Swap the picture in an image block, keeping its size, rotation, flips, alignment, indents and alt text. */
+export function replaceImageAssetAt(view: EditorView, blockId: string, asset: StoredImageAsset): boolean {
+  const index = imageBlockIndexById(view.state, blockId);
+  if (index === null) {
+    return false;
+  }
+  const image = parseImagePayload(view.state.doc.child(index).attrs);
+  if (image === null) {
+    return false;
+  }
+  activeImageStore().put(asset);
+  const tr = updateImageAt(view.state, index, replacementPatch(image, asset));
+  if (tr === null) {
+    return false;
+  }
+  view.dispatch(markCloseHistoryGroup(tr));
+  return true;
+}
+
+export async function replaceImageBytesAt(view: EditorView, blockId: string, bytes: Uint8Array): Promise<string | null> {
+  const asset = await assetFromRawBytes(bytes);
+  if (asset === null) {
+    return 'That file is not a supported image (PNG, JPEG, GIF, or WebP).';
+  }
+  return replaceImageAssetAt(view, blockId, asset) ? null : 'The image could not be replaced.';
+}
+
 export async function insertPastedImageBytes(
   view: EditorView,
   bytes: Uint8Array,
@@ -291,6 +333,73 @@ function resetImageSizeCommand(): Command {
   };
 }
 
+
+export function applyImageAlignCommand(align: 'left' | 'center' | 'right'): Command {
+  return (state, dispatch) => {
+    const tr = withSelectedImage(state, (_index, image) => ({
+      ...image,
+      align: align === 'left' ? undefined : align,
+    }));
+    if (tr === null) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(markCloseHistoryGroup(tr));
+    }
+    return true;
+  };
+}
+
+export function stepImageIndentCommand(deltaSteps: number): Command {
+  return (state, dispatch) => {
+    const tr = withSelectedImage(state, (_index, image) => {
+      const current = Number(image.indents?.left ?? 0);
+      const next = stepIndentInches(current, deltaSteps, INDENT_LEFT_MIN_IN, INDENT_LEFT_MAX_IN);
+      if (next === current) {
+        return null;
+      }
+      const right = Number(image.indents?.right ?? 0);
+      const first = Number(image.indents?.first ?? 0);
+      const hanging = Number(image.indents?.hanging ?? 0);
+      const indents = next === 0 && right === 0 && first === 0 && hanging === 0
+        ? undefined
+        : {
+            left: next,
+            first,
+            hanging,
+            ...(right !== 0 ? { right } : {}),
+          };
+      return { ...image, indents };
+    });
+    if (tr === null) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(markCloseHistoryGroup(tr));
+    }
+    return true;
+  };
+}
+
+export function imageLayoutMenuCommand(menuId: string): Command | null {
+  if (menuId === 'format-align-left') {
+    return applyImageAlignCommand('left');
+  }
+  if (menuId === 'format-align-center') {
+    return applyImageAlignCommand('center');
+  }
+  if (menuId === 'format-align-right') {
+    return applyImageAlignCommand('right');
+  }
+  if (menuId === 'format-indent-increase') {
+    return stepImageIndentCommand(1);
+  }
+  if (menuId === 'format-indent-decrease') {
+    return stepImageIndentCommand(-1);
+  }
+  return null;
+}
+
 export function imageMenuCommand(menuId: string): Command | null {
   switch (menuId) {
     case 'insert-image':
@@ -308,6 +417,16 @@ export function imageMenuCommand(menuId: string): Command | null {
           return false;
         }
         requestShellCommand(menuId, view?.dom.ownerDocument.defaultView ?? null);
+        return true;
+      };
+    case 'image-replace':
+      return (state, _dispatch, view) => {
+        const index = selectedImageBlockIndex(state);
+        if (index === null || !view) {
+          return false;
+        }
+        const blockId = String(state.doc.child(index).attrs.blockId ?? '');
+        runImageReplace(view, blockId);
         return true;
       };
     case 'image-rotate-left':
@@ -401,6 +520,7 @@ export function imageMenuCommand(menuId: string): Command | null {
 }
 
 const IMAGE_SELECTION_MENUS = new Set([
+  'image-replace',
   'format-picture',
   'image-alt-text',
   'image-rotate-left',

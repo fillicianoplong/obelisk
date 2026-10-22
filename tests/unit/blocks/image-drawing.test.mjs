@@ -135,3 +135,21 @@ test('image drawing clear and toggle commands edit the layer', () => {
   assert.equal(image.drawing.strokes.length, 0);
   assert.equal(image.drawingHidden, true);
 });
+
+test('drawing maps pointer coordinates through rotation', async () => {
+  const { mapClientThroughCtm } = await loadRenderer(new URL('../../../src/renderer/blocks/drawing/stroke-surface.ts', import.meta.url));
+  // 90deg clockwise around the origin, then shifted to (10, 20):
+  // x' = -y + 10, y' = x + 20. Inverse: x = y' - 20, y = 10 - x'.
+  const ctm = {
+    a: 0, b: 1, c: -1, d: 0, e: 10, f: 20,
+    inverse() {
+      return { a: 0, b: -1, c: 1, d: 0, e: -20, f: 10 };
+    },
+  };
+  const local = mapClientThroughCtm(10, 20, ctm);
+  assert.equal(local.x, 0);
+  assert.equal(local.y, 0);
+  const rotated = mapClientThroughCtm(10 - 4, 20 + 3, ctm);
+  assert.equal(rotated.x, 3);
+  assert.equal(rotated.y, 4);
+});

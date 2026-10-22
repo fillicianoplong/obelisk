@@ -2,6 +2,8 @@ import { NodeSelection, Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { tableBubbleSuppressedByOutsideClick, tableSelectionState } from '../blocks/table/selection.js';
+import { syncPortaledBubbles } from '../blocks/bubble/bubble-portal.js';
+import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
 import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
 
 const TOOLBAR_PRIORITY = [
@@ -92,12 +94,28 @@ function syncBlockToolbarDock(view: EditorView): void {
     }
     return;
   }
-  dockBubbleRoot(active);
+  // In image draw mode the draw tools sit next to the image tools.
+  const drawRoot = doc.documentElement.dataset.obeliskImageDrawBlock
+    ? doc.querySelector<HTMLElement>('.image-drawing-toolbar:not([hidden])')
+    : null;
+  const withDraw = drawRoot !== null && active.getAttribute('aria-label') === 'Image';
+  dockBubbleRoot(active, withDraw ? drawRoot : null);
+  if (withDraw) {
+    dockBubbleRoot(drawRoot, active);
+  }
   active.classList.toggle('text-format-bubble', active.getAttribute('aria-label') === 'Document formatting');
-  active.style.maxWidth = `${row.clientWidth}px`;
+  const widthFor = (share: number) => `${Math.floor(row.clientWidth * share)}px`;
+  active.style.maxWidth = withDraw ? widthFor(0.56) : `${row.clientWidth}px`;
+  if (withDraw) {
+    drawRoot.style.maxWidth = widthFor(0.42);
+  }
   scheduleFrame(doc, () => {
     if (active.isConnected) {
-      active.style.maxWidth = `${row.clientWidth}px`;
+      active.style.maxWidth = withDraw ? widthFor(0.56) : `${row.clientWidth}px`;
+      if (withDraw) {
+        drawRoot.style.maxWidth = widthFor(0.42);
+        drawRoot.dispatchEvent(new (doc.defaultView?.Event ?? Event)('obelisk-bubble-layout', { bubbles: false }));
+      }
       const EventCtor = doc.defaultView?.Event ?? Event;
       active.dispatchEvent(new EventCtor('obelisk-bubble-layout', { bubbles: false }));
     }
@@ -111,15 +129,33 @@ export function syncGlobalBlockToolbar(view: EditorView): void {
 export function globalBlockToolbarPlugin(): Plugin {
   return new Plugin({
     view(view) {
-      const run = () => syncBlockToolbarDock(view);
+      const doc = view.dom.ownerDocument;
+      // The first click or focus into a block must switch the tools. Bubble
+      // visibility is computed after the click's own selection update, so
+      // refresh it again before choosing which bubble to dock.
+      const run = () => {
+        syncPortaledBubbles(view);
+        syncBlockToolbarDock(view);
+      };
+      const afterInteraction = (event?: Event) => {
+        if (event !== undefined && bubbleInteractionTarget(event.target)) {
+          return;
+        }
+        queueMicrotask(run);
+        scheduleFrame(doc, run);
+      };
+      doc.addEventListener('focusin', afterInteraction);
+      doc.addEventListener('pointerup', afterInteraction, true);
       queueMicrotask(run);
       return {
         update() {
           queueMicrotask(run);
-          scheduleFrame(view.dom.ownerDocument, run);
+          scheduleFrame(doc, run);
         },
         destroy() {
-          const row = view.dom.ownerDocument.querySelector('[data-global-toolbar-row]');
+          doc.removeEventListener('focusin', afterInteraction);
+          doc.removeEventListener('pointerup', afterInteraction, true);
+          const row = doc.querySelector('[data-global-toolbar-row]');
           row?.replaceChildren();
         },
       };

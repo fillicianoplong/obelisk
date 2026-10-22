@@ -6,6 +6,8 @@ import type { Block, BodyInline } from '../../shared/schema/types.js';
 import { blockNodeFromJson } from '../editor/schema/mapping.js';
 import { activeImageStore } from '../blocks/image/assets.js';
 import { OBELISK_BLOCKS_MIME, parseObeliskClipboard, remintObeliskBlocks } from './blocks-json.js';
+import { preferredClipboardImageIndex } from '../../shared/clipboard-image-types.js';
+import { sniffImage } from './image-walk.js';
 import { parseDetachedHtml, sanitizePaste } from './sanitize.js';
 import type { PasteInput } from './types.js';
 
@@ -25,23 +27,36 @@ function clipboardData(event: Event): DataTransfer | null {
   return data ?? null;
 }
 
+function isAnimatedImage(bytes: Uint8Array | undefined): boolean {
+  if (bytes === undefined) {
+    return false;
+  }
+  const sniffed = sniffImage(bytes);
+  return sniffed === 'gif' || sniffed === 'webp';
+}
+
 async function imageBytes(data: DataTransfer | null): Promise<Uint8Array | undefined> {
   const items = data?.items;
   if (!items) {
     return undefined;
   }
+  const files: File[] = [];
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index];
     if (!item || item.kind !== 'file' || !item.type.startsWith('image/')) {
       continue;
     }
     const file = item.getAsFile();
-    if (!file) {
-      continue;
+    if (file) {
+      files.push(file);
     }
-    return new Uint8Array(await file.arrayBuffer());
   }
-  return undefined;
+  const preferred = preferredClipboardImageIndex(files.map((file) => file.type));
+  const file = preferred >= 0 ? files[preferred] : files[0];
+  if (!file) {
+    return undefined;
+  }
+  return new Uint8Array(await file.arrayBuffer());
 }
 
 function textOf(content: readonly BodyInline[] | undefined): string {
@@ -198,9 +213,26 @@ export async function applySanitizedPaste(
 
 async function pasteFromEvent(view: EditorView, event: Event, plain: boolean): Promise<void> {
   const data = clipboardData(event);
-  const image = plain ? undefined : await imageBytes(data);
+  let html = data?.getData('text/html') ?? '';
+  let image = plain ? undefined : await imageBytes(data);
+  if (!plain) {
+    const fromMain = await readMenuClipboard();
+    if (fromMain !== null && fromMain.status === 'ok') {
+      if (html.trim().length === 0 && fromMain.html.trim().length > 0) {
+        html = fromMain.html;
+      }
+      const mainImage = typeof fromMain.image === 'string' && fromMain.image.length > 0
+        ? Uint8Array.from(atob(fromMain.image), (char) => char.charCodeAt(0))
+        : undefined;
+      if (isAnimatedImage(mainImage) && !isAnimatedImage(image)) {
+        image = mainImage;
+      } else if (image === undefined) {
+        image = mainImage;
+      }
+    }
+  }
   await applySanitizedPaste(view, {
-    html: data?.getData('text/html') ?? '',
+    html,
     text: data?.getData('text/plain') || data?.getData('Text') || '',
     obeliskBlocks: plain ? '' : data?.getData(OBELISK_BLOCKS_MIME) ?? '',
     image,

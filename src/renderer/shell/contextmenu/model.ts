@@ -204,7 +204,7 @@ const IMAGE_OWN: readonly MenuEntry[] = [
   item({ id: 'image-flip-vertical', label: 'Flip vertical', accessKey: 'v', command: 'image-flip-vertical' }),
   item({ id: 'image-draw', label: 'Draw on image', accessKey: 'w', command: 'image-draw' }),
   item({ id: 'image-reset-size', label: 'Reset size', accessKey: 's', command: 'image-reset-size' }),
-  item({ id: 'image-replace', label: 'Replace', accessKey: 'p', ellipsis: true }),
+  item({ id: 'image-replace', label: 'Replace', accessKey: 'p', ellipsis: true, command: 'image-replace' }),
 ];
 
 const EQUATION_BLOCK_OWN: readonly MenuEntry[] = [

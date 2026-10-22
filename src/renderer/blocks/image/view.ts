@@ -2,17 +2,19 @@ import type { Node as ProseNode } from 'prosemirror-model';
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import type { DrawingLayer, ImageBlock, Stroke } from '../../../shared/schema/types.js';
-import { DEFAULT_INK } from '../../../shared/drawing/strokes.js';
+import { DEFAULT_INK, DEFAULT_PEN_SIZE } from '../../../shared/drawing/strokes.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { redo, undo } from 'prosemirror-history';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
 import { activeImageStore, type StoredImageAsset } from './assets.js';
-import { fillImagePlaceholder, imageMenuCommand, updateImageAt } from './commands.js';
-import { createImagePlaceholderUi, type ImagePlaceholderUi } from './placeholder-ui.js';
+import { fillImagePlaceholder, imageMenuCommand, replaceImageBytesAt, updateImageAt } from './commands.js';
+import { runImageReplace } from './pick.js';
+import { createImagePlaceholderUi, imageBytesFromTransfer, transferHasImage, type ImagePlaceholderUi } from './placeholder-ui.js';
 import { defaultImageDrawingLayer, parseImagePayload } from './document.js';
-import { clampImageWidthInches, pixelsPerInch } from './layout.js';
+import { clampImageWidthInches, pageZoomFactor, pixelsPerInch, zoomedInches } from './layout.js';
 import { tableNodeViews } from '../table/view.js';
+import { cloneToolIcon } from '../drawing/icons.js';
 import { DrawingToolbar, type DrawingToolbarToolState } from '../drawing/toolbar.js';
 import { bindStrokeSurface, paintStrokeLayer } from '../drawing/stroke-surface.js';
 import { imageDrawModeBlockId, setImageDrawMode, subscribeImageDrawMode } from './draw-mode.js';
@@ -21,8 +23,7 @@ import './image.css';
 import '../bubble/bubble.css';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
 import { runFormat } from '../bubble/run-format.js';
-import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
-import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../bubble/global-toolbar-dock.js';
 import { scheduleFrame } from '../bubble/schedule-frame.js';
 import { syncBlockFocusRing, bubbleInteractionTarget, isElementNode } from '../bubble/block-focus.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
@@ -143,11 +144,14 @@ export class ImageBlockView implements NodeView {
     tool: 'pen',
     color: DEFAULT_INK,
     widthKey: 'medium',
+    width: DEFAULT_PEN_SIZE,
   };
 
   private strokeUnbind: (() => void) | null = null;
 
   private drawModeUnsub: (() => void) | null = null;
+
+  private destroyed = false;
 
   private readonly placeholder: ImagePlaceholderUi;
 
@@ -227,7 +231,8 @@ export class ImageBlockView implements NodeView {
     this.drawToggleVis.className = 'bubble-btn';
     this.drawToggleVis.setAttribute('aria-label', 'Show or hide drawing');
     this.drawToggleVis.title = 'Show or hide drawing';
-    this.drawToggleVis.textContent = '◐';
+    this.drawToggleVis.append(cloneToolIcon('visibility'));
+    this.drawToggleVis.addEventListener('mousedown', (event) => event.preventDefault());
     this.drawToggleVis.addEventListener('click', () => this.runImageCommand('image-drawing-toggle'));
 
     this.drawModeDone = document.createElement('button');
@@ -236,6 +241,7 @@ export class ImageBlockView implements NodeView {
     this.drawModeDone.setAttribute('aria-label', 'Done drawing');
     this.drawModeDone.title = 'Done drawing';
     this.drawModeDone.textContent = 'Done';
+    this.drawModeDone.addEventListener('mousedown', (event) => event.preventDefault());
     this.drawModeDone.addEventListener('click', () => {
       setImageDrawMode(null);
     });
@@ -314,6 +320,7 @@ export class ImageBlockView implements NodeView {
       }
       this.selectImageBlock();
     });
+    this.bindReplaceDrop();
     this.bindDrawOnImageActivation();
     this.drawModeUnsub = subscribeImageDrawMode(() => this.syncDrawMode());
     void this.render(node);
@@ -485,12 +492,19 @@ export class ImageBlockView implements NodeView {
       this.drawingToolbar.root.hidden = false;
       this.drawSurface.focus({ preventScroll: true });
       scheduleFrame(this.view.dom.ownerDocument, () => {
-        this.syncToolbarPlacement();
-        this.imageBubble.layout();
-        this.drawingToolbar.layout();
+        if (!this.destroyed) {
+          this.syncToolbarPlacement();
+        }
       });
     } else {
       this.drawingToolbar.closePopover();
+      parkBubble(this.drawingToolbar.root);
+      this.drawingToolbar.root.hidden = true;
+      scheduleFrame(this.view.dom.ownerDocument, () => {
+        if (!this.destroyed) {
+          this.syncToolbarPlacement();
+        }
+      });
     }
   }
 
@@ -498,39 +512,74 @@ export class ImageBlockView implements NodeView {
     const doc = this.view.dom.ownerDocument;
     const bubble = new BubbleToolbar({ ariaLabel: 'Image', ownerDocument: doc });
     const run = (id: string) => this.runImageCommand(id);
-    registerSharedTextFormatTools(bubble, doc, (menuId) => runFormat(this.view, menuId), this.view);
+    const onTool = (node: HTMLElement) => {
+      node.addEventListener('mousedown', (event) => event.preventDefault());
+    };
+    for (const align of [
+      { id: 'align-left', menu: 'format-align-left', icon: 'AlignLeft', title: 'Align left' },
+      { id: 'align-center', menu: 'format-align-center', icon: 'AlignCenter', title: 'Align center' },
+      { id: 'align-right', menu: 'format-align-right', icon: 'AlignRight', title: 'Align right' },
+    ] as const) {
+      const btn = bubbleButton(doc, { label: align.title, icon: align.icon, title: align.title });
+      onTool(btn);
+      btn.addEventListener('click', () => runFormat(this.view, align.menu));
+      bubble.register({ id: align.id, node: btn });
+    }
+    const indent = doc.createElement('div');
+    indent.className = 'bubble-group';
+    indent.setAttribute('role', 'group');
+    indent.setAttribute('aria-label', 'Indent');
+    for (const row of [
+      { menu: 'format-indent-decrease', icon: 'IndentDecrease', title: 'Decrease indent' },
+      { menu: 'format-indent-increase', icon: 'IndentIncrease', title: 'Increase indent' },
+    ] as const) {
+      const btn = bubbleButton(doc, { label: row.title, icon: row.icon, title: row.title });
+      onTool(btn);
+      btn.addEventListener('click', () => runFormat(this.view, row.menu));
+      indent.append(btn);
+    }
+    bubble.register({ id: 'indent', node: indent });
     bubble.divider('div-common', true);
-    const rotateLeft = bubbleButton(doc, { label: 'Rotate left', icon: 'RotateCcw' });
+    const rotateLeft = bubbleButton(doc, { label: 'Rotate left', icon: 'RotateCcw', title: 'Rotate left' });
+    onTool(rotateLeft);
     rotateLeft.addEventListener('click', () => run('image-rotate-left'));
     bubble.register({ id: 'rotate-left', node: rotateLeft });
-    const rotateRight = bubbleButton(doc, { label: 'Rotate right', icon: 'RotateCw' });
+    const rotateRight = bubbleButton(doc, { label: 'Rotate right', icon: 'RotateCw', title: 'Rotate right' });
+    onTool(rotateRight);
     rotateRight.addEventListener('click', () => run('image-rotate-right'));
     bubble.register({ id: 'rotate-right', node: rotateRight });
-    const flipH = bubbleButton(doc, { label: 'Flip horizontal', icon: 'FlipHorizontal2' });
+    const flipH = bubbleButton(doc, { label: 'Flip horizontal', icon: 'FlipHorizontal2', title: 'Flip horizontal' });
+    onTool(flipH);
     flipH.addEventListener('click', () => run('image-flip-horizontal'));
     bubble.register({ id: 'flip-h', node: flipH });
-    const flipV = bubbleButton(doc, { label: 'Flip vertical', icon: 'FlipVertical2' });
+    const flipV = bubbleButton(doc, { label: 'Flip vertical', icon: 'FlipVertical2', title: 'Flip vertical' });
+    onTool(flipV);
     flipV.addEventListener('click', () => run('image-flip-vertical'));
     bubble.register({ id: 'flip-v', node: flipV });
     bubble.divider('div-1');
-    const draw = bubbleButton(doc, { label: 'Draw on image', icon: 'Pencil', pressed: false });
+    const draw = bubbleButton(doc, { label: 'Draw on image', icon: 'Pencil', title: 'Draw on image', pressed: false });
     this.drawToolbarBtn = draw;
+    onTool(draw);
     bubble.register({ id: 'draw', node: draw, pinned: true });
-    const alt = bubbleButton(doc, { label: 'Alt text…', icon: 'LetterText' });
+    const alt = bubbleButton(doc, { label: 'Alt text…', icon: 'LetterText', title: 'Alt text' });
+    onTool(alt);
     alt.addEventListener('click', () => {
       requestShellCommand('image-alt-text', doc.defaultView);
     });
     bubble.register({ id: 'alt', node: alt });
-    const reset = bubbleButton(doc, { label: 'Reset size', icon: 'Scaling' });
+    const reset = bubbleButton(doc, { label: 'Reset size', icon: 'Scaling', title: 'Reset size' });
+    onTool(reset);
     reset.addEventListener('click', () => run('image-reset-size'));
     bubble.register({ id: 'reset', node: reset });
     bubble.divider('div-2');
-    const replace = bubbleButton(doc, { label: 'Replace image', icon: 'Replace' });
+    const replace = bubbleButton(doc, { label: 'Replace image', icon: 'Replace', title: 'Replace image' });
+    onTool(replace);
     replace.addEventListener('click', () => {
-      requestShellCommand('image-replace', doc.defaultView);
+      runImageReplace(this.view, this.currentBlockId());
     });
     bubble.register({ id: 'replace', node: replace });
-    const del = bubbleButton(doc, { label: 'Delete image', icon: 'Trash2' });
+    const del = bubbleButton(doc, { label: 'Delete image', icon: 'Trash2', title: 'Delete image' });
+    onTool(del);
     del.addEventListener('click', () => {
       deleteSelectedBlocksCommand()(this.view.state, this.view.dispatch.bind(this.view));
     });
@@ -545,7 +594,7 @@ export class ImageBlockView implements NodeView {
     const rotated = image.rotation === 90 || image.rotation === 270;
     const frameWidthIn = rotated ? contentHeightIn : contentWidthIn;
     const frameHeightIn = rotated ? contentWidthIn : contentHeightIn;
-    const fitted = `min(${frameWidthIn}in, 100%)`;
+    const fitted = `min(${zoomedInches(frameWidthIn)}, 100%)`;
     this.dom.style.width = '100%';
     this.dom.style.maxWidth = '100%';
     const placeholder = !isStoredSha256(image.sha256);
@@ -554,16 +603,22 @@ export class ImageBlockView implements NodeView {
       this.frame.style.maxWidth = '100%';
       this.frame.style.height = 'auto';
       this.frame.style.aspectRatio = 'auto';
-      this.frame.style.minHeight = '1.75in';
+      this.frame.style.minHeight = zoomedInches(1.75);
       return;
     }
     this.frame.style.width = fitted;
     this.frame.style.maxWidth = '100%';
     this.frame.style.height = 'auto';
     this.frame.style.minHeight = '';
+    this.frame.style.overflow = 'hidden';
     this.frame.style.aspectRatio = frameHeightIn > 0 ? `${frameWidthIn} / ${frameHeightIn}` : 'auto';
+    this.dom.style.display = 'flex';
+    this.dom.style.justifyContent = image.align === 'center' ? 'center' : image.align === 'right' ? 'flex-end' : 'flex-start';
+    const indentLeft = Number(image.indents?.left ?? 0);
+    this.dom.style.boxSizing = 'border-box';
+    this.dom.style.paddingInlineStart = indentLeft > 0 ? `min(${zoomedInches(indentLeft)}, 70%)` : '';
     const orientShare = frameWidthIn > 0 ? (contentWidthIn / frameWidthIn) * 100 : 100;
-    this.orient.style.width = rotated ? `${orientShare}%` : `${contentWidthIn}in`;
+    this.orient.style.width = rotated ? `${orientShare}%` : zoomedInches(contentWidthIn);
     this.orient.style.maxWidth = '100%';
     this.orient.style.transform = orientationTransform(image);
     this.figure.style.width = '100%';
@@ -601,7 +656,7 @@ export class ImageBlockView implements NodeView {
       }
       const deltaPx = event.clientX - this.resizeStartX;
       const horizontalFactor = corner === 'nw' || corner === 'sw' ? -1 : 1;
-      const deltaIn = (deltaPx * horizontalFactor) / pixelsPerInch();
+      const deltaIn = (deltaPx * horizontalFactor) / (pixelsPerInch() * pageZoomFactor(this.dom));
       const next = clampImageWidthInches(this.resizeStartWidthIn + deltaIn);
       this.resizeLiveWidthIn = next;
       const image = parseImagePayload(this.node.attrs);
@@ -657,6 +712,39 @@ export class ImageBlockView implements NodeView {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 8;
   }
 
+  private currentBlockId(): string {
+    return typeof this.node.attrs.blockId === 'string' ? this.node.attrs.blockId : '';
+  }
+
+  /** Dropping an image file on a picture swaps it in place. */
+  private bindReplaceDrop(): void {
+    this.frame.addEventListener('dragover', (event) => {
+      if (this.isPlaceholder() || !transferHasImage(event.dataTransfer)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      this.dom.classList.add('image-block--drop-target');
+    });
+    this.frame.addEventListener('dragleave', () => {
+      this.dom.classList.remove('image-block--drop-target');
+    });
+    this.frame.addEventListener('drop', (event) => {
+      this.dom.classList.remove('image-block--drop-target');
+      if (this.isPlaceholder() || !transferHasImage(event.dataTransfer)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      void imageBytesFromTransfer(event.dataTransfer).then((bytes) => {
+        if (bytes === null || this.destroyed) {
+          return;
+        }
+        void replaceImageBytesAt(this.view, this.currentBlockId(), bytes);
+      });
+    });
+  }
+
   private selectImageBlock(): void {
     const index = this.blockIndex();
     if (index === null) {
@@ -679,6 +767,9 @@ export class ImageBlockView implements NodeView {
   }
 
   private syncToolbarPlacement(): void {
+    if (this.destroyed) {
+      return;
+    }
     const index = this.blockIndex();
     if (index !== null) {
       let pos = 0;
@@ -697,29 +788,35 @@ export class ImageBlockView implements NodeView {
     const scrollHost = this.view.dom.closest('[data-region="page"]') ?? this.view.dom;
     const hostRect = scrollHost.getBoundingClientRect();
     const roomAbove = frameRect.top - hostRect.top;
-    const toolbarHeight = this.imageBubble.root.offsetHeight || 36;
+    const drawMode = this.dom.classList.contains('image-block--draw-mode');
+    const activeToolbar = drawMode ? this.drawingToolbar.bubble : this.imageBubble;
+    const toolbarHeight = activeToolbar.root.offsetHeight || 36;
     const needed = toolbarHeight + this.toolbarGapPx();
     this.frame.classList.toggle('image-block-frame--toolbar-below', roomAbove < needed);
     const column = this.view.dom.closest('.page-sheet') ?? this.view.dom;
     if (globalToolbarEnabled(this.view.dom.ownerDocument)) {
-      this.imageBubble.setPortaledVisible(true);
-      dockBubbleRoot(this.imageBubble.root);
+      if (drawMode) {
+        this.imageBubble.setPortaledVisible(true);
+        dockBubbleRoot(this.imageBubble.root, this.drawingToolbar.root);
+        dockBubbleRoot(this.drawingToolbar.root, this.imageBubble.root);
+      } else {
+        this.drawingToolbar.root.hidden = true;
+        parkBubble(this.drawingToolbar.root);
+        this.imageBubble.setPortaledVisible(true);
+        dockBubbleRoot(this.imageBubble.root);
+      }
+    } else if (drawMode) {
+      this.imageBubble.setPortaledVisible(false);
+      this.drawingToolbar.root.hidden = false;
+      this.drawingToolbar.bubble.placeAboveOrBelow(roomAbove, toolbarHeight, this.toolbarGapPx());
+      this.drawingToolbar.bubble.syncHorizontalClamp(column instanceof HTMLElement ? column : null);
     } else {
+      this.drawingToolbar.root.hidden = true;
+      this.imageBubble.setPortaledVisible(true);
       this.imageBubble.placeAboveOrBelow(roomAbove, toolbarHeight, this.toolbarGapPx());
       this.imageBubble.syncHorizontalClamp(column instanceof HTMLElement ? column : null);
     }
-    this.imageBubble.layout();
-    if (this.dom.classList.contains('image-block--draw-mode')) {
-      const stackGap = this.toolbarGapPx();
-      const mainToolbarHeight = this.imageBubble.root.offsetHeight || toolbarHeight;
-      this.drawingToolbar.root.style.setProperty(
-        '--image-draw-toolbar-stack',
-        `${mainToolbarHeight + stackGap}px`,
-      );
-      this.drawingToolbar.root.classList.toggle('bubble--below', roomAbove < needed);
-      this.drawingToolbar.layout();
-      this.drawingToolbar.bubble.syncHorizontalClamp(column instanceof HTMLElement ? column : null);
-    }
+    activeToolbar.layout();
   }
 
   private commitWidth(widthIn: number): void {
@@ -755,6 +852,9 @@ export class ImageBlockView implements NodeView {
   }
 
   private async render(node: ProseNode): Promise<void> {
+    if (this.destroyed) {
+      return;
+    }
     this.node = node;
     const image = parseImagePayload(node.attrs);
     if (image === null) {
@@ -795,6 +895,12 @@ export class ImageBlockView implements NodeView {
     this.dom.classList.toggle('image-block-animated', animated);
     if (animated && reduced) {
       const still = await stillFrameUrl(asset.bytes, mime);
+      if (this.destroyed) {
+        if (still !== null) {
+          URL.revokeObjectURL(still);
+        }
+        return;
+      }
       this.stillUrl = still;
       this.img.src = still ?? this.objectUrl;
     } else {
@@ -818,6 +924,7 @@ export class ImageBlockView implements NodeView {
   }
 
   destroy(): void {
+    this.destroyed = true;
     this.placeholder.destroy();
     this.strokeUnbind?.();
     this.drawModeUnsub?.();
@@ -831,6 +938,10 @@ export class ImageBlockView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
+    if (event.type === 'contextmenu') {
+      this.selectImageBlock();
+      return false;
+    }
     if (!(event.target instanceof HTMLElement)) {
       return false;
     }

@@ -283,3 +283,91 @@
 .drawing-block:not(:hover):not(:focus-within):not(.ProseMirror-selectednode) .drawing-resize-handle::after {
   opacity: 0.35;
 }
+.drawing-split-host {
+  align-items: center;
+  display: inline-flex;
+  gap: 0;
+}
+
+.drawing-split-main {
+  position: relative;
+}
+
+.drawing-split-chip {
+  background: var(--color-text-primary);
+  border-radius: var(--radius-round);
+  bottom: 3px;
+  height: 3px;
+  left: 6px;
+  position: absolute;
+  right: 6px;
+}
+
+.drawing-split-arrow {
+  min-width: 0;
+  padding-inline: 2px;
+  width: 16px;
+}
+
+.drawing-popover {
+  align-items: flex-start;
+  flex-direction: column;
+  max-width: 232px;
+}
+
+.drawing-popover-title {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+.drawing-popover-swatches {
+  display: grid;
+  gap: var(--space-xs);
+  grid-template-columns: repeat(8, var(--size-control-small));
+}
+
+.drawing-popover-sizes {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+
+.drawing-popover-size {
+  align-items: center;
+  background: transparent;
+  border: calc(var(--space-2xs) / 2) solid transparent;
+  border-radius: var(--radius-control);
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  height: 30px;
+  justify-content: center;
+  min-width: 30px;
+  padding: 0 var(--space-2xs);
+}
+
+.drawing-popover-size[aria-pressed='true'] {
+  background: var(--color-control-fill);
+  border-color: var(--color-border-control);
+}
+
+.drawing-popover-size:hover {
+  background: var(--color-control-fill);
+}
+
+.drawing-popover-size-dot {
+  background: var(--color-text-primary);
+  border-radius: var(--radius-round);
+  display: block;
+}
+
+.drawing-popover-size-bar {
+  background: var(--color-text-primary);
+  display: block;
+  opacity: 0.6;
+}
+
+.drawing-popover-slider {
+  width: 100%;
+}

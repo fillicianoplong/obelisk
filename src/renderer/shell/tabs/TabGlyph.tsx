@@ -1,27 +1,15 @@
 import { useLayoutEffect, useRef } from 'react';
+import { createLucideIcon } from '../../icons/lucide-icon.js';
 
 interface TabGlyphProps {
   kind: 'close' | 'new';
 }
 
-// The close diagonals span an 8 px box, centred in the 24 px close button.
-// Each new-tab bar is 10 px long and is centred in the 32 px new-tab button.
-// Both use a 2 px stroke and the same square caps. The 10 px bars meet on a
-// whole pixel. The new-tab mark turns antialiasing off, and devicePixelOffset
-// moves the icon onto a device pixel, so the stroke stays crisp at 100% and 200%.
+// Close is 8 px in the 24 px button; new tab is 10 px in the 32 px button.
+// Both come from the Lucide set. devicePixelOffset still moves the icon onto
+// a device pixel so the stroke stays crisp at 100% and 200%.
 const CLOSE = 8;
 const ADDED = 10;
-const STROKE = 2;
-const CAP = STROKE / 2;
-// A square cap on a diagonal reaches STROKE / √2 past the endpoint on each axis.
-const DIAGONAL = STROKE / Math.SQRT2;
-
-const stroke = {
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: STROKE,
-  strokeLinecap: 'square' as const,
-};
 
 export function devicePixelOffset(position: number, dpr: number): number {
   const scale = dpr > 0 ? dpr : 1;
@@ -107,25 +95,14 @@ export function TabGlyph({ kind }: TabGlyphProps) {
   }, []);
 
   const size = kind === 'close' ? CLOSE : ADDED;
-  const edge = Number(DIAGONAL.toFixed(4));
-  const far = Number((CLOSE - DIAGONAL).toFixed(4));
-  const close = `M${edge} ${edge} L${far} ${far} M${far} ${edge} L${edge} ${far}`;
-  const crisp = Math.ceil(ADDED / 2);
-  const added = `M${crisp} ${CAP} V${ADDED - CAP} M${CAP} ${crisp} H${ADDED - CAP}`;
-  return (
-    <svg
-      ref={ref}
-      className="tab-glyph"
-      data-tab-glyph={kind}
-      width={size}
-      height={size}
-      viewBox={`0 0 ${size} ${size}`}
-      overflow="visible"
-      shapeRendering={kind === 'new' ? 'crispEdges' : undefined}
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path {...stroke} d={kind === 'close' ? close : added} />
-    </svg>
-  );
+  return createLucideIcon(kind === 'close' ? 'X' : 'Plus', {
+    ref,
+    className: 'tab-glyph',
+    'data-tab-glyph': kind,
+    width: size,
+    height: size,
+    overflow: 'visible',
+    'aria-hidden': true,
+    focusable: 'false',
+  });
 }

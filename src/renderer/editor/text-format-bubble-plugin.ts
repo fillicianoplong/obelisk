@@ -1,9 +1,10 @@
 import { NodeSelection, Plugin, TextSelection } from 'prosemirror-state';
+import { colorPickerOpen } from '../blocks/bubble/color-swatch-menu.js';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { tableSelectionState } from '../blocks/table/selection.js';
 import { BubbleToolbar } from '../blocks/bubble/bubble-toolbar.js';
-import { registerSharedTextFormatTools } from '../blocks/bubble/shared-text-format-tools.js';
+import { registerSharedTextFormatTools, syncSharedTextFormatTools } from '../blocks/bubble/shared-text-format-tools.js';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { caretBlockIndex } from './block-handle-plugin.js';
 import { editorMenuCommand } from './menu-commands.js';
@@ -33,6 +34,9 @@ function caretInSharedFormatContext(state: EditorState): boolean {
 }
 
 function documentFocused(doc: Document, view: EditorView): boolean {
+  if (colorPickerOpen(doc)) {
+    return true;
+  }
   if (typeof doc.hasFocus === 'function' && doc.hasFocus()) {
     return true;
   }
@@ -93,6 +97,7 @@ export function textFormatBubblePlugin(): Plugin {
           }
         }
         toolbar.layout();
+        syncSharedTextFormatTools(toolbar.root, view.state);
       };
 
       const onFocusIn = () => {

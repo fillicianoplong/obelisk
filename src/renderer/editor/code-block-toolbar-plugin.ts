@@ -1,8 +1,9 @@
 import { NodeSelection, Plugin, TextSelection } from 'prosemirror-state';
+import { colorPickerOpen } from '../blocks/bubble/color-swatch-menu.js';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { BubbleToolbar } from '../blocks/bubble/bubble-toolbar.js';
-import { registerSharedTextFormatTools } from '../blocks/bubble/shared-text-format-tools.js';
+import { registerSharedTextFormatTools, syncSharedTextFormatTools } from '../blocks/bubble/shared-text-format-tools.js';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { CODE_LANGUAGE_OPTIONS } from './code-highlight.js';
 import { formatMenuCommand } from './format-commands.js';
@@ -53,6 +54,9 @@ function setSelectValue(select: HTMLSelectElement, value: string): void {
 }
 
 function documentFocused(doc: Document, view: EditorView, toolbar: HTMLElement): boolean {
+  if (colorPickerOpen(doc)) {
+    return true;
+  }
   if (typeof doc.hasFocus === 'function' && doc.hasFocus()) {
     return true;
   }
@@ -61,6 +65,18 @@ function documentFocused(doc: Document, view: EditorView, toolbar: HTMLElement):
     return true;
   }
   return view.hasFocus();
+}
+
+// Table cells and column fields are focusable elements inside the editor. The
+// selection stays in the code block while one of them has focus, so the
+// toolbar must go by where focus is, not only by the selection.
+function focusLeftCodeBlock(doc: Document, view: EditorView, toolbar: HTMLElement): boolean {
+  const active = doc.activeElement;
+  if (active === null || active === doc.body || active === view.dom || toolbar.contains(active)) {
+    return false;
+  }
+  const inside = view.dom.contains(active);
+  return inside && active.closest('pre[data-code-block]') === null;
 }
 
 export function codeBlockToolbarPlugin(): Plugin {
@@ -113,7 +129,9 @@ export function codeBlockToolbarPlugin(): Plugin {
 
       const sync = () => {
         const hit = codeBlockHit(view.state);
-        const show = hit !== null && documentFocused(doc, view, toolbar.root);
+        const show = hit !== null
+          && documentFocused(doc, view, toolbar.root)
+          && !focusLeftCodeBlock(doc, view, toolbar.root);
         toolbar.setPortaledVisible(show);
         if (!show) {
           if (toolbar.root.classList.contains('bubble--docked')) {
@@ -137,6 +155,7 @@ export function codeBlockToolbarPlugin(): Plugin {
           }
         }
         toolbar.layout();
+        syncSharedTextFormatTools(toolbar.root, view.state);
       };
 
       doc.addEventListener('focusin', sync);

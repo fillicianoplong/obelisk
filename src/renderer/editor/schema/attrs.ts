@@ -25,6 +25,10 @@ export const headingAttrs: Record<string, AttributeSpec> = {
   blockId: blockIdAttr,
   level: { default: 1 },
   align: { default: 'left' },
+  indentLeft: { default: 0 },
+  indentRight: { default: 0 },
+  indentFirst: { default: 0 },
+  indentHanging: { default: 0 },
 };
 
 export const listAttrs: Record<string, AttributeSpec> = {

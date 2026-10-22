@@ -10,6 +10,7 @@ import type { ReplacePromptOptions, SaveDialogOptions, SaveDialogResult } from '
 import { ipcError } from '../../shared/ipc/errors.js';
 import { openAllowedLink } from '../security/links.js';
 import { readClipboardItems } from '../clipboard/read.js';
+import { loadClipboardImageSource } from '../clipboard/original-image.js';
 import { writeClipboardPayload } from '../clipboard/write.js';
 import { waitForLaunchDelivery } from '../file/launch-delivery.js';
 import { createRecoveryService } from '../recoveryStore/service.js';
@@ -35,6 +36,24 @@ function dialogOwner(): { window: BrowserWindow } | null {
       window,
     })),
   );
+}
+
+function clipboardFilePath(): string {
+  const clipboardEx = clipboard as {
+    availableFormats?: () => string[];
+    readBuffer?: (type: string) => Buffer;
+  };
+  try {
+    const formats = typeof clipboardEx.availableFormats === 'function'
+      ? clipboardEx.availableFormats()
+      : [];
+    if (formats.includes('FileNameW') && typeof clipboardEx.readBuffer === 'function') {
+      return clipboardEx.readBuffer.call(clipboard, 'FileNameW').toString('ucs2').replace(/\u0000/g, '').trim();
+    }
+  } catch {
+    return '';
+  }
+  return '';
 }
 
 function fileDialogsCancelled(): boolean {
@@ -191,6 +210,26 @@ export function installIpc(
         clipboard.readText().catch(() => ''),
         clipboard.read().catch(() => []),
         Promise.resolve().then(() => {
+          const clipboardEx = clipboard as {
+            availableFormats?: () => string[];
+            readBuffer?: (type: string) => Buffer;
+            readImage?: () => Electron.NativeImage;
+          };
+          const formats = typeof clipboardEx.availableFormats === 'function'
+            ? clipboardEx.availableFormats()
+            : [];
+          const readBuffer = clipboardEx.readBuffer;
+          if (typeof readBuffer === 'function') {
+            for (const type of ['image/gif', 'image/webp']) {
+              if (!formats.includes(type)) {
+                continue;
+              }
+              const buffer = readBuffer.call(clipboard, type);
+              if (buffer !== undefined && buffer.byteLength > 0) {
+                return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+              }
+            }
+          }
           const readBitmap = (clipboard as { readImage?: () => Electron.NativeImage }).readImage;
           if (typeof readBitmap !== 'function') {
             return null;
@@ -203,7 +242,10 @@ export function installIpc(
           return new Uint8Array(png.buffer, png.byteOffset, png.byteLength);
         }).catch(() => null),
       ]);
-      return { status: 'ok', ...(await readClipboardItems(items, plain, native)) };
+      return { status: 'ok', ...(await readClipboardItems(items, plain, native, {
+        loadImageSource: loadClipboardImageSource,
+        filePath: clipboardFilePath(),
+      })) };
     } catch {
       return ipcError('EACCES', 'The clipboard could not be read.');
     }

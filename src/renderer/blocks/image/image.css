@@ -1,4 +1,5 @@
 .image-block {
+  box-sizing: border-box;
   display: block;
   line-height: 0;
   margin: 0.25in 0;
@@ -37,7 +38,7 @@
   justify-content: center;
   line-height: 0;
   max-width: 100%;
-  overflow: visible;
+  overflow: hidden;
   position: relative;
   vertical-align: top;
 }
@@ -298,7 +299,7 @@
 
 .image-block--empty .image-block-frame {
   display: flex;
-  min-height: 1.75in;
+  min-height: calc(1.75in * var(--page-zoom, 1));
   min-width: 0;
   width: 100%;
 }
@@ -314,7 +315,7 @@
   gap: var(--space-xs);
   justify-content: center;
   line-height: 1.35;
-  min-height: 1.75in;
+  min-height: calc(1.75in * var(--page-zoom, 1));
   padding: var(--space-s);
   text-align: center;
   width: 100%;
@@ -351,4 +352,8 @@
   font-family: var(--font-ui);
   font-size: var(--font-size-body-small);
   margin: 0;
+}
+.image-block--drop-target .image-block-frame {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }

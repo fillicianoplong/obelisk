@@ -11,6 +11,7 @@ import { activeBlockRange, deleteBlockRange } from '../editor/block-move-command
 import { blocksJsonFromRange } from '../editor/schema/mapping.js';
 import { OBELISK_BLOCKS_MIME, serializeObeliskClipboard } from './blocks-json.js';
 import { blocksPlainText, blocksRichHtml } from './copy-html.js';
+import { InlineStyleClipboardSerializer } from './inline-style-serializer.js';
 
 function writeBlockClipboard(data: DataTransfer, view: EditorView, from: number, to: number): boolean {
   const blocks = blocksJsonFromRange(view.state.doc, from, to);
@@ -141,8 +142,10 @@ function copyBlocksFromKey(view: EditorView, cut: boolean): boolean {
 
 /** Block Cut and Copy from the keyboard. Rich text and Obelisk blocks go on the clipboard. */
 export function editorCopyPlugin(): Plugin {
+  const clipboardSerializer = new InlineStyleClipboardSerializer();
   return new Plugin({
     props: {
+      clipboardSerializer,
       handleDOMEvents: {
         keydown(view, event) {
           const key = clipboardKeyFromEvent(event);

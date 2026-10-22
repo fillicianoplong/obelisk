@@ -67,6 +67,25 @@ export function imagePayloadFromBlock(block: JsonObject): JsonObject {
     flipVertical: block.flipVertical === true,
     alt: typeof block.alt === 'string' ? block.alt : '',
   };
+  if (typeof block.align === 'string' && block.align !== 'left') {
+    payload.align = block.align;
+  }
+  const indents = block.indents;
+  if (indents && typeof indents === 'object' && !Array.isArray(indents)) {
+    const rec = indents as JsonObject;
+    const left = Number(rec.left ?? 0);
+    const first = Number(rec.first ?? 0);
+    const hanging = Number(rec.hanging ?? 0);
+    const right = Number(rec.right ?? 0);
+    if (left !== 0 || first !== 0 || hanging !== 0 || right !== 0) {
+      payload.indents = {
+        left,
+        first,
+        hanging,
+        ...(right !== 0 ? { right } : {}),
+      };
+    }
+  }
   const drawing = drawingLayerFromPayload(block.drawing);
   if (drawing !== undefined) {
     payload.drawing = drawingLayerToPayload(drawing);
@@ -92,6 +111,28 @@ export function imageBlockFromPayload(blockId: string, payload: JsonObject): Ima
     alt: typeof payload.alt === 'string' ? payload.alt : '',
     drawing,
     drawingHidden: payload.drawingHidden === true,
+    align: payload.align === 'center' || payload.align === 'right' ? payload.align : undefined,
+    indents: imageIndentsFromPayload(payload.indents),
+  };
+}
+
+function imageIndentsFromPayload(value: unknown): ImageBlock['indents'] {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  const rec = value as JsonObject;
+  const left = Number(rec.left ?? 0);
+  const first = Number(rec.first ?? 0);
+  const hanging = Number(rec.hanging ?? 0);
+  const right = Number(rec.right ?? 0);
+  if (left === 0 && first === 0 && hanging === 0 && right === 0) {
+    return undefined;
+  }
+  return {
+    left,
+    first,
+    hanging,
+    ...(right !== 0 ? { right } : {}),
   };
 }
 
