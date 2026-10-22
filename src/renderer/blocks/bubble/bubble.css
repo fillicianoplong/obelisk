@@ -222,6 +222,27 @@
   width: 100%;
 }
 
+.overflow-item {
+  cursor: pointer;
+  position: relative;
+  transition-duration: var(--duration-fast);
+  transition-property: background-color, color;
+  transition-timing-function: var(--easing-standard);
+}
+
+.overflow-item:not([aria-disabled='true']):not(:disabled):hover,
+.overflow-item:not([aria-disabled='true']):not(:disabled):focus-visible {
+  background: var(--color-surface-raised-hover);
+  box-shadow: inset var(--size-menu-accent) 0 0 var(--color-accent);
+  color: var(--color-text-primary);
+  outline: none;
+}
+
+.overflow-item:not([aria-disabled='true']):not(:disabled):active {
+  background: var(--color-surface-raised-pressed);
+  box-shadow: inset var(--size-menu-accent) 0 0 var(--color-accent);
+}
+
 .overflow-item svg {
   display: block;
   fill: none;
