@@ -69,21 +69,25 @@ for (const spacing of LINE_SPACINGS) {
 }
 lines.push('');
 
+const pageSpaceMargin = (pt) => `calc(${pt}pt * var(--page-zoom, 1))`;
+
 for (const pt of SPACE_BEFORE_AFTER_PT) {
   if (pt === 0) {
     continue;
   }
-  lines.push(`.page-sheet p[data-space-before="${pt}"] { margin-block-start: ${pt}pt; }`);
+  lines.push(`.page-sheet p[data-space-before="${pt}"] { margin-block-start: ${pageSpaceMargin(pt)}; }`);
 }
 for (const pt of SPACE_BEFORE_AFTER_PT) {
   if (pt === 0) {
     continue;
   }
-  lines.push(`.page-sheet p[data-space-after="${pt}"] { margin-block-end: ${pt}pt; }`);
+  lines.push(`.page-sheet p[data-space-after="${pt}"] { margin-block-end: ${pageSpaceMargin(pt)}; }`);
 }
 for (const pt of SPACE_BEFORE_AFTER_PT) {
-  lines.push(`.page-sheet p[data-effective-space-before="${pt}"] { margin-block-start: ${pt}pt; }`);
-  lines.push(`.page-sheet p[data-effective-space-after="${pt}"] { margin-block-end: ${pt}pt; }`);
+  const sheetBefore = pt === 0 ? '0pt' : pageSpaceMargin(pt);
+  const sheetAfter = pt === 0 ? '0pt' : pageSpaceMargin(pt);
+  lines.push(`.page-sheet p[data-effective-space-before="${pt}"] { margin-block-start: ${sheetBefore}; }`);
+  lines.push(`.page-sheet p[data-effective-space-after="${pt}"] { margin-block-end: ${sheetAfter}; }`);
   lines.push(`.paragraph-dialog-preview-sheet p[data-effective-space-before="${pt}"] { margin-block-start: ${pt}pt; }`);
   lines.push(`.paragraph-dialog-preview-sheet p[data-effective-space-after="${pt}"] { margin-block-end: ${pt}pt; }`);
 }

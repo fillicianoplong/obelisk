@@ -11,15 +11,39 @@ export const codeBlockSpec: NodeSpec = {
     blockId: blockIdAttr,
     language: { default: '' },
   },
-  parseDOM: [{ tag: 'pre[data-code-block]', getAttrs(dom) {
-    if (!(dom instanceof HTMLElement)) {
-      return false;
-    }
-    return {
-      blockId: dom.dataset.blockId ?? '',
-      language: dom.dataset.language ?? '',
-    };
-  } }],
+  parseDOM: [{
+    tag: 'pre[data-code-block]',
+    getAttrs(dom) {
+      if (!(dom instanceof HTMLElement)) {
+        return false;
+      }
+      const pre = dom.matches('pre[data-code-block]')
+        ? dom
+        : dom.querySelector('pre[data-code-block]');
+      if (!(pre instanceof HTMLElement)) {
+        return false;
+      }
+      return {
+        blockId: pre.dataset.blockId ?? '',
+        language: pre.dataset.language ?? '',
+      };
+    },
+  }, {
+    tag: 'div.code-block-host',
+    getAttrs(dom) {
+      if (!(dom instanceof HTMLElement)) {
+        return false;
+      }
+      const pre = dom.querySelector('pre[data-code-block]');
+      if (!(pre instanceof HTMLElement)) {
+        return false;
+      }
+      return {
+        blockId: pre.dataset.blockId ?? '',
+        language: pre.dataset.language ?? '',
+      };
+    },
+  }],
   toDOM(node) {
     const language = typeof node.attrs.language === 'string' ? node.attrs.language : '';
     const attrs: Record<string, string> = {
@@ -30,6 +54,6 @@ export const codeBlockSpec: NodeSpec = {
     if (language.length > 0) {
       attrs['data-language'] = language;
     }
-    return ['pre', attrs, ['code', { spellcheck: 'false' }, 0]];
+    return ['div', { class: 'code-block-host' }, ['pre', attrs, ['code', { spellcheck: 'false' }, 0]]];
   },
 };
