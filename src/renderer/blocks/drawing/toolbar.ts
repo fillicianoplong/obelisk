@@ -12,6 +12,7 @@ import {
 } from '../../../shared/drawing/strokes.js';
 import { FONT_HIGHLIGHT_COLORS, FONT_TEXT_COLORS } from '../../editor/font-dialog.js';
 import { BubbleToolbar } from '../bubble/bubble-toolbar.js';
+import { trackNativeColorPicker } from '../bubble/color-swatch-menu.js';
 import { placeMenuInFront, restoreParkedMenu } from '../bubble/place-floating-menu.js';
 import { cloneToolIcon } from './icons.js';
 
@@ -34,6 +35,8 @@ export interface DrawingToolbarCallbacks {
   ownerDocument: Document;
   /** Called after the bubble is created and before the ink tools are registered. */
   prepare?: (bubble: BubbleToolbar) => void;
+  /** Picking pen, highlighter, line, or eraser (for example to enter image draw mode). */
+  onToolActivate?: () => void;
 }
 
 type InkTool = 'pen' | 'highlighter';
@@ -70,8 +73,6 @@ export class DrawingToolbar {
   private readonly toolButtons = new Map<DrawingTool, HTMLButtonElement>();
 
   private readonly arrows = new Map<InkTool, HTMLButtonElement>();
-
-  private readonly chips = new Map<InkTool, HTMLElement>();
 
   private readonly hosts = new Map<InkTool, HTMLElement>();
 
@@ -130,18 +131,16 @@ export class DrawingToolbar {
     for (const [tool, button] of this.toolButtons) {
       button.setAttribute('aria-pressed', tool === state.tool ? 'true' : 'false');
     }
-    for (const tool of ['pen', 'highlighter'] as const) {
-      this.chips.get(tool)?.style.setProperty('background-color', this.settings[tool].color);
-    }
   }
 
   private applyTool(tool: DrawingTool): void {
     if (tool === 'pen' || tool === 'highlighter') {
       const { color, width } = this.settings[tool];
       this.callbacks.setState({ tool, color, width });
-      return;
+    } else {
+      this.callbacks.setState({ tool });
     }
-    this.callbacks.setState({ tool });
+    this.callbacks.onToolActivate?.();
   }
 
   private pushInk(tool: InkTool): void {
@@ -163,44 +162,44 @@ export class DrawingToolbar {
     const current = this.settings[tool];
     const palette = tool === 'highlighter' ? FONT_HIGHLIGHT_COLORS : FONT_TEXT_COLORS;
 
-    const colorTitle = doc.createElement('div');
-    colorTitle.className = 'drawing-popover-title';
-    colorTitle.textContent = 'Color';
-    menu.append(colorTitle);
-    const swatches = doc.createElement('div');
-    swatches.className = 'drawing-popover-swatches';
+    const colorPanel = doc.createElement('div');
+    colorPanel.className = 'bubble-color-menu';
+    colorPanel.setAttribute('role', 'listbox');
     for (const color of palette) {
       const swatch = doc.createElement('button');
       swatch.type = 'button';
-      swatch.className = 'drawing-popover-swatch';
+      swatch.className = 'bubble-color-swatch';
       swatch.style.backgroundColor = color;
       swatch.title = color;
       swatch.setAttribute('aria-label', color);
+      swatch.setAttribute('role', 'option');
       swatch.dataset.color = color;
-      swatch.setAttribute('aria-pressed', current.color.toLowerCase() === color.toLowerCase() ? 'true' : 'false');
+      swatch.setAttribute('aria-selected', current.color.toLowerCase() === color.toLowerCase() ? 'true' : 'false');
       swatch.addEventListener('mousedown', (event) => event.preventDefault());
       swatch.addEventListener('click', (event) => {
         event.stopPropagation();
         this.settings[tool].color = color;
         this.pushInk(tool);
       });
-      swatches.append(swatch);
+      colorPanel.append(swatch);
     }
-    menu.append(swatches);
-
     const customRow = doc.createElement('label');
-    customRow.className = 'drawing-popover-custom';
+    customRow.className = 'bubble-color-custom';
     const customInput = doc.createElement('input');
     customInput.type = 'color';
-    customInput.className = 'drawing-popover-custom-input';
+    customInput.className = 'bubble-color-input';
     customInput.value = COLOR_PATTERN.test(current.color) ? current.color.toLowerCase() : DEFAULT_INK;
+    customInput.setAttribute('aria-label', 'Custom color');
+    customInput.addEventListener('mousedown', (event) => event.stopPropagation());
+    trackNativeColorPicker(customInput);
     customInput.addEventListener('input', () => {
       this.settings[tool].color = customInput.value.toLowerCase();
       this.callbacks.getState().tool === tool && this.callbacks.setState({ color: this.settings[tool].color });
       this.sync();
     });
     customRow.append(customInput, doc.createTextNode('Custom'));
-    menu.append(customRow);
+    colorPanel.append(customRow);
+    menu.append(colorPanel);
 
     const sizeTitle = doc.createElement('div');
     sizeTitle.className = 'drawing-popover-title';
@@ -329,9 +328,6 @@ export class DrawingToolbar {
       const main = iconButton(doc, tool, INK_LABEL[tool]);
       main.classList.add('drawing-split-main');
       main.append(cloneToolIcon(tool, doc));
-      const chip = doc.createElement('span');
-      chip.className = 'drawing-split-chip';
-      main.append(chip);
       main.dataset.tool = tool;
       main.addEventListener('click', () => {
         this.applyTool(tool);
@@ -354,7 +350,6 @@ export class DrawingToolbar {
       host.append(main, arrow, menu);
       this.toolButtons.set(tool, main);
       this.arrows.set(tool, arrow);
-      this.chips.set(tool, chip);
       this.hosts.set(tool, host);
       this.menus.set(tool, menu);
       this.bubble.register({ id: `tool-${tool}`, node: host, pinned: true });
