@@ -10,7 +10,8 @@ export function colorPickerOpen(doc: Document): boolean {
   return doc.documentElement.dataset[PICKER_FLAG] === '1';
 }
 
-function trackNativePicker(input: HTMLInputElement): void {
+/** Keep block toolbars up while this input's native colour dialog is open. */
+export function trackNativeColorPicker(input: HTMLInputElement): void {
   const doc = input.ownerDocument;
   const win = doc.defaultView;
   const clear = (): void => {
@@ -80,7 +81,7 @@ export function attachColorSwatchMenu(
   input.addEventListener('mousedown', (event) => {
     event.stopPropagation();
   });
-  trackNativePicker(input);
+  trackNativeColorPicker(input);
   input.addEventListener('input', () => {
     onPick(input.value.toLowerCase());
   });

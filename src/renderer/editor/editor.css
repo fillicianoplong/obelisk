@@ -131,7 +131,7 @@
 .page-sheet h6 {
   font-family: inherit;
   font-weight: 600;
-  margin: 0.15rem 0;
+  margin: calc(0.15rem * var(--page-zoom, 1)) 0;
 }
 
 .page-sheet h1 {
@@ -162,8 +162,13 @@
   border-left: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
 }
 
-.page-sheet pre[data-code-block] {
+.page-sheet .code-block-host {
+  display: block;
   margin: 0.5em 0;
+}
+
+.page-sheet pre[data-code-block] {
+  margin: 0;
   padding: var(--space-xs) var(--space-s);
   font-family: Consolas, 'Courier New', monospace;
   background: var(--color-surface-subtle);
@@ -171,6 +176,12 @@
   border-radius: var(--radius-control);
   white-space: pre-wrap;
   tab-size: 4;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.page-sheet .code-block-host > .page-flow-spacer {
+  display: block;
 }
 
 .page-sheet pre[data-code-block] .code-token-keyword {

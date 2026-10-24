@@ -6,6 +6,7 @@ import {
   type ShapeKind,
 } from '../../../shared/diagram/shape-model.js';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
+import { trackNativeColorPicker } from '../bubble/color-swatch-menu.js';
 import { placeMenuInFront, restoreParkedMenu } from '../bubble/place-floating-menu.js';
 import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
@@ -429,6 +430,8 @@ export class DiagramBubble {
     customInput.type = 'color';
     customInput.className = 'diagram-color-custom-input';
     customInput.value = current;
+    customInput.addEventListener('mousedown', (event) => event.stopPropagation());
+    trackNativeColorPicker(customInput);
     customInput.addEventListener('input', () => {
       callbacks.setColor(channel, customInput.value);
     });

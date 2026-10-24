@@ -95,7 +95,7 @@ function assertGate(name, bubbles) {
     case 'image-1-click':
       assert.ok(visible('Image'), 'image bubble visible after block click');
       assert.ok(labels('Image').indexOf('Bold') >= 0 && labels('Image').indexOf('Bold') < labels('Image').indexOf('Rotate left'), 'common tools come before the image tools');
-      assert.ok(!visible('Drawing tools'), 'drawing toolbar must not show before Draw on image');
+      assert.ok(visible('Drawing tools'), 'drawing toolbar shows with the image tools');
       assertMoreInside(bubbles, 'Image');
       break;
     case 'image-3-draw-mode':

@@ -229,6 +229,10 @@
   }
 }
 
+:root[data-reduced-motion] .image-block-animated .image-block-img {
+  animation: none;
+}
+
 .image-block .image-draw-surface {
   background: transparent;
   inset: 0;
