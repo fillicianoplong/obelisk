@@ -14,6 +14,17 @@ export function canNestBlock(block: NestedBlock): boolean {
   return !FORBIDDEN_NESTED.has(block.type);
 }
 
+function paragraphIsEmpty(block: NestedBlock): boolean {
+  return block.type === 'paragraph'
+    && (!Array.isArray(block.content) || block.content.length === 0);
+}
+
+export function columnsRemainingBlocks(columns: ColumnsBlock): NestedBlock[] {
+  return columns.columns
+    .flatMap((column) => column.blocks)
+    .filter((block) => !paragraphIsEmpty(block));
+}
+
 export function normalizeShares(columns: Column[]): Column[] {
   const sum = columns.reduce((total, column) => total + column.share, 0);
   if (sum <= 0) {
@@ -188,7 +199,7 @@ export function moveNestedBetweenColumns(
 }
 
 export function unsplitToSingleBlock(columns: ColumnsBlock): NestedBlock | null {
-  const flat = columns.columns.flatMap((column) => column.blocks);
+  const flat = columnsRemainingBlocks(columns);
   if (flat.length !== 1) {
     return null;
   }
