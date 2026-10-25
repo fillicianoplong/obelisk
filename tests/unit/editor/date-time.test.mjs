@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { TextSelection } from 'prosemirror-state';
+import { decodeObk } from '../../../dist/main/codec/decode.js';
+import { encodeObk } from '../../../dist/main/codec/encode/index.js';
+import { emptyManifest } from '../../../scripts/make-hostile-fixtures/documents.mjs';
+import { DATE_CHIP_FORMATS, formatDateTime } from '../../../src/shared/date-time/format.ts';
 import { loadRenderer } from './load-renderer.mjs';
 
 const commandsUrl = new URL('../../../src/renderer/editor/date-time/commands.ts', import.meta.url);
@@ -95,6 +102,45 @@ test('Insert menu and slash Date wire to insert-date-time', async () => {
   const dateEntry = slash.SLASH_MENU_ENTRIES.find((row) => row.type === 'item' && row.item.id === 'date');
   assert.equal(dateEntry?.item.command, 'insert-date-time');
   assert.equal(apply.UNWIRED_MENU_IDS.has('insert-date-time'), false);
+});
+
+test('AC-23 each date format matches the reference example', async () => {
+  const sample = '2027-03-04T21:05';
+  const expected = {
+    'windows-short': '3/4/2027',
+    'windows-long': 'Thursday, March 4, 2027',
+    'month-day-year': 'March 4, 2027',
+    'day-month-year': '4 March 2027',
+    'iso-date': '2027-03-04',
+    'short-date-time': '3/4/2027 9:05 PM',
+    time: '9:05 PM',
+  };
+  for (const format of DATE_CHIP_FORMATS) {
+    assert.equal(formatDateTime(sample, format), expected[format], format);
+  }
+});
+
+test('AC-23 a saved date chip reopens with the same value', async () => {
+  const { editorDocFromDocument } = await loadRenderer(mappingUrl);
+  const chip = { type: 'dateChip', dateTime: '2027-03-04T21:05', format: 'windows-short' };
+  const document = documentWith([chip]);
+  const encoded = await encodeObk(document, emptyManifest('0.1.88.0'));
+  assert.equal(encoded.ok, true, JSON.stringify(encoded));
+  const dir = await mkdtemp(path.join(tmpdir(), 'obelisk-date-chip-'));
+  const file = path.join(dir, 'dates.obk');
+  try {
+    await writeFile(file, encoded.bytes);
+    const decoded = await decodeObk(file);
+    assert.equal(decoded.ok, true, JSON.stringify(decoded));
+    assert.deepEqual(decoded.document.blocks[0].content, [chip]);
+    const restored = editorDocFromDocument(decoded.document);
+    const node = restored.firstChild.firstChild;
+    assert.equal(node.type.name, 'date_chip');
+    assert.equal(node.attrs.dateTime, chip.dateTime);
+    assert.equal(node.attrs.format, chip.format);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('insert-date-time is enabled in a text block', async () => {
