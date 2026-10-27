@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import JSZip from 'jszip';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
   BROKEN_MATHML,
@@ -141,4 +144,47 @@ test('full equation reference export writes a readable docx package', async () =
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+
+test('AC-11 OBL-85 equations export as OMML with conversion on and as images when off', async () => {
+  const block = { type: 'formula', id: 'sample', latex: String.raw`\frac{a+b}{c}` };
+  const assets = {
+    mathml: [FRAC_AB_PLUS_C_MATHML],
+    formulaPngs: [PNG.toString('base64')],
+    firstFramePngs: [],
+    images: [],
+  };
+  const shell = { ...pagelessShell, blocks: [block] };
+
+  const converted = await exportWordDocument(shell, assets);
+  const convertedXml = await documentXmlFrom(converted.bytes);
+  assert.match(convertedXml, /m:oMath/);
+  assert.equal(converted.formulasAsImages, false);
+
+  const asImages = await exportWordDocument(shell, assets, { convertEquations: false });
+  const imageXml = await documentXmlFrom(asImages.bytes);
+  assert.match(imageXml, /<w:drawing/);
+  assert.equal(imageXml.includes('<m:oMath'), false);
+  assert.equal(asImages.formulasAsImages, true);
+});
+
+test('OBL-85 NFR-29 mathml2omml ships as its own module with license and source link', () => {
+  const manifest = JSON.parse(
+    readFileSync(path.join(repoRoot, 'resources', 'licenses', 'manifest.json'), 'utf8'),
+  );
+  const row = manifest.components.find((item) => item.id === 'mathml2omml');
+  assert.ok(row, 'license manifest lists mathml2omml');
+  assert.match(row.licenseId, /LGPL/);
+  assert.equal(row.sourceUrl, 'https://github.com/fiduswriter/mathml2omml');
+  assert.equal(
+    readFileSync(path.join(repoRoot, 'resources', 'licenses', row.noticeFile), 'utf8').includes('NFR-29'),
+    true,
+  );
+
+  const requireRoot = createRequire(path.join(repoRoot, 'package.json'));
+  const packageJson = requireRoot('mathml2omml/package.json');
+  assert.equal(typeof requireRoot('mathml2omml').mml2omml, 'function');
+  assert.ok(packageJson.license?.includes('LGPL'));
 });
