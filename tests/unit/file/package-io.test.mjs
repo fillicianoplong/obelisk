@@ -5,6 +5,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { decodeObk } from '../../../dist/main/codec/decode.js';
 import {
+  packageIoDocument,
+  paragraphText,
   readPackageIoRequest,
   runPackagedIoCheck,
 } from '../../../dist/main/file/packageIo.js';
@@ -51,6 +53,32 @@ async function writeFixture(file, text) {
   await writeFile(file, encoded.bytes);
 }
 
+test('package IO helpers build and read paragraph text', () => {
+  const empty = packageIoDocument('');
+  assert.equal(paragraphText(empty), '');
+  assert.equal(empty.blocks[0].content.length, 0);
+  const doc = packageIoDocument('hello');
+  assert.equal(paragraphText(doc), 'hello');
+  assert.equal(paragraphText({ ...doc, blocks: [] }), '');
+  const withLink = packageIoDocument('x');
+  withLink.blocks[0].content = [{ type: 'link', text: 'linked', address: 'https://example.com' }];
+  assert.equal(paragraphText(withLink), 'linked');
+});
+
+test('package IO request validation refuses bad paths and text', () => {
+  const base = {
+    OBELISK_PACKAGE_IO_OPEN: '/tmp/open.obk',
+    OBELISK_PACKAGE_IO_SAVE: '/tmp/save.obk',
+    OBELISK_PACKAGE_IO_OPEN_TEXT: 'open',
+    OBELISK_PACKAGE_IO_SAVE_TEXT: 'save',
+  };
+  assert.equal(readPackageIoRequest(base).ok, true);
+  assert.equal(readPackageIoRequest({ ...base, OBELISK_PACKAGE_IO_OPEN: 'relative.obk' }).ok, false);
+  assert.equal(readPackageIoRequest({ ...base, OBELISK_PACKAGE_IO_SAVE_TEXT: '' }).ok, false);
+  assert.equal(readPackageIoRequest({ ...base, OBELISK_PACKAGE_IO_OPEN_TEXT: 'a\nb' }).ok, false);
+  assert.equal(readPackageIoRequest({ ...base, OBELISK_PACKAGE_IO_OPEN: '/tmp/same.obk', OBELISK_PACKAGE_IO_SAVE: '/tmp/same.obk' }).ok, false);
+});
+
 test('the package check opens a valid file, saves, and reopens the same text', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'obelisk-package-io-'));
   try {
@@ -75,6 +103,28 @@ test('the package check opens a valid file, saves, and reopens the same text', a
       OBELISK_PACKAGE_IO_SAVE_TEXT: 'test',
     });
     assert.equal(refused.ok, false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('the package check reports mismatched open text and save failures', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'obelisk-package-io-'));
+  try {
+    const openPath = path.join(directory, 'opened.obk');
+    const savePath = path.join(directory, 'saved.obk');
+    await writeFixture(openPath, 'Lab notes');
+    const request = readPackageIoRequest({
+      OBELISK_PACKAGE_IO_OPEN: openPath,
+      OBELISK_PACKAGE_IO_SAVE: savePath,
+      OBELISK_PACKAGE_IO_OPEN_TEXT: 'Different',
+      OBELISK_PACKAGE_IO_SAVE_TEXT: 'test',
+    });
+    assert.equal(request.ok, true);
+    await assert.rejects(
+      () => runPackagedIoCheck(request.request, decodeObk),
+      /expected text/i,
+    );
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

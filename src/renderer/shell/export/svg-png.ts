@@ -31,7 +31,10 @@ export async function pngFromSvg(svg: SVGSVGElement): Promise<string | null> {
   if (measured.width < 2 || measured.height < 2) {
     return null;
   }
-  const scale = measured.width > 1600 ? 1600 / measured.width : 1;
+  let scale = 2;
+  if (measured.width * scale > 1600) {
+    scale = 1600 / measured.width;
+  }
   const width = Math.max(1, Math.round(measured.width * scale));
   const height = Math.max(1, Math.round(measured.height * scale));
   const clone = svg.cloneNode(true);

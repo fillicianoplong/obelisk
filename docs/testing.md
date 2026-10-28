@@ -37,7 +37,7 @@ npm test
 
 The same `npm test` run prints line coverage per module against the 80% target. The table lists each measured module under `src/`, then a row for all measured modules, and each row shows the line count, how many lines were covered, the line percent, the 80% target, and whether the module met it.
 
-The 80% column is the NFR-23 line-coverage target for the file format, save, and table math modules. The target is reported and does not fail the command. The command fails if the report lists no modules, and if a test fails the command fails after it prints the report. The report is also written to `coverage/lcov.info`.
+The 80% column is the NFR-23 line-coverage target for the file format, save, and table math modules. Each module row is informational. After the table, an NFR-23 coverage gate lists three buckets (file format, save, and table math); the command fails when any bucket is under 80% or was not measured. The command also fails if the report lists no modules, or if a test fails. The report is written to `coverage/lcov.info`.
 
 ## GitHub Actions
 

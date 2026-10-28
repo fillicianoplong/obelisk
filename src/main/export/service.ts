@@ -214,8 +214,12 @@ export function createExportService(deps: ExportServiceDeps): ExportService {
       const deadline = now() + exportTimeoutMs;
       let produced;
       try {
+        const sourceObkPath = request.handle === null ? undefined : sourcePath(request.handle) ?? undefined;
         produced = await withExportDeadline(
-          exportDocument(request.format, request.document, request.assets, { filePath: target }),
+          exportDocument(request.format, request.document, request.assets, {
+            filePath: target,
+            sourceObkPath,
+          }),
           deadline,
           now,
         );

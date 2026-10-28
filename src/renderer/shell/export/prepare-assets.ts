@@ -1,11 +1,13 @@
 import type { DocumentMessage, ExportAssets, JsonObject } from '../../../shared/ipc/types.js';
+import { flattenBlocksForPrint } from '../../../shared/print/flatten-blocks.js';
+import type { ImageBlock } from '../../../shared/schema/types.js';
 import { parseDiagramCanvas } from '../../../shared/diagram/shape-model.js';
 import { diagramExportPng, shapeDiagramPng } from './diagram-png.js';
 import { formulaPngFromLatex } from './formula-png.js';
 import { pngFromSvg } from './svg-png.js';
-import type { ImageBlock } from '../../../shared/schema/types.js';
 import { flattenImageWithDrawing } from '../../../shared/drawing/flatten.js';
 import { activeImageStore } from '../../blocks/image/assets.js';
+import { rasterizeStoredImageBlock } from './image-raster.js';
 
 const MIME: Record<string, string> = {
   png: 'image/png',
@@ -16,10 +18,6 @@ const MIME: Record<string, string> = {
 
 const IMAGE_TYPES = new Set(['image', 'diagram', 'drawing', 'signature']);
 const FORMULA_TYPES = new Set(['formula', 'equation']);
-
-function isRecord(value: unknown): value is JsonObject {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -144,8 +142,8 @@ export async function prepareExportAssets(document: DocumentMessage): Promise<Ex
   const formulaPngs: string[] = [];
   const firstFramePngs: string[] = [];
   const images: string[] = [];
-  for (const block of document.blocks) {
-    if (!isRecord(block) || typeof block.type !== 'string') {
+  for (const block of flattenBlocksForPrint(document)) {
+    if (typeof block.type !== 'string') {
       continue;
     }
     if (FORMULA_TYPES.has(block.type)) {
@@ -188,7 +186,13 @@ export async function prepareExportAssets(document: DocumentMessage): Promise<Ex
     }
     if (IMAGE_TYPES.has(block.type)) {
       const drawn = block.type === 'image' ? await flattenedImagePng(block) : null;
-      const png = drawn ?? (typeof block.id === 'string' ? await pngFromEditor(block.id) : null);
+      let png = drawn ?? (typeof block.id === 'string' ? await pngFromEditor(block.id) : null);
+      if ((png === null || png.length === 0) && block.type === 'image' && typeof block.sha256 === 'string') {
+        const stored = activeImageStore().get(block.sha256);
+        if (stored !== undefined) {
+          png = await rasterizeStoredImageBlock(block as unknown as ImageBlock, stored);
+        }
+      }
       firstFramePngs.push(png ?? '');
       images.push(drawn ?? png ?? '');
     }

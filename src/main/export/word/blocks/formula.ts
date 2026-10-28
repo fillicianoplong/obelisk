@@ -43,17 +43,30 @@ function ommlParagraph(omml: string, display: boolean): Paragraph {
   });
 }
 
+function latexNeedsRasterFallback(latex: string): boolean {
+  return /\\begin\{(align\*?|aligned|gather\*?|multline|split|eqnarray\*?)\}/.test(latex);
+}
+
+function pngLooksRenderable(data: Buffer): boolean {
+  if (data.length < 256) {
+    return false;
+  }
+  const header = data.subarray(0, 8);
+  return header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47;
+}
+
 export function mapFormulaBlock(block: JsonObject, context: WordExportContext): FileChild[] {
   const latex = typeof block.latex === 'string' ? block.latex : 'equation';
   const { mathml, png } = takeFormulaAsset(context);
-  if (context.convertEquations && mathml !== null) {
+  const preferPng = latexNeedsRasterFallback(latex);
+  if (!preferPng && context.convertEquations && mathml !== null) {
     try {
       return [ommlParagraph(mathmlToOmml(mathml, true), true)];
     } catch {
       // Image or text fallback (FR-56).
     }
   }
-  if (png !== null) {
+  if (png !== null && pngLooksRenderable(png)) {
     context.formulasAsImages = true;
     return [formulaPictureParagraph(png, latex, true)];
   }
