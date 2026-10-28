@@ -2,6 +2,8 @@ import type { DocumentMessage, ExportAssets } from '../../../shared/ipc/types.js
 
 export interface ExportTarget {
   filePath: string;
+  /** When set, Word export can load missing image rasters from this .obk path. */
+  sourceObkPath?: string;
 }
 
 export interface ExportCompanionFile {

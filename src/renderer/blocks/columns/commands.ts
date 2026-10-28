@@ -19,6 +19,7 @@ import {
 } from './document.js';
 import {
   addColumn,
+  columnsRemainingBlocks,
   insertNestedBlock,
   moveNestedBetweenColumns,
   nestedBlockFromTopLevelJson,
@@ -273,9 +274,9 @@ export function moveNestedBlockToTopLevel(
   if (topNode === null) {
     return null;
   }
-  const onlyOneBlockLeft = nextColumns.columns.flatMap((entry) => entry.blocks).length === 1;
-  if (onlyOneBlockLeft) {
-    const remaining = nextColumns.columns.flatMap((entry) => entry.blocks)[0]!;
+  const remainingBlocks = columnsRemainingBlocks(nextColumns);
+  if (remainingBlocks.length === 1) {
+    const remaining = remainingBlocks[0]!;
     const loneNode = blockNodeFromJson({ ...remaining, id: remaining.id || newBlockId() } as JsonObject, state.schema);
     if (loneNode === null) {
       return null;
