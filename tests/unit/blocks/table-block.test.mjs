@@ -385,6 +385,39 @@ test('toggle bold applies to every cell in the table range', async () => {
   assert.equal(next.rows[1].cells[0].content[0]?.marks?.bold, undefined);
 });
 
+test('Mod-b bolds every cell in a multi-cell table range from the editor keymap', async () => {
+  const { editorFormatKeymap } = await loadRenderer(
+    new URL('../../../src/renderer/editor/format-commands.ts', import.meta.url),
+  );
+  const { parseTablePayload } = await loadRenderer(defaultUrl);
+  const block = tableBlock([['a', 'b'], ['c', 'd']]);
+  const doc = {
+    view: 'pages',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    footer: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    blocks: [block],
+  };
+  let state = createTabEditorState(mapping.editorDocFromDocument(doc));
+  state = state.apply(setTableSelection(state.tr, {
+    active: { blockIndex: 0, row: 0, col: 0 },
+    anchor: { blockIndex: 0, row: 0, col: 0 },
+    head: { blockIndex: 0, row: 0, col: 1 },
+  }));
+  const boldKey = editorFormatKeymap()['Mod-b'];
+  assert.equal(typeof boldKey, 'function');
+  let dispatched = false;
+  assert.equal(boldKey(state, (tr) => {
+    dispatched = true;
+    state = state.apply(tr);
+  }), true);
+  assert.ok(dispatched);
+  const table = parseTablePayload(state.doc.child(0).attrs);
+  assert.equal(table.rows[0].cells[0].content[0]?.marks?.bold, true);
+  assert.equal(table.rows[0].cells[1].content[0]?.marks?.bold, true);
+  assert.equal(table.rows[1].cells[0].content[0]?.marks?.bold, undefined);
+});
+
 test('a click on cell text does not select the table block', async () => {
   const { EditorView } = await import('prosemirror-view');
   const { parseHTML } = await import('linkedom');

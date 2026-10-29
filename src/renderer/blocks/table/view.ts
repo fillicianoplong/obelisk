@@ -565,12 +565,19 @@ export class TableBlockView implements NodeView {
             return;
           }
           const mod = event.ctrlKey || event.metaKey;
-          if (mod && !event.altKey && event.key.toLowerCase() === 'b') {
-            event.preventDefault();
-            tableFormatMenuCommand('format-bold')?.(this.view.state, (tr) => {
-              this.view.dispatch(tr);
-            });
-            return;
+          if (mod && !event.altKey) {
+            const formatId = {
+              b: 'format-bold',
+              i: 'format-italic',
+              u: 'format-underline',
+            }[event.key.toLowerCase()];
+            if (formatId !== undefined) {
+              event.preventDefault();
+              tableFormatMenuCommand(formatId)?.(this.view.state, (tr) => {
+                this.view.dispatch(tr);
+              });
+              return;
+            }
           }
           if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
             event.preventDefault();
