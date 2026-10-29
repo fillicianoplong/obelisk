@@ -362,7 +362,12 @@ test('table selection range normalizes anchor and head', async () => {
 
 test('a selected cell range fills the cell and bold applies to that range', async () => {
   const css = await readFile(path.join(root, 'src/renderer/blocks/table/table.css'), 'utf8');
+  const tokens = await readFile(path.join(root, 'src/renderer/styles/tokens.css'), 'utf8');
   const viewSource = await readFile(path.join(root, 'src/renderer/blocks/table/view.ts'), 'utf8');
+  assert.match(tokens, /--color-table-cell-range/);
+  assert.match(css, /\.table-cell-in-range \.table-cell-input[^}]*--color-table-cell-range/);
+  assert.match(css, /\.table-block\.block-is-hovered \.obelisk-table td\.table-cell-in-range/);
+  assert.doesNotMatch(css, /\.table-cell-in-range[^}]*--color-selection/);
   assert.match(css, /\.table-cell-in-range \.table-cell-input/);
   assert.match(css, /min-height:\s*100%/);
   assert.match(viewSource, /event\.button !== 0/);

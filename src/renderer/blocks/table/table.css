@@ -47,7 +47,30 @@
 .obelisk-table th.table-cell-in-range,
 .obelisk-table td.table-cell-in-range .table-cell-input,
 .obelisk-table th.table-cell-in-range .table-cell-input {
-  background-color: color-mix(in srgb, var(--color-selection) 55%, var(--color-surface-page));
+  background-color: var(--color-table-cell-range);
+}
+
+.table-block.block-is-hovered .obelisk-table td.table-cell-in-range,
+.table-block.block-is-hovered .obelisk-table th.table-cell-in-range,
+.table-block.block-is-hovered .obelisk-table td.table-cell-in-range .table-cell-input,
+.table-block.block-is-hovered .obelisk-table th.table-cell-in-range .table-cell-input {
+  background-color: color-mix(in srgb, var(--color-accent) 36%, var(--color-surface-page));
+}
+
+:root[data-theme='dark'] .table-block.block-is-hovered .obelisk-table td.table-cell-in-range,
+:root[data-theme='dark'] .table-block.block-is-hovered .obelisk-table th.table-cell-in-range,
+:root[data-theme='dark'] .table-block.block-is-hovered .obelisk-table td.table-cell-in-range .table-cell-input,
+:root[data-theme='dark'] .table-block.block-is-hovered .obelisk-table th.table-cell-in-range .table-cell-input {
+  background-color: color-mix(in srgb, var(--color-accent) 42%, var(--color-surface-page));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .table-block.block-is-hovered .obelisk-table td.table-cell-in-range,
+  :root:not([data-theme='light']) .table-block.block-is-hovered .obelisk-table th.table-cell-in-range,
+  :root:not([data-theme='light']) .table-block.block-is-hovered .obelisk-table td.table-cell-in-range .table-cell-input,
+  :root:not([data-theme='light']) .table-block.block-is-hovered .obelisk-table th.table-cell-in-range .table-cell-input {
+    background-color: color-mix(in srgb, var(--color-accent) 42%, var(--color-surface-page));
+  }
 }
 
 .obelisk-table td.table-cell-in-range .table-cell-input::selection,
