@@ -76,41 +76,33 @@
 }
 
 .block-is-selected {
-  background-color: var(--color-block-selection-fill);
+  background-color: transparent;
   border-radius: var(--radius-control);
-  color: var(--color-block-selection-text);
-  box-shadow: none;
+  box-shadow: var(--shadow-block-selected);
+  color: inherit;
 }
 
 .page-sheet .block-is-selected {
-  color: var(--color-block-selection-text);
+  caret-color: transparent;
+  color: inherit;
   isolation: isolate;
   position: relative;
+  user-select: none;
   z-index: 0;
   background: transparent;
-  box-shadow: none;
-  caret-color: transparent;
-  user-select: none;
+  box-shadow: var(--shadow-block-selected);
 }
 
 .page-sheet .block-is-selected.block-is-hovered {
-  box-shadow: none;
+  box-shadow: var(--shadow-block-selected);
 }
 
 .page-sheet .block-is-selected::before {
-  background-color: var(--color-block-selection-fill);
-  border-radius: var(--radius-control);
-  bottom: calc(-1 * var(--size-block-selection-inset-y));
-  content: '';
-  left: calc(-1 * var(--size-block-selection-inset-x));
-  position: absolute;
-  right: calc(-1 * var(--size-block-selection-inset-x));
-  top: calc(-1 * var(--size-block-selection-inset-y));
-  z-index: -1;
+  display: none;
 }
 
 .page-sheet .block-is-selected + .block-is-selected {
-  margin-block-start: var(--space-xs);
+  margin-block-start: 0;
 }
 
 .page-sheet .block-is-selected ::selection,
@@ -231,8 +223,12 @@
 
 .page-sheet pre[data-code-block].block-is-hovered {
   background: var(--color-surface-subtle);
-  border-color: var(--color-border-strong);
-  box-shadow: none;
+  border-color: var(--color-border-subtle);
+  box-shadow: var(--shadow-block-hover-fill);
+}
+
+.page-sheet pre[data-code-block].block-is-selected {
+  box-shadow: var(--shadow-block-selected);
 }
 
 /* The caret between two blocks is for typing, not a blank line on the page. */

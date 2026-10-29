@@ -303,10 +303,10 @@ test('Shift+click on handles selects a three-block range', async () => {
   }
 });
 
-test('block-is-selected paints page fill behind text without padding shift', async () => {
+test('block-is-selected uses an accent outline without padding shift', async () => {
   const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
-  assert.match(css, /\.page-sheet \.block-is-selected::before[^}]*--color-block-selection-fill/);
-  assert.match(css, /--size-block-selection-inset-y/);
+  assert.match(css, /\.block-is-selected\s*\{[^}]*box-shadow:\s*var\(--shadow-block-selected\)/);
+  assert.match(css, /--shadow-block-selected/);
   const { view, restore } = await editorViewFromBlocks([
     paragraph('Mid-channel haze should lift by the afternoon watch.'),
   ]);
@@ -324,8 +324,8 @@ test('block-is-selected paints page fill behind text without padding shift', asy
 test('a downward three-block range decorates every block and uses themed selection chrome', async () => {
   const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
   assert.match(css, /\.page-sheet \.ProseMirror-selectednode\s*\{[^}]*outline:\s*none/);
-  assert.match(css, /\.block-is-selected\s*\{[^}]*background-color:\s*var\(--color-block-selection-fill\)/);
-  assert.match(css, /\.page-sheet \.block-is-selected::before/);
+  assert.match(css, /\.page-sheet \.block-is-selected\s*\{[^}]*box-shadow:\s*var\(--shadow-block-selected\)/);
+  assert.match(css, /\.page-sheet \.block-is-selected::before[^}]*display:\s*none/);
   assert.doesNotMatch(css, /\.page-sheet \.block-is-selected\s*\{[^}]*padding:/);
   assert.doesNotMatch(css, /\.block-is-selected\s*\{[^}]*--color-focus/);
   const { view, restore } = await editorViewFromBlocks([

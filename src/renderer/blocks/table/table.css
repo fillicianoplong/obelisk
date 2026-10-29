@@ -19,25 +19,12 @@
   box-shadow: var(--shadow-block-hover-fill);
 }
 
+.table-block.block-is-selected {
+  box-shadow: var(--shadow-block-selected);
+}
+
 .table-block.block-is-hovered .table-block-scroll {
   overflow-x: visible;
-}
-
-.table-block.block-is-hovered .obelisk-table td,
-.table-block.block-is-hovered .obelisk-table th {
-  background-color: color-mix(in srgb, var(--color-accent-subtle) 22%, transparent);
-}
-
-:root[data-theme='dark'] .table-block.block-is-hovered .obelisk-table td,
-:root[data-theme='dark'] .table-block.block-is-hovered .obelisk-table th {
-  background-color: color-mix(in srgb, var(--color-accent-subtle) 35%, transparent);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .table-block.block-is-hovered .obelisk-table td,
-  :root:not([data-theme='light']) .table-block.block-is-hovered .obelisk-table th {
-    background-color: color-mix(in srgb, var(--color-accent-subtle) 35%, transparent);
-  }
 }
 
 .obelisk-table {
