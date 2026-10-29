@@ -62,6 +62,7 @@ export const CONTEXT_MENU_REFERENCE: Readonly<Record<string, readonly string[]>>
     'Insert column right',
     'Delete row',
     'Delete column',
+    'Delete table',
     'Sort ascending',
     'Sort descending',
     'Header row',
