@@ -598,10 +598,17 @@ test('block hover stays on the content box, not sheet margins', async () => {
     view.posAtCoords = () => null;
     dispatchEditorMouseMove(view, {
       target: view.dom,
-      clientX: Math.round(layoutRect.left - 24),
+      clientX: Math.round(layoutRect.left - 80),
       clientY: Math.round(layoutRect.top + layoutRect.height / 2),
     });
     assert.equal(blockHandleState(view.state).hoverBlock, null);
+
+    dispatchEditorMouseMove(view, {
+      target: view.dom,
+      clientX: Math.round(layoutRect.left - 40),
+      clientY: Math.round(layoutRect.top + layoutRect.height / 2),
+    });
+    assert.equal(blockHandleState(view.state).hoverBlock, 0);
 
     view.dispatch(
       view.state.tr.setMeta(blockHandlePluginKey, {
