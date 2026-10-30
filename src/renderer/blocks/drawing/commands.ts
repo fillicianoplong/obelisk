@@ -5,7 +5,7 @@ import type { JsonObject } from '../../../shared/ipc/types.js';
 import type { DrawingBlock, Stroke } from '../../../shared/schema/types.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
-import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
+import { finishStructuredBlockInsertWithNodeSelection } from '../../editor/structured-block-trailing.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
 import { blockStartPos } from '../table/position.js';
@@ -104,7 +104,7 @@ export function insertDrawingCommand(): Command {
     });
     const after = caretBlockIndex(state);
     const pos = insertDrawingPos(state.tr, after);
-    const tr = finishStructuredBlockInsert(state.tr.insert(pos, node), pos, newBlockId).scrollIntoView();
+    const tr = finishStructuredBlockInsertWithNodeSelection(state.tr.insert(pos, node), pos, newBlockId);
     if (dispatch) {
       dispatch(tr);
     }
