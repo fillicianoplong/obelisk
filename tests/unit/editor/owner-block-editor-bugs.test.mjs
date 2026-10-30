@@ -115,15 +115,14 @@ test('owner #17: slash link command keeps the caret after removing the trigger',
   assert.equal(next.selection.head, 1);
 });
 
-test('bug B: block context menu puts block-specific items before the Block submenu', async () => {
+test('bug B: block context menu lists block actions at the top level', async () => {
   const model = await loadRenderer(ctxUrl);
   const labels = model.menuEntryLabels(model.composeContextMenu('block'));
+  const turnIntoIndex = labels.indexOf('Turn into');
   const cutIndex = labels.indexOf('Cut');
   const paragraphMenu = labels.indexOf('Paragraph');
-  const blockMenu = labels.indexOf('Block');
-  const turnIntoIndex = labels.indexOf('Turn into');
-  assert.ok(cutIndex >= 0 && paragraphMenu > cutIndex);
-  assert.ok(blockMenu > paragraphMenu);
-  assert.ok(turnIntoIndex > blockMenu);
+  assert.ok(turnIntoIndex >= 0 && cutIndex > turnIntoIndex);
+  assert.ok(paragraphMenu > cutIndex);
+  assert.equal(labels.includes('Block'), false);
   assert.ok(labels.includes('Delete'));
 });
