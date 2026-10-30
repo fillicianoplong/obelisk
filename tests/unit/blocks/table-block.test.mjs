@@ -418,6 +418,14 @@ test('Mod-b bolds every cell in a multi-cell table range from the editor keymap'
   assert.equal(table.rows[1].cells[0].content[0]?.marks?.bold, undefined);
 });
 
+test('a plain table cell click focuses the cell on mouseup instead of deferred reaffirm', async () => {
+  const viewSource = await readFile(path.join(root, 'src/renderer/blocks/table/view.ts'), 'utf8');
+  assert.doesNotMatch(viewSource, /reaffirmTableSelection/);
+  assert.match(viewSource, /pendingClick !== null[\s\S]*this\.focusCell\(pendingClick\.row, pendingClick\.col, false\)/);
+  assert.match(viewSource, /this\.dragAnchor = \{ row, col \};/);
+  assert.doesNotMatch(viewSource, /mousedown[\s\S]*setTimeout\(\(\) => {\s*reaffirmTableSelection/);
+});
+
 test('a click on cell text does not select the table block', async () => {
   const { EditorView } = await import('prosemirror-view');
   const { parseHTML } = await import('linkedom');
