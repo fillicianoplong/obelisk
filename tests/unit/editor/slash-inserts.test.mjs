@@ -72,7 +72,8 @@ function chooseSlash(view, word) {
   dispatchEditorKeyDown(view, 'Enter');
 }
 
-test('/image inserts an empty image block and a paragraph after it', async () => {
+test('/image inserts an empty image block with a gap caret after it', async () => {
+  const { NodeSelection } = await import('prosemirror-state');
   const { slashMenuState } = await loadRenderer(slashUrl);
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
   try {
@@ -83,6 +84,9 @@ test('/image inserts an empty image block and a paragraph after it', async () =>
     assert.equal(image.attrs.blockType, 'image');
     const payload = JSON.parse(image.attrs.payload);
     assert.equal(payload.sha256, '');
+    assert.equal(view.state.doc.childCount, 1);
+    assert.ok(view.state.selection instanceof NodeSelection);
+    dispatchEditorKeyDown(view, 'Enter');
     assert.equal(view.state.doc.child(1).type.name, 'paragraph');
     assert.equal(view.state.selection.$from.parent.type.name, 'paragraph');
     assert.equal(view.state.selection.$from.index(0), 1);
@@ -105,6 +109,8 @@ test('/signature inserts a signature block with a line and draw, type, and image
     const payload = JSON.parse(block.attrs.payload);
     assert.equal(payload.sha256, '');
     assert.equal(payload.line, true);
+    assert.equal(view.state.doc.childCount, 1);
+    dispatchEditorKeyDown(view, 'Enter');
     assert.equal(view.state.doc.child(1).type.name, 'paragraph');
     assert.equal(view.state.selection.$from.index(0), 1);
     assert.ok(view.dom.querySelector('.signature-block-line'));
@@ -119,14 +125,14 @@ test('/signature inserts a signature block with a line and draw, type, and image
   }
 });
 
-test('/equation opens a dialog and leaves a paragraph after the block', async () => {
+test('/equation opens a dialog and uses a gap caret until Enter adds a paragraph', async () => {
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
   try {
     chooseSlash(view, 'equation');
     const block = view.state.doc.child(0);
     assert.equal(block.attrs.blockType, 'formula');
     assert.equal(JSON.parse(block.attrs.payload).latex, '');
-    assert.equal(view.state.doc.child(1).type.name, 'paragraph');
+    assert.equal(view.state.doc.childCount, 1);
     const host = view.dom.querySelector('.equation-block');
     assert.ok(host);
     assert.equal(view.dom.querySelector('.equation-source'), null);

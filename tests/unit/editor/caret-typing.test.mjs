@@ -4,7 +4,7 @@ import { TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { parseHTML } from 'linkedom';
 import { loadRenderer } from './load-renderer.mjs';
-import { prepareEditorDom } from './dom-test-helpers.mjs';
+import { dispatchEditorKeyDown, prepareEditorDom } from './dom-test-helpers.mjs';
 
 const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.url);
 const mappingUrl = new URL('../../../src/renderer/editor/schema/mapping.ts', import.meta.url);
@@ -88,7 +88,8 @@ function caretAtEndOfFirstBlock(view) {
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1 + size)));
 }
 
-test('inserting a table leaves the caret on a new blank paragraph underneath', async () => {
+test('inserting a table leaves a gap caret until Enter adds a paragraph underneath', async () => {
+  const { NodeSelection } = await import('prosemirror-state');
   const { editorMenuCommand } = await loadRenderer(menuUrl);
   const { applySlashMenuItem } = await loadRenderer(new URL('../../../src/renderer/editor/slash/slash-commands.ts', import.meta.url));
   const { view, restore } = await editorView([paragraph('Above')]);
@@ -101,6 +102,9 @@ test('inserting a table leaves the caret on a new blank paragraph underneath', a
     const tableAt = blockTypes(view.state.doc).indexOf('structured_block');
     assert.ok(tableAt >= 0);
     assert.equal(view.state.doc.child(tableAt).attrs.blockType, 'table');
+    assert.ok(view.state.selection instanceof NodeSelection);
+    assert.equal(view.state.doc.childCount, tableAt + 1);
+    dispatchEditorKeyDown(view, 'Enter');
     assert.equal(view.state.selection.$from.index(0), tableAt + 1);
     assert.equal(view.state.selection.$from.parent.type.name, 'paragraph');
     assert.equal(view.state.doc.child(tableAt + 1).textContent, '');
@@ -118,9 +122,8 @@ test('inserting a table leaves the caret on a new blank paragraph underneath', a
       next.doc.child(index).attrs.blockType === 'diagram'
     ));
     assert.ok(diagramAt >= 0);
-    assert.equal(next.selection.$from.index(0), diagramAt + 1);
-    assert.equal(next.selection.$from.parent.type.name, 'paragraph');
-    assert.equal(next.doc.child(diagramAt + 1).textContent, '');
+    assert.ok(next.selection instanceof NodeSelection);
+    assert.equal(next.doc.childCount, diagramAt + 1);
   } finally {
     view.destroy();
     restore();
@@ -177,7 +180,8 @@ test('OBL-272: inserting a page break leaves the caret in the block underneath',
   }
 });
 
-test('OBL-260: inserting columns leaves a paragraph underneath the column block', async () => {
+test('OBL-260: inserting columns leaves a gap caret until Enter adds a paragraph below', async () => {
+  const { NodeSelection } = await import('prosemirror-state');
   const { editorMenuCommand } = await loadRenderer(menuUrl);
   const { view, restore } = await editorView([paragraph('Above')]);
   try {
@@ -186,8 +190,10 @@ test('OBL-260: inserting columns leaves a paragraph underneath the column block'
     assert.equal(command(view.state, (tr) => {
       view.dispatch(tr);
     }, view), true);
-    assert.deepEqual(blockTypes(view.state.doc), ['paragraph', 'structured_block', 'paragraph']);
+    assert.deepEqual(blockTypes(view.state.doc), ['paragraph', 'structured_block']);
     assert.equal(view.state.doc.child(1).attrs.blockType, 'columns');
+    assert.ok(view.state.selection instanceof NodeSelection);
+    dispatchEditorKeyDown(view, 'Enter');
     assert.equal(view.state.selection.$from.index(0), 2);
     assert.equal(view.state.selection.$from.parent.type.name, 'paragraph');
     const typed = view.state.apply(view.state.tr.insertText('Under'));
