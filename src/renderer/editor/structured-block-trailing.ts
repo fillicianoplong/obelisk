@@ -1,21 +1,13 @@
 import type { Transaction } from 'prosemirror-state';
 import type { JsonObject } from '../../shared/ipc/types.js';
 import { caretInsideBlock, insertTextBlock } from './block-commands.js';
+import { isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
 
-export const STRUCTURED_CARET_EXIT_TYPES = new Set([
-  'table',
-  'drawing',
-  'diagram',
-  'image',
-  'signature',
-  'columns',
-  'formula',
-  'divider',
-  'pageBreak',
-]);
+/** Blocks that still need an empty paragraph after them (not the complex gap-caret set). */
+export const STRUCTURED_TRAILING_PARAGRAPH_TYPES = new Set(['divider', 'pageBreak']);
 
 export function blockTypeNeedsTrailingParagraph(blockType: string): boolean {
-  return STRUCTURED_CARET_EXIT_TYPES.has(blockType);
+  return STRUCTURED_TRAILING_PARAGRAPH_TYPES.has(blockType);
 }
 
 export function blockTypeNeedsTrailingParagraphFromJson(block: JsonObject): boolean {
@@ -47,12 +39,20 @@ export function withPlainParagraphAfter(
   return withParagraph.setSelection(caretInsideBlock(withParagraph.doc, blockIndex + 1, 0)).scrollIntoView();
 }
 
-/** After inserting or replacing with a structured block at `insertPos`, land the caret in a new paragraph. */
+function structuredBlockIndexAtInsertPos(tr: Transaction, insertPos: number): number {
+  return tr.doc.resolve(Math.min(insertPos, tr.doc.content.size)).index(0);
+}
+
+/** After inserting or replacing with a structured block at `insertPos`, land the gap caret or trailing paragraph. */
 export function finishStructuredBlockInsert(
   tr: Transaction,
   insertPos: number,
   mint: () => string,
 ): Transaction {
-  const blockIndex = tr.doc.resolve(Math.min(insertPos, tr.doc.content.size)).index(0);
+  const blockIndex = structuredBlockIndexAtInsertPos(tr, insertPos);
+  const node = tr.doc.child(blockIndex);
+  if (isComplexBlockGapCaret(node)) {
+    return setBlockGapCaretAfter(tr, blockIndex).scrollIntoView();
+  }
   return withTrailingParagraphAfterStructured(tr, blockIndex, mint);
 }

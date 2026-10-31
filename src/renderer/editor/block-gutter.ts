@@ -18,6 +18,7 @@ import type { TextBlockKind } from './schema/index.js';
 import { nodeForSlashRef } from './slash/slash-commands.js';
 import { openSlashMenuWithoutSlash, slashMenuPluginKey } from './slash/slash-menu-plugin.js';
 import { BLOCK_KIND_CHOICES, type SlashMenuBlockRef } from './slash/reference.js';
+import { isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
 import { withPlainParagraphAfter } from './structured-block-trailing.js';
 import { createLucideIcon } from '../blocks/bubble/lucide.js';
 
@@ -254,7 +255,12 @@ export function insertBlockBeside(
   let tr = state.tr.insert(pos, node);
   const text = textTurnKind(ref);
   if (text === null) {
-    tr = withPlainParagraphAfter(tr, insertIndex, newBlockId);
+    const inserted = tr.doc.child(insertIndex);
+    tr = isComplexBlockGapCaret(inserted)
+      ? setBlockGapCaretAfter(tr, insertIndex)
+      : withPlainParagraphAfter(tr, insertIndex, newBlockId);
+  } else if (tr.doc.child(insertIndex).type.name === 'code_block') {
+    tr = setBlockGapCaretAfter(tr, insertIndex);
   } else {
     tr = tr.setSelection(selectionInBlock(tr.doc, insertIndex, 0));
   }

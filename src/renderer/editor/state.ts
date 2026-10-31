@@ -30,6 +30,8 @@ import { tableFormatKeymap } from '../blocks/table/format-commands.js';
 import { tableSelectionKeymap, tableSelectionPlugin } from '../blocks/table/selection.js';
 import { columnsEdgeDropPlugin } from '../blocks/columns/edge-drop-plugin.js';
 import { enterAfterDateChipCommand } from './date-time/commands.js';
+import { enterFromBlockGapCaretCommand } from './block-gap-caret.js';
+import { blockGapCaretPlugin } from './block-gap-caret-plugin.js';
 import { enterAfterSelectedBlockCommand, structuredBlockCaretKeymap } from './structured-block-caret.js';
 import { structuredBlockCaretPlugin } from './structured-block-caret-plugin.js';
 import { textFormatBubblePlugin } from './text-format-bubble-plugin.js';
@@ -68,6 +70,7 @@ export function createTabEditorState(doc?: Node): EditorState {
       keymap({
         ...softBreakKeymap(),
         Enter: chainCommands(
+          enterFromBlockGapCaretCommand(),
           enterAfterDateChipCommand(),
           enterAfterSelectedBlockCommand(),
           listEnterCommand(),
@@ -94,6 +97,7 @@ export function createTabEditorState(doc?: Node): EditorState {
       tableSelectionPlugin(),
       columnsEdgeDropPlugin(),
       structuredBlockCaretPlugin(),
+      blockGapCaretPlugin(),
       textPointerDragPlugin(),
       textFormatBubblePlugin(),
       codeHighlightPlugin(),

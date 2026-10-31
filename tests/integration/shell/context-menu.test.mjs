@@ -143,11 +143,6 @@ async function focusBlockTurnInto(client) {
     if (focused === 'block-turn-into') {
       return focused;
     }
-    if (focused === 'ctx-block') {
-      await pressKey(client, 'ArrowRight', 'ArrowRight', 39);
-      const nested = await evaluate(client, SNAPSHOT);
-      return nested.focused ?? '';
-    }
   }
   return focused;
 }

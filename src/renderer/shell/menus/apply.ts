@@ -166,6 +166,9 @@ function submenuParentEnabled(item: MenuItem, context: LiveMenuContext): boolean
   if (item.id === 'block-turn-into' || item.id === 'block-insert-block' || item.id === 'ctx-block') {
     return context.documentTab && context.editorState !== null;
   }
+  if (item.id === 'ctx-block-specific') {
+    return context.documentTab && context.editorState !== null;
+  }
   if (item.id.startsWith('format-') && hasSubmenu(item)) {
     return context.documentTab && context.editorState !== null;
   }

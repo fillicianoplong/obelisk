@@ -303,10 +303,10 @@ test('Shift+click on handles selects a three-block range', async () => {
   }
 });
 
-test('block-is-selected paints page fill behind text without padding shift', async () => {
+test('block-is-selected uses an accent outline without padding shift', async () => {
   const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
-  assert.match(css, /\.page-sheet \.block-is-selected::before[^}]*--color-block-selection-fill/);
-  assert.match(css, /--size-block-selection-inset-y/);
+  assert.match(css, /\.block-is-selected\s*\{[^}]*box-shadow:\s*var\(--shadow-block-selected\)/);
+  assert.match(css, /--shadow-block-selected/);
   const { view, restore } = await editorViewFromBlocks([
     paragraph('Mid-channel haze should lift by the afternoon watch.'),
   ]);
@@ -324,8 +324,8 @@ test('block-is-selected paints page fill behind text without padding shift', asy
 test('a downward three-block range decorates every block and uses themed selection chrome', async () => {
   const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
   assert.match(css, /\.page-sheet \.ProseMirror-selectednode\s*\{[^}]*outline:\s*none/);
-  assert.match(css, /\.block-is-selected\s*\{[^}]*background-color:\s*var\(--color-block-selection-fill\)/);
-  assert.match(css, /\.page-sheet \.block-is-selected::before/);
+  assert.match(css, /\.page-sheet \.block-is-selected\s*\{[^}]*box-shadow:\s*var\(--shadow-block-selected\)/);
+  assert.match(css, /\.page-sheet \.block-is-selected::before[^}]*display:\s*none/);
   assert.doesNotMatch(css, /\.page-sheet \.block-is-selected\s*\{[^}]*padding:/);
   assert.doesNotMatch(css, /\.block-is-selected\s*\{[^}]*--color-focus/);
   const { view, restore } = await editorViewFromBlocks([
@@ -561,9 +561,6 @@ test('hover handle and highlight styles live in the editor stylesheet', async ()
 
 function dispatchEditorMouseMove(view, extra) {
   const event = syntheticMouseMove(extra);
-  if (extra.target instanceof view.dom.ownerDocument.defaultView.HTMLElement) {
-    Object.defineProperty(event, 'target', { value: extra.target });
-  }
   view.someProp('handleDOMEvents', (handlers) => handlers.mousemove?.(view, event));
 }
 
@@ -598,10 +595,17 @@ test('block hover stays on the content box, not sheet margins', async () => {
     view.posAtCoords = () => null;
     dispatchEditorMouseMove(view, {
       target: view.dom,
-      clientX: Math.round(layoutRect.left - 24),
+      clientX: Math.round(layoutRect.left - 80),
       clientY: Math.round(layoutRect.top + layoutRect.height / 2),
     });
     assert.equal(blockHandleState(view.state).hoverBlock, null);
+
+    dispatchEditorMouseMove(view, {
+      target: view.dom,
+      clientX: Math.round(layoutRect.left - 40),
+      clientY: Math.round(layoutRect.top + layoutRect.height / 2),
+    });
+    assert.equal(blockHandleState(view.state).hoverBlock, 0);
 
     view.dispatch(
       view.state.tr.setMeta(blockHandlePluginKey, {
@@ -674,6 +678,132 @@ test('structured table blocks resolve hover layout from the block root', async (
     const handle = handleElement(view, 1);
     assert.equal(handle.hidden, false);
     assert.equal(handle.getAttribute('data-block-kind'), 'table');
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('hovering the bottom row of a table still mounts the block handle', async () => {
+  const tableDocUrl = new URL('../../../src/renderer/blocks/table/document.ts', import.meta.url);
+  const tableViewUrl = new URL('../../../src/renderer/blocks/table/view.ts', import.meta.url);
+  const { defaultTableBody } = await loadRenderer(tableDocUrl);
+  const { structuredNodeViews } = await loadRenderer(tableViewUrl);
+  const { createTabEditorState } = await loadRenderer(stateUrl);
+  const { editorDocFromDocument } = await loadRenderer(mappingUrl);
+  const shellCss = await readFile(path.join(root, 'src/renderer/shell/shell.css'), 'utf8');
+  const tokensCss = await readFile(path.join(root, 'src/renderer/styles/tokens.css'), 'utf8');
+  const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
+  const { document, window } = parseHTML('<!DOCTYPE html><html><head></head><body></body></html>');
+  const restore = prepareEditorDom(document, window);
+  const style = document.createElement('style');
+  style.textContent = `${tokensCss}\n${shellCss}\n${css}`;
+  document.head.append(style);
+  const region = document.createElement('div');
+  region.className = 'page-region';
+  const host = document.createElement('div');
+  region.append(host);
+  document.body.append(region);
+  const state = createTabEditorState(editorDocFromDocument(documentWithBlocks([
+    paragraph('Above'),
+    {
+      type: 'table',
+      id: id(31),
+      ...defaultTableBody(),
+    },
+  ])));
+  const view = new EditorView(host, {
+    state,
+    nodeViews: structuredNodeViews(),
+    attributes: { class: 'page-sheet', 'data-region': 'page-editor' },
+  });
+  try {
+    const tableDom = view.dom.querySelector('.table-block');
+    assert.ok(tableDom instanceof view.dom.ownerDocument.defaultView.HTMLElement);
+    const lastCell = tableDom.querySelector('[data-table-cell][data-row="3"]');
+    assert.ok(lastCell instanceof view.dom.ownerDocument.defaultView.HTMLElement);
+    const layoutRect = {
+      top: 60,
+      left: 220,
+      right: 520,
+      bottom: 220,
+      width: 300,
+      height: 160,
+      x: 220,
+      y: 60,
+    };
+    tableDom.getBoundingClientRect = () => layoutRect;
+    const cellRect = {
+      top: layoutRect.bottom - 32,
+      left: layoutRect.left + 8,
+      right: layoutRect.right - 8,
+      bottom: layoutRect.bottom - 4,
+      width: layoutRect.width - 16,
+      height: 28,
+      x: layoutRect.left + 8,
+      y: layoutRect.bottom - 32,
+    };
+    lastCell.getBoundingClientRect = () => cellRect;
+    const table = tableDom.querySelector('.obelisk-table');
+    assert.ok(table instanceof view.dom.ownerDocument.defaultView.HTMLElement);
+    table.getBoundingClientRect = () => ({
+      top: layoutRect.top + 8,
+      left: layoutRect.left,
+      right: layoutRect.right,
+      bottom: layoutRect.bottom,
+      width: layoutRect.width,
+      height: layoutRect.height - 8,
+      x: layoutRect.x,
+      y: layoutRect.top + 8,
+    });
+    const { blockIndexFromStructuredDomTarget, blockHandleLayoutForBlock } = blockHandleModule;
+    assert.equal(blockIndexFromStructuredDomTarget(view, lastCell), 1);
+  const layer = handleRoot(view).querySelector('.block-handle-layer');
+  assert.ok(layer instanceof view.dom.ownerDocument.defaultView.HTMLElement);
+  layer.getBoundingClientRect = () => ({ top: 0, left: 0, right: 800, bottom: 600, width: 800, height: 600, x: 0, y: 0 });
+  const layout = blockHandleLayoutForBlock(view, 1, layer);
+  assert.ok(layout !== null);
+  assert.ok(layout.height >= layoutRect.height - 8, `layout height ${layout.height} should cover the table`);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('hovering the bottom half of a tall structured block still shows handles', async () => {
+  const tableDocUrl = new URL('../../../src/renderer/blocks/table/document.ts', import.meta.url);
+  const { defaultTableBody } = await loadRenderer(tableDocUrl);
+  const { blockHandleState } = blockHandleModule;
+  const { blockPosAtIndex } = blockHandleModule;
+  const { view, restore } = await editorViewFromBlocks([
+    paragraph('Above'),
+    {
+      type: 'table',
+      id: id(31),
+      ...defaultTableBody(),
+    },
+  ]);
+  try {
+    const blockPos = blockPosAtIndex(view.state.doc, 1);
+    const tableDom = view.nodeDOM(blockPos);
+    assert.ok(tableDom instanceof view.dom.ownerDocument.defaultView.HTMLElement);
+    const layoutRect = {
+      top: 60,
+      left: 200,
+      right: 520,
+      bottom: 360,
+      width: 320,
+      height: 300,
+      x: 200,
+      y: 60,
+    };
+    tableDom.getBoundingClientRect = () => layoutRect;
+    dispatchEditorMouseMove(view, {
+      target: tableDom,
+      clientX: Math.round(layoutRect.left + layoutRect.width / 2),
+      clientY: Math.round(layoutRect.bottom - 12),
+    });
+    assert.equal(blockHandleState(view.state).hoverBlock, 1);
   } finally {
     view.destroy();
     restore();

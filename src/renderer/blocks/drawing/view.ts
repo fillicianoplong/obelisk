@@ -22,8 +22,6 @@ import { bindStrokeSurface } from './stroke-surface.js';
 import './drawing.css';
 import '../bubble/bubble.css';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
-import { runFormat } from '../bubble/run-format.js';
-import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
@@ -184,15 +182,6 @@ export class DrawingBlockView implements NodeView {
         this.runDrawingCommand('drawing-clear');
       },
       ownerDocument: doc,
-      prepare: (bubble) => {
-        registerSharedTextFormatTools(
-          bubble,
-          doc,
-          (menuId) => runFormat(this.view, menuId),
-          this.view,
-        );
-        bubble.divider('drawing-tools-div');
-      },
     });
     this.drawingToolbar.root.classList.add('drawing-toolbar');
     this.surface.dataset.tool = this.toolState.tool;
@@ -397,12 +386,27 @@ export class DrawingBlockView implements NodeView {
     });
 
     this.surface.addEventListener('blur', () => {
-      const active = this.view.dom.ownerDocument.activeElement;
-      if (active instanceof Node && this.dom.contains(active)) {
-        return;
+      const doc = this.view.dom.ownerDocument;
+      const active = doc.activeElement;
+      if (active instanceof Node) {
+        if (this.dom.contains(active) || this.toolbar.contains(active)) {
+          return;
+        }
+        const row = doc.querySelector('[data-global-toolbar-row]');
+        if (row instanceof HTMLElement && row.contains(active)) {
+          return;
+        }
       }
       const index = this.blockIndex();
       if (index === null) {
+        return;
+      }
+      const { selection } = this.view.state;
+      if (
+        selection instanceof NodeSelection
+        && selection.$from.index(0) === index
+        && selection.node.attrs.blockType === 'drawing'
+      ) {
         return;
       }
       queueMicrotask(() => landCaretAfterExitBlock(this.view, index));

@@ -131,23 +131,15 @@ function blockSpecificSubmenu(label: string, own: readonly MenuEntry[]): MenuEnt
 }
 
 /** Clipboard and text edits, the block's own items, then one Block submenu. */
-function blockSubmenu(options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {}): MenuEntry[] {
-  const actions = blockActionsFlat(options);
-  if (actions.length === 0) {
-    return [];
-  }
-  return [submenu('ctx-block', 'Block', 'b', actions)];
-}
-
 export function unifiedBlockContextMenu(
   specificLabel: string,
   own: readonly MenuEntry[],
   options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {},
 ): MenuEntry[] {
   return joinSections([
+    blockActionsFlat(options),
     TEXT_MENU_ENTRIES,
     blockSpecificSubmenu(specificLabel, own),
-    blockSubmenu(options),
   ]);
 }
 
@@ -190,6 +182,7 @@ const TABLE_OWN: readonly MenuEntry[] = [
   separator('table-sep-1'),
   item({ id: 'table-delete-row', label: 'Delete row', accessKey: 'd', command: 'table-delete-row' }),
   item({ id: 'table-delete-column', label: 'Delete column', accessKey: 'e', command: 'table-delete-column' }),
+  item({ id: 'table-delete-table', label: 'Delete table', accessKey: 't', command: 'table-delete-table' }),
   separator('table-sep-2'),
   item({ id: 'table-sort-ascending', label: 'Sort ascending', accessKey: 's', command: 'table-sort-ascending' }),
   item({ id: 'table-sort-descending', label: 'Sort descending', accessKey: 'o', command: 'table-sort-descending' }),

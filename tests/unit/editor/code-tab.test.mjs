@@ -248,13 +248,12 @@ test('after typing in the first line, ArrowDown moves into the code lines below'
   }
 });
 
-test('a hovered code block keeps its surface instead of the page-colored fill', async () => {
+test('a hovered code block keeps its surface and shows the block hover outline', async () => {
   const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
   const hovered = css.match(/\.page-sheet pre\[data-code-block\]\.block-is-hovered\s*\{[^}]*\}/);
   assert.ok(hovered, 'code block hover rule');
   assert.match(hovered[0], /background:\s*var\(--color-surface-subtle\)/);
-  assert.match(hovered[0], /box-shadow:\s*none/);
-  assert.doesNotMatch(hovered[0], /--shadow-block-hover-fill/);
+  assert.match(hovered[0], /box-shadow:\s*var\(--shadow-block-hover-fill\)/);
 });
 
 test('Tab in a paragraph still indents when a code block is in the document', async () => {

@@ -104,7 +104,7 @@ export function insertDrawingCommand(): Command {
     });
     const after = caretBlockIndex(state);
     const pos = insertDrawingPos(state.tr, after);
-    const tr = finishStructuredBlockInsert(state.tr.insert(pos, node), pos, newBlockId).scrollIntoView();
+    const tr = finishStructuredBlockInsert(state.tr.insert(pos, node), pos, newBlockId);
     if (dispatch) {
       dispatch(tr);
     }
