@@ -1,0 +1,84 @@
+import type { Node as ProseNode } from 'prosemirror-model';
+import type { EditorState, Transaction } from 'prosemirror-state';
+import { NodeSelection, PluginKey } from 'prosemirror-state';
+import { blockPosAtIndex } from './block-handle-plugin.js';
+import { caretInsideBlock, insertTextBlock } from './block-commands.js';
+import { newBlockId } from './block-id.js';
+import { isCaretExitBlock } from './structured-block-caret.js';
+
+export type BlockGapCaretSide = 'before' | 'after';
+
+export type BlockGapCaretState = {
+  blockIndex: number;
+  side: BlockGapCaretSide;
+} | null;
+
+export const blockGapCaretPluginKey = new PluginKey<BlockGapCaretState>('blockGapCaret');
+
+/** Structured / code blocks that land a gap caret after insert instead of a trailing paragraph. */
+export function isComplexBlockGapCaret(node: ProseNode): boolean {
+  if (node.type.name === 'code_block') {
+    return true;
+  }
+  return isCaretExitBlock(node);
+}
+
+export function blockGapCaretState(state: EditorState): BlockGapCaretState {
+  return blockGapCaretPluginKey.getState(state) ?? null;
+}
+
+export function blockGapCaretTargetsBlock(state: EditorState, blockIndex?: number): boolean {
+  const gap = blockGapCaretState(state);
+  if (gap === null) {
+    return false;
+  }
+  if (blockIndex === undefined) {
+    return true;
+  }
+  return gap.blockIndex === blockIndex;
+}
+
+export function clearBlockGapCaret(tr: Transaction): Transaction {
+  return tr.setMeta(blockGapCaretPluginKey, null);
+}
+
+export function setBlockGapCaret(
+  tr: Transaction,
+  blockIndex: number,
+  side: BlockGapCaretSide,
+): Transaction {
+  const node = tr.doc.child(blockIndex);
+  if (!isComplexBlockGapCaret(node)) {
+    return tr;
+  }
+  const pos = blockPosAtIndex(tr.doc, blockIndex);
+  return clearBlockGapCaret(tr)
+    .setSelection(NodeSelection.create(tr.doc, pos))
+    .setMeta(blockGapCaretPluginKey, { blockIndex, side })
+    .setMeta('gapCaretAfter', side === 'after');
+}
+
+export function setBlockGapCaretAfter(tr: Transaction, blockIndex: number): Transaction {
+  return setBlockGapCaret(tr, blockIndex, 'after');
+}
+
+export function insertParagraphAfterGapBlock(state: EditorState, blockIndex: number): Transaction {
+  const tr = insertTextBlock(state.tr, 'paragraph', newBlockId, { after: blockIndex });
+  const nextIndex = blockIndex + 1;
+  return clearBlockGapCaret(tr)
+    .setSelection(caretInsideBlock(tr.doc, nextIndex, 0))
+    .scrollIntoView();
+}
+
+export function enterFromBlockGapCaretCommand(): import('prosemirror-state').Command {
+  return (state, dispatch) => {
+    const gap = blockGapCaretState(state);
+    if (gap === null || gap.side !== 'after') {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(insertParagraphAfterGapBlock(state, gap.blockIndex));
+    }
+    return true;
+  };
+}
