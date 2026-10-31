@@ -45,6 +45,7 @@ import {
   takeScrollAnchor,
 } from './layout/paginate-plugin.js';
 import { posAtCoordsForEditor } from './layout/page-pointer.js';
+import { consumeEditorScrollSuppression, noteEditorScrollSuppression } from './selection-scroll.js';
 import {
   clearTableBubbleOutsideSuppression,
   paintTableSelectionInDom,
@@ -943,9 +944,13 @@ export function EditorCore({
           return;
         }
         places = 0;
+        noteEditorScrollSuppression(transaction);
         const next = view.state.apply(transaction);
         view.updateState(next);
         publish(view, next);
+      },
+      handleScrollToSelection() {
+        return consumeEditorScrollSuppression();
       },
       // The word is selected in the double-click handler, before the browser
       // paints the space after it. Returning true makes ProseMirror cancel that
