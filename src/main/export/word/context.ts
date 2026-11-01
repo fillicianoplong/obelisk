@@ -49,9 +49,9 @@ export function takeFirstFramePng(context: WordExportContext): Buffer | null {
 export function takeImagePng(context: WordExportContext): Buffer | null {
   const index = context.imageIndex;
   context.imageIndex += 1;
-  const packaged = context.assets.images[index];
   const frame = context.assets.firstFramePngs[context.frameIndex];
   context.frameIndex += 1;
+  const packaged = context.assets.images[index];
   if (typeof packaged === 'string' && packaged.length > 0) {
     return Buffer.from(packaged, 'base64');
   }

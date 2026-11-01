@@ -63,7 +63,7 @@ export function repairRepeatedBlockIds<D extends { header: unknown; footer: unkn
   mint: () => string,
 ): { document: D; repaired: number } {
   const repair: Repair = { used: new Set<string>(), mint, count: 0 };
-  let header = document.header;
+  const header = document.header;
   let footer = document.footer;
   if (isObject(header) && typeof header.id === 'string') {
     repair.used.add(header.id);

@@ -584,7 +584,7 @@
   padding: var(--page-gap);
   padding-inline-start: calc(var(--page-gap) + var(--size-block-gutter));
   scroll-behavior: var(--scroll-behavior);
-  scrollbar-gutter: stable;
+  scrollbar-gutter: var(--scrollbar-gutter);
   position: relative;
 }
 

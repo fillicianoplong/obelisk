@@ -3,6 +3,12 @@ import { PRINT_COLORS, PRINT_CSS } from './colors.js';
 import type { PageBox } from './pagination.js';
 import { CSS_PX_PER_INCH } from './pagination.js';
 
+function cssIn(pixels: number): string {
+  const inches = pixels / CSS_PX_PER_INCH;
+  const rounded = Math.round(inches * 1000) / 1000;
+  return `${rounded}in`;
+}
+
 function printListIndentCss(): string {
   const rules = [
     `.print-list { margin: 0 0 6pt 0; padding-inline-start: 0; list-style-position: outside; }`,
@@ -18,7 +24,11 @@ function printListIndentCss(): string {
 export function printPageAtRule(pageBox: PageBox): string {
   const widthIn = pageBox.pageWidth / CSS_PX_PER_INCH;
   const heightIn = pageBox.pageHeight / CSS_PX_PER_INCH;
-  return `@page { size: ${widthIn}in ${heightIn}in; margin: 0; }`;
+  const top = cssIn(pageBox.marginTop);
+  const right = cssIn(pageBox.marginRight);
+  const bottom = cssIn(pageBox.marginBottom);
+  const left = cssIn(pageBox.marginLeft);
+  return `@page { size: ${widthIn}in ${heightIn}in; margin: ${top} ${right} ${bottom} ${left}; }`;
 }
 
 /** Flowing print body; margins and headers/footers come from @page and Chromium templates. */

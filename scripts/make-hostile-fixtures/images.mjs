@@ -9,7 +9,7 @@ function pngChunk(type, data) {
   return Buffer.concat([length, typeBuf, data, crc]);
 }
 
-function encodeRgbaPng(width, height, rgba) {
+export function encodeRgbaPng(width, height, rgba) {
   const stride = width * 4;
   const raw = Buffer.alloc((stride + 1) * height);
   for (let y = 0; y < height; y += 1) {

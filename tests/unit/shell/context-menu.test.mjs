@@ -93,7 +93,7 @@ test('ArrowRight opens Turn into on a unified block menu', async () => {
     repeat: false,
   };
   for (let step = 0; step < 16; step += 1) {
-    const move = keyboard.reduceMenuKey(menus, session, down);
+    const move = keyboard.reduceMenuKey(menus, session, step % 2 === 0 ? down : right);
     session = move.session;
     focused = session.panels[session.panels.length - 1];
     if (focused === 'block-turn-into') {

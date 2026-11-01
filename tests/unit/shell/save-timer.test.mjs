@@ -16,7 +16,7 @@ async function autosaveModules() {
   const [
     { AUTOSAVE_DELAY_MS },
     { createFakeAutosaveClock },
-    { autosaveEligible },
+    { autosaveEligible, recoveryEligible },
     { pauseAutosave },
     { createAutosaveScheduler },
     { syncTabAutosave },
@@ -32,15 +32,22 @@ async function autosaveModules() {
     AUTOSAVE_DELAY_MS,
     createFakeAutosaveClock,
     autosaveEligible,
+    recoveryEligible,
     pauseAutosave,
     createAutosaveScheduler,
     syncTabAutosave,
   };
 }
 
-test('a never-saved tab is not eligible and never fires autosave', async () => {
-  const { AUTOSAVE_DELAY_MS, autosaveEligible, createAutosaveScheduler, createFakeAutosaveClock, syncTabAutosave } =
-    await autosaveModules();
+test('a never-saved tab is not autosave-eligible but schedules recovery after edits', async () => {
+  const {
+    AUTOSAVE_DELAY_MS,
+    autosaveEligible,
+    recoveryEligible,
+    createAutosaveScheduler,
+    createFakeAutosaveClock,
+    syncTabAutosave,
+  } = await autosaveModules();
   const { createTab } = await loadRenderer(modelUrl);
   const { noteEditorChange } = await loadRenderer(saveUrl);
   const { insertText: insert } = await loadRenderer(stateUrl);
@@ -50,6 +57,7 @@ test('a never-saved tab is not eligible and never fires autosave', async () => {
 
   const edited = noteEditorChange(tab, insert(tab.editor, 'Draft'));
   assert.equal(autosaveEligible(edited), false);
+  assert.equal(recoveryEligible(edited), true);
 
   const clock = createFakeAutosaveClock();
   const fires = [];
@@ -62,7 +70,7 @@ test('a never-saved tab is not eligible and never fires autosave', async () => {
   });
   syncTabAutosave(scheduler, edited);
   clock.advance(AUTOSAVE_DELAY_MS);
-  assert.deepEqual(fires, []);
+  assert.deepEqual(fires, ['untitled-1']);
 });
 
 test('a saved tab autosaves within 30 s of the last edit (FR-14, AC-05)', async () => {

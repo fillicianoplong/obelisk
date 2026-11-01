@@ -49,16 +49,19 @@ test('default drawing pad has vector stroke storage', () => {
   assert.ok(body.height > 0);
 });
 
-test('insert-drawing command adds a structured drawing block', () => {
+test('insert-drawing command adds a structured drawing block', async () => {
+  const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
   let state = createTabEditorState();
   const cmd = commands.insertDrawingCommand();
   assert.ok(cmd(state, (transaction) => { state = state.apply(transaction); }));
-  assert.equal(state.doc.childCount, 3);
+  assert.equal(state.doc.childCount, 2);
   const block = state.doc.child(1);
   assert.equal(block.type.name, 'structured_block');
   assert.equal(block.attrs.blockType, 'drawing');
   assert.ok(state.selection instanceof NodeSelection);
   assert.equal(state.selection.node.attrs.blockType, 'drawing');
+  assert.equal(blockGapCaretState(state)?.blockIndex, 1);
+  assert.equal(blockGapCaretState(state)?.side, 'after');
 });
 
 test('slash drawing replaces the slash line with a drawing block', () => {
