@@ -194,7 +194,9 @@ export class DrawingToolbar {
     trackNativeColorPicker(customInput);
     customInput.addEventListener('input', () => {
       this.settings[tool].color = customInput.value.toLowerCase();
-      this.callbacks.getState().tool === tool && this.callbacks.setState({ color: this.settings[tool].color });
+      if (this.callbacks.getState().tool === tool) {
+        this.callbacks.setState({ color: this.settings[tool].color });
+      }
       this.sync();
     });
     customRow.append(customInput, doc.createTextNode('Custom'));

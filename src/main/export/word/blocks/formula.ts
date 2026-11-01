@@ -48,7 +48,7 @@ function latexNeedsRasterFallback(latex: string): boolean {
 }
 
 function pngLooksRenderable(data: Buffer): boolean {
-  if (data.length < 256) {
+  if (data.length < 8) {
     return false;
   }
   const header = data.subarray(0, 8);
