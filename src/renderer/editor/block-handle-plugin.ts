@@ -5,7 +5,7 @@ import { NodeSelection, Selection, TextSelection } from 'prosemirror-state';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { effectiveLineSpacing, isLineSpacing } from '../../shared/schema/line-spacing.js';
-import { blockMoveKeymap, moveBlockRangeToDropCommand } from './block-move-commands.js';
+import { blockMoveKeymap, moveBlockIndicesToDropCommand } from './block-move-commands.js';
 import { posAtCoordsForEditor } from './layout/page-pointer.js';
 import { markPreventEditorScrollToSelection } from './selection-scroll.js';
 import {
@@ -41,12 +41,15 @@ import { slashMenuState } from './slash/slash-menu-plugin.js';
 export interface BlockDragState {
   sourceFrom: number;
   sourceTo: number;
+  sourceIndices: number[];
   dropIndex: number | null;
 }
 
 export interface BlockHandleState {
-  /** Block index for Shift+click range anchor. */
+  /** Last block handle clicked; Shift+click extends a range from here. */
   anchor: number | null;
+  /** Sorted block indices in the grip selection; contiguous legacy states may leave this empty. */
+  selected: number[];
   from: number | null;
   to: number | null;
   drag: BlockDragState | null;
@@ -63,6 +66,7 @@ export const blockHandlePluginKey = new PluginKey<BlockHandleState>('blockHandle
 export function emptyBlockHandleState(): BlockHandleState {
   return {
     anchor: null,
+    selected: [],
     from: null,
     to: null,
     drag: null,
@@ -110,20 +114,63 @@ export function blockPosAtIndex(doc: ProseNode, blockIndex: number): number {
   return pos;
 }
 
-export function selectedBlockRange(state: EditorState): { from: number; to: number } | null {
-  const { from, to } = blockHandleState(state);
-  if (from === null || to === null) {
+export function blockIndexSpan(indices: readonly number[]): { from: number; to: number } | null {
+  if (indices.length === 0) {
     return null;
   }
-  return { from: Math.min(from, to), to: Math.max(from, to) };
+  return { from: indices[0], to: indices[indices.length - 1] };
+}
+
+export function blockIndicesAreContiguous(indices: readonly number[]): boolean {
+  if (indices.length <= 1) {
+    return true;
+  }
+  for (let index = 1; index < indices.length; index += 1) {
+    if (indices[index] !== indices[index - 1] + 1) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function contiguousBlockIndices(from: number, to: number): number[] {
+  const start = Math.min(from, to);
+  const end = Math.max(from, to);
+  const indices: number[] = [];
+  for (let index = start; index <= end; index += 1) {
+    indices.push(index);
+  }
+  return indices;
+}
+
+/** Sorted unique indices for the active grip selection; empty when inactive. */
+export function gripSelectedBlockIndices(handle: BlockHandleState): number[] {
+  if (handle.from === null || handle.to === null) {
+    return [];
+  }
+  if (handle.selected !== undefined && handle.selected.length > 0) {
+    return handle.selected;
+  }
+  return contiguousBlockIndices(handle.from, handle.to);
+}
+
+export function selectedBlockIndices(state: EditorState): number[] {
+  return gripSelectedBlockIndices(blockHandleState(state));
+}
+
+export function selectedBlockRange(state: EditorState): { from: number; to: number } | null {
+  const indices = selectedBlockIndices(state);
+  if (indices.length === 0) {
+    return null;
+  }
+  if (!blockIndicesAreContiguous(indices)) {
+    return null;
+  }
+  return blockIndexSpan(indices);
 }
 
 export function selectedBlockCount(state: EditorState): number {
-  const range = selectedBlockRange(state);
-  if (range === null) {
-    return 0;
-  }
-  return range.to - range.from + 1;
+  return selectedBlockIndices(state).length;
 }
 
 function setBlockHandleState(
@@ -393,36 +440,115 @@ function blockIndexFromPointer(view: EditorView, event: MouseEvent): number | nu
   return drop >= doc.childCount ? doc.childCount - 1 : drop;
 }
 
-function selectBlocks(
+function sortedUniqueBlockIndices(indices: readonly number[]): number[] {
+  return [...new Set(indices)].sort((left, right) => left - right);
+}
+
+function clampBlockIndices(doc: ProseNode, indices: readonly number[]): number[] {
+  const last = doc.childCount - 1;
+  return sortedUniqueBlockIndices(indices).filter((index) => index >= 0 && index <= last);
+}
+
+function applyGripBlockSelection(
   tr: Transaction,
-  from: number,
-  to: number,
-  anchor: number,
+  selected: readonly number[],
+  anchor: number | null,
   prior: BlockHandleState,
 ): Transaction {
-  const doc = tr.doc;
-  const start = Math.max(0, Math.min(from, to));
-  const end = Math.min(doc.childCount - 1, Math.max(from, to));
-  const nodePos = blockPosAtIndex(doc, start);
+  const indices = clampBlockIndices(tr.doc, selected);
+  if (indices.length === 0) {
+    return setBlockHandleState(tr, {
+      ...prior,
+      anchor: null,
+      selected: [],
+      from: null,
+      to: null,
+      drag: null,
+    });
+  }
+  const span = blockIndexSpan(indices);
+  if (span === null) {
+    return tr;
+  }
+  const nodePos = blockPosAtIndex(tr.doc, span.from);
   return setBlockHandleState(
-    tr.setSelection(NodeSelection.create(doc, nodePos)).setMeta('blockHandleKeep', true),
-    { ...prior, anchor, from: start, to: end, drag: null },
+    tr.setSelection(NodeSelection.create(tr.doc, nodePos)).setMeta('blockHandleKeep', true),
+    {
+      ...prior,
+      anchor,
+      selected: indices,
+      from: span.from,
+      to: span.to,
+      drag: null,
+    },
   );
+}
+
+export interface SelectBlockByIndexOptions {
+  shiftKey?: boolean;
+  modKey?: boolean;
+}
+
+function selectBlockByIndexOptions(
+  extend: boolean | SelectBlockByIndexOptions,
+): SelectBlockByIndexOptions {
+  if (typeof extend === 'boolean') {
+    return { shiftKey: extend, modKey: false };
+  }
+  return extend;
 }
 
 export function selectBlockByIndex(
   state: EditorState,
   blockIndex: number,
-  extend: boolean,
+  extend: boolean | SelectBlockByIndexOptions = false,
 ): Transaction | null {
   if (blockIndex < 0 || blockIndex >= state.doc.childCount) {
     return null;
   }
+  const { shiftKey = false, modKey = false } = selectBlockByIndexOptions(extend);
   const current = blockHandleState(state);
-  if (extend && current.anchor !== null) {
-    return selectBlocks(state.tr, current.anchor, blockIndex, current.anchor, current);
+  const currentSelected = gripSelectedBlockIndices(current);
+  const anchor = current.anchor ?? blockIndex;
+
+  if (shiftKey && modKey) {
+    const range = contiguousBlockIndices(anchor, blockIndex);
+    return applyGripBlockSelection(
+      state.tr,
+      sortedUniqueBlockIndices([...currentSelected, ...range]),
+      blockIndex,
+      current,
+    );
   }
-  return selectBlocks(state.tr, blockIndex, blockIndex, blockIndex, current);
+  if (shiftKey) {
+    const range = contiguousBlockIndices(anchor, blockIndex);
+    const merged = currentSelected.length === 0
+      ? range
+      : sortedUniqueBlockIndices([...currentSelected, ...range]);
+    return applyGripBlockSelection(
+      state.tr,
+      merged,
+      anchor,
+      current,
+    );
+  }
+  if (modKey) {
+    const nextSelected = currentSelected.includes(blockIndex)
+      ? currentSelected.filter((index) => index !== blockIndex)
+      : [...currentSelected, blockIndex];
+    if (nextSelected.length === 0) {
+      const caretPos = blockPosAtIndex(state.doc, blockIndex) + 1;
+      const clamped = Math.max(1, Math.min(caretPos, state.doc.content.size));
+      return setBlockHandleState(
+        state.tr
+          .setSelection(TextSelection.create(state.doc, clamped))
+          .setMeta('blockHandleKeep', true),
+        { ...current, anchor: null, selected: [], from: null, to: null, drag: null },
+      );
+    }
+    return applyGripBlockSelection(state.tr, nextSelected, blockIndex, current);
+  }
+  return applyGripBlockSelection(state.tr, [blockIndex], blockIndex, current);
 }
 
 function editorContentHasFocus(view: EditorView): boolean {
@@ -502,12 +628,7 @@ export function focusBlockHandleCommand(): Command {
 }
 
 function blockIsSelected(state: BlockHandleState, index: number): boolean {
-  if (state.from === null || state.to === null) {
-    return false;
-  }
-  const from = Math.min(state.from, state.to);
-  const to = Math.max(state.from, state.to);
-  return index >= from && index <= to;
+  return gripSelectedBlockIndices(state).includes(index);
 }
 
 export function blockHandleKindForNode(node: ProseNode): string {
@@ -693,12 +814,17 @@ function endBlockDrag(view: EditorView, drag: BlockDragState | null): void {
 
 function startBlockDragListeners(
   view: EditorView,
-  sourceFrom: number,
-  sourceTo: number,
+  sourceIndices: readonly number[],
   startX: number,
   startY: number,
   onClick: (() => void) | null,
 ): void {
+  const sorted = sortedUniqueBlockIndices(sourceIndices);
+  if (sorted.length === 0) {
+    return;
+  }
+  const sourceFrom = sorted[0];
+  const sourceTo = sorted[sorted.length - 1];
   const doc = view.dom.ownerDocument;
   let pointerX = startX;
   let pointerY = startY;
@@ -731,11 +857,11 @@ function startBlockDragListeners(
       }
       dragging = true;
       view.dom.setAttribute('data-block-drag', 'true');
-      dragState = { sourceFrom, sourceTo, dropIndex: null };
+      dragState = { sourceFrom, sourceTo, sourceIndices: sorted, dropIndex: null };
       dispatchHover(view, null, false);
     }
     const dropIndex = dropIndexFromClientY(view, pointerY);
-    dragState = { sourceFrom, sourceTo, dropIndex };
+    dragState = { sourceFrom, sourceTo, sourceIndices: sorted, dropIndex };
     setBlockDragState(view, dragState);
   }
 
@@ -748,9 +874,8 @@ function startBlockDragListeners(
       }
       return;
     }
-    const command = moveBlockRangeToDropCommand(
-      dragState.sourceFrom,
-      dragState.sourceTo,
+    const command = moveBlockIndicesToDropCommand(
+      dragState.sourceIndices,
       dragState.dropIndex,
     );
     endBlockDrag(view, dragState);
@@ -864,16 +989,20 @@ function blockHandleMouseDown(
   event.preventDefault();
   event.stopPropagation();
   dispatchHover(view, blockIndex, true);
-  const tr = selectBlockByIndex(view.state, blockIndex, event.shiftKey);
+  const tr = selectBlockByIndex(view.state, blockIndex, {
+    shiftKey: event.shiftKey,
+    modKey: event.ctrlKey || event.metaKey,
+  });
   if (tr === null) {
     return;
   }
   view.dispatch(tr.setMeta('pointer', true));
   view.focus();
-  const range = selectedBlockRange(view.state);
-  const from = range?.from ?? blockIndex;
-  const to = range?.to ?? blockIndex;
-  startBlockDragListeners(view, from, to, event.clientX, event.clientY, onClick);
+  const indices = selectedBlockIndices(view.state);
+  if (indices.length === 0) {
+    return;
+  }
+  startBlockDragListeners(view, indices, event.clientX, event.clientY, onClick);
 }
 
 export function activeBlockHandleIndex(state: EditorState): number | null {
@@ -1680,6 +1809,11 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     gutter.hidden = false;
     gutter.setAttribute('data-block-index', String(index));
     gutter.setAttribute('data-hover-active', 'true');
+    if (blockIsSelected(blockHandleState(editorView.state), index)) {
+      gutter.setAttribute('data-block-selected', 'true');
+    } else {
+      gutter.removeAttribute('data-block-selected');
+    }
     applyHandleBlockAttrs(gutter, node, editorView);
     if (menuOpen) {
       const menuIndex = Number(menu.root.dataset.blockIndex);
