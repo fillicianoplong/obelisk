@@ -727,8 +727,20 @@ export function cloneBlockWithNewId(block: JsonObject, mint: () => string): Json
 export function blocksJsonFromRange(doc: ProseNode, fromIndex: number, toIndex: number): JsonObject[] {
   const from = Math.max(0, Math.min(fromIndex, doc.childCount - 1));
   const to = Math.max(from, Math.min(toIndex, doc.childCount - 1));
-  const blocks: JsonObject[] = [];
+  const indices: number[] = [];
   for (let index = from; index <= to; index += 1) {
+    indices.push(index);
+  }
+  return blocksJsonFromIndices(doc, indices);
+}
+
+export function blocksJsonFromIndices(doc: ProseNode, indices: readonly number[]): JsonObject[] {
+  const blocks: JsonObject[] = [];
+  const sorted = [...indices].sort((left, right) => left - right);
+  for (const index of sorted) {
+    if (index < 0 || index >= doc.childCount) {
+      continue;
+    }
     blocks.push(blockJsonFromNode(doc.child(index), null, () => ''));
   }
   return blocks;

@@ -126,6 +126,9 @@ export function installDomGlobals(document, window) {
       constructor(type, init = {}) {
         super(type, init);
         this.shiftKey = init.shiftKey ?? false;
+        this.ctrlKey = init.ctrlKey ?? false;
+        this.metaKey = init.metaKey ?? false;
+        this.altKey = init.altKey ?? false;
         this.button = init.button ?? 0;
       }
     }

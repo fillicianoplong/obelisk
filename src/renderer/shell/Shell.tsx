@@ -53,7 +53,7 @@ import {
 import { FindBar } from './find/FindBar.js';
 import { StatusBar } from './statusbar/StatusBar.js';
 import { ClosePrompt } from './tabs/ClosePrompt.js';
-import { closeTab, firstUnsavedTabId } from './tabs/close.js';
+import { appliedTabClose, closeTab, firstUnsavedTabId } from './tabs/close.js';
 import type { ClosePromptChoice } from './tabs/close.js';
 import { PAGE_LABEL, statusViewLabel } from './statusbar/model.js';
 import { useDebouncedStatusText } from './statusbar/use-debounced-text.js';
@@ -212,6 +212,7 @@ export function Shell() {
   const paragraphDialogOpenRef = useRef(paragraphDialogOpen);
   paragraphDialogOpenRef.current = paragraphDialogOpen;
   const paragraphDialogBlockRangeRef = useRef<{ from: number; to: number } | null>(null);
+  const paragraphDialogBlockIndicesRef = useRef<number[] | null>(null);
   const [spellingOn, setSpellingOn] = useState(true);
   const [showPageEdges, setShowPageEdges] = useState(true);
   const [zoom, setZoom] = useState<ZoomPreset>(() => zoomFromSaved(window.obeliskZoom));
@@ -512,8 +513,8 @@ export function Shell() {
       }
       const currentActive = activeIdRef.current;
       const targets = existing.map((tab) => ({ id: tab.id, unsaved: tabHasUnsavedChanges(tab) }));
-      const result = closeTab(targets, tabId, currentActive, { force: true });
-      if (result.action !== 'close') {
+      const outcome = appliedTabClose(targets, tabId, currentActive, { force: true });
+      if ('action' in outcome) {
         return;
       }
       const closing = existing.find((tab) => tab.id === tabId);
@@ -524,7 +525,7 @@ export function Shell() {
       }
       if (closing?.handle) {
         const handles = remaining.flatMap((tab) => (tab.handle ? [tab.handle] : []));
-        const nextActiveId = remaining.length === 0 ? null : (result.activeId ?? remaining[0].id);
+        const nextActiveId = remaining.length === 0 ? null : outcome.activeId;
         const active = nextActiveId === null ? undefined : remaining.find((tab) => tab.id === nextActiveId);
         let released = false;
         try {
@@ -549,6 +550,8 @@ export function Shell() {
           finishQuit();
           return;
         }
+        sessionSync.current.cancel();
+        await sessionSync.current.push({ handles: [], activeHandle: null }, true);
         nextNumber.current = 1;
         tabsRef.current = [];
         activeIdRef.current = '';
@@ -557,11 +560,10 @@ export function Shell() {
         continueQuitIfNeeded();
         return;
       }
-      const nextActive = result.activeId ?? remaining[0].id;
       tabsRef.current = remaining;
-      activeIdRef.current = nextActive;
-      setTabs(remaining);
-      setActiveId(nextActive);
+      activeIdRef.current = outcome.activeId;
+      setTabs([...remaining]);
+      setActiveId(outcome.activeId);
       continueQuitIfNeeded();
     },
     [continueQuitIfNeeded, finishQuit],
@@ -1199,11 +1201,15 @@ export function Shell() {
             editorCommands?: {
               selectedBlockCount?: () => number;
               selectedBlockRange?: () => { from: number; to: number } | null;
+              selectedBlockIndices?: () => number[];
               holdBlockSelectionForParagraphDialog?: () => void;
               proseMirrorState?: () => EditorState;
             };
           }>('[data-region="page-editor"]');
           const selectedBlocks = page?.editorCommands?.selectedBlockCount?.() ?? 0;
+          paragraphDialogBlockIndicesRef.current = selectedBlocks > 1
+            ? page?.editorCommands?.selectedBlockIndices?.() ?? null
+            : null;
           paragraphDialogBlockRangeRef.current = selectedBlocks > 1
             ? page?.editorCommands?.selectedBlockRange?.() ?? null
             : null;
@@ -1632,6 +1638,7 @@ export function Shell() {
             setParagraphDialogEditor(null);
             setParagraphDialogShowScope(false);
             paragraphDialogBlockRangeRef.current = null;
+            paragraphDialogBlockIndicesRef.current = null;
             document.querySelector<HTMLElement & {
               editorCommands?: { releaseBlockSelectionForParagraphDialog?: () => void };
             }>('[data-region="page-editor"]')?.editorCommands?.releaseBlockSelectionForParagraphDialog?.();
@@ -1645,15 +1652,22 @@ export function Shell() {
               editorCommands?: {
                 applyParagraphDialog?: (options: ReturnType<typeof paragraphDialogApplyOptions> & {
                   selectedBlockRange?: { from: number; to: number } | null;
+                  selectedBlockIndices?: readonly number[] | null;
                 }) => boolean;
                 releaseBlockSelectionForParagraphDialog?: () => void;
               };
             }>('[data-region="page-editor"]');
             const options = paragraphDialogApplyOptions(value);
-            if (value.scope === 'selection' && paragraphDialogBlockRangeRef.current !== null) {
-              options.selectedBlockRange = paragraphDialogBlockRangeRef.current;
+            if (value.scope === 'selection') {
+              if (paragraphDialogBlockIndicesRef.current !== null && paragraphDialogBlockIndicesRef.current.length > 0) {
+                options.selectedBlockIndices = paragraphDialogBlockIndicesRef.current;
+              }
+              if (paragraphDialogBlockRangeRef.current !== null) {
+                options.selectedBlockRange = paragraphDialogBlockRangeRef.current;
+              }
             }
             paragraphDialogBlockRangeRef.current = null;
+            paragraphDialogBlockIndicesRef.current = null;
             page?.editorCommands?.releaseBlockSelectionForParagraphDialog?.();
             if (value.scope === 'document') {
               setTabs((current) => {
