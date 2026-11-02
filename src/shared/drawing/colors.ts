@@ -8,7 +8,7 @@ function normalize(hex: string): string {
 
 /** Screen ink on a dark page: stored document colour → readable variant. */
 export const PEN_INK_DARK: Readonly<Record<string, string>> = {
-  [normalize(DEFAULT_INK)]: '#E6EAF0',
+  [normalize(DEFAULT_INK)]: '#DADADA',
   '#ff0000': '#FF6B6B',
   '#00ff00': '#69F0AE',
   '#0000ff': '#82B1FF',
