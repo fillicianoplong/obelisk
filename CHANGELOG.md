@@ -3,6 +3,16 @@
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
 
+## [0.1.89.0]
+
+### Added
+
+- Ctrl+click on a block handle adds that block to a disjoint selection, and the same move and clipboard commands apply to the selected blocks.
+
+### Fixed
+
+- Closing the last document tab shows the start page.
+
 ## [0.1.88.0]
 
 ### Added
