@@ -145,26 +145,26 @@ test('every theme token is defined for light and both dark blocks, and the dark 
   sameNames(light, contrastTokens, 'light and contrast');
 
   assert.equal(light.get('--color-surface-chrome'), '#E6EAF0');
-  assert.equal(darkSystem.get('--color-surface-chrome'), '#20252C');
+  assert.equal(darkSystem.get('--color-surface-chrome'), '#232323');
   assert.equal(light.get('--color-surface-canvas'), '#D9DBE0');
   assert.equal(light.get('--color-border-control'), '#737D8D');
   assert.equal(light.get('--color-scrollbar-thumb'), '#7C7C7C');
   assert.equal(light.get('--color-scrollbar-thumb-hover'), '#767676');
-  assert.equal(darkSystem.get('--color-surface-canvas'), '#16191E');
+  assert.equal(darkSystem.get('--color-surface-canvas'), '#1F1F1F');
   assert.equal(light.get('--color-surface-page'), '#FFFFFF');
   assert.equal(light.get('--color-surface-pageless'), '#F5F6F8');
-  assert.equal(darkSystem.get('--color-surface-page'), '#252B33');
-  assert.equal(darkSystem.get('--color-surface-pageless'), '#252B33');
+  assert.equal(darkSystem.get('--color-surface-page'), '#292929');
+  assert.equal(darkSystem.get('--color-surface-pageless'), '#292929');
   assert.equal(
     light.get('--shadow-page'),
     '0 2px 4px rgba(31, 38, 48, 0.12), 0 8px 20px rgba(31, 38, 48, 0.14)',
   );
   assert.equal(light.get('--color-text-primary'), '#1F2630');
-  assert.equal(darkSystem.get('--color-text-primary'), '#E6EAF0');
+  assert.equal(darkSystem.get('--color-text-primary'), '#DADADA');
   assert.equal(light.get('--color-text-status'), '#3A4350');
-  assert.equal(darkSystem.get('--color-text-status'), '#C3CBD6');
+  assert.equal(darkSystem.get('--color-text-status'), '#B0B0B0');
   assert.equal(light.get('--color-accent'), '#3B4654');
-  assert.equal(darkSystem.get('--color-accent'), '#C3CBD6');
+  assert.equal(darkSystem.get('--color-accent'), '#C8C8C8');
   assert.equal(light.get('--color-focus-outer'), '#1F2630');
   assert.equal(darkSystem.get('--color-focus-outer'), '#FFFFFF');
   assert.equal(contrastTokens.get('--color-text-primary'), 'CanvasText');
@@ -281,8 +281,8 @@ test('the tab close hover uses the overlay token', async () => {
   const contrastTokens = customProperties(topLevelRules(contrast.inner)[0].body);
   assert.equal(light.get('--color-tab-close-hover'), 'rgba(70, 80, 96, 0.18)');
   assert.equal(light.get('--color-tab-close-pressed'), 'rgba(70, 80, 96, 0.32)');
-  assert.equal(dark.get('--color-tab-close-hover'), 'rgba(174, 182, 194, 0.18)');
-  assert.equal(dark.get('--color-tab-close-pressed'), 'rgba(174, 182, 194, 0.32)');
+  assert.equal(dark.get('--color-tab-close-hover'), 'rgba(218, 218, 218, 0.18)');
+  assert.equal(dark.get('--color-tab-close-pressed'), 'rgba(218, 218, 218, 0.28)');
   assert.equal(contrastTokens.get('--color-tab-close-hover'), 'ButtonFace');
   assert.equal(contrastTokens.get('--color-tab-close-pressed'), 'ButtonFace');
 

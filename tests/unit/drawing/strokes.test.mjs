@@ -6,7 +6,7 @@ const colors = await import('../../../dist/shared/drawing/colors.js');
 const render = await import('../../../dist/shared/drawing/render.js');
 
 test('default black ink displays light on a dark theme', () => {
-  assert.equal(colors.strokeDisplayColor('#000000', true), '#E6EAF0');
+  assert.equal(colors.strokeDisplayColor('#000000', true), '#DADADA');
   assert.equal(colors.strokeDisplayColor('#000000', false), '#000000');
   assert.equal(colors.strokeExportColor('#000000'), '#000000');
 });
@@ -67,7 +67,7 @@ test('render uses document colours for export', () => {
   };
   const display = render.strokeSvgAttributes(stroke, { darkTheme: true });
   const exported = render.strokeSvgAttributes(stroke, { forExport: true });
-  assert.equal(display.stroke, '#E6EAF0');
+  assert.equal(display.stroke, '#DADADA');
   assert.equal(exported.stroke, '#000000');
 });
 

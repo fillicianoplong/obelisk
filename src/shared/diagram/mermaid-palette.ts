@@ -1,7 +1,7 @@
 import type { DiagramRenderTarget } from './render-target.js';
 
 export const DOCUMENT_DIAGRAM_STROKE = '#1F2630';
-export const SCREEN_DARK_DIAGRAM_STROKE = '#E6EAF0';
+export const SCREEN_DARK_DIAGRAM_STROKE = '#DADADA';
 
 export interface MermaidPaletteConfig {
   theme: 'default' | 'base';
@@ -32,20 +32,20 @@ const DOCUMENT_DIAGRAM_PALETTE: MermaidPaletteConfig = {
 const SCREEN_DARK_DIAGRAM_PALETTE: MermaidPaletteConfig = {
   theme: 'base',
   themeVariables: {
-    background: '#252B33',
-    mainBkg: '#2B313A',
-    primaryColor: '#3A424D',
+    background: '#292929',
+    mainBkg: '#2D2D2D',
+    primaryColor: '#3A3A3A',
     primaryTextColor: SCREEN_DARK_DIAGRAM_STROKE,
-    primaryBorderColor: '#C3CBD6',
+    primaryBorderColor: '#C8C8C8',
     lineColor: SCREEN_DARK_DIAGRAM_STROKE,
     arrowheadColor: SCREEN_DARK_DIAGRAM_STROKE,
     defaultLinkColor: SCREEN_DARK_DIAGRAM_STROKE,
     textColor: SCREEN_DARK_DIAGRAM_STROKE,
-    secondaryTextColor: '#C3CBD6',
-    tertiaryTextColor: '#C3CBD6',
-    edgeLabelBackground: '#252B33',
-    nodeBorder: '#C3CBD6',
-    clusterBorder: '#C3CBD6',
+    secondaryTextColor: '#B0B0B0',
+    tertiaryTextColor: '#B0B0B0',
+    edgeLabelBackground: '#292929',
+    nodeBorder: '#C8C8C8',
+    clusterBorder: '#C8C8C8',
     titleColor: SCREEN_DARK_DIAGRAM_STROKE,
     labelTextColor: SCREEN_DARK_DIAGRAM_STROKE,
   },
