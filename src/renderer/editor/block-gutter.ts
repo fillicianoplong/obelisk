@@ -11,6 +11,7 @@ import {
   blockPosAtIndex,
   caretBlockIndex,
   emptyBlockHandleState,
+  lockBlockMenuGutter,
 } from './block-handle-plugin.js';
 import { BLOCK_HANDLE_FOCUS_SHORTCUT } from './keymap/block-handle-keyboard.js';
 import { editorMenuCommand } from './menu-commands.js';
@@ -18,8 +19,8 @@ import type { TextBlockKind } from './schema/index.js';
 import { nodeForSlashRef } from './slash/slash-commands.js';
 import { openSlashMenuWithoutSlash, slashMenuPluginKey } from './slash/slash-menu-plugin.js';
 import { BLOCK_KIND_CHOICES, type SlashMenuBlockRef } from './slash/reference.js';
+import { focusFirstTableCellAfterInsert } from '../blocks/table/commands.js';
 import { isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
-import { withPlainParagraphAfter } from './structured-block-trailing.js';
 import { createLucideIcon } from '../blocks/bubble/lucide.js';
 
 export const ADD_BLOCK_LABEL = 'Add block below';
@@ -256,11 +257,13 @@ export function insertBlockBeside(
   const text = textTurnKind(ref);
   if (text === null) {
     const inserted = tr.doc.child(insertIndex);
-    tr = isComplexBlockGapCaret(inserted)
-      ? setBlockGapCaretAfter(tr, insertIndex)
-      : withPlainParagraphAfter(tr, insertIndex, newBlockId);
+    if (inserted.type.name === 'structured_block' && inserted.attrs.blockType === 'table') {
+      tr = focusFirstTableCellAfterInsert(tr, insertIndex);
+    } else if (isComplexBlockGapCaret(inserted)) {
+      tr = setBlockGapCaretAfter(tr, insertIndex);
+    }
   } else if (tr.doc.child(insertIndex).type.name === 'code_block') {
-    tr = setBlockGapCaretAfter(tr, insertIndex);
+    tr = tr.setSelection(selectionInBlock(tr.doc, insertIndex, 0));
   } else {
     tr = tr.setSelection(selectionInBlock(tr.doc, insertIndex, 0));
   }
@@ -309,7 +312,11 @@ function turnBlockIntoRef(
   const node = nodeForSlashRef(state.schema, ref, blockId);
   const pos = blockPosAtIndex(state.doc, blockIndex);
   let tr = state.tr.replaceWith(pos, pos + old.nodeSize, node);
-  tr = withPlainParagraphAfter(tr, blockIndex, newBlockId);
+  if (node.type.name === 'structured_block' && node.attrs.blockType === 'table') {
+    tr = focusFirstTableCellAfterInsert(tr, blockIndex);
+  } else if (isComplexBlockGapCaret(node)) {
+    tr = setBlockGapCaretAfter(tr, blockIndex);
+  }
   tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState());
   return tr;
 }
@@ -336,16 +343,17 @@ export function applyBlockMenuAction(
     return true;
   }
   if (actionId === 'block-insert-above' || actionId === 'block-insert-below') {
-    const tr = insertEmptyBlockWithSlashMenu(
-      state,
-      blockIndex,
-      actionId === 'block-insert-below' ? 'below' : 'above',
-    );
+    const place = actionId === 'block-insert-below' ? 'below' : 'above';
+    const tr = insertEmptyBlockWithSlashMenu(state, blockIndex, place);
     if (tr === null) {
       return false;
     }
+    const insertIndex = place === 'below' ? blockIndex + 1 : blockIndex;
     if (dispatch !== undefined) {
       dispatch(tr);
+      if (view !== undefined && slashMenuOpenWithoutSlash(view.state)) {
+        lockBlockMenuGutter(view, insertIndex, 'slash', 'add');
+      }
     }
     return true;
   }
