@@ -77,6 +77,10 @@ export function bindPageOriginScroll(
   };
 
   const onSelection = () => {
+    const contextMenu = region.ownerDocument?.querySelector?.('[data-region="context-menu"]');
+    if (contextMenu != null) {
+      return;
+    }
     apply();
   };
 
