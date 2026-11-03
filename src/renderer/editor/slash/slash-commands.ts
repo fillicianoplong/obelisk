@@ -17,6 +17,7 @@ import { createColumnsNode } from '../../blocks/columns/commands.js';
 import { defaultColumnsBody } from '../../blocks/columns/document.js';
 import { caretInsideBlock, createTextBlockNode } from '../block-commands.js';
 import { withTrailingParagraphAfterStructured } from '../structured-block-trailing.js';
+import { focusFirstTableCellAfterInsert } from '../../blocks/table/commands.js';
 import { isComplexBlockGapCaret, setBlockGapCaretAfter } from '../block-gap-caret.js';
 import { newBlockId } from '../block-id.js';
 import type { TextBlockKind } from '../schema/index.js';
@@ -308,7 +309,10 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
   }
   const inserted = replaced.doc.child(blockIndex);
   if (isComplexBlockGapCaret(inserted)) {
-    return setBlockGapCaretAfter(replaced, blockIndex);
+    if (inserted.type.name === 'structured_block' && inserted.attrs.blockType === 'table') {
+      return focusFirstTableCellAfterInsert(replaced, blockIndex);
+    }
+    return setBlockGapCaretAfter(replaced, blockIndex).scrollIntoView();
   }
   const selection = caretInsideBlock(replaced.doc, blockIndex, 0);
   return replaced.setSelection(selection);
@@ -329,8 +333,9 @@ export function applySlashMenuItem(
     const caret = Math.min(slashPos, tr.doc.content.size);
     return tr.setSelection(TextSelection.create(tr.doc, caret));
   }
-  const head = state.selection.head;
-  const tr = state.tr.delete(slashPos, head);
-  const blockIndex = blockIndexAtPos(tr.doc, slashPos);
+  const from = Math.min(slashPos, state.selection.head);
+  const to = Math.max(slashPos, state.selection.head);
+  const tr = state.tr.delete(from, to);
+  const blockIndex = blockIndexAtPos(tr.doc, from);
   return replaceTopLevelBlock(tr, blockIndex, item.block, newBlockId);
 }
