@@ -10,6 +10,7 @@ import { blockStartPos } from './position.js';
 import {
   clearTableBubbleOutsideSuppression,
   paintTableSelectionInDom,
+  tableProgrammaticFocusKey,
   moveSelectionOutsideTableFromDoc,
   setTableSelection,
   tableRangeIsMultiCell,
@@ -154,7 +155,10 @@ export class TableBlockView implements NodeView {
         paintTableSelectionInDom(this.view.dom, this.view.state);
         syncPortaledBubbles(this.view);
       } else if (pendingClick !== null) {
-        this.focusCell(pendingClick.row, pendingClick.col, false);
+        this.focusCell(pendingClick.row, pendingClick.col, false, {
+          clientX: event.clientX,
+          clientY: event.clientY,
+        });
       }
       onDocumentMouseUp();
     };
@@ -349,11 +353,20 @@ export class TableBlockView implements NodeView {
     );
   }
 
-  private placeCaretInCell(row: number, col: number, selectAll: boolean): void {
+  /**
+   * Tab into a cell selects the whole cell (Word-style) so the next key replaces it.
+   * A click places the caret at the pointer; a double-click selects one word.
+   */
+  private placeCaretInCell(
+    row: number,
+    col: number,
+    options: { selectAll?: boolean; clientX?: number; clientY?: number } = {},
+  ): void {
     const editable = this.cellInput(row, col);
     if (editable == null) {
       return;
     }
+    const { selectAll = false, clientX, clientY } = options;
     this.focusingCell = true;
     try {
       if (editable.ownerDocument.activeElement !== editable) {
@@ -361,11 +374,32 @@ export class TableBlockView implements NodeView {
       }
       const range = editable.ownerDocument.createRange();
       const text = editable.textContent ?? '';
-      range.selectNodeContents(editable);
-      if (!selectAll || text.length === 0) {
+      const selection = editable.ownerDocument.getSelection?.();
+      if (selectAll && text.length > 0) {
+        range.selectNodeContents(editable);
+      } else if (clientX !== undefined && clientY !== undefined) {
+        const hit = editable.ownerDocument.caretRangeFromPoint?.(clientX, clientY)
+          ?? (() => {
+            const pos = editable.ownerDocument.caretPositionFromPoint?.(clientX, clientY);
+            if (pos === null || pos.offsetNode === null) {
+              return null;
+            }
+            const fromPoint = editable.ownerDocument.createRange();
+            fromPoint.setStart(pos.offsetNode, pos.offset);
+            fromPoint.collapse(true);
+            return fromPoint;
+          })();
+        if (hit !== null && hit.startContainer !== null && editable.contains(hit.startContainer)) {
+          range.setStart(hit.startContainer, hit.startOffset);
+          range.collapse(true);
+        } else {
+          range.selectNodeContents(editable);
+          range.collapse(true);
+        }
+      } else {
+        range.selectNodeContents(editable);
         range.collapse(true);
       }
-      const selection = editable.ownerDocument.getSelection?.();
       selection?.removeAllRanges();
       selection?.addRange(range);
     } catch {
@@ -373,6 +407,52 @@ export class TableBlockView implements NodeView {
     } finally {
       this.focusingCell = false;
     }
+  }
+
+  private selectWordInCellInput(input: HTMLElement, event: MouseEvent): void {
+    const doc = input.ownerDocument;
+    const range = doc.caretRangeFromPoint?.(event.clientX, event.clientY)
+      ?? (() => {
+        const pos = doc.caretPositionFromPoint?.(event.clientX, event.clientY);
+        if (pos === null || pos.offsetNode === null) {
+          return null;
+        }
+        const fromPoint = doc.createRange();
+        fromPoint.setStart(pos.offsetNode, pos.offset);
+        fromPoint.collapse(true);
+        return fromPoint;
+      })();
+    if (range === null || range.startContainer === null || !input.contains(range.startContainer)) {
+      return;
+    }
+    const textNode = range.startContainer;
+    const text = textNode.textContent ?? input.textContent ?? '';
+    let offset = range.startOffset;
+    if (textNode.nodeType !== Node.TEXT_NODE) {
+      offset = 0;
+    }
+    const word = /[\p{L}\p{N}\p{M}_]/u;
+    let start = offset;
+    let end = offset;
+    while (start > 0 && word.test(text.charAt(start - 1))) {
+      start -= 1;
+    }
+    while (end < text.length && word.test(text.charAt(end))) {
+      end += 1;
+    }
+    if (end <= start) {
+      return;
+    }
+    const selection = doc.getSelection?.();
+    const wordRange = doc.createRange();
+    if (textNode.nodeType === Node.TEXT_NODE) {
+      wordRange.setStart(textNode, start);
+      wordRange.setEnd(textNode, end);
+    } else {
+      wordRange.selectNodeContents(input);
+    }
+    selection?.removeAllRanges();
+    selection?.addRange(wordRange);
   }
 
   private advanceCell(
@@ -390,19 +470,24 @@ export class TableBlockView implements NodeView {
     } finally {
       this.suppressCellBlur = false;
     }
-    this.placeCaretInCell(toRow, toCol, true);
+    this.placeCaretInCell(toRow, toCol, { selectAll: true });
     const target = this.tabTarget;
     queueMicrotask(() => {
       if (this.tabTarget !== target) {
         return;
       }
-      this.placeCaretInCell(toRow, toCol, true);
+      this.placeCaretInCell(toRow, toCol, { selectAll: true });
       this.tabTarget = null;
       syncPortaledBubbles(this.view);
     });
   }
 
-  private focusCell(row: number, col: number, selectAll = false): void {
+  private focusCell(
+    row: number,
+    col: number,
+    selectAll = false,
+    pointer?: { clientX: number; clientY: number },
+  ): void {
     const blockIndex = this.blockIndex();
     if (blockIndex === null) {
       return;
@@ -416,7 +501,11 @@ export class TableBlockView implements NodeView {
         head: address,
       }).setMeta('tableFocusCell', true),
     );
-    this.placeCaretInCell(row, col, selectAll);
+    this.placeCaretInCell(row, col, {
+      selectAll,
+      clientX: pointer?.clientX,
+      clientY: pointer?.clientY,
+    });
     queueMicrotask(() => {
       syncPortaledBubbles(this.view);
     });
@@ -478,6 +567,14 @@ export class TableBlockView implements NodeView {
         if (ev?.error !== null && ev?.error !== undefined && !isEditing) {
           input.classList.add('table-cell-error');
         }
+        input.addEventListener('dblclick', (event) => {
+          if (!(event instanceof MouseEvent)) {
+            return;
+          }
+          event.preventDefault();
+          this.editing = { row, col };
+          this.selectWordInCellInput(input, event);
+        });
         input.addEventListener('focus', () => {
           if (this.focusingCell) {
             return;
@@ -607,7 +704,18 @@ export class TableBlockView implements NodeView {
     }
     this.render(node);
     if (this.tabTarget !== null) {
-      this.placeCaretInCell(this.tabTarget.row, this.tabTarget.col, true);
+      this.placeCaretInCell(this.tabTarget.row, this.tabTarget.col, { selectAll: true });
+    }
+    const pendingFocus = tableProgrammaticFocusKey.getState(this.view.state) ?? null;
+    const blockIndex = this.blockIndex();
+    if (pendingFocus !== null && blockIndex !== null && pendingFocus.blockIndex === blockIndex) {
+      const { row, col } = pendingFocus;
+      this.focusCell(row, col, false);
+      queueMicrotask(() => {
+        if (!this.view.isDestroyed) {
+          this.view.dispatch(this.view.state.tr.setMeta(tableProgrammaticFocusKey, null));
+        }
+      });
     }
     requestAnimationFrame(() => {
       this.bubble.relayout();
