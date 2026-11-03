@@ -63,6 +63,8 @@ test('the image block and empty placeholder span the row', async () => {
     assert.equal(frame.style.width, '100%');
     assert.equal(frame.style.aspectRatio, 'auto');
     assert.equal(view.state.doc.childCount, 1);
+    const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
+    assert.equal(blockGapCaretState(view.state)?.blockIndex, 0);
     dispatchEditorKeyDown(view, 'Enter');
     assert.equal(view.state.doc.child(1).type.name, 'paragraph');
     assert.equal(view.state.selection.$from.parent.type.name, 'paragraph');

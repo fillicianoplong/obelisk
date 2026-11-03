@@ -54,12 +54,11 @@ test('a caret between a table and an image does not keep a line box or a top mar
   assert.equal(spacer.height, expected);
 });
 
-test('a table insert uses a gap caret until Enter adds a visible paragraph', async () => {
-  const { NodeSelection } = await import('prosemirror-state');
+test('a table insert selects the first cell without inserting a paragraph', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { insertTableCommand } = await loadRenderer(commandsUrl);
+  const { tableSelectionState } = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
   const { syncParagraphSpacingDom } = await loadRenderer(spacingUrl);
-  const { dispatchEditorKeyDown } = await import('./dom-test-helpers.mjs');
   const { document, window } = parseHTML('<!DOCTYPE html><html><head></head><body></body></html>');
   const restore = prepareEditorDom(document, window);
   const host = document.createElement('div');
@@ -77,17 +76,10 @@ test('a table insert uses a gap caret until Enter adds a visible paragraph', asy
     }
   });
   assert.ok(tableIndex >= 0);
-  assert.ok(inserted.selection instanceof NodeSelection);
+  assert.deepEqual(tableSelectionState(inserted).active, { blockIndex: tableIndex, row: 0, col: 0 });
   assert.equal(inserted.doc.childCount, tableIndex + 1);
   const view = new EditorView(host, { state: inserted });
   try {
-    dispatchEditorKeyDown(view, 'Enter');
-    const after = view.state.doc.child(tableIndex + 1);
-    assert.equal(after.type.name, 'paragraph');
-    assert.equal(after.content.size, 0);
-    assert.equal(view.state.selection.$from.parent.type.name, 'paragraph');
-    assert.equal(view.state.selection.$from.parentOffset, 0);
-    assert.equal(view.state.selection.$from.index(0), tableIndex + 1);
     syncParagraphSpacingDom(view, {
       view: 'pages',
       page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },

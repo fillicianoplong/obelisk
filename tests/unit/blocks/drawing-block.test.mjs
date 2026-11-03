@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { NodeSelection } from 'prosemirror-state';
 import test from 'node:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -58,8 +57,6 @@ test('insert-drawing command adds a structured drawing block', async () => {
   const block = state.doc.child(1);
   assert.equal(block.type.name, 'structured_block');
   assert.equal(block.attrs.blockType, 'drawing');
-  assert.ok(state.selection instanceof NodeSelection);
-  assert.equal(state.selection.node.attrs.blockType, 'drawing');
   assert.equal(blockGapCaretState(state)?.blockIndex, 1);
   assert.equal(blockGapCaretState(state)?.side, 'after');
 });

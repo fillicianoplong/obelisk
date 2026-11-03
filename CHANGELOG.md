@@ -12,10 +12,19 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 ### Changed
 
 - Dark mode uses neutral gray surfaces and off-white text (Word- and Obsidian-like) instead of blue-tinted Slate chrome.
+- Block context menus group insert actions under Insert, with Above and Below opening the same block picker.
 
 ### Fixed
 
 - Closing the last document tab shows the start page.
+- Ctrl or Shift held after a grip click keeps block handles visible for multi-select.
+- Block drag shows a single drop line without stacked selection chrome.
+- Right-click context menus no longer nudge the page horizontally or flash grip tooltips first.
+- Insert below opens the block picker like Insert above.
+- Table cell menus list table row and column actions at the top.
+- Table cell clicks place the caret at the pointer; Tab selects the cell contents (Word-style).
+- Complex blocks (drawings, images, diagrams, and similar) show the gap caret outside the block’s bottom-right edge (OBL-325); Enter or typing adds a paragraph below. New tables open in the first cell instead of the last.
+- Code block insertion from the slash menu, toolbar, and Turn into clamps syntax highlight spans to the block text.
 
 ## [0.1.88.0]
 
