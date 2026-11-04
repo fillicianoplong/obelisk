@@ -13,6 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.url);
 const mappingUrl = new URL('../../../src/renderer/editor/schema/mapping.ts', import.meta.url);
 const slashUrl = new URL('../../../src/renderer/editor/slash/slash-menu-plugin.ts', import.meta.url);
+const shellCmdUrl = new URL('../../../src/renderer/editor/editor-command-event.ts', import.meta.url);
 const viewsUrl = new URL('../../../src/renderer/blocks/image/view.ts', import.meta.url);
 const dateUrl = new URL('../../../src/renderer/editor/date-time/commands.ts', import.meta.url);
 
@@ -72,46 +73,41 @@ function chooseSlash(view, word) {
   dispatchEditorKeyDown(view, 'Enter');
 }
 
-test('/image inserts an empty image block with the gap caret after it', async () => {
+test('/image removes the trigger and opens the image picker dialog', async () => {
   const { slashMenuState } = await loadRenderer(slashUrl);
+  const { EDITOR_SHELL_COMMAND } = await loadRenderer(shellCmdUrl);
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
+  const win = view.dom.ownerDocument.defaultView;
+  const commands = [];
+  win.addEventListener(EDITOR_SHELL_COMMAND, (event) => {
+    commands.push(event.detail?.command);
+  });
   try {
     chooseSlash(view, 'image');
     assert.equal(slashMenuState(view.state).open, false);
-    const image = view.state.doc.child(0);
-    assert.equal(image.type.name, 'structured_block');
-    assert.equal(image.attrs.blockType, 'image');
-    const payload = JSON.parse(image.attrs.payload);
-    assert.equal(payload.sha256, '');
-    assert.equal(view.state.doc.childCount, 1);
-    const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
-    assert.equal(blockGapCaretState(view.state)?.blockIndex, 0);
-    const drop = view.dom.querySelector('.image-placeholder');
-    assert.ok(drop, 'empty image shows a drop area');
-    assert.equal(drop.querySelector('input[type="file"]') !== null, true);
-    assert.match(drop.textContent ?? '', /paste/i);
+    assert.equal(view.state.doc.child(0).type.name, 'paragraph');
+    assert.equal(view.state.doc.textContent, '');
+    assert.deepEqual(commands, ['insert-image-dialog']);
   } finally {
     view.destroy();
     restore();
   }
 });
 
-test('/signature inserts a signature block with a line and draw, type, and image', async () => {
+test('/signature removes the trigger and opens the signature dialog', async () => {
+  const { slashMenuState } = await loadRenderer(slashUrl);
+  const { EDITOR_SHELL_COMMAND } = await loadRenderer(shellCmdUrl);
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
+  const win = view.dom.ownerDocument.defaultView;
+  const commands = [];
+  win.addEventListener(EDITOR_SHELL_COMMAND, (event) => {
+    commands.push(event.detail?.command);
+  });
   try {
     chooseSlash(view, 'signature');
-    const block = view.state.doc.child(0);
-    assert.equal(block.attrs.blockType, 'signature');
-    const payload = JSON.parse(block.attrs.payload);
-    assert.equal(payload.sha256, '');
-    assert.equal(payload.line, true);
-    assert.equal(view.state.doc.childCount, 1);
-    assert.ok(view.dom.querySelector('.signature-block-line'));
-    const tabs = [...view.dom.querySelectorAll('.signature-composer-tab')].map((node) => node.textContent);
-    assert.deepEqual(tabs, ['Draw', 'Type', 'Image']);
-    const typed = view.dom.querySelector('.signature-composer-type');
-    assert.ok(typed);
-    assert.match(typed.className, /signature-composer-type/);
+    assert.equal(slashMenuState(view.state).open, false);
+    assert.equal(view.state.doc.child(0).type.name, 'paragraph');
+    assert.deepEqual(commands, ['insert-signature']);
   } finally {
     view.destroy();
     restore();
@@ -148,15 +144,13 @@ test('/equation opens a dialog after inserting a formula block', async () => {
   }
 });
 
-test('an unfilled image or signature is left out of the saved document', async () => {
-  const { documentFromEditorDoc } = await loadRenderer(mappingUrl);
+test('/image does not insert an image block before the picker runs', async () => {
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
   try {
     chooseSlash(view, 'image');
-    const base = baseDocument([paragraph()]);
-    const built = documentFromEditorDoc(base, view.state.doc, () => id(9));
-    assert.equal(built.document.blocks.some((block) => block.type === 'image'), false);
-    assert.equal(built.document.blocks.some((block) => block.type === 'paragraph'), true);
+    assert.equal(view.state.doc.childCount, 1);
+    assert.equal(view.state.doc.child(0).type.name, 'paragraph');
+    assert.equal(view.state.doc.child(0).textContent, '');
   } finally {
     view.destroy();
     restore();

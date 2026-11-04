@@ -7,7 +7,7 @@ import { TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { parseHTML } from 'linkedom';
 import { loadRenderer } from '../editor/load-renderer.mjs';
-import { dispatchEditorKeyDown, dispatchEditorTextInput, prepareEditorDom } from '../editor/dom-test-helpers.mjs';
+import { dispatchEditorKeyDown, prepareEditorDom } from '../editor/dom-test-helpers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -49,9 +49,8 @@ test('the image block and empty placeholder span the row', async () => {
   });
   try {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
-    dispatchEditorTextInput(view, '/');
-    view.dispatch(view.state.tr.insertText('image', 2));
-    dispatchEditorKeyDown(view, 'Enter');
+    const { editorMenuCommand } = await loadRenderer(new URL('../../../src/renderer/editor/menu-commands.ts', import.meta.url));
+    assert.equal(editorMenuCommand('block-turn-into-image')(view.state, view.dispatch.bind(view)), true);
     const block = view.dom.querySelector('.image-block');
     const frame = view.dom.querySelector('.image-block-frame');
     const placeholder = view.dom.querySelector('.image-placeholder');
@@ -63,6 +62,8 @@ test('the image block and empty placeholder span the row', async () => {
     assert.equal(frame.style.width, '100%');
     assert.equal(frame.style.aspectRatio, 'auto');
     assert.equal(view.state.doc.childCount, 1);
+    const imageIndex = [...view.state.doc.content.content].findIndex((child) => child.attrs.blockType === 'image');
+    assert.ok(imageIndex >= 0);
     const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
     assert.equal(blockGapCaretState(view.state)?.blockIndex, 0);
     dispatchEditorKeyDown(view, 'Enter');

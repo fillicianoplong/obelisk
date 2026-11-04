@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { decodeObk } from '../../../dist/main/codec/decode.js';
+import { checkDocument } from '../../../dist/shared/schema/check.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const fullTestObk = path.join(root, 'assets', 'sample-document', 'full-test.obk');
+
+function blockTypes(document) {
+  return document.blocks.map((block) => block.type);
+}
+
+function hasInlineDate(document) {
+  for (const block of document.blocks) {
+    if (block.type !== 'paragraph' || !Array.isArray(block.content)) {
+      continue;
+    }
+    if (block.content.some((item) => item.type === 'dateChip')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function headingLevels(document) {
+  return document.blocks
+    .filter((block) => block.type === 'heading')
+    .map((block) => block.level);
+}
+
+test('full-test.obk decodes and contains every manual-test block type', async () => {
+  const bytes = await readFile(fullTestObk);
+  assert.ok(bytes.byteLength > 10_000, 'full-test.obk should be a real package');
+  const decoded = await decodeObk(fullTestObk);
+  assert.equal(decoded.ok, true, JSON.stringify(decoded));
+  const checked = checkDocument(decoded.document);
+  assert.equal(checked.ok, true, JSON.stringify(checked));
+  const types = blockTypes(decoded.document);
+  for (const expected of [
+    'heading',
+    'paragraph',
+    'list',
+    'table',
+    'image',
+    'drawing',
+    'diagram',
+    'formula',
+    'code',
+    'signature',
+    'columns',
+    'divider',
+    'pageBreak',
+  ]) {
+    assert.ok(types.includes(expected), `missing block type ${expected}`);
+  }
+  assert.ok(types.filter((type) => type === 'list').length >= 3, 'need bulleted, numbered, and checklist lists');
+  assert.deepEqual(new Set(headingLevels(decoded.document)), new Set([1, 2, 3]));
+  const doubleParagraph = decoded.document.blocks.find(
+    (block) => block.type === 'paragraph' && block.lineSpacing === 'double',
+  );
+  assert.ok(doubleParagraph, 'missing double-spaced paragraph');
+  const codeBlock = decoded.document.blocks.find((block) => block.type === 'code');
+  assert.equal(codeBlock?.language, 'javascript');
+  const drawing = decoded.document.blocks.find((block) => block.type === 'drawing');
+  assert.ok(drawing?.strokes?.some((stroke) => stroke.highlighter === true), 'missing highlighter stroke');
+  assert.ok(drawing?.strokes?.some((stroke) => stroke.highlighter !== true), 'missing pen stroke');
+  assert.equal(hasInlineDate(decoded.document), true);
+  const imageBlock = decoded.document.blocks.find((block) => block.type === 'image');
+  const signatureBlock = decoded.document.blocks.find((block) => block.type === 'signature');
+  assert.notEqual(imageBlock?.sha256, signatureBlock?.sha256);
+  assert.equal(decoded.packedImages.length, 2);
+});

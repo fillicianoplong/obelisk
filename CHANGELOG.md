@@ -7,6 +7,7 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
+- `assets/sample-document/full-test.obk` and `TEST-CHECKLIST.md` for full manual regression of every block type.
 - Ctrl+click on a block handle adds that block to a disjoint selection, and the same move and clipboard commands apply to the selected blocks.
 
 ### Changed
@@ -25,6 +26,13 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 - Table cell clicks place the caret at the pointer; Tab selects the cell contents (Word-style).
 - Complex blocks (drawings, images, diagrams, and similar) show the gap caret outside the block’s bottom-right edge (OBL-325); Enter or typing adds a paragraph below. New tables open in the first cell instead of the last.
 - Code block insertion from the slash menu, toolbar, and Turn into clamps syntax highlight spans to the block text.
+- Dragging tabs commits the new order on release.
+- Text colour and highlight toolbar buttons show the active swatch, including a bar under the glyph and a ring on the selected colour.
+- Underlined text uses the current text colour.
+- List toolbar buttons toggle off when the active list type is chosen again.
+- The text toolbar includes line spacing and simple before/after spacing controls that persist in the document.
+- Pen and highlighter drawing tools open their popups from the tool icon and show the selected colour in a tighter layout.
+- `/image` and `/signature` open the image picker and signature dialog again.
 
 ## [0.1.88.0]
 

@@ -278,7 +278,19 @@
 .page-sheet :is(p, h1, h2, h3, h4, h5, h6)[data-indent-right="3"] { padding-inline-end: 3in; }
 .paragraph-dialog-preview-sheet p[data-indent-right="3"] { padding-inline-end: 3in; }
 
-.page-sheet span[data-underline="true"] { text-decoration: underline; }
+.page-sheet span[data-underline="true"] {
+  text-decoration-line: underline;
+  text-decoration-color: currentColor;
+}
+
+.page-sheet span[data-underline="true"] span[data-text-color] {
+  text-decoration-line: underline;
+  text-decoration-color: currentColor;
+}
+
+.page-sheet span[data-underline="true"]:has(span[data-text-color]) {
+  text-decoration: none;
+}
 
 .page-sheet span[data-font-size="8"] { font-size: calc(8pt * var(--page-zoom, 1)); }
 .page-sheet span[data-font-size="9"] { font-size: calc(9pt * var(--page-zoom, 1)); }
