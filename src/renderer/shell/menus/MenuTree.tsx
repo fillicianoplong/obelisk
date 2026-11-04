@@ -10,6 +10,7 @@ export type MenuTreeVariant = 'bar' | 'context';
 
 /** VS Code waits briefly before a hover opens a nested menu, so a click still means open. */
 export const SUBMENU_HOVER_DELAY_MS = 300;
+export const CONTEXT_SUBMENU_HOVER_DELAY_MS = 450;
 
 export function scheduleSubmenuHover(
   hasSubmenu: boolean,
@@ -248,7 +249,7 @@ export function MenuItems({
                 submenuHoverTimer.current = setTimeout(() => {
                   submenuHoverTimer.current = null;
                   callback();
-                }, delay);
+                }, variant === 'context' ? CONTEXT_SUBMENU_HOVER_DELAY_MS : delay);
               });
             }}
             onPointerLeave={(event) => {
