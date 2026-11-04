@@ -30,3 +30,11 @@ test('moveTabKeyboard stops at the ends', async () => {
   assert.equal(moveTabKeyboard(['a', 'b'], 'a', -1), null);
   assert.deepEqual(moveTabKeyboard(['a', 'b', 'c'], 'b', 1), ['a', 'c', 'b']);
 });
+
+test('commitTabReorder applies a completed drag and ignores cancel or no-op drops', async () => {
+  const { commitTabReorder } = await loadRenderer(reorderUrl);
+  assert.deepEqual(commitTabReorder(['a', 'b', 'c'], 'c', 0, false), ['c', 'a', 'b']);
+  assert.equal(commitTabReorder(['a', 'b'], 'a', 0, false), null);
+  assert.equal(commitTabReorder(['a', 'b'], 'a', 1, true), null);
+  assert.equal(commitTabReorder(['a', 'b'], null, 1, false), null);
+});

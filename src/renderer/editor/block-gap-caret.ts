@@ -1,6 +1,7 @@
 import type { Node as ProseNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { NodeSelection, PluginKey } from 'prosemirror-state';
+import { setTableSelection } from '../blocks/table/selection.js';
 import { blockPosAtIndex } from './block-handle-plugin.js';
 import { caretInsideBlock, insertTextBlock } from './block-commands.js';
 import { newBlockId } from './block-id.js';
@@ -52,8 +53,12 @@ export function setBlockGapCaret(
     return tr;
   }
   const pos = blockPosAtIndex(tr.doc, blockIndex);
-  return clearBlockGapCaret(tr)
-    .setSelection(NodeSelection.create(tr.doc, pos))
+  let next = clearBlockGapCaret(tr);
+  if (node.type.name === 'structured_block' && node.attrs.blockType === 'table') {
+    next = setTableSelection(next, null);
+  }
+  return next
+    .setSelection(NodeSelection.create(next.doc, pos))
     .setMeta(blockGapCaretPluginKey, { blockIndex, side })
     .setMeta('gapCaretAfter', side === 'after');
 }

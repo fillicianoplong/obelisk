@@ -88,10 +88,11 @@ function caretAtEndOfFirstBlock(view) {
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1 + size)));
 }
 
-test('inserting a table leaves a gap caret until Enter adds a paragraph underneath', async () => {
+test('inserting a table opens the first cell; other blocks use a gap caret', async () => {
   const { NodeSelection } = await import('prosemirror-state');
   const { editorMenuCommand } = await loadRenderer(menuUrl);
   const { applySlashMenuItem } = await loadRenderer(new URL('../../../src/renderer/editor/slash/slash-commands.ts', import.meta.url));
+  const { tableSelectionState } = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
   const { view, restore } = await editorView([paragraph('Above')]);
   try {
     caretAtEndOfFirstBlock(view);
@@ -102,19 +103,12 @@ test('inserting a table leaves a gap caret until Enter adds a paragraph undernea
     const tableAt = blockTypes(view.state.doc).indexOf('structured_block');
     assert.ok(tableAt >= 0);
     assert.equal(view.state.doc.child(tableAt).attrs.blockType, 'table');
-    assert.ok(view.state.selection instanceof NodeSelection);
+    assert.deepEqual(tableSelectionState(view.state).active, { blockIndex: tableAt, row: 0, col: 0 });
     assert.equal(view.state.doc.childCount, tableAt + 1);
-    dispatchEditorKeyDown(view, 'Enter');
-    assert.equal(view.state.selection.$from.index(0), tableAt + 1);
-    assert.equal(view.state.selection.$from.parent.type.name, 'paragraph');
-    assert.equal(view.state.doc.child(tableAt + 1).textContent, '');
-    const typed = view.state.apply(view.state.tr.insertText('Under'));
-    assert.equal(typed.doc.child(tableAt + 1).textContent, 'Under');
-    assert.equal(typed.doc.child(tableAt).attrs.blockType, 'table');
 
-    let slashState = view.state;
-    const slashPos = slashState.selection.from;
-    slashState = slashState.apply(slashState.tr.insertText('/diagram', slashPos));
+    caretAtEndOfFirstBlock(view);
+    const slashPos = view.state.selection.from;
+    const slashState = view.state.apply(view.state.tr.insertText('/diagram', slashPos));
     const tr = applySlashMenuItem(slashState, slashPos, { id: 'diagram', label: 'Diagram', block: { kind: 'diagram' } });
     assert.ok(tr);
     const next = slashState.apply(tr);
@@ -123,7 +117,7 @@ test('inserting a table leaves a gap caret until Enter adds a paragraph undernea
     ));
     assert.ok(diagramAt >= 0);
     assert.ok(next.selection instanceof NodeSelection);
-    assert.equal(next.doc.childCount, diagramAt + 1);
+    assert.equal(next.doc.childCount, diagramAt + 2);
   } finally {
     view.destroy();
     restore();

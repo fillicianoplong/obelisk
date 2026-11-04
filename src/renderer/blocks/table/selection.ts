@@ -35,6 +35,8 @@ export interface TableCellRange {
 
 export const tableSelectionKey = new PluginKey<TableSelectionState>('tableSelection');
 
+export const tableProgrammaticFocusKey = new PluginKey<TableCellAddress | null>('tableProgrammaticFocus');
+
 const EMPTY: TableSelectionState = { active: null, anchor: null, head: null };
 
 /** Suppress stale reaffirm timers after an intentional click outside the table. */
@@ -409,6 +411,22 @@ function clearTableSelectionIfOutside(view: EditorView, event: Event): boolean {
   }
   syncPortaledBubbles(view);
   return false;
+}
+
+export function tableProgrammaticFocusPlugin(): Plugin {
+  return new Plugin({
+    key: tableProgrammaticFocusKey,
+    state: {
+      init: (): TableCellAddress | null => null,
+      apply(tr, value: TableCellAddress | null): TableCellAddress | null {
+        const meta = tr.getMeta(tableProgrammaticFocusKey) as TableCellAddress | null | undefined;
+        if (meta !== undefined) {
+          return meta;
+        }
+        return value;
+      },
+    },
+  });
 }
 
 export function tableSelectionPlugin(): Plugin {

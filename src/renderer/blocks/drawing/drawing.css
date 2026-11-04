@@ -375,5 +375,35 @@
 }
 
 .drawing-popover-slider {
+  flex: 1 1 72px;
+  min-width: 72px;
+  width: auto;
+}
+
+.drawing-ink-host {
+  display: inline-flex;
+  position: relative;
+}
+
+.drawing-ink-btn {
+  position: relative;
+}
+
+.drawing-popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  width: 100%;
+}
+
+.drawing-popover-colors {
+  width: 100%;
+}
+
+.drawing-popover-size-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
   width: 100%;
 }

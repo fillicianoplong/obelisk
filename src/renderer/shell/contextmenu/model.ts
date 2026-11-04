@@ -47,15 +47,19 @@ function insertBlockItems(side: 'above' | 'below'): readonly MenuEntry[] {
 
 export type InsertBlockSide = 'above' | 'below';
 
-function blockActionItems(insertSide: InsertBlockSide): MenuEntry[] {
+function blockActionItems(): MenuEntry[] {
   return [
     submenu('block-turn-into', 'Turn into', 'u', TURN_INTO_ITEMS),
     separator('ctx-block-actions-sep-1'),
     item({ id: 'edit-duplicate', label: 'Duplicate', accessKey: 'd', shortcut: 'Ctrl+Shift+D', command: 'edit-duplicate' }),
     separator('ctx-block-actions-sep-2'),
-    item({ id: 'block-insert-above', label: 'Insert above', accessKey: 'a', command: 'block-insert-above' }),
-    item({ id: 'block-insert-below', label: 'Insert below', accessKey: 'b', accessOccurrence: 1, command: 'block-insert-below' }),
-    submenu('block-insert-block', 'Insert block', 'i', insertBlockItems(insertSide)),
+    submenu('block-insert', 'Insert', 'i', [
+      item({ id: 'block-insert-above', label: 'Above', accessKey: 'a', command: 'block-insert-above' }),
+      item({ id: 'block-insert-below', label: 'Below', accessKey: 'b', accessOccurrence: 1, command: 'block-insert-below' }),
+      separator('block-insert-sep-types'),
+      submenu('block-insert-above-types', 'Block above', 'o', insertBlockItems('above')),
+      submenu('block-insert-below-types', 'Block below', 'w', insertBlockItems('below')),
+    ]),
     separator('ctx-block-actions-sep-3'),
     item({
       id: 'block-move-up',
@@ -108,16 +112,18 @@ export function blockHandleEntries(options: { omitTurnInto?: boolean } = {}): Me
     entries.push(submenu('block-turn-into', 'Turn into', 'u', TURN_INTO_ITEMS));
   }
   entries.push(
-    item({ id: 'block-insert-above', label: 'Insert above', accessKey: 'a', command: 'block-insert-above' }),
-    item({ id: 'block-insert-below', label: 'Insert below', accessKey: 'b', accessOccurrence: 1, command: 'block-insert-below' }),
+    submenu('block-insert', 'Insert', 'i', [
+      item({ id: 'block-insert-above', label: 'Above', accessKey: 'a', command: 'block-insert-above' }),
+      item({ id: 'block-insert-below', label: 'Below', accessKey: 'b', accessOccurrence: 1, command: 'block-insert-below' }),
+    ]),
     item({ id: 'block-move-up', label: 'Move up', accessKey: 'u', accessOccurrence: 1, command: 'block-move-up' }),
     item({ id: 'block-move-down', label: 'Move down', accessKey: 'w', command: 'block-move-down' }),
   );
   return entries;
 }
 
-function blockActionsFlat(options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {}): MenuEntry[] {
-  const items = blockActionItems(options.insertSide ?? 'below');
+function blockActionsFlat(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
+  const items = blockActionItems();
   return options.omitTurnInto === true
     ? items.filter((entry) => !isSeparator(entry) && entry.id !== 'block-turn-into')
     : items;
@@ -173,9 +179,13 @@ export function paragraphBlockContextEntries(options: { omitTurnInto?: boolean; 
   ]);
 }
 
-/** Table cell context: clipboard, row/column actions, then block submenu. */
+/** Table cell context: row/column actions first, then clipboard and block actions. */
 export function tableCellContextEntries(options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {}): MenuEntry[] {
-  return unifiedBlockContextMenu('Table', TABLE_OWN, options);
+  return joinSections([
+    [...TABLE_OWN],
+    TEXT_MENU_ENTRIES,
+    blockActionsFlat(options),
+  ]);
 }
 
 const TABLE_OWN: readonly MenuEntry[] = [

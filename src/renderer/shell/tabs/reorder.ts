@@ -64,6 +64,23 @@ export function reorderTabIds(ids: readonly string[], fromIndex: number, toIndex
   return next;
 }
 
+/** Apply a completed drag, or return null when the order should stay unchanged. */
+export function commitTabReorder(
+  ids: readonly string[],
+  fromId: string | null,
+  toIndex: number | null,
+  cancelled: boolean,
+): string[] | null {
+  if (cancelled || fromId === null || toIndex === null) {
+    return null;
+  }
+  const fromIndex = ids.indexOf(fromId);
+  if (fromIndex === -1 || fromIndex === toIndex) {
+    return null;
+  }
+  return reorderTabIds(ids, fromIndex, toIndex);
+}
+
 export function moveTabKeyboard(ids: readonly string[], tabId: string, delta: -1 | 1): string[] | null {
   const index = ids.indexOf(tabId);
   if (index === -1) {

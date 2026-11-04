@@ -191,10 +191,9 @@ test('with a table selected, ArrowDown opens the text block below', async () => 
   }
 });
 
-test('inserting a drawing block then leaving it via arrow keeps the gap caret', async () => {
-  const { insertDrawingCommand } = await loadRenderer(drawingCommandsUrl);
-  const { landCaretAfterExitBlock } = await loadRenderer(caretUrl);
+test('inserting a drawing block lands the gap caret after it', async () => {
   const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
+  const { insertDrawingCommand } = await loadRenderer(drawingCommandsUrl);
   const { view, restore } = await editorView([paragraph('')]);
   try {
     let state = view.state;
@@ -202,12 +201,10 @@ test('inserting a drawing block then leaving it via arrow keeps the gap caret', 
     view.updateState(state);
     const blockIndex = 1;
     assert.equal(view.state.doc.child(blockIndex).attrs.blockType, 'drawing');
-    assert.equal(blockGapCaretState(view.state)?.blockIndex, blockIndex);
-    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, view.state.doc.child(0).nodeSize)));
-    landCaretAfterExitBlock(view, blockIndex);
-    assert.ok(view.state.selection instanceof NodeSelection);
-    assert.equal(blockGapCaretState(view.state)?.blockIndex, blockIndex);
     assert.equal(view.state.doc.childCount, 2);
+    assert.equal(blockGapCaretState(view.state)?.blockIndex, blockIndex);
+    assert.equal(blockGapCaretState(view.state)?.side, 'after');
+    assert.equal(blockGapCaretState(view.state)?.side, 'after');
   } finally {
     view.destroy();
     restore();

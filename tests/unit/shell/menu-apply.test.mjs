@@ -65,12 +65,9 @@ test('table cell context enables the Table submenu and row actions', async () =>
     editorState: state,
     contextBlockIndex: 0,
   });
-  const tableMenu = entries.find((entry) => entry.id === 'ctx-block-specific');
-  assert.equal(tableMenu?.label, 'Table');
-  assert.equal(tableMenu?.enabled, true);
-  const insertRow = tableMenu?.submenu?.find((entry) => entry.id === 'table-insert-row-below');
+  const insertRow = entries.find((entry) => entry.id === 'table-insert-row-below');
   assert.equal(insertRow?.enabled, true);
-  const deleteTable = tableMenu?.submenu?.find((entry) => entry.id === 'table-delete-table');
+  const deleteTable = entries.find((entry) => entry.id === 'table-delete-table');
   assert.equal(deleteTable?.enabled, true);
 });
 

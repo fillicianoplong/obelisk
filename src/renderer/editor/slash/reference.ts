@@ -23,7 +23,7 @@ export interface SlashMenuItem {
   label: string;
   block: SlashMenuBlockRef | null;
   /** A shell command the item runs instead of inserting a block, such as the Link dialog. */
-  command?: 'insert-link' | 'insert-date-time';
+  command?: 'insert-link' | 'insert-date-time' | 'insert-image-dialog' | 'insert-signature';
 }
 
 export interface SlashMenuRow {
@@ -50,11 +50,11 @@ const EXISTING: SlashMenuItem[] = [
   { id: 'code-block', label: 'Code block', block: { kind: 'code' } },
   { id: 'columns', label: 'Columns', block: { kind: 'columns', count: 2 } },
   { id: 'table', label: 'Table', block: { kind: 'table' } },
-  { id: 'image', label: 'Image', block: { kind: 'image' } },
+  { id: 'image', label: 'Image', block: null, command: 'insert-image-dialog' },
   { id: 'equation', label: 'Equation', block: { kind: 'equation' } },
   { id: 'diagram', label: 'Diagram', block: { kind: 'diagram' } },
   { id: 'drawing', label: 'Drawing', block: { kind: 'drawing' } },
-  { id: 'signature', label: 'Signature', block: { kind: 'signature' } },
+  { id: 'signature', label: 'Signature', block: null, command: 'insert-signature' },
   { id: 'date', label: 'Date', block: null, command: 'insert-date-time' },
   { id: 'link', label: 'Link', block: null, command: 'insert-link' },
   { id: 'horizontal-line', label: 'Horizontal line', block: { kind: 'divider' } },
