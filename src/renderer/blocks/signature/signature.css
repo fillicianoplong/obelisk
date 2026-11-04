@@ -19,7 +19,9 @@
 }
 
 html[data-theme='dark'] .signature-block-img {
-  filter: invert(1);
+  background: var(--color-surface-page);
+  border: 1px solid color-mix(in srgb, var(--color-text-primary) 18%, transparent);
+  box-sizing: border-box;
 }
 
 .signature-block-line {
