@@ -68,10 +68,18 @@ export function mapQuoteBlock(block: JsonObject, context: WordExportContext): Fi
 
 export function mapCodeBlock(block: JsonObject): FileChild[] {
   const text = typeof block.text === 'string' ? sanitizeWordText(block.text.replace(/\r\n/g, '\n')) : '';
+  const lines = text.split('\n');
+  const runs: TextRun[] = [];
+  lines.forEach((line, index) => {
+    runs.push(new TextRun({ text: line, font: CODE_FONT, size: 24 }));
+    if (index < lines.length - 1) {
+      runs.push(new TextRun({ break: 1 }));
+    }
+  });
   return [new Paragraph({
     shading: { type: ShadingType.CLEAR, fill: 'F2F2F2' },
     spacing: textLineSpacing(120, 120),
-    children: [new TextRun({ text, font: CODE_FONT, size: 24 })],
+    children: runs.length > 0 ? runs : [new TextRun({ text: '', font: CODE_FONT, size: 24 })],
   })];
 }
 
@@ -273,15 +281,15 @@ export function mapColumnsBlock(block: JsonObject, context: WordExportContext): 
 }
 
 function rasterPngFromAssets(context: WordExportContext, block: JsonObject): Buffer | null {
-  const frame = takeFirstFramePng(context);
-  if (frame !== null && frame.length > 0) {
-    return frame;
-  }
   if (block.type === 'drawing') {
     const drawn = rasterizeDrawingBlock(block);
     if (drawn !== null && drawn.length > 0) {
       return drawn;
     }
+  }
+  const frame = takeFirstFramePng(context);
+  if (frame !== null && frame.length > 0) {
+    return frame;
   }
   const image = takeImagePng(context);
   if (image !== null && image.length > 0) {
@@ -305,12 +313,13 @@ export function mapSignatureBlock(block: JsonObject, context: WordExportContext)
   const alt = Array.isArray(block.labels) && typeof block.labels[0] === 'string'
     ? block.labels[0]
   : 'Signature sample';
-  return mapImageBlock({
-    type: 'image',
-    sha256: typeof block.sha256 === 'string' ? block.sha256 : '',
-    alt,
-    width: typeof block.width === 'number' ? block.width : 2,
-  }, context);
+  const description = sanitizeWordText(alt);
+  const data = takeFirstFramePng(context);
+  if (data === null || data.length === 0) {
+    return [new Paragraph({ children: [new TextRun({ text: description || 'Signature' })] })];
+  }
+  const widthIn = typeof block.width === 'number' && block.width > 0 ? block.width : 2;
+  return mapPngParagraph(data, widthIn, description, paragraphOptions(block));
 }
 
 export function mapDiagramBlock(block: JsonObject, context: WordExportContext): FileChild[] {
