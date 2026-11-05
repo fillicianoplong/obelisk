@@ -276,6 +276,10 @@
   position: relative;
 }
 
+.context-menu-host .menu-item-slot {
+  pointer-events: auto;
+}
+
 .menu-item {
   -webkit-app-region: no-drag;
   align-items: center;

@@ -211,6 +211,47 @@ test('inserting a drawing block lands the gap caret after it', async () => {
   }
 });
 
+test('ArrowDown from a gap caret after the first image lands on the next image', async () => {
+  const gapUrl = new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url);
+  const { blockGapCaretState, moveBlockGapCaretVerticallyCommand, setBlockGapCaretAfter } = await loadRenderer(gapUrl);
+  const { createTabEditorState } = await loadRenderer(stateUrl);
+  const { editorDocFromDocument } = await loadRenderer(mappingUrl);
+  const { parseHTML } = await import('linkedom');
+  const { document, window } = parseHTML('<!DOCTYPE html><html><body></body></html>');
+  const restore = prepareEditorDom(document, window);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const emptyImage = {
+    type: 'image',
+    id: id(40),
+    sha256: '',
+    width: 2,
+    rotation: 0,
+    flipHorizontal: false,
+    flipVertical: false,
+    alt: 'One',
+  };
+  const doc = {
+    view: 'pageless',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: { id: id(1), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    footer: { id: id(2), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    blocks: [paragraph('Before', id(3)), emptyImage, { ...emptyImage, id: id(41), alt: 'Two' }, paragraph('After', id(42))],
+  };
+  const view = new EditorView(host, { state: createTabEditorState(editorDocFromDocument(doc)) });
+  try {
+    let state = view.state.apply(setBlockGapCaretAfter(view.state.tr, 1));
+    view.updateState(state);
+    assert.equal(blockGapCaretState(view.state)?.blockIndex, 1);
+    assert.ok(moveBlockGapCaretVerticallyCommand(1)(view.state, (tr) => { state = view.state.apply(tr); }));
+    view.updateState(state);
+    assert.equal(blockGapCaretState(view.state)?.blockIndex, 2);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
 test('spurious block-edge DOM selection is detected at paragraph ends', async () => {
   const { isSpuriousBlockEdgeDomSelection } = await loadRenderer(caretUrl);
   const { createTabEditorState, insertText } = await loadRenderer(stateUrl);
