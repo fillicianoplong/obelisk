@@ -7,7 +7,7 @@ import { measureImage } from '../dist/main/codec/images/measure.js';
 import { readPngSize } from '../dist/main/codec/images/png.js';
 import { buildManifestForSave } from '../dist/shared/manifest/build.js';
 import { checkDocument, checkPair } from '../dist/shared/schema/check.js';
-import { DEFAULT_DIAGRAM_SOURCE } from '../dist/shared/diagram/default-source.js';
+import { emptyDiagramCanvas, SHAPE_DIAGRAM_SOURCE } from '../dist/shared/diagram/shape-model.js';
 import {
   blockId,
   linkRun,
@@ -60,6 +60,7 @@ function signatureSamplePng() {
 }
 
 function fullTestDocument(catHash, signatureHash) {
+  const shapeDiagram = { source: SHAPE_DIAGRAM_SOURCE, canvas: emptyDiagramCanvas() };
   return minimalDocument([
     { type: 'heading', id: blockId(10), level: 1, content: [textRun('Obelisk full manual test document')] },
     { type: 'heading', id: blockId(11), level: 2, content: [textRun('Character formatting')] },
@@ -154,7 +155,12 @@ function fullTestDocument(catHash, signatureHash) {
         },
       ],
     },
-    { type: 'diagram', id: blockId(25), source: DEFAULT_DIAGRAM_SOURCE },
+    {
+      type: 'diagram',
+      id: blockId(25),
+      source: shapeDiagram.source,
+      canvas: shapeDiagram.canvas,
+    },
     { type: 'formula', id: blockId(26), latex: 'E = mc^2' },
     {
       type: 'code',

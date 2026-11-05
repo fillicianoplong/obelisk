@@ -68,6 +68,8 @@ test('full-test.obk decodes and contains every manual-test block type', async ()
   assert.ok(drawing?.strokes?.some((stroke) => stroke.highlighter === true), 'missing highlighter stroke');
   assert.ok(drawing?.strokes?.some((stroke) => stroke.highlighter !== true), 'missing pen stroke');
   assert.equal(hasInlineDate(decoded.document), true);
+  const diagram = decoded.document.blocks.find((block) => block.type === 'diagram');
+  assert.ok(diagram?.canvas && typeof diagram.canvas === 'object', 'diagram should use shape canvas payload');
   const imageBlock = decoded.document.blocks.find((block) => block.type === 'image');
   const signatureBlock = decoded.document.blocks.find((block) => block.type === 'signature');
   assert.notEqual(imageBlock?.sha256, signatureBlock?.sha256);
