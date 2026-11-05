@@ -271,6 +271,7 @@ export class ColumnsBlockView implements NodeView {
       gutter.removeEventListener('pointermove', onMove);
       gutter.removeEventListener('pointerup', onUp);
       this.resizing = false;
+      this.flushEdits(false);
       if (this.pendingResize !== null) {
         this.commit(this.pendingResize);
         this.pendingResize = null;
@@ -454,6 +455,28 @@ export class ColumnsBlockView implements NodeView {
       return;
     }
     const { columnIndex, block } = context;
+    if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      const fields = [...this.dom.querySelectorAll<HTMLElement>('[data-nested-editable]')];
+      const index = fields.indexOf(field);
+      if (index >= 0) {
+        const nextIndex = event.shiftKey ? index - 1 : index + 1;
+        const nextField = fields[nextIndex];
+        if (nextField !== undefined) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.flushEdits(false);
+          this.focusedEditor = nextField;
+          const range = nextField.ownerDocument.createRange();
+          range.selectNodeContents(nextField);
+          range.collapse(!event.shiftKey);
+          nextField.focus();
+          const selection = nextField.ownerDocument.getSelection();
+          selection?.removeAllRanges();
+          selection?.addRange(range);
+          return;
+        }
+      }
+    }
     if (event.key === 'Enter' && event.shiftKey) {
       event.preventDefault();
       event.stopPropagation();
