@@ -6,6 +6,8 @@ import { blockIndexAtPos } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
 import { posAtCoordsForEditor } from '../../editor/layout/page-pointer.js';
 import { landCaretBesideExitBlockCommand, textCaretBesideExitBlock } from '../../editor/structured-block-caret.js';
+import { parseTablePayload } from './document.js';
+import { cellPlainText } from './cell-text.js';
 import {
   bindBubblePortalListeners,
   syncPortaledBubbles,
@@ -97,6 +99,26 @@ function escapeTableNodeSelectionCommand(): Command {
 
 export function tableSelectionState(state: EditorState): TableSelectionState {
   return tableSelectionKey.getState(state) ?? EMPTY;
+}
+
+export function activeTableCellIsEmpty(state: EditorState): boolean {
+  const { active } = tableSelectionState(state);
+  if (active === null) {
+    return false;
+  }
+  const block = state.doc.child(active.blockIndex);
+  if (block.type.name !== 'structured_block' || block.attrs.blockType !== 'table') {
+    return false;
+  }
+  const table = parseTablePayload(block.attrs);
+  if (table === null) {
+    return false;
+  }
+  const cell = table.rows[active.row]?.cells[active.col];
+  if (cell === undefined) {
+    return false;
+  }
+  return cellPlainText(cell).trim().length === 0;
 }
 
 function sameAddress(a: TableCellAddress, b: TableCellAddress): boolean {
