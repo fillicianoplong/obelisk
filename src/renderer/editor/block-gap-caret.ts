@@ -5,7 +5,7 @@ import { setTableSelection } from '../blocks/table/selection.js';
 import { blockPosAtIndex } from './block-handle-plugin.js';
 import { caretInsideBlock, insertTextBlock } from './block-commands.js';
 import { newBlockId } from './block-id.js';
-import { isCaretExitBlock } from './structured-block-caret.js';
+import { isCaretExitBlock, landCaretBesideExitBlockCommand } from './structured-block-caret.js';
 
 export type BlockGapCaretSide = 'before' | 'after';
 
@@ -73,6 +73,27 @@ export function insertParagraphAfterGapBlock(state: EditorState, blockIndex: num
   return clearBlockGapCaret(tr)
     .setSelection(caretInsideBlock(tr.doc, nextIndex, 0))
     .scrollIntoView();
+}
+
+export function moveBlockGapCaretVerticallyCommand(direction: 1 | -1): import('prosemirror-state').Command {
+  return (state, dispatch) => {
+    const gap = blockGapCaretState(state);
+    if (gap === null) {
+      return false;
+    }
+    const target = gap.blockIndex + direction;
+    if (target < 0 || target >= state.doc.childCount) {
+      return landCaretBesideExitBlockCommand(gap.blockIndex, direction > 0 ? 'after' : 'before')(state, dispatch);
+    }
+    const node = state.doc.child(target);
+    if (isComplexBlockGapCaret(node)) {
+      if (dispatch) {
+        dispatch(setBlockGapCaretAfter(state.tr, target).scrollIntoView());
+      }
+      return true;
+    }
+    return landCaretBesideExitBlockCommand(gap.blockIndex, direction > 0 ? 'after' : 'before')(state, dispatch);
+  };
 }
 
 export function enterFromBlockGapCaretCommand(): import('prosemirror-state').Command {

@@ -141,6 +141,13 @@ export function landCaretBesideExitBlockCommand(
     return false;
   }
   if (side === 'before') {
+      const prevIndex = exitIndex - 1;
+      if (prevIndex >= 0 && isComplexBlockGapCaret(state.doc.child(prevIndex))) {
+        if (dispatch) {
+          dispatch(setBlockGapCaretAfter(state.tr, prevIndex).scrollIntoView());
+        }
+        return true;
+      }
       const prev = previousTextBlockIndex(state.doc, exitIndex);
       if (prev === null) {
         return false;
@@ -148,6 +155,16 @@ export function landCaretBesideExitBlockCommand(
       const text = state.doc.child(prev);
       dispatch?.(landInTextBlock(state, prev, text.content.size));
       return true;
+    }
+    const nextIndex = exitIndex + 1;
+    if (nextIndex < state.doc.childCount) {
+      const nextNode = state.doc.child(nextIndex);
+      if (isComplexBlockGapCaret(nextNode)) {
+        if (dispatch) {
+          dispatch(setBlockGapCaretAfter(state.tr, nextIndex).scrollIntoView());
+        }
+        return true;
+      }
     }
     const next = nextTextBlockIndex(state.doc, exitIndex);
     if (next !== null) {
