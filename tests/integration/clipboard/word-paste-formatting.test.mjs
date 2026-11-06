@@ -97,22 +97,30 @@ test('OBL-304: Copy to clipboard keeps Word formatting for mixed blocks', { time
       items: [{ level: 0, content: [{ type: 'text', text: 'Step one' }] }],
     }, 3);
     editor.editorCommands.pasteBlock({
+      type: 'list',
+      id: '00000000-0000-4000-8000-000000000025',
+      style: 'checklist',
+      items: [
+        { level: 0, checked: true, content: [{ type: 'text', text: 'Checklist done' }] },
+      ],
+    }, 4);
+    editor.editorCommands.pasteBlock({
       type: 'code',
       id: '00000000-0000-4000-8000-000000000023',
       language: 'javascript',
       text: 'const ok = true;\\n',
-    }, 4);
+    }, 5);
     editor.editorCommands.pasteBlock({
       type: 'drawing',
       id: '00000000-0000-4000-8000-000000000024',
       width: 48,
       height: 24,
       strokes: [{ points: [{ x: 4, y: 12 }, { x: 44, y: 12 }], width: 3, color: '#112233' }],
-    }, 5);
+    }, 6);
     const blocks = editor.editorCommands.blockSnapshot();
     return { count: blocks.length };
   })()`);
-  assert.ok(setup.count >= 5);
+  assert.ok(setup.count >= 6);
 
   await evaluate(client, `(() => {
     const editor = document.querySelector('[data-region="page-editor"]');
@@ -135,7 +143,11 @@ test('OBL-304: Copy to clipboard keeps Word formatting for mixed blocks', { time
   assert.match(html, /color: #c62828|#C62828/i);
   assert.match(html, /<ol[^>]*>/);
   assert.match(html, /Step one/);
-  assert.match(html, /<pre[^>]*>/);
-  assert.match(html, /<span style="color: #8F1FB0">const<\/span> ok/);
+  assert.match(html, /<span style="color: #8F1FB0; font-family: Consolas/);
+  assert.match(html, /const<\/span>/);
+  assert.match(html, /<td[^>]*background-color: #F4F6F9/);
+  assert.match(html, /<input type="checkbox" checked[^>]*style="/);
+  assert.match(html, /font-family: 'Segoe UI Symbol'/);
+  assert.match(html, /Checklist done/);
   assert.match(html, /data:image\/svg\+xml/);
 });

@@ -49,12 +49,18 @@ test('Word HTML keeps syntax colors, quotes, checklists, and columns', async () 
       ],
     },
   ]);
-  assert.match(html, /<span style="color: #8A5A00">/);
+  assert.match(html, /<span style="color: #8A5A00; font-family: Consolas/);
   assert.match(html, /#include/);
   assert.match(html, /background-color: #F4F6F9/);
+  assert.match(html, /font-family: Consolas, 'Courier New', monospace/);
+  assert.match(html, /<br>/);
+  assert.match(html, /<table[^>]*><tr><td[^>]*background-color: #F4F6F9/);
   assert.match(html, /<blockquote[^>]*border-left: 3px solid/);
-  assert.match(html, /☑ Done/);
-  assert.match(html, /☐ Later/);
+  assert.match(html, /<input type="checkbox" checked disabled[^>]*style="/);
+  assert.match(html, /<input type="checkbox" disabled[^>]*style="/);
+  assert.match(html, /font-family: 'Segoe UI Symbol'/);
+  assert.match(html, /Done<\/li>/);
+  assert.match(html, /Later<\/li>/);
   assert.match(html, /border: none/);
   assert.match(html, /Left col/);
   assert.match(html, /Right col/);
@@ -64,6 +70,43 @@ test('Word HTML keeps syntax colors, quotes, checklists, and columns', async () 
     { type: 'list', id: id(3), style: 'checklist', items: [{ level: 0, checked: true, content: [{ type: 'text', text: 'Done' }] }] },
   ]);
   assert.match(text, /\[x\] Done/);
+});
+
+test('OBL-304: clipboard HTML uses inline checkbox inputs and Segoe UI Symbol-glyphs', async () => {
+  const { blocksRichHtml } = await loadRenderer(copyUrl);
+  const html = blocksRichHtml([
+    {
+      type: 'list',
+      id: id(30),
+      style: 'checklist',
+      items: [
+        { level: 0, checked: true, content: [{ type: 'text', text: 'Checked item' }] },
+        { level: 0, checked: false, content: [{ type: 'text', text: 'Open item' }] },
+      ],
+    },
+  ]);
+  assert.match(html, /<input type="checkbox" checked disabled style="[^"]*vertical-align: middle/);
+  assert.match(html, /<input type="checkbox" disabled style="[^"]*vertical-align: middle/);
+  assert.doesNotMatch(html, /class="/);
+  assert.match(html, /<span style="[^"]*font-family: 'Segoe UI Symbol'[^"]*">\u2611<\/span>/);
+  assert.match(html, /<span style="[^"]*font-family: 'Segoe UI Symbol'[^"]*">\u2610<\/span>/);
+});
+
+test('OBL-304: clipboard HTML keeps code syntax colours with inline font and line breaks', async () => {
+  const { blocksRichHtml } = await loadRenderer(copyUrl);
+  const html = blocksRichHtml([
+    {
+      type: 'code',
+      id: id(31),
+      language: 'javascript',
+      text: 'const a = 1;\nreturn a;\n',
+    },
+  ]);
+  assert.match(html, /<span style="color: #8F1FB0; font-family: Consolas/);
+  assert.match(html, /<span style="[^"]*font-family: Consolas, 'Courier New', monospace[^"]*">return/);
+  assert.match(html, /<br>/);
+  assert.match(html, /<td[^>]*style="[^"]*background-color: #F4F6F9/);
+  assert.doesNotMatch(html, /<pre[^>]*>/);
 });
 
 test('OBL-304: clipboard HTML wraps headings with color and highlight for Word', async () => {
