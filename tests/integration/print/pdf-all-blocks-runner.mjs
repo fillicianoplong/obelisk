@@ -35,6 +35,12 @@ async function main() {
     const text = spawnSync('pdftotext', [pdf, '-'], { encoding: 'utf8' }).stdout;
     assert.match(text, new RegExp(MARKER.replace('.', '\\.')));
     assert.match(text, /Trailing block outside columns/);
+    assert.match(text, /All block types/);
+    assert.match(text, /List item/);
+    const images = spawnSync('pdfimages', ['-list', pdf], { encoding: 'utf8' });
+    assert.equal(images.status, 0, images.stderr || images.stdout);
+    const imageRows = images.stdout.trim().split('\n').filter((line) => /^\s*\d+/.test(line));
+    assert.ok(imageRows.length >= 1, `expected embedded images in PDF, pdfimages:\n${images.stdout}`);
   } finally {
     await rm(directory, { recursive: true, force: true });
     await app.quit();

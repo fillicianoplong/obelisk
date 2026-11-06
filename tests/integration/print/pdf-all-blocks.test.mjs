@@ -4,7 +4,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { electronBinary, repoRoot } from '../electron-launch.mjs';
 
-const tools = spawnSync('which', ['pdftotext', 'pdfinfo']).stdout?.trim().split('\n').filter(Boolean) ?? [];
+const which = spawnSync('which', ['pdftotext', 'pdfinfo'], { encoding: 'utf8' });
+const tools = (which.stdout ?? '').trim().split('\n').filter(Boolean);
 const ready = tools.length >= 2;
 
 test('OBL-240 all-blocks PDF keeps body text on multiple pages', { skip: !ready, timeout: 90_000 }, () => {
