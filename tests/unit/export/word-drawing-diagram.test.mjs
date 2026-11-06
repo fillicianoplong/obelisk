@@ -55,7 +55,7 @@ test('stroke raster paints ink on a white pad', () => {
   assert.ok(ink[0] < 40 && ink[1] < 60 && ink[2] < 80, ink.join(','));
 });
 
-test('Word export draws a stroke when the renderer did not send a PNG', async () => {
+test('OBL-243: Word export draws a stroke when the renderer did not send a PNG', async () => {
   const document = minimalDocument([
     {
       type: 'drawing',

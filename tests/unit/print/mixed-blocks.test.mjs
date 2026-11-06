@@ -28,3 +28,24 @@ test('print HTML includes body text and drawing markup for mixed blocks', () => 
   assert.match(built.html, /print-drawing/);
   assert.match(built.html, /<polyline/);
 });
+
+test('OBL-334 fenced code blocks print as preformatted blocks, not inline code spans', () => {
+  const document = minimalDocument([
+    paragraph(3, [
+      textRun('Use '),
+      textRun('flag', { code: true }),
+      textRun(' then run.'),
+    ]),
+    { type: 'code', id: blockId(4), language: 'plain', text: 'alpha\nbeta' },
+  ]);
+  const built = buildPrintHtmlDocument(document, {
+    mathml: [],
+    formulaPngs: [],
+    firstFramePngs: [],
+    images: [],
+  });
+  assert.match(built.html, /<pre class="print-block print-code"><code>alpha/);
+  assert.match(built.html, /beta<\/code><\/pre>/);
+  assert.match(built.html, /print-inline-code/);
+  assert.doesNotMatch(built.html, /<pre[^>]*print-inline-code/);
+});

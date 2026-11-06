@@ -98,7 +98,7 @@ async function sessionFixture(directory) {
   return { first, second };
 }
 
-test('AC-31: restore tabs reopens saved files in order with the active tab', { timeout: 120_000 }, async (t) => {
+test('OBL-71: restore tabs reopens saved files in order with the active tab', { timeout: 120_000 }, async (t) => {
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-restore-tabs-'));
   const session = { child: undefined, client: undefined, userDataDir };
   const finish = bindLaunchedApp(t, session);

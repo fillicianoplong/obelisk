@@ -37,7 +37,7 @@ test('a copied columns block gets new ids all the way down', () => {
   assert.equal(original.columns[0].blocks[0].id, 'a');
 });
 
-test('the repeated id message names the block type and says what to do', () => {
+test('OBL-239: the repeated id message names the block type and says what to do', () => {
   const document = { blocks: [para('a'), { type: 'formula', id: 'a' }] };
   const message = encodeFailureUserMessage({ path: '/blocks/1/id', message: 'Block id is repeated.' }, document);
   assert.match(message, /could not be saved/i);

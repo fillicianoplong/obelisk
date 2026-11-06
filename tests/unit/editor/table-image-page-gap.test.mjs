@@ -28,7 +28,7 @@ function headerFooter(id) {
   };
 }
 
-test('a caret between a table and an image does not keep a line box or a top margin', async () => {
+test('OBL-255: a caret between a table and an image does not keep a line box or a top margin', async () => {
   const editorCss = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
   const imageCss = await readFile(path.join(root, 'src/renderer/blocks/image/image.css'), 'utf8');
   assert.match(editorCss, /\.page-sheet p\[data-caret-only='true'\]\s*\{[^}]*height:\s*0/);
