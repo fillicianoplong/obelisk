@@ -65,20 +65,18 @@ test('OBL-280: Shift+Enter inserts a newline inside a code block', async () => {
   }
 });
 
-test('OBL-281: insert table selects the first cell without a trailing empty paragraph', async () => {
+test('OBL-281: insert table adds an empty paragraph below with the caret there', async () => {
   const { insertTableCommand } = await loadRenderer(new URL('../../../src/renderer/blocks/table/commands.ts', import.meta.url));
   const { tableSelectionState } = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
-  const { blockGapCaretState } = await loadRenderer(gapUrl);
   const { createTabEditorState } = await loadRenderer(stateUrl);
   let state = createTabEditorState();
   let next = state;
   assert.ok(insertTableCommand()(state, (tr) => { next = state.apply(tr); }));
   const tableIndex = [...Array(next.doc.childCount)].findIndex((_, i) => next.doc.child(i).attrs.blockType === 'table');
   assert.ok(tableIndex >= 0);
-  const trailing = next.doc.childCount > tableIndex + 1 ? next.doc.child(tableIndex + 1) : null;
-  assert.equal(trailing === null || trailing.textContent.length > 0, true);
-  assert.equal(blockGapCaretState(next), null);
-  assert.deepEqual(tableSelectionState(next).active, { blockIndex: tableIndex, row: 0, col: 0 });
+  assert.equal(next.doc.child(tableIndex + 1).type.name, 'paragraph');
+  assert.equal(next.selection.$from.index(0), tableIndex + 1);
+  assert.equal(tableSelectionState(next).active, null);
 });
 
 test('OBL-325: structured blocks use gap caret after the block', async () => {

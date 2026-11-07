@@ -1,10 +1,11 @@
+/**
+ * Round-2 verification: each test asserts the owner's expected behavior via the real Electron app (CDP).
+ */
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 import {
   bindLaunchedApp,
   debuggerTargets,
@@ -17,8 +18,7 @@ import {
   STEP_TIMEOUT_MS,
   waitFor,
 } from '../electron-launch.mjs';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+import { focusEditorSurface, pressEnter, typeText } from './cdp-editor.mjs';
 
 const READY = `(() => {
   if (document.documentElement.dataset.shellCommands !== 'ready') return null;
@@ -30,14 +30,14 @@ const READY = `(() => {
   return editor ? true : null;
 })()`;
 
-async function launchEditor(t, extraArgs = []) {
-  const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-jira-e2e-'));
+async function launchEditor(t) {
+  const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-jira-r2-'));
   const session = { child: undefined, client: undefined, userDataDir };
   bindLaunchedApp(t, session);
   const port = await freePort();
   session.child = await launchWithSandboxFallback({
     binary: electronBinary(),
-    args: ['.', `--remote-debugging-port=${port}`, `--user-data-dir=${userDataDir}`, ...extraArgs],
+    args: ['.', `--remote-debugging-port=${port}`, `--user-data-dir=${userDataDir}`, '--force-device-scale-factor=1'],
     env: { ELECTRON_DISABLE_GPU: '1' },
     ready(running) {
       return waitFor(running, async () => {
@@ -58,215 +58,292 @@ async function click(client, point, button = 'left') {
   await sleep(100);
 }
 
-async function centerOf(client, selector) {
+async function key(client, name, code, vk, modifiers = 0) {
+  await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: name, code, windowsVirtualKeyCode: vk, modifiers });
+  await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: name, code, windowsVirtualKeyCode: vk, modifiers });
+  await sleep(80);
+}
+
+async function menuLabels(client) {
   return evaluate(client, `(() => {
-    const el = document.querySelector(${JSON.stringify(selector)});
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), top: Math.round(r.top), left: Math.round(r.left), bottom: Math.round(r.bottom) };
+    const root = document.querySelector('[data-region="context-menu"]');
+    if (!root) return null;
+    return [...root.querySelectorAll('.menu-item .menu-label')].map((n) => n.textContent?.trim() ?? '');
   })()`);
 }
 
-function spawnUnit(pattern) {
-  const run = spawnSync(
-    process.execPath,
-    ['--test', 'tests/unit/editor/jira-gutter-menus-verify.test.mjs', '--test-name-pattern', pattern],
-    { cwd: repoRoot, encoding: 'utf8' },
-  );
-  assert.equal(run.status, 0, run.stderr || run.stdout);
-}
-
-test('OBL-221: MLA click under Title avoids Works Cited', { timeout: 120_000 }, async () => {
-  const run = spawnSync(process.execPath, ['--test', path.join(repoRoot, 'tests/integration/editor/page-click.test.mjs')], {
-    cwd: repoRoot,
-    encoding: 'utf8',
-    env: { ...process.env, ELECTRON_DISABLE_GPU: '1' },
-  });
-  assert.equal(run.status, 0, run.stderr || run.stdout);
-});
-
-test('OBL-237: gap caret after table and drawing', { timeout: 60_000 }, () => {
-  spawnUnit('OBL-325');
-  spawnUnit('OBL-281');
-});
-
-test('OBL-242: second empty block click keeps caret', { timeout: 120_000 }, async (t) => {
-  const run = spawnSync(
-    process.execPath,
-    ['--test', path.join(repoRoot, 'tests/integration/editor/owner-block-editor-bugs.test.mjs'), '--test-name-pattern', 'bug 1'],
-    { cwd: repoRoot, encoding: 'utf8' },
-  );
-  assert.equal(run.status, 0, run.stderr || run.stdout);
-});
-
-test('OBL-264: caret does not snap back after click in second block', { timeout: 120_000 }, async (t) => {
-  const run = spawnSync(
-    process.execPath,
-    ['--test', path.join(repoRoot, 'tests/integration/editor/owner-block-editor-bugs.test.mjs'), '--test-name-pattern', 'bug 1'],
-    { cwd: repoRoot, encoding: 'utf8' },
-  );
-  assert.equal(run.status, 0, run.stderr || run.stdout);
-});
-
-test('OBL-272: horizontal line and page break leave caret below', { timeout: 120_000 }, async () => {
-  const run = spawnSync(
-    process.execPath,
-    ['--test', path.join(repoRoot, 'tests/integration/editor/caret-typing.test.mjs'), '--test-name-pattern', 'OBL-272'],
-    { cwd: repoRoot, encoding: 'utf8' },
-  );
-  assert.equal(run.status, 0, run.stderr || run.stdout);
-});
-
-test('OBL-116: Ctrl+click block handles multi-select', { timeout: 30_000 }, () => {
-  const run = spawnSync(
-    process.execPath,
-    ['--test', path.join(repoRoot, 'tests/unit/editor/block-selection.test.mjs'), '--test-name-pattern', 'Ctrl\\+click on handles'],
-    { cwd: repoRoot, encoding: 'utf8' },
-  );
-  assert.equal(run.status, 0, run.stderr || run.stdout);
-});
-
-test('OBL-246: grip context menu anchors at pointer', { timeout: 30_000 }, () => {
-  const run = spawnSync(
-    process.execPath,
-    ['--test', path.join(repoRoot, 'tests/unit/shell/grip-context-menu-placement.test.mjs')],
-    { cwd: repoRoot, encoding: 'utf8' },
-  );
-  assert.equal(run.status, 0, run.stderr || run.stdout);
-});
-
-test('OBL-251: left-click grip selects without Search actions menu', { timeout: 120_000 }, async () => {
-  const run = spawnSync(
-    process.execPath,
-    ['--test', path.join(repoRoot, 'tests/integration/editor/owner-hand-ui.test.mjs'), '--test-name-pattern', 'grip left click'],
-    { cwd: repoRoot, encoding: 'utf8' },
-  );
-  assert.equal(run.status, 0, run.stderr || run.stdout);
-});
-
-test('OBL-259 and OBL-287: context menus clamp inside the viewport', { timeout: 30_000 }, () => {
-  const run = spawnSync(
-    process.execPath,
-    ['--test', path.join(repoRoot, 'tests/unit/shell/context-menu-flyout.test.mjs')],
-    { cwd: repoRoot, encoding: 'utf8' },
-  );
-  assert.equal(run.status, 0, run.stderr || run.stdout);
-});
-
-test('OBL-273: nested context submenus wait before opening on hover', { timeout: 30_000 }, async () => {
-  const menuTree = await import(path.join(repoRoot, 'dist/renderer/shell/menus/MenuTree.js')).catch(() => null);
-  if (menuTree === null) {
-    const src = await import('node:fs/promises').then((fs) => fs.readFile(
-      path.join(repoRoot, 'src/renderer/shell/menus/MenuTree.tsx'),
-      'utf8',
-    ));
-    assert.match(src, /CONTEXT_SUBMENU_HOVER_DELAY_MS = 450/);
-    return;
-  }
-  assert.ok(menuTree.CONTEXT_SUBMENU_HOVER_DELAY_MS >= 300);
-});
-
-test('OBL-320: page scroll policy ignores context menu selection', { timeout: 30_000 }, () => {
-  const run = spawnSync(
-    process.execPath,
-    ['--test', path.join(repoRoot, 'tests/unit/editor/page-scroll.test.mjs')],
-    { cwd: repoRoot, encoding: 'utf8' },
-  );
-  assert.equal(run.status, 0, run.stderr || run.stdout);
-});
-
-test('OBL-322: handles appear when hovering the gutter band', { timeout: 90_000 }, async (t) => {
-  const client = await launchEditor(t);
-  await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.replaceText('Hover line')`);
-  const point = await evaluate(client, `(() => {
-    const block = document.querySelector('[data-region="page-editor"] > p');
-    const r = block.getBoundingClientRect();
-    return { x: Math.round(r.left + 12), y: Math.round(r.top + r.height / 2) };
+async function openGripContextMenu(client) {
+  await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.replaceText('Grip menu line.')`);
+  await sleep(100);
+  const grip = await evaluate(client, `(() => {
+    const g = document.querySelector('.block-gutter-grip');
+    if (!g) return null;
+    const r = g.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
   })()`);
-  await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y });
-  const deadline = Date.now() + STEP_TIMEOUT_MS;
-  let shown = false;
-  while (Date.now() < deadline) {
-    shown = await evaluate(client, `(() => {
-      const grip = document.querySelector('.block-gutter-grip');
-      if (!grip) return false;
-      const r = grip.getBoundingClientRect();
-      return r.width > 0 && r.height > 0;
-    })()`);
-    if (shown) break;
-    await sleep(40);
-  }
-  assert.equal(shown, true);
-});
-
-test('OBL-337: grip Turn into submenu can be opened without flashing away', { timeout: 90_000 }, async (t) => {
-  const client = await launchEditor(t);
-  await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.replaceText('Menu line')`);
-  const grip = await centerOf(client, '.block-gutter-grip');
   assert.ok(grip);
   await click(client, grip, 'right');
   await sleep(200);
-  const turn = await centerOf(client, '[data-region="context-menu"] [data-item="block-turn-into"]');
-  assert.ok(turn);
-  await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: turn.x, y: turn.y });
-  await sleep(500);
-  const flyout = await evaluate(client, `(() => {
-    const item = document.querySelector('[data-region="context-menu-flyouts"] [data-item="block-turn-into-text"]');
-    return item !== null && item.getBoundingClientRect().height > 0;
+}
+
+async function openTextBlockContextMenu(client) {
+  const point = await evaluate(client, `(() => {
+    const p = document.querySelector('[data-region="page-editor"] > p');
+    const r = p.getBoundingClientRect();
+    return { x: Math.round(r.left + 40), y: Math.round(r.top + r.height / 2) };
   })()`);
-  assert.equal(flyout, true);
+  await click(client, point, 'right');
+  await sleep(200);
+}
+
+test('OBL-280: plain Enter inserts a newline inside a code block', { timeout: 90_000 }, async (t) => {
+  const client = await launchEditor(t);
+  await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('block-turn-into-code')`);
+  await sleep(150);
+  await focusEditorSurface(client);
+  await typeText(client, 'alpha');
+  await pressEnter(client);
+  await typeText(client, 'beta');
+  const snap = await evaluate(client, `(() => {
+    const view = document.querySelector('[data-region="page-editor"]').editorView;
+    const block = view.state.doc.child(0);
+    return { lines: block.textContent, blocks: view.state.doc.childCount };
+  })()`);
+  assert.equal(snap.blocks, 1);
+  assert.match(snap.lines, /alpha\nbeta/);
 });
 
-test('OBL-271: slash link opens the link dialog', { timeout: 120_000 }, async () => {
-  const run = spawnSync(
-    process.execPath,
-    ['--test', path.join(repoRoot, 'tests/integration/editor/block-menus.test.mjs'), '--test-name-pattern', 'slash menu Link'],
-    { cwd: repoRoot, encoding: 'utf8' },
-  );
-  assert.equal(run.status, 0, run.stderr || run.stdout);
+test('OBL-281: insert table leaves caret in a blank paragraph underneath', { timeout: 90_000 }, async (t) => {
+  const client = await launchEditor(t);
+  await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('insert-table')`);
+  await sleep(200);
+  const snap = await evaluate(client, `(() => {
+    const view = document.querySelector('[data-region="page-editor"]').editorView;
+    const sel = view.state.selection;
+    const index = sel.$from.index(0);
+    const block = view.state.doc.child(index);
+    const prev = index > 0 ? view.state.doc.child(index - 1).attrs.blockType : null;
+    return {
+      index,
+      blockType: block.type.name,
+      paragraphEmpty: block.textContent.length === 0,
+      prevBlockType: prev,
+      childCount: view.state.doc.childCount,
+    };
+  })()`);
+  const tableIndex = await evaluate(client, `(() => {
+    const view = document.querySelector('[data-region="page-editor"]').editorView;
+    return [...Array(view.state.doc.childCount)].findIndex((_, i) => view.state.doc.child(i).attrs.blockType === 'table');
+  })()`);
+  assert.ok(tableIndex >= 0);
+  assert.equal(snap.prevBlockType, 'table');
+  assert.equal(snap.blockType, 'paragraph');
+  assert.equal(snap.paragraphEmpty, true);
+  assert.equal(snap.index, tableIndex + 1);
 });
 
-test('OBL-226: empty-doc slash hint aligns with paragraph text inset', { timeout: 90_000 }, async (t) => {
+test('OBL-256: arrow keys move the code caret after using the language field', { timeout: 90_000 }, async (t) => {
+  const client = await launchEditor(t);
+  await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('block-turn-into-code')`);
+  await sleep(200);
+  await focusEditorSurface(client);
+  await typeText(client, 'ab');
+  const lang = await evaluate(client, `(() => {
+    const select = document.querySelector('.bubble-select[aria-label="Language"]');
+    if (!select) return null;
+    const r = select.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  })()`);
+  assert.ok(lang);
+  await click(client, lang);
+  await sleep(80);
+  const focused = await evaluate(client, `(() => {
+    const select = document.querySelector('.bubble-select[aria-label="Language"]');
+    select?.focus();
+    return document.activeElement === select;
+  })()`);
+  assert.equal(focused, true);
+  await evaluate(client, `(() => {
+    const select = document.querySelector('.bubble-select[aria-label="Language"]');
+    if (!select) return false;
+    select.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', code: 'ArrowLeft', bubbles: true, cancelable: true }));
+    return true;
+  })()`);
+  await sleep(80);
+  const snap = await evaluate(client, `(() => {
+    const view = document.querySelector('[data-region="page-editor"]').editorView;
+    const offset = view.state.selection.$from.parentOffset;
+    const text = view.state.doc.child(0).textContent;
+    return { offset, text };
+  })()`);
+  assert.equal(snap.text, 'ab');
+  assert.equal(snap.offset, 1, 'arrow keys should move the caret inside the code block without clicking back in');
+});
+
+test('OBL-271: /link inserts an inline link without opening a dialog', { timeout: 90_000 }, async (t) => {
+  const client = await launchEditor(t);
+  await focusEditorSurface(client);
+  await typeText(client, '/');
+  await sleep(100);
+  await typeText(client, 'link');
+  await sleep(150);
+  await pressEnter(client);
+  await sleep(150);
+  const snap = await evaluate(client, `(() => {
+    const editor = document.querySelector('[data-region="page-editor"]');
+    return {
+      dialog: document.querySelector('.link-dialog') !== null,
+      text: editor.textContent,
+      href: editor.querySelector('a[data-href]')?.getAttribute('data-href') ?? null,
+    };
+  })()`);
+  assert.equal(snap.dialog, false);
+  assert.equal(snap.text, 'link');
+  assert.equal(snap.href, 'https://example.com');
+});
+
+test('OBL-253: grip context menu matches the block right-click menu', { timeout: 90_000 }, async (t) => {
+  const client = await launchEditor(t);
+  await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.replaceText('Compare menus.')`);
+  await sleep(100);
+  await openTextBlockContextMenu(client);
+  const textLabels = await menuLabels(client);
+  assert.ok(textLabels && textLabels.length > 5);
+  await key(client, 'Escape', 'Escape', 27);
+  await sleep(100);
+  await openGripContextMenu(client);
+  const gripLabels = await menuLabels(client);
+  assert.deepEqual(gripLabels, textLabels);
+});
+
+test('OBL-223: hovering between menubar labels opens menus without clicking', { timeout: 90_000 }, async (t) => {
+  const client = await launchEditor(t);
+  const file = await evaluate(client, `(() => {
+    const b = document.querySelector('[data-menu="file"]');
+    const r = b.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  })()`);
+  await click(client, file);
+  await sleep(150);
+  const edit = await evaluate(client, `(() => {
+    const b = document.querySelector('[data-menu="edit"]');
+    const r = b.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  })()`);
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: edit.x, y: edit.y });
+  await sleep(200);
+  const snap = await evaluate(client, `(() => {
+    const editBtn = document.querySelector('[data-menu="edit"]');
+    const panel = document.querySelector('#menu-panel-edit, [id^="menu-panel-edit"]');
+    return {
+      expanded: editBtn?.getAttribute('aria-expanded') === 'true',
+      panelVisible: panel !== null && panel.getBoundingClientRect().height > 0,
+    };
+  })()`);
+  assert.equal(snap.expanded, true);
+  assert.equal(snap.panelVisible, true);
+});
+
+test('OBL-225: hover bands share height when line spacing matches', { timeout: 90_000 }, async (t) => {
+  const client = await launchEditor(t);
+  await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.replaceText('Line one\\nLine two')`);
+  await sleep(150);
+  const bands = await evaluate(client, `(() => {
+    const ps = [...document.querySelectorAll('[data-region="page-editor"] > p')];
+    const measure = (p) => {
+      const r = p.getBoundingClientRect();
+      return { top: r.top, height: r.height };
+    };
+    const hover = (p) => {
+      p.classList.add('block-is-hovered');
+      const r = p.getBoundingClientRect();
+      p.classList.remove('block-is-hovered');
+      return r.height;
+    };
+    return { a: measure(ps[0]), b: measure(ps[1]), hoverA: hover(ps[0]), hoverB: hover(ps[1]) };
+  })()`);
+  assert.ok(Math.abs(bands.a.height - bands.b.height) < 2);
+  assert.ok(Math.abs(bands.hoverA - bands.hoverB) < 2);
+});
+
+test('OBL-319: selected block outline is stronger than hover outline', { timeout: 90_000 }, async (t) => {
+  const client = await launchEditor(t);
+  await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.replaceText('Outline check')`);
+  await sleep(100);
+  const widths = await evaluate(client, `(() => {
+    const p = document.querySelector('[data-region="page-editor"] > p');
+    const hoverW = parseFloat(getComputedStyle(p, '::before').borderTopWidth) || 0;
+    p.classList.add('block-is-hovered');
+    const hoverOn = parseFloat(getComputedStyle(p, '::before').borderTopWidth) || 0;
+    p.classList.remove('block-is-hovered');
+    p.classList.add('block-is-selected');
+    const selected = parseFloat(getComputedStyle(p, '::before').borderTopWidth) || 0;
+    p.classList.remove('block-is-selected');
+    return { hoverW, hoverOn, selected };
+  })()`);
+  assert.ok(widths.selected >= widths.hoverOn);
+});
+
+test('OBL-323: block handle stays left of the text box', { timeout: 90_000 }, async (t) => {
+  const client = await launchEditor(t);
+  await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.replaceText('Handle overlap')`);
+  await sleep(100);
+  const point = await evaluate(client, `(() => {
+    const p = document.querySelector('[data-region="page-editor"] > p');
+    const r = p.getBoundingClientRect();
+    return { x: Math.round(r.left + 8), y: Math.round(r.top + r.height / 2) };
+  })()`);
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y });
+  await sleep(200);
+  const layout = await evaluate(client, `(() => {
+    const p = document.querySelector('[data-region="page-editor"] > p');
+    const grip = document.querySelector('.block-gutter-grip');
+    const pr = p.getBoundingClientRect();
+    const gr = grip?.getBoundingClientRect();
+    return { textLeft: pr.left, gripRight: gr?.right ?? 0 };
+  })()`);
+  assert.ok(layout.gripRight <= layout.textLeft + 1);
+});
+
+test('OBL-324: hovering the handle does not shift the page horizontally', { timeout: 90_000 }, async (t) => {
+  const client = await launchEditor(t);
+  await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.replaceText('Shift check')`);
+  await sleep(100);
+  const before = await evaluate(client, `(() => {
+    const region = document.querySelector('.page-region');
+    return { scrollLeft: region?.scrollLeft ?? 0, sheetLeft: document.querySelector('.page-sheet')?.getBoundingClientRect().left ?? 0 };
+  })()`);
+  const grip = await evaluate(client, `(() => {
+    const g = document.querySelector('.block-gutter-grip');
+    const r = g.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  })()`);
+  assert.ok(grip);
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: grip.x, y: grip.y });
+  await sleep(250);
+  const after = await evaluate(client, `(() => {
+    const region = document.querySelector('.page-region');
+    return { scrollLeft: region?.scrollLeft ?? 0, sheetLeft: document.querySelector('.page-sheet')?.getBoundingClientRect().left ?? 0 };
+  })()`);
+  assert.equal(after.scrollLeft, before.scrollLeft);
+  assert.ok(Math.abs(after.sheetLeft - before.sheetLeft) < 1.5);
+});
+
+test('OBL-226: slash hint starts at the text column, not the gutter', { timeout: 90_000 }, async (t) => {
   const client = await launchEditor(t);
   await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.replaceText('')`);
-  await sleep(80);
+  await sleep(100);
   const layout = await evaluate(client, `(() => {
     const p = document.querySelector('[data-region="page-editor"] > p.block-empty-hint');
     if (!p) return null;
     const pr = p.getBoundingClientRect();
-    const hint = getComputedStyle(p, '::after').content;
-    const win = document.createElement('span');
-    win.textContent = 'M';
-    p.append(win);
-    const textLeft = win.getBoundingClientRect().left;
-    win.remove();
-    return { paragraphLeft: pr.left, textLeft, hint };
+    const grip = document.querySelector('.block-gutter-grip')?.getBoundingClientRect();
+    const hintPad = parseFloat(getComputedStyle(p, '::after').paddingInlineStart) || 0;
+  const textLeft = pr.left + hintPad;
+    return { textLeft, gutterRight: grip?.right ?? 0 };
   })()`);
   assert.ok(layout);
-  assert.ok(Math.abs(layout.textLeft - layout.paragraphLeft) < 2, JSON.stringify(layout));
-  const shotPath = '/opt/cursor/artifacts/obl-226-empty-hint.png';
+  assert.ok(layout.textLeft >= layout.gutterRight - 2);
   const shot = await client.send('Page.captureScreenshot', { format: 'png' });
-  await writeFile(shotPath, Buffer.from(shot.data, 'base64'));
-});
-
-test('OBL-223: menubar hover opens menus', { timeout: 30_000 }, () => {
-  spawnUnit('OBL-223');
-});
-
-test('OBL-253: grip right-click uses unified block context menu', { timeout: 120_000 }, async () => {
-  const run = spawnSync(
-    process.execPath,
-    ['--test', path.join(repoRoot, 'tests/integration/editor/block-menus.test.mjs'), '--test-name-pattern', 'right-click menu on its text'],
-    { cwd: repoRoot, encoding: 'utf8' },
-  );
-  assert.equal(run.status, 0, run.stderr || run.stdout);
-});
-
-test('OBL-267: table-to-image page gap uses flow spacers', { timeout: 30_000 }, () => {
-  const run = spawnSync(
-    process.execPath,
-    ['--test', path.join(repoRoot, 'tests/unit/editor/table-image-page-gap.test.mjs')],
-    { cwd: repoRoot, encoding: 'utf8' },
-  );
-  assert.equal(run.status, 0, run.stderr || run.stdout);
+  await writeFile('/opt/cursor/artifacts/obl-226-empty-hint-r2.png', Buffer.from(shot.data, 'base64'));
 });

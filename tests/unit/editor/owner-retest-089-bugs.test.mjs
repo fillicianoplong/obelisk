@@ -54,7 +54,7 @@ test('bug 6: table cell context menus list table actions before block actions', 
   assert.ok(tableAt >= 0 && turnAt > tableAt);
 });
 
-test('bug 8: inserting a table selects the first cell, not the gap inside the last cell', async () => {
+test('bug 8: inserting a table puts the caret in a blank paragraph below the grid', async () => {
   const { insertTableCommand } = await loadRenderer(tableCmdUrl);
   const { tableSelectionState } = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
   const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
@@ -66,7 +66,9 @@ test('bug 8: inserting a table selects the first cell, not the gap inside the la
   assert.ok(tableIndex >= 0);
   assert.equal(next.doc.child(tableIndex).attrs.blockType, 'table');
   assert.equal(blockGapCaretState(next), null);
-  assert.deepEqual(tableSelectionState(next).active, { blockIndex: tableIndex, row: 0, col: 0 });
+  assert.equal(next.doc.child(tableIndex + 1).type.name, 'paragraph');
+  assert.equal(next.selection.$from.index(0), tableIndex + 1);
+  assert.equal(tableSelectionState(next).active, null);
 });
 
 test('bug 9: slash and turn-into code block paths keep valid highlight ranges', async () => {

@@ -7,6 +7,7 @@ import { registerSharedTextFormatTools, syncSharedTextFormatTools } from '../blo
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { CODE_LANGUAGE_OPTIONS } from './code-highlight.js';
 import { formatMenuCommand } from './format-commands.js';
+import { codeArrowMove } from './keymap/code-tab.js';
 
 const CODE_BUBBLE_LABEL = 'Code';
 
@@ -104,9 +105,60 @@ export function codeBlockToolbarPlugin(): Plugin {
         select.append(item);
       }
       let pinnedPos: number | null = null;
+      let pinnedCaret: number | null = null;
+      const rememberCodeCaret = (state: EditorState) => {
+        const hit = codeBlockHit(state);
+        if (hit !== null) {
+          pinnedPos = hit.pos;
+        }
+        if (state.selection instanceof TextSelection && state.selection.$from.parent.type.spec.code === true) {
+          pinnedCaret = state.selection.from;
+        }
+      };
       select.addEventListener('pointerdown', () => {
-        pinnedPos = codeBlockHit(view.state)?.pos ?? pinnedPos;
+        rememberCodeCaret(view.state);
       });
+      select.addEventListener('focus', () => {
+        rememberCodeCaret(view.state);
+      });
+      const forwardArrowToCode = (event: KeyboardEvent) => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+          return;
+        }
+        if (doc.activeElement !== select && event.target !== select) {
+          return;
+        }
+        let state = view.state;
+        if (!(state.selection instanceof TextSelection) || state.selection.$from.parent.type.spec.code !== true) {
+          if (pinnedCaret === null) {
+            return;
+          }
+          state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, pinnedCaret)));
+        }
+        if (codeBlockHit(state) === null && pinnedPos !== null) {
+          const node = state.doc.nodeAt(pinnedPos);
+          if (node !== null && node.type.spec.code === true) {
+            const fallback = pinnedCaret ?? pinnedPos + 1;
+            state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, fallback)));
+          }
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        const dir = event.key === 'ArrowLeft' ? 'left'
+          : event.key === 'ArrowRight' ? 'right'
+            : event.key === 'ArrowUp' ? 'up' : 'down';
+        codeArrowMove(dir)(state, (tr) => {
+          view.dispatch(tr);
+          if (view.state.selection instanceof TextSelection) {
+            pinnedCaret = view.state.selection.from;
+          }
+        });
+        view.focus();
+      };
+      select.addEventListener('keydown', forwardArrowToCode);
+      doc.addEventListener('keydown', forwardArrowToCode, true);
+      const win = doc.defaultView;
+      win?.addEventListener('keydown', forwardArrowToCode, true);
       select.addEventListener('change', () => {
         const hit = codeBlockHit(view.state);
         const pos = hit?.pos ?? pinnedPos;
@@ -166,6 +218,9 @@ export function codeBlockToolbarPlugin(): Plugin {
         },
         destroy() {
           doc.removeEventListener('focusin', sync);
+          select.removeEventListener('keydown', forwardArrowToCode);
+          doc.removeEventListener('keydown', forwardArrowToCode, true);
+          win?.removeEventListener('keydown', forwardArrowToCode, true);
           toolbar.destroy();
           toolbar.root.remove();
         },
