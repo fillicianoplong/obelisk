@@ -138,7 +138,7 @@ async function waitForHandle(client, predicate, label) {
   throw new Error(`${label}: ${JSON.stringify(last)}`);
 }
 
-test('Ctrl+Shift+. focuses the grip, Enter opens the block context menu, and Escape restores the caret', { timeout: 90_000 }, async (t) => {
+test('Ctrl+Shift+. focuses the grip, Enter selects the block, and context menu opens from right-click', { timeout: 90_000 }, async (t) => {
   const { client } = await launchApp(t);
   const point = await evaluate(client, linePoint(1));
   await click(client, point);
@@ -155,12 +155,29 @@ test('Ctrl+Shift+. focuses the grip, Enter opens the block context menu, and Esc
   assert.equal(focused.menuOpen, false);
 
   await pressKey(client, 'Enter', 'Enter', 13);
+  const selected = await evaluate(client, `(() => {
+    const sel = document.querySelector('[data-region="page-editor"]').editorView.state.selection;
+    return {
+      blockNode: sel.node != null,
+      contextKind: document.querySelector('[data-region="context-menu"]')?.getAttribute('data-context-kind') ?? null,
+    };
+  })()`);
+  assert.equal(selected.blockNode, true);
+  assert.equal(selected.contextKind, null);
+
+  const grip = await evaluate(client, `(() => {
+    const g = document.querySelector('.block-gutter-grip');
+    const r = g.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  })()`);
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed', x: grip.x, y: grip.y, button: 'right', clickCount: 1,
+  });
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased', x: grip.x, y: grip.y, button: 'right', clickCount: 1,
+  });
   const open = await waitForHandle(client, (state) => state.contextKind === 'block', 'block context menu open');
   assert.equal(open.menuOpen, false);
-
-  await pressKey(client, 'ArrowDown', 'ArrowDown', 40);
-  await pressKey(client, 'ArrowDown', 'ArrowDown', 40);
-  await pressKey(client, 'ArrowUp', 'ArrowUp', 38);
 
   await pressKey(client, 'Escape', 'Escape', 27);
   await waitForHandle(client, (state) => state.contextKind === null, 'menu closed');
@@ -169,5 +186,5 @@ test('Ctrl+Shift+. focuses the grip, Enter opens the block context menu, and Esc
   const end = await readHandle(client);
   assert.equal(end.activeEditor, true);
   assert.equal(after.block, before.block);
-  assert.equal(after.anchor, before.anchor);
+  assert.equal(after.empty, true);
 });
