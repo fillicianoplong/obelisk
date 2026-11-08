@@ -399,7 +399,10 @@ export function composeContextMenu(
         pruneOpts,
       );
     case 'image':
-      return blockMenuWithClipboard('Image', IMAGE_OWN, { insertSide });
+      return joinSections([
+        [...IMAGE_OWN],
+        blockActionsFlat(),
+      ]);
     case 'equation-block':
       return blockMenuWithClipboard('Equation', EQUATION_BLOCK_OWN, { insertSide });
     case 'column-row':

@@ -486,7 +486,7 @@
       "properties": {
         "type": { "const": "formula" },
         "id": { "$ref": "#/$defs/blockId" },
-        "latex": { "type": "string", "minLength": 1, "maxLength": 10000 }
+        "latex": { "type": "string", "minLength": 0, "maxLength": 10000 }
       }
     },
     "column": {
