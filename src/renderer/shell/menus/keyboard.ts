@@ -78,7 +78,7 @@ export function pointerToggleMenu(session: MenuSession, menuId: string): MenuRes
 }
 
 export function pointerHoverMenu(session: MenuSession, menuId: string): MenuResult {
-  if (session.panels.length === 0 || session.menuId === null || session.menuId === menuId) {
+  if (session.menuId === menuId && session.panels.length > 0) {
     return ignore(session);
   }
   return accept({
