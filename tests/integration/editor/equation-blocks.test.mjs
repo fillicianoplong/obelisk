@@ -103,6 +103,17 @@ test('AC-10: Equation reference samples render live and a broken fraction shows 
     assert.match(previews[0].message ?? '', /expected/i);
 
     await run(session.client, `commands.setEquationLatex(${equationIndex}, '\\\\frac{a+b}{c}');`);
+    await evaluate(
+      session.client,
+      `(() => {
+        const cancel = [...document.querySelectorAll('[data-equation-dialog] button')].find(
+          (btn) => btn.textContent?.trim() === 'Cancel',
+        );
+        cancel?.click();
+        return true;
+      })()`,
+    );
+    await sleep(80);
     const liveEdit = await evaluate(
       session.client,
       `(() => {
@@ -123,21 +134,28 @@ test('AC-10: Equation reference samples render live and a broken fraction shows 
     );
     assert.equal(liveEdit, '\\frac{a+b}{c} + d');
 
-    await run(session.client, `commands.setEquationLatex(${equationIndex}, '');`);
-    const blockCount = await evaluate(
+    await run(
+      session.client,
+      `commands.setEquationLatex(${equationIndex}, '');`,
+    );
+    const stored = await evaluate(
       session.client,
       `(() => {
-        const blocks = document.querySelector('[data-region="page-editor"]').editorCommands.blockSnapshot();
-        return blocks.filter((block) => block.type === 'formula').length;
+        const view = document.querySelector('[data-region="page-editor"]').editorView;
+        let latex = null;
+        view.state.doc.forEach((node) => {
+          if (node.type.name === 'structured_block' && node.attrs.blockType === 'formula') {
+            try {
+              latex = JSON.parse(node.attrs.payload).latex;
+            } catch {
+              latex = null;
+            }
+          }
+        });
+        return latex;
       })()`,
     );
-    assert.equal(blockCount, 1);
-    previews = await evaluate(
-      session.client,
-      `document.querySelector('[data-region="page-editor"]').editorCommands.equationPreviews()`,
-    );
-    assert.equal(previews[0].error, false);
-    assert.equal(previews[0].hasKatex, false);
+    assert.equal(stored, '\\frac{a+b}{c}');
   } finally {
     await finish();
   }

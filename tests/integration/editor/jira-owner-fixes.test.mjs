@@ -314,27 +314,144 @@ test('OBL-343: selected signature shows signature tools, not code tools', { time
   assert.equal(bar.labels.includes('Language'), false);
 });
 
-test('OBL-64: clearing equation text in the dialog keeps the equation block', { timeout: 120_000 }, async (t) => {
+const EQUATION_LATEX = `(() => {
+  const view = document.querySelector('[data-region="page-editor"]').editorView;
+  let latex = null;
+  view.state.doc.forEach((node) => {
+    if (node.type.name === 'structured_block' && node.attrs.blockType === 'formula') {
+      try {
+        latex = JSON.parse(node.attrs.payload).latex;
+      } catch {
+        latex = null;
+      }
+    }
+  });
+  return latex;
+})()`;
+
+const DIALOG_STATE = `(() => {
+  const host = document.querySelector('[data-equation-dialog]');
+  const field = host?.querySelector('textarea');
+  const done = host && [...host.querySelectorAll('button')].find((btn) => btn.textContent?.trim() === 'Done');
+  return {
+    open: host !== null,
+    fieldValue: field instanceof HTMLTextAreaElement ? field.value : null,
+    doneDisabled: done instanceof HTMLButtonElement ? done.disabled : null,
+  };
+})()`;
+
+async function confirmEquationDialog(client, latex) {
+  await evaluate(client, `(() => {
+    const field = document.querySelector('[data-equation-dialog] textarea');
+    if (!(field instanceof HTMLTextAreaElement)) return false;
+    field.value = ${JSON.stringify(latex)};
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    const done = [...document.querySelectorAll('[data-equation-dialog] button')].find((btn) => btn.textContent?.trim() === 'Done');
+    if (!(done instanceof HTMLButtonElement) || done.disabled) return false;
+    done.click();
+    return true;
+  })()`);
+  await sleep(300);
+}
+
+async function pressKey(client, key, code, virtualKey) {
+  await focusPage(client);
+  await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: virtualKey });
+  await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: virtualKey });
+  await sleep(200);
+}
+
+test('OBL-64: clearing the modal field leaves the dialog open and does not change the document', { timeout: 120_000 }, async (t) => {
   const client = await launchSession(t);
   await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('insert-equation')`);
   await sleep(400);
+  await confirmEquationDialog(client, 'E=mc^2');
+  await evaluate(client, `(() => {
+    const block = document.querySelector('.equation-block');
+    block?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    return true;
+  })()`);
+  await sleep(300);
+  const before = await evaluate(client, EQUATION_LATEX);
+  assert.equal(before, 'E=mc^2');
   await evaluate(client, `(() => {
     const field = document.querySelector('[data-equation-dialog] textarea');
     if (!(field instanceof HTMLTextAreaElement)) return false;
     field.value = '';
     field.dispatchEvent(new Event('input', { bubbles: true }));
-    const done = [...document.querySelectorAll('[data-equation-dialog] button')].find((btn) => btn.textContent?.trim() === 'Done');
-    done?.click();
+    return true;
+  })()`);
+  const dialog = await evaluate(client, DIALOG_STATE);
+  assert.equal(dialog.open, true);
+  assert.equal(dialog.fieldValue, '');
+  assert.equal(dialog.doneDisabled, true);
+  const after = await evaluate(client, EQUATION_LATEX);
+  assert.equal(after, 'E=mc^2');
+});
+
+test('OBL-64: cancel in the equation modal keeps the previous LaTeX', { timeout: 120_000 }, async (t) => {
+  const client = await launchSession(t);
+  await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('insert-equation')`);
+  await sleep(400);
+  await confirmEquationDialog(client, 'a+b');
+  await evaluate(client, `(() => {
+    document.querySelector('.equation-block')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
     return true;
   })()`);
   await sleep(300);
-  const count = await evaluate(client, `(() => {
-    return document.querySelector('[data-region="page-editor"]').editorCommands.blockSnapshot()
-      .filter((b) => b.type === 'formula').length;
+  await evaluate(client, `(() => {
+    const field = document.querySelector('[data-equation-dialog] textarea');
+    if (!(field instanceof HTMLTextAreaElement)) return false;
+    field.value = 'changed';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
   })()`);
-  assert.equal(count, 1);
-  const empty = await evaluate(client, `document.querySelector('.equation-block[data-empty="true"]') !== null`);
-  assert.equal(empty, true);
+  await evaluate(client, `(() => {
+    const cancel = [...document.querySelectorAll('[data-equation-dialog] button')].find((btn) => btn.textContent?.trim() === 'Cancel');
+    cancel?.click();
+    return true;
+  })()`);
+  await sleep(200);
+  const open = await evaluate(client, `document.querySelector('[data-equation-dialog]') === null`);
+  assert.equal(open, true);
+  const latex = await evaluate(client, EQUATION_LATEX);
+  assert.equal(latex, 'a+b');
+});
+
+test('OBL-64: Delete removes a selected equation block', { timeout: 120_000 }, async (t) => {
+  const client = await launchSession(t);
+  await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('insert-equation')`);
+  await sleep(400);
+  await confirmEquationDialog(client, 'x^2');
+  await evaluate(client, `(() => {
+    const index = document.querySelector('[data-region="page-editor"]').editorCommands.blockSnapshot()
+      .findIndex((b) => b.type === 'formula');
+    document.querySelector('[data-region="page-editor"]').editorCommands.selectBlockAtIndex(index);
+    return index;
+  })()`);
+  await sleep(200);
+  await pressKey(client, 'Delete', 'Delete', 46);
+  const count = await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.blockSnapshot()
+    .filter((b) => b.type === 'formula').length`);
+  assert.equal(count, 0);
+});
+
+test('OBL-64: Backspace removes a selected equation block', { timeout: 120_000 }, async (t) => {
+  const client = await launchSession(t);
+  await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('insert-equation')`);
+  await sleep(400);
+  await confirmEquationDialog(client, 'y^2');
+  await evaluate(client, `(() => {
+    const index = document.querySelector('[data-region="page-editor"]').editorCommands.blockSnapshot()
+      .findIndex((b) => b.type === 'formula');
+    document.querySelector('[data-region="page-editor"]').editorCommands.selectBlockAtIndex(index);
+    return index;
+  })()`);
+  await sleep(200);
+  await pressKey(client, 'Backspace', 'Backspace', 8);
+  const count = await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.blockSnapshot()
+    .filter((b) => b.type === 'formula').length`);
+  assert.equal(count, 0);
 });
 
 test('OBL-63: rotated image selection frame wraps the visible picture', { timeout: 120_000 }, async (t) => {
