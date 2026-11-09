@@ -119,7 +119,15 @@ function lineIsEmptyForSlash(state: EditorState): boolean {
     return true;
   }
   const before = slashLineBeforeCaret(state);
-  return before.length === 0 || /^\s*$/.test(before);
+  if (before.length === 0) {
+    return true;
+  }
+  if (/^\s*$/.test(before)) {
+    return true;
+  }
+  // A line that only has inline atoms (e.g. a date chip) before the caret is empty
+  // for slash purposes, so "/" opens the menu without pressing Enter first.
+  return /^[\uFFFC\s]*$/.test(before);
 }
 
 export function shouldOpenSlashMenu(state: EditorState): boolean {
