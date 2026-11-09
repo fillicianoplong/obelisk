@@ -123,8 +123,15 @@ export function openEquationDialog(options: EquationDialogOptions): EquationDial
     restoreDialogFocus(prior, doc);
   }
 
+  function syncDoneEnabled(): void {
+    doneBtn.disabled = field.value.trim().length === 0;
+  }
+
   function apply(): void {
-    const latex = field.value;
+    const latex = field.value.trim();
+    if (latex.length === 0) {
+      return;
+    }
     close();
     options.onApply(latex);
   }
@@ -136,14 +143,18 @@ export function openEquationDialog(options: EquationDialogOptions): EquationDial
 
   field.addEventListener('input', () => {
     paintFormulaPreview(preview, field.value);
+    syncDoneEnabled();
   });
   field.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
       event.stopPropagation();
-      apply();
+      if (!doneBtn.disabled) {
+        apply();
+      }
     }
   });
+  syncDoneEnabled();
   closeBtn.addEventListener('click', () => cancel());
   cancelBtn.addEventListener('click', () => cancel());
   doneBtn.addEventListener('click', (event) => {

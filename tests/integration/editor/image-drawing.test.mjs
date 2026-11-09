@@ -118,6 +118,14 @@ test('image drawing layers survive rotate and undo in the live editor', { timeou
       (payload) => payload.drawing && payload.drawing.width > 0 && payload.drawing.height > 0,
       'image drawing layer',
     );
+    const drawUi = await evaluate(client, `(() => {
+      const labels = [...document.querySelectorAll('.image-drawing-toolbar button')].map((el) => el.getAttribute('aria-label') || '');
+      return {
+        ok: labels.includes('Pen') && !labels.includes('Bold') && !labels.includes('Font'),
+        labels,
+      };
+    })()`);
+    assert.equal(drawUi.ok, true, JSON.stringify(drawUi));
     const stroked = await evaluate(client, `(() => {
       const view = document.querySelector('[data-region="page-editor"]').editorView;
       let pos = null;

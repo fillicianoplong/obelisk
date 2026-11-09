@@ -38,6 +38,7 @@ const FOREIGN_KIND: Record<string, ContextTargetKind> = {
   table: 'table-cell',
   image: 'image',
   equation: 'equation-block',
+  formula: 'equation-block',
   column: 'column-row',
   columns: 'column-row',
   drawing: 'drawing-pad',
@@ -324,6 +325,15 @@ export function resolveContextTarget(
     }
   }
   const imageIndex = keyboard ? null : imageBlockIndexFromDom(view, domTarget);
+  if (imageIndex !== null) {
+    return targetForForeign(
+      'image',
+      imageIndex,
+      { clientX, clientY, keyboard },
+      selection,
+      insertSideForBlock(view, imageIndex, clientY),
+    );
+  }
   const blockIndex = keyboard
     ? (blockSelectionActive(view.state)
       ? view.state.selection.$anchor.index(0)
@@ -333,20 +343,21 @@ export function resolveContextTarget(
   const node = view.state.doc.child(blockIndex);
   const blockType = proseBlockType(node);
   if (node.type.name === 'foreign_block' || node.type.name === 'structured_block') {
-    const kind = resolveMenuKind(view.state, blockType, keyboard ? null : domTarget, keyboard);
-    if (kind !== foreignKind(String(node.attrs.blockType))) {
-      return {
-        kind,
-        blockType,
-        blockIndex,
-        clientX,
-        clientY,
-        keyboard,
-        insertSide,
-        ...selection,
-      };
+    const foreignType = String(node.attrs.blockType);
+    if (FOREIGN_KIND[foreignType] !== undefined) {
+      return targetForForeign(foreignType, blockIndex, { clientX, clientY, keyboard }, selection, insertSide);
     }
-    return targetForForeign(String(node.attrs.blockType), blockIndex, { clientX, clientY, keyboard }, selection, insertSide);
+    const kind = resolveMenuKind(view.state, blockType, keyboard ? null : domTarget, keyboard);
+    return {
+      kind,
+      blockType,
+      blockIndex,
+      clientX,
+      clientY,
+      keyboard,
+      insertSide,
+      ...selection,
+    };
   }
   const kind = resolveMenuKind(view.state, blockType, keyboard ? null : domTarget, keyboard);
   return {
