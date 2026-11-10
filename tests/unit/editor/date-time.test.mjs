@@ -60,7 +60,7 @@ function applyCommand(state, command) {
   return ok && next !== null ? next : null;
 }
 
-test('a date chip round-trips through the editor document model', async () => {
+test('OBL-82: a date chip round-trips through the editor document model', async () => {
   const { editorDocFromDocument, documentFromEditorDoc } = await loadRenderer(mappingUrl);
   const base = documentWith([{ type: 'dateChip', dateTime: '2027-03-04T21:05', format: 'iso-date' }]);
   const doc = editorDocFromDocument(base);

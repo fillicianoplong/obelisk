@@ -36,7 +36,7 @@ async function pageTarget(port) {
   return pages[0].webSocketDebuggerUrl;
 }
 
-test('typing in column 2 keeps the caret after twenty characters', async (t) => {
+test('OBL-83/OBL-345: typing in column 2 keeps the caret after twenty characters', async (t) => {
   const port = await freePort();
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'obk-columns-'));
   const session = { child: undefined, client: undefined, userDataDir };

@@ -477,6 +477,50 @@ export class ColumnsBlockView implements NodeView {
         }
       }
     }
+    if (
+      (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+      && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+    ) {
+      let caret = this.caretOffsets(field);
+      if (caret === null && field.ownerDocument.activeElement === field) {
+        const length = (field.textContent ?? '').length;
+        if (event.key === 'ArrowRight') {
+          caret = { start: length, end: length };
+        } else if (event.key === 'ArrowLeft') {
+          caret = { start: 0, end: 0 };
+        } else if (length === 0) {
+          caret = { start: 0, end: 0 };
+        }
+      }
+      if (caret === null || caret.start !== caret.end) {
+        return;
+      }
+      const length = (field.textContent ?? '').length;
+      const atStart = caret.start === 0;
+      const atEnd = caret.end === length;
+      if (event.key === 'ArrowLeft' && !atStart) {
+        return;
+      }
+      if (event.key === 'ArrowRight' && !atEnd) {
+        return;
+      }
+      const fields = [...this.dom.querySelectorAll<HTMLElement>('[data-nested-editable]')];
+      const index = fields.indexOf(field);
+      if (index < 0) {
+        return;
+      }
+      const nextIndex = event.key === 'ArrowLeft' ? index - 1 : index + 1;
+      const nextField = fields[nextIndex];
+      if (nextField === undefined) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      this.flushEdits(false);
+      this.focusedEditor = nextField;
+      this.placeCaretInField(nextField, event.key === 'ArrowLeft' ? (nextField.textContent ?? '').length : 0);
+      return;
+    }
     if (event.key === 'Enter' && event.shiftKey) {
       event.preventDefault();
       event.stopPropagation();

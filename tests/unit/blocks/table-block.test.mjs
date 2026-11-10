@@ -360,13 +360,16 @@ test('table selection range normalizes anchor and head', async () => {
   });
 });
 
-test('a selected cell range fills the cell and bold applies to that range', async () => {
+test('OBL-317: selected table cells use the range fill token, not hover or text selection color', async () => {
   const css = await readFile(path.join(root, 'src/renderer/blocks/table/table.css'), 'utf8');
   const tokens = await readFile(path.join(root, 'src/renderer/styles/tokens.css'), 'utf8');
   const viewSource = await readFile(path.join(root, 'src/renderer/blocks/table/view.ts'), 'utf8');
   assert.match(tokens, /--color-table-cell-range/);
   assert.match(css, /\.table-cell-in-range \.table-cell-input[^}]*--color-table-cell-range/);
-  assert.match(css, /\.table-block\.block-is-hovered \.obelisk-table td\.table-cell-in-range/);
+  assert.doesNotMatch(
+    css,
+    /\.table-block\.block-is-hovered \.obelisk-table td\.table-cell-in-range[\s\S]*color-mix/,
+  );
   assert.doesNotMatch(css, /\.table-cell-in-range[^}]*--color-selection/);
   assert.match(css, /\.table-cell-in-range \.table-cell-input/);
   assert.match(css, /min-height:\s*100%/);
@@ -385,7 +388,7 @@ test('toggle bold applies to every cell in the table range', async () => {
   assert.equal(next.rows[1].cells[0].content[0]?.marks?.bold, undefined);
 });
 
-test('Mod-b bolds every cell in a multi-cell table range from the editor keymap', async () => {
+test('OBL-318: Mod-b bolds every cell in a multi-cell table range from the editor keymap', async () => {
   const { editorFormatKeymap } = await loadRenderer(
     new URL('../../../src/renderer/editor/format-commands.ts', import.meta.url),
   );
@@ -426,7 +429,7 @@ test('a plain table cell click focuses the cell on mouseup instead of deferred r
   assert.doesNotMatch(viewSource, /mousedown[\s\S]*setTimeout\(\(\) => {\s*reaffirmTableSelection/);
 });
 
-test('a click on cell text does not select the table block', async () => {
+test('OBL-245: a second table cell click does not block-select the table', async () => {
   const { EditorView } = await import('prosemirror-view');
   const { parseHTML } = await import('linkedom');
   const { prepareEditorDom } = await import('../editor/dom-test-helpers.mjs');
