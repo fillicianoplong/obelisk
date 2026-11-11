@@ -59,7 +59,7 @@ function signatureSamplePng() {
   return encodeRgbaPng(width, height, rgba);
 }
 
-function fullTestDocument(catHash, signatureHash) {
+function fullTestDocument(catHash, gifHash, signatureHash) {
   const shapeDiagram = { source: SHAPE_DIAGRAM_SOURCE, canvas: emptyDiagramCanvas() };
   return minimalDocument([
     { type: 'heading', id: blockId(10), level: 1, content: [textRun('Obelisk full manual test document')] },
@@ -79,6 +79,18 @@ function fullTestDocument(catHash, signatureHash) {
       textRun(' and '),
       linkRun('https://obelisk.app/manual-test', 'a link'),
       textRun('.'),
+    ]),
+    { type: 'heading', id: blockId(37), level: 2, content: [textRun('Quote')] },
+    {
+      type: 'quote',
+      id: blockId(38),
+      content: [textRun('A sample block quote for manual layout and export checks.')],
+    },
+    { type: 'heading', id: blockId(39), level: 3, content: [textRun('Inline equation')] },
+    paragraph(40, [
+      textRun('The energy relation '),
+      { type: 'inlineFormula', latex: 'E = mc^2' },
+      textRun(' appears inside this sentence.'),
     ]),
     { type: 'heading', id: blockId(14), level: 2, content: [textRun('Lists')] },
     {
@@ -135,6 +147,16 @@ function fullTestDocument(catHash, signatureHash) {
       flipHorizontal: false,
       flipVertical: false,
       alt: 'Cat photo for manual export checks',
+    },
+    {
+      type: 'image',
+      id: blockId(41),
+      sha256: gifHash,
+      width: 2,
+      rotation: 0,
+      flipHorizontal: false,
+      flipVertical: false,
+      alt: 'Animated cat GIF for manual playback checks',
     },
     {
       type: 'drawing',
@@ -207,18 +229,27 @@ function fullTestDocument(catHash, signatureHash) {
 export async function writeFullTestObk(targetDir = assetDir) {
   const writer = await readWriterVersion();
   const catBytes = await readFile(path.join(targetDir, 'cat-photo.jpg'));
+  const gifBytes = await readFile(path.join(targetDir, 'cat-animated.gif'));
   const signatureBytes = signatureSamplePng();
   const catHash = sha256(catBytes);
+  const gifHash = sha256(gifBytes);
   const signatureHash = sha256(signatureBytes);
   const catMeasured = measureImage('jpeg', catBytes);
   if (!catMeasured.ok) {
     throw new Error('cat photo JPEG is invalid');
   }
+  const gifMeasured = measureImage('gif', gifBytes);
+  if (!gifMeasured.ok) {
+    throw new Error('animated cat GIF is invalid');
+  }
+  if (gifMeasured.frames.length < 2) {
+    throw new Error('animated cat GIF should have multiple frames');
+  }
   const signatureSize = readPngSize(signatureBytes);
   if (!signatureSize.ok) {
     throw new Error('signature sample PNG is invalid');
   }
-  const document = fullTestDocument(catHash, signatureHash);
+  const document = fullTestDocument(catHash, gifHash, signatureHash);
   document.view = 'pages';
   const schemaOnly = checkDocument(document);
   if (!schemaOnly.ok) {
@@ -232,6 +263,14 @@ export async function writeFullTestObk(targetDir = assetDir) {
       pixelWidth: catMeasured.canvasWidth,
       pixelHeight: catMeasured.canvasHeight,
       frames: 1,
+    },
+    {
+      sha256: gifHash,
+      type: 'gif',
+      bytes: gifBytes,
+      pixelWidth: gifMeasured.canvasWidth,
+      pixelHeight: gifMeasured.canvasHeight,
+      frames: gifMeasured.frames.length,
     },
     {
       sha256: signatureHash,
