@@ -54,7 +54,7 @@ test('a caret between a table and an image does not keep a line box or a top mar
   assert.equal(spacer.height, expected);
 });
 
-test('a table insert selects the first cell without inserting a paragraph', async () => {
+test('a table insert leaves an empty paragraph below for the caret', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { insertTableCommand } = await loadRenderer(commandsUrl);
   const { tableSelectionState } = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
@@ -76,8 +76,10 @@ test('a table insert selects the first cell without inserting a paragraph', asyn
     }
   });
   assert.ok(tableIndex >= 0);
-  assert.deepEqual(tableSelectionState(inserted).active, { blockIndex: tableIndex, row: 0, col: 0 });
-  assert.equal(inserted.doc.childCount, tableIndex + 1);
+  assert.equal(inserted.doc.childCount, tableIndex + 2);
+  assert.equal(inserted.doc.child(tableIndex + 1).type.name, 'paragraph');
+  assert.equal(tableSelectionState(inserted).active, null);
+  assert.equal(inserted.selection.$from.index(0), tableIndex + 1);
   const view = new EditorView(host, { state: inserted });
   try {
     syncParagraphSpacingDom(view, {

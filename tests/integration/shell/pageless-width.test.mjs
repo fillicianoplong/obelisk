@@ -123,7 +123,7 @@ async function clickMenu(client, label) {
   await click(client, point.x, point.y);
 }
 
-test('Pageless width choice and margin independence', { timeout: 180_000 }, async (t) => {
+test('OBL-213: Pageless width choice and margin independence', { timeout: 180_000 }, async (t) => {
   const session = { child: undefined, client: undefined, userDataDir: await mkdtemp(path.join(tmpdir(), 'obelisk-pageless-width-')) };
   const finish = bindLaunchedApp(t, session);
   try {

@@ -10,16 +10,41 @@ import { newBlockId } from '../editor/block-id.js';
 import { activeBlockIndices, deleteBlocksAtIndices } from '../editor/block-move-commands.js';
 import { blocksJsonFromIndices } from '../editor/schema/mapping.js';
 import { OBELISK_BLOCKS_MIME, serializeObeliskClipboard } from './blocks-json.js';
-import { blocksPlainText, blocksRichHtml } from './copy-html.js';
+import { imageStoreForTab } from '../blocks/image/assets.js';
+import { blocksPlainText, blocksRichHtml, type BlocksRichHtmlContext } from './copy-html.js';
 import { InlineStyleClipboardSerializer } from './inline-style-serializer.js';
 import { wordClipboardHtml } from './word-clipboard-html.js';
+
+function imageDataUrlForTab(tabId: string, sha256: string): string | null {
+  const asset = imageStoreForTab(tabId).get(sha256);
+  if (!asset) {
+    return null;
+  }
+  const mime = asset.type === 'jpeg' ? 'image/jpeg' : asset.type === 'webp' ? 'image/webp' : 'image/png';
+  const chunk = 0x8000;
+  let binary = '';
+  for (let index = 0; index < asset.bytes.length; index += chunk) {
+    const slice = asset.bytes.subarray(index, index + chunk);
+    binary += String.fromCharCode(...slice);
+  }
+  return `data:${mime};base64,${btoa(binary)}`;
+}
+
+function clipboardHtmlContext(view: EditorView): BlocksRichHtmlContext {
+  const tabId = view.dom.ownerDocument.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('data-tab-id') ?? '';
+  return {
+    imageDataUrl(sha256) {
+      return imageDataUrlForTab(tabId, sha256);
+    },
+  };
+}
 
 function writeBlockClipboard(data: DataTransfer, view: EditorView, indices: readonly number[]): boolean {
   const blocks = blocksJsonFromIndices(view.state.doc, indices);
   if (blocks.length === 0) {
     return false;
   }
-  const html = wordClipboardHtml(blocksRichHtml(blocks));
+  const html = wordClipboardHtml(blocksRichHtml(blocks, clipboardHtmlContext(view)));
   const text = blocksPlainText(blocks);
   data.clearData();
   data.setData('text/html', html);
@@ -181,7 +206,7 @@ function menuCopyPayload(view: EditorView): { text: string; html: string; blocks
     }
     return {
       text: blocksPlainText(blocks),
-      html: wordClipboardHtml(blocksRichHtml(blocks)),
+      html: wordClipboardHtml(blocksRichHtml(blocks, clipboardHtmlContext(view))),
       blocks: serializeObeliskClipboard(blocks),
     };
   }

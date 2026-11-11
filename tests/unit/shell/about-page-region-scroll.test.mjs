@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
-test('About content does not create an inset scrollport on the page column', () => {
+test('OBL-224: About content does not create an inset scrollport on the page column', () => {
   const css = readFileSync(path.join(root, 'src/renderer/shell/about/about.css'), 'utf8');
   const block = css.match(/\.about-page\s*\{([^}]*)\}/s);
   assert.ok(block, 'missing .about-page rule');

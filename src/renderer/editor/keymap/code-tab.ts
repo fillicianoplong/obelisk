@@ -110,7 +110,7 @@ function enterCodeBlock(edge: 'start' | 'end'): Command {
 }
 
 /** Move inside the code text by character or line. Coordinate hits miss after typing. */
-function codeArrowMove(direction: 'left' | 'right' | 'up' | 'down'): Command {
+export function codeArrowMove(direction: 'left' | 'right' | 'up' | 'down'): Command {
   return (state, dispatch) => {
     const block = codeBlock(state);
     if (block === null || !(state.selection instanceof TextSelection) || !state.selection.empty) {
@@ -184,6 +184,18 @@ export function codeBlockKeymap(): Record<string, Command> {
 }
 
 function insertCodeNewline(state: EditorState, dispatch?: (tr: Transaction) => void): boolean {
+  if (state.selection instanceof NodeSelection && state.selection.node.type.spec.code === true) {
+    const pos = state.selection.from + state.selection.node.nodeSize - 1;
+    if (dispatch) {
+      dispatch(
+        state.tr
+          .setSelection(TextSelection.create(state.doc, pos))
+          .insertText('\n', pos, pos)
+          .scrollIntoView(),
+      );
+    }
+    return true;
+  }
   const block = codeBlock(state);
   if (block === null) {
     return false;

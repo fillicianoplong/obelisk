@@ -36,6 +36,7 @@ import { blockStartPos } from '../table/position.js';
 import { bubbleInteractionTarget, syncBlockFocusRing } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { replaceDiagramPayload } from './commands.js';
 import { parseDiagramPayload } from './document.js';
@@ -824,6 +825,7 @@ export class ShapeDiagramSession {
     this.bubble.toolbar.layout();
     this.bubble.syncTool(this.tool);
     this.bubble.syncColors(this.colors);
+    syncGlobalBlockToolbar(this.view);
   }
 }
 

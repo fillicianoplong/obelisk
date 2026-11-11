@@ -5,7 +5,7 @@ import { NodeSelection, Selection, TextSelection } from 'prosemirror-state';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { effectiveLineSpacing, isLineSpacing } from '../../shared/schema/line-spacing.js';
-import { blockMoveKeymap, moveBlockIndicesToDropCommand } from './block-move-commands.js';
+import { blockMoveKeymap, deleteSelectedBlocksCommand, moveBlockIndicesToDropCommand } from './block-move-commands.js';
 import { posAtCoordsForEditor } from './layout/page-pointer.js';
 import { markPreventEditorScrollToSelection } from './selection-scroll.js';
 import {
@@ -1555,24 +1555,11 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       if (control === grip) {
-        const restoreAnchor = view.state.selection.anchor;
-        const restoreHead = view.state.selection.head;
         const tr = selectBlockByIndex(view.state, blockIndex, false);
         if (tr !== null) {
           view.dispatch(tr);
         }
-        const rect = grip.getBoundingClientRect();
-        keyboardReturnCaret = restoreAnchor;
-        const detail: OpenGripContextMenuDetail = {
-          blockIndex,
-          clientX: rect.left + rect.width / 2,
-          clientY: rect.top + rect.height / 2,
-          keyboard: true,
-          selectionAnchor: restoreAnchor,
-          selectionHead: restoreHead,
-        };
-        view.dom.dispatchEvent(new CustomEvent(OPEN_GRIP_CONTEXT_MENU, { detail, bubbles: true }));
-        grip.blur();
+        view.focus();
       } else {
         openAddBelowFromKeyboard(blockIndex);
       }
@@ -1940,6 +1927,35 @@ export function blockHandlePlugin(): Plugin {
     props: {
       decorations(state) {
         return blockDecorations(state);
+      },
+      handleKeyDown(view, event) {
+        if (event.key !== 'Backspace' && event.key !== 'Delete') {
+          return false;
+        }
+        if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
+          return false;
+        }
+        if (view.dom.ownerDocument.querySelector('[data-equation-dialog]') !== null) {
+          return false;
+        }
+        let indices = selectedBlockIndices(view.state);
+        if (indices.length === 0 && view.state.selection instanceof NodeSelection) {
+          const node = view.state.selection.node;
+          if (node.type.name === 'structured_block' || node.type.name === 'foreign_block') {
+            const index = view.state.selection.$from.index(0);
+            if (index >= 0 && index < view.state.doc.childCount) {
+              indices = [index];
+            }
+          }
+        }
+        if (indices.length === 0) {
+          return false;
+        }
+        if (!deleteSelectedBlocksCommand()(view.state, view.dispatch)) {
+          return false;
+        }
+        event.preventDefault();
+        return true;
       },
       handleDOMEvents: {
         mousemove(view, event) {

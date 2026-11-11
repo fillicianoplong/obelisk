@@ -1,11 +1,20 @@
 import type { Node as ProseNode } from 'prosemirror-model';
+import { NodeSelection } from 'prosemirror-state';
 import { zoomedInches } from '../image/layout.js';
 import type { EditorView, NodeView } from 'prosemirror-view';
+import { bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
 import { activeImageStore, assetFromRawBytes } from '../image/assets.js';
 import { replaceSignatureImage } from './commands.js';
 import { SignatureComposer } from './composer.js';
 import { parseSignaturePayload } from './document.js';
+import { SignatureBubble } from './signature-bubble.js';
+import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
+import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
+import { syncBlockFocusRing } from '../bubble/block-focus.js';
+import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
+import '../bubble/bubble.css';
 
 const MIME = 'image/png';
 
@@ -30,6 +39,8 @@ export class SignatureBlockView implements NodeView {
 
   private readonly composer: SignatureComposer;
 
+  private readonly bubble: SignatureBubble;
+
   private objectUrl: string | null = null;
 
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
@@ -37,8 +48,9 @@ export class SignatureBlockView implements NodeView {
     this.view = view;
     this.getPos = getPos;
     this.dom = document.createElement('div');
-    this.dom.className = 'signature-block';
+    this.dom.className = 'signature-block block-bubble-host';
     this.dom.dataset.blockType = 'signature';
+    this.bubble = new SignatureBubble(view);
     this.composer = new SignatureComposer(view.dom.ownerDocument, (bytes) => {
       void this.commitBytes(bytes);
     });
@@ -56,8 +68,47 @@ export class SignatureBlockView implements NodeView {
     this.labels = document.createElement('div');
     this.labels.className = 'signature-block-labels';
     this.wrap.append(this.composer.root, this.figure, this.line, this.labels);
-    this.dom.append(this.wrap);
+    this.dom.append(this.bubble.toolbar.root, this.wrap);
+    this.dom.addEventListener(
+      'mousedown',
+      (event: MouseEvent) => {
+        if (event.button !== 0 || !(event.target instanceof HTMLElement)) {
+          return;
+        }
+        if (bubbleInteractionTarget(event.target)) {
+          return;
+        }
+        if (this.composer.root.contains(event.target) && !this.composer.root.hidden) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        this.selectSignatureBlock();
+      },
+      true,
+    );
     void this.render(node);
+  }
+
+  private selectSignatureBlock(): void {
+    const index = this.blockIndex();
+    if (index === null) {
+      return;
+    }
+    let pos = 0;
+    for (let i = 0; i < index; i += 1) {
+      pos += this.view.state.doc.child(i).nodeSize;
+    }
+    const sel = this.view.state.selection;
+    if (sel instanceof NodeSelection && sel.from === pos) {
+      this.selectNode();
+      return;
+    }
+    const tr = this.view.state.tr
+      .setSelection(NodeSelection.create(this.view.state.doc, pos))
+      .setMeta('pointer', true);
+    this.view.dispatch(tr);
+    this.selectNode();
   }
 
   private revokeUrl(): void {
@@ -117,6 +168,7 @@ export class SignatureBlockView implements NodeView {
 
   destroy(): void {
     this.revokeUrl();
+    this.bubble.destroy();
   }
 
   private blockIndex(): number | null {
@@ -156,10 +208,29 @@ export class SignatureBlockView implements NodeView {
   }
 
   selectNode(): void {
+    if (blockGripSelectionActive(this.view.state)) {
+      syncBlockFocusRing(this.dom, { selected: true });
+    }
     this.dom.classList.add('ProseMirror-selectednode');
+    const doc = this.view.dom.ownerDocument;
+    this.bubble.toolbar.setPortaledVisible(true);
+    if (globalToolbarEnabled(doc)) {
+      dockBubbleRoot(this.bubble.toolbar.root);
+      const row = doc.querySelector('[data-global-toolbar-row]');
+      if (row instanceof HTMLElement) {
+        this.bubble.toolbar.root.style.maxWidth = `${row.clientWidth}px`;
+      }
+      this.bubble.toolbar.layout();
+      syncGlobalBlockToolbar(this.view);
+    }
   }
 
   deselectNode(): void {
+    if (colorPickerOpen(this.view.dom.ownerDocument)) {
+      return;
+    }
+    this.bubble.toolbar.setPortaledVisible(false);
     this.dom.classList.remove('ProseMirror-selectednode');
+    syncBlockFocusRing(this.dom, { selected: false });
   }
 }

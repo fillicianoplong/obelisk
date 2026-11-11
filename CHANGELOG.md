@@ -3,6 +3,40 @@
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
 
+## [0.1.92.0]
+
+### Added
+
+- Integration and unit coverage for export, shell, gutter menus, format toolbar, tables, columns, and dates from the combined 0.1.92.0 lane merges.
+
+### Changed
+
+- The slash menu opens when `/` is typed on any text line, including mid-line commands such as `/link`.
+- A left-click on the block grip selects the block for dragging; a right-click on the grip opens the block menu.
+
+### Fixed
+
+- Word clipboard HTML embeds checklist state and multiline code blocks; drawings and picture bytes copy with richer HTML.
+- Export and app shell: PDF paint timing, save and recovery copies, About and typing scrollbars, invalid-save notice, and menubar hover opens the next top-level menu.
+- Caret and block handle: slash `/link` opens the insert-link dialog; grip select no longer opens a menu on left-click; outside-press and keyboard paths for block menus.
+- Toolbar and media: format toolbar per focus (text, code, image, drawing, diagram, signature, date); plain Enter inserts newlines in code blocks; equation edits stay in the modal; empty equation field keeps the modal open; Delete and Backspace remove a selected equation block; image toolbar and replace flows.
+- Tables, columns, and dates: table Tab and cell selection, toolbar actions, multi-cell bold, grip on bottom row; column typing, resize, and save-reopen layout; slash and date chip toolbars; insert table focuses the first cell.
+
+## [0.1.91.0]
+
+### Fixed
+
+- PDF export waits for fonts, images, and paint before capture so exported PDFs are not blank; equations, images, double spacing, and page breaks remain in the print HTML pipeline.
+- Word export embeds real PNGs for drawings and signatures instead of placeholder icons; multiline code blocks keep monospace, shading, and line breaks; Markdown export keeps fenced code blocks.
+- Dark mode signature blocks use the page background with a light stroke instead of an inverted white pad; highlighter strokes read clearly on dark paper.
+- Typing in a block no longer briefly flashes a second scrollbar; grip submenu hover is steadier on Turn into and Insert.
+- Top-level list markers sit inside the block; Enter in a nested list item keeps its indent; checklist boxes toggle on click.
+- Double line spacing (2.0) shows in the toolbar, Paragraph dialog, print, and Word export.
+- Table Tab moves cell to cell with consistent content selection without losing focus; arrow keys stop at each image, drawing, and diagram in a row.
+- Right-click menus omit text-formatting items when they do not apply, such as an empty table cell with no selection.
+- Turn into Signature opens the signature dialog; date chips edit from double-click and show a toolbar; column rows accept typing, resize, and save.
+- `assets/sample-document/full-test.obk` uses the shape canvas diagram block from `scripts/generate-full-test-document.mjs`.
+
 ## [0.1.89.0]
 
 ### Added

@@ -25,6 +25,9 @@ function caretInSharedFormatContext(state: EditorState): boolean {
     return false;
   }
   if (selection instanceof NodeSelection) {
+    if (selection.node.type.name === 'structured_block') {
+      return false;
+    }
     return selection.node.isTextblock;
   }
   if (!(selection instanceof TextSelection)) {

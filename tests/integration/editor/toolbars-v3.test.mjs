@@ -95,8 +95,9 @@ function assertGate(name, bubbles) {
       break;
     case 'image-1-click':
       assert.ok(visible('Image'), 'image bubble visible after block click');
-      assert.ok(labels('Image').indexOf('Bold') >= 0 && labels('Image').indexOf('Bold') < labels('Image').indexOf('Rotate left'), 'common tools come before the image tools');
-      assert.ok(visible('Drawing tools'), 'drawing toolbar shows with the image tools');
+      assert.equal(labels('Image').includes('Bold'), false, 'image toolbar must not show text formatting tools');
+      assert.ok(labels('Image').includes('Replace image'), 'replace image control is on the image toolbar');
+      assert.ok(labels('Image').indexOf('Rotate left') >= 0, 'image tools are present');
       assertMoreInside(bubbles, 'Image');
       break;
     case 'image-3-draw-mode':
