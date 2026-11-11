@@ -31,6 +31,7 @@ import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-foc
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { SignatureBlockView } from '../signature/view.js';
+import { imageDisplayKey } from './display-key.js';
 
 const IMAGE_OVERLAY_STROKE_OPTIONS = { useDocumentColors: true } as const;
 
@@ -119,6 +120,8 @@ export class ImageBlockView implements NodeView {
   private objectUrl: string | null = null;
 
   private stillUrl: string | null = null;
+
+  private renderedDisplayKey = '';
 
   private resizeCorner: Corner | null = null;
 
@@ -771,6 +774,8 @@ export class ImageBlockView implements NodeView {
       return;
     }
     const asset = activeImageStore().get(image.sha256);
+    const displayKey = imageDisplayKey(image, asset);
+    const needsBitmap = this.renderedDisplayKey !== displayKey;
     const placeholder = !isStoredSha256(image.sha256);
     this.dom.classList.toggle('image-block--empty', placeholder);
     this.placeholder.root.hidden = !placeholder;
@@ -778,8 +783,11 @@ export class ImageBlockView implements NodeView {
     this.applyLayout(image, asset);
     this.img.alt = image.alt;
     if (placeholder) {
-      this.img.removeAttribute('src');
-      this.revokeUrls();
+      if (needsBitmap) {
+        this.img.removeAttribute('src');
+        this.revokeUrls();
+        this.renderedDisplayKey = displayKey;
+      }
       this.imageBubble.root.hidden = true;
       for (const handle of this.handles.values()) {
         handle.hidden = true;
@@ -792,7 +800,18 @@ export class ImageBlockView implements NodeView {
     }
     this.syncToolbarPlacement();
     if (asset === undefined) {
-      this.img.removeAttribute('src');
+      if (needsBitmap) {
+        this.img.removeAttribute('src');
+        this.revokeUrls();
+        this.renderedDisplayKey = displayKey;
+      }
+      this.renderDrawingLayer();
+      this.syncDrawMode();
+      return;
+    }
+    if (!needsBitmap) {
+      this.renderDrawingLayer();
+      this.syncDrawMode();
       return;
     }
     const mime = MIME[asset.type] ?? 'application/octet-stream';
@@ -816,6 +835,7 @@ export class ImageBlockView implements NodeView {
     } else {
       this.img.src = this.objectUrl;
     }
+    this.renderedDisplayKey = displayKey;
     this.renderDrawingLayer();
     this.syncDrawMode();
   }
@@ -823,6 +843,9 @@ export class ImageBlockView implements NodeView {
   update(node: ProseNode): boolean {
     if (node.type !== this.node.type || node.attrs.blockType !== 'image') {
       return false;
+    }
+    if (node.attrs.blockId === this.node.attrs.blockId && node.attrs.payload === this.node.attrs.payload) {
+      return true;
     }
     void this.render(node);
     return true;
