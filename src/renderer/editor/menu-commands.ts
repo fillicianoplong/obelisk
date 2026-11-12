@@ -9,6 +9,7 @@ import { applyBlockMenuAction, blockMenuActionEnabled, insertBlockMenuCommand } 
 import {
   blockMenuLockIndex,
   caretBlockIndex,
+  selectedBlockIndices,
   selectedBlockRange,
 } from './block-handle-plugin.js';
 import {
@@ -40,6 +41,10 @@ function blockCommandIndex(state: EditorState, view?: EditorView): number {
     if (locked !== null) {
       return locked;
     }
+  }
+  const indices = selectedBlockIndices(state);
+  if (indices.length > 0) {
+    return indices[0];
   }
   const range = selectedBlockRange(state);
   if (range !== null) {
