@@ -28,6 +28,44 @@ function headerFooter(id) {
   };
 }
 
+test('table immediately followed by a large image moves the image to the next page', async () => {
+  const pluginUrl = new URL('../../../src/renderer/editor/layout/paginate-plugin.ts', import.meta.url);
+  const paginateUrl = new URL('../../../src/renderer/editor/layout/paginate.ts', import.meta.url);
+  const { flowUnitsFromRaw } = await loadRenderer(pluginUrl);
+  const { paginateFlow, letterPageBox, textAreaHeight } = await loadRenderer(paginateUrl);
+  const box = letterPageBox();
+  const limit = textAreaHeight(box);
+  const tableBottom = 96 + (limit - 24);
+  const imageTop = tableBottom - 40;
+  const imageBottom = imageTop + 180;
+  const { units } = flowUnitsFromRaw(null, [
+    {
+      kind: 'line',
+      pos: 1,
+      blockPos: 0,
+      top: 96,
+      bottom: tableBottom,
+      startsBlock: true,
+    },
+    {
+      kind: 'line',
+      pos: 20,
+      blockPos: 19,
+      top: imageTop,
+      bottom: imageBottom,
+      startsBlock: true,
+      atomic: true,
+      spacerAtBlock: true,
+    },
+  ], 96);
+  assert.ok(units[1].height > 0, 'overlapping atomic image keeps band height for layout');
+  const layout = paginateFlow(units, box);
+  assert.equal(layout.pageCount, 2);
+  assert.equal(layout.unitPage[1], 1, 'image unit belongs on page two');
+  const spacer = layout.spacers.find((item) => item.pos === 19);
+  assert.ok(spacer, 'page spacer precedes the image block');
+});
+
 test('a caret between a table and an image does not keep a line box or a top margin', async () => {
   const editorCss = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
   const imageCss = await readFile(path.join(root, 'src/renderer/blocks/image/image.css'), 'utf8');

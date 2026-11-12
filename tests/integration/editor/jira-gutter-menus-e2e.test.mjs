@@ -145,6 +145,48 @@ test('OBL-281: insert table selects the table block without a trailing paragraph
   assert.equal(snap.nodeSelected, true);
 });
 
+test('OBL-282: gap caret after table then Enter inserts a paragraph below', { timeout: 90_000 }, async (t) => {
+  const client = await launchEditor(t);
+  const inserted = await evaluate(client, `(() => {
+    const editor = document.querySelector('[data-region="page-editor"]');
+    editor.editorCommands.runMenuCommand('insert-table');
+    const view = editor.editorView;
+    const tableIndex = [...Array(view.state.doc.childCount)].findIndex((_, i) => view.state.doc.child(i).attrs.blockType === 'table');
+    return { tableIndex, childCount: view.state.doc.childCount, nodeSelected: view.state.selection.node?.attrs?.blockType === 'table' };
+  })()`);
+  await sleep(200);
+  assert.ok(inserted.tableIndex >= 0);
+  assert.equal(inserted.childCount, inserted.tableIndex + 1);
+  const enterOk = await evaluate(client, `(() => {
+    const editor = document.querySelector('[data-region="page-editor"]');
+    editor.focus();
+    const view = editor.editorView;
+    const down = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true });
+    const up = new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true });
+    view.dom.dispatchEvent(down);
+    view.dom.dispatchEvent(up);
+    return view.state.doc.childCount;
+  })()`);
+  await sleep(200);
+  const snap = await evaluate(client, `(() => {
+    const view = document.querySelector('[data-region="page-editor"]').editorView;
+    const tableIndex = [...Array(view.state.doc.childCount)].findIndex((_, i) => view.state.doc.child(i).attrs.blockType === 'table');
+    const last = view.state.doc.child(view.state.doc.childCount - 1);
+    return {
+      tableIndex,
+      childCount: view.state.doc.childCount,
+      lastType: last.type.name,
+      lastEmpty: last.isTextblock ? last.content.size === 0 : null,
+      caretInLast: view.state.selection.$from.index(0) === view.state.doc.childCount - 1,
+    };
+  })()`);
+  assert.equal(enterOk, snap.childCount);
+  assert.equal(snap.childCount, snap.tableIndex + 2);
+  assert.equal(snap.lastType, 'paragraph');
+  assert.equal(snap.lastEmpty, true);
+  assert.equal(snap.caretInLast, true);
+});
+
 test('OBL-256: arrow keys move the code caret after using the language field', { timeout: 90_000 }, async (t) => {
   const client = await launchEditor(t);
   await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('block-turn-into-code')`);
