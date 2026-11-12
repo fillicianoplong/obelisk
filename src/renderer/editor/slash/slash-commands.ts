@@ -308,9 +308,6 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
   }
   const inserted = replaced.doc.child(blockIndex);
   if (isComplexBlockGapCaret(inserted)) {
-    if (inserted.type.name === 'structured_block' && inserted.attrs.blockType === 'table') {
-      return withTrailingParagraphAfterStructured(replaced, blockIndex, newBlockId);
-    }
     return setBlockGapCaretAfter(replaced, blockIndex).scrollIntoView();
   }
   const selection = caretInsideBlock(replaced.doc, blockIndex, 0);

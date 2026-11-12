@@ -111,7 +111,7 @@ export function computeMenuFlyoutPosition(
   return { left, top };
 }
 
-function positionFlyout(flyout: HTMLElement, anchor: HTMLElement): void {
+function positionFlyout(flyout: HTMLElement, anchor: HTMLElement, variant: MenuTreeVariant): void {
   const margin = 8;
   const viewport = readMenuViewport(window);
   const maxWidth = Math.max(0, viewport.width - margin * 2);
@@ -123,12 +123,14 @@ function positionFlyout(flyout: HTMLElement, anchor: HTMLElement): void {
   const anchorRect = anchor.getBoundingClientRect();
   const width = flyout.offsetWidth;
   const height = flyout.offsetHeight;
+  const flyoutGap = variant === 'context' ? -2 : 4;
   const placed = computeMenuFlyoutPosition(
     anchorRect,
     width,
     height,
     viewport.width,
     viewport.height,
+    flyoutGap,
   );
   flyout.style.setProperty('--menu-flyout-left', `${placed.left}px`);
   flyout.style.setProperty('--menu-flyout-top', `${placed.top}px`);
@@ -164,8 +166,8 @@ function MenuFlyout({
     if (anchor === null || flyout === null) {
       return;
     }
-    positionFlyout(flyout, anchor);
-  }, [anchorItemId, entries, panels]);
+    positionFlyout(flyout, anchor, variant);
+  }, [anchorItemId, entries, panels, variant]);
   return createPortal(
     <div
       ref={flyoutRef}
@@ -255,6 +257,9 @@ export function MenuItems({
             onPointerLeave={(event) => {
               const next = event.relatedTarget;
               if (next instanceof Node && event.currentTarget.contains(next)) {
+                return;
+              }
+              if (variant === 'context' && next instanceof Node && flyoutLayer?.contains(next)) {
                 return;
               }
               clearSubmenuHoverTimer();

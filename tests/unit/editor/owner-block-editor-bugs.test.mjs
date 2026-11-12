@@ -121,8 +121,9 @@ test('bug B: block context menu lists block actions at the top level', async () 
   const turnIntoIndex = labels.indexOf('Turn into');
   const cutIndex = labels.indexOf('Cut');
   const paragraphMenu = labels.indexOf('Paragraph');
-  assert.ok(turnIntoIndex >= 0 && cutIndex > turnIntoIndex);
-  assert.ok(paragraphMenu > cutIndex);
+  assert.ok(turnIntoIndex >= 0 && cutIndex >= 0);
+  assert.ok(cutIndex < turnIntoIndex);
+  assert.ok(paragraphMenu > turnIntoIndex);
   assert.equal(labels.includes('Block'), false);
   assert.ok(labels.includes('Delete'));
 });

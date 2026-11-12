@@ -124,33 +124,25 @@ test('OBL-280: plain Enter inserts a newline inside a code block', { timeout: 90
   assert.match(snap.lines, /alpha\nbeta/);
 });
 
-test('OBL-281: insert table leaves caret in a blank paragraph underneath', { timeout: 90_000 }, async (t) => {
+test('OBL-281: insert table selects the table block without a trailing paragraph', { timeout: 90_000 }, async (t) => {
   const client = await launchEditor(t);
   await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('insert-table')`);
   await sleep(200);
   const snap = await evaluate(client, `(() => {
     const view = document.querySelector('[data-region="page-editor"]').editorView;
-    const sel = view.state.selection;
-    const index = sel.$from.index(0);
-    const block = view.state.doc.child(index);
-    const prev = index > 0 ? view.state.doc.child(index - 1).attrs.blockType : null;
+    const tableIndex = [...Array(view.state.doc.childCount)].findIndex((_, i) => view.state.doc.child(i).attrs.blockType === 'table');
+  const gap = view.state.plugins
+      .map((plugin) => plugin.spec.key?.key)
+      .filter(Boolean);
     return {
-      index,
-      blockType: block.type.name,
-      paragraphEmpty: block.textContent.length === 0,
-      prevBlockType: prev,
+      tableIndex,
       childCount: view.state.doc.childCount,
+      nodeSelected: view.state.selection.node?.attrs?.blockType === 'table',
     };
   })()`);
-  const tableIndex = await evaluate(client, `(() => {
-    const view = document.querySelector('[data-region="page-editor"]').editorView;
-    return [...Array(view.state.doc.childCount)].findIndex((_, i) => view.state.doc.child(i).attrs.blockType === 'table');
-  })()`);
-  assert.ok(tableIndex >= 0);
-  assert.equal(snap.prevBlockType, 'table');
-  assert.equal(snap.blockType, 'paragraph');
-  assert.equal(snap.paragraphEmpty, true);
-  assert.equal(snap.index, tableIndex + 1);
+  assert.ok(snap.tableIndex >= 0);
+  assert.equal(snap.childCount, snap.tableIndex + 1);
+  assert.equal(snap.nodeSelected, true);
 });
 
 test('OBL-256: arrow keys move the code caret after using the language field', { timeout: 90_000 }, async (t) => {

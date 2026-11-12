@@ -188,6 +188,16 @@
   top: var(--menu-flyout-top, 0);
 }
 
+.context-menu-host .menu-flyout::before,
+.menu-flyout-layer .menu-flyout::before {
+  bottom: 0;
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: 0;
+  width: 8px;
+}
+
 .context-menu-host[data-input='pointer'] .menu-item:not([aria-disabled='true']):hover,
 .context-menu-host[data-input='keyboard'] .menu-item[data-focused='true'] {
   background: var(--color-surface-raised-hover);

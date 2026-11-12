@@ -7,6 +7,7 @@ import {
   emptyBlockHandleState,
   lockBlockMenuGutter,
   selectBlockByIndex,
+  selectedBlockIndices,
   selectedBlockRange,
   textSelectionForEditorPointer,
   textSelectionFromDocumentCoords,
@@ -284,19 +285,32 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
       armTableCellSelection(view, event.target, target.blockIndex);
       view.dispatch(view.state.tr.setMeta('tableContextMenu', true));
       queueMicrotask(() => paintTableSelectionInDom(view.dom, view.state));
-    } else if (target.kind === 'block' && target.blockIndex !== null && !inTextContent) {
+    } else if (
+      target.kind === 'block'
+      && target.blockIndex !== null
+      && !inTextContent
+      && selectedBlockIndices(view.state).length <= 1
+    ) {
       const tr = selectBlockByIndex(view.state, target.blockIndex, false);
       if (tr !== null) {
         view.dispatch(markPreventEditorScrollToSelection(tr.setMeta('pointer', true)).setMeta('uiEvent', 'contextmenu'));
         clearNativeTextSelection(view);
       }
-    } else if (target.blockIndex !== null && imageBlockIndexFromDom(view, event.target) === target.blockIndex) {
+    } else if (
+      target.blockIndex !== null
+      && imageBlockIndexFromDom(view, event.target) === target.blockIndex
+      && selectedBlockIndices(view.state).length <= 1
+    ) {
       const tr = selectBlockByIndex(view.state, target.blockIndex, false);
       if (tr !== null) {
         view.dispatch(markPreventEditorScrollToSelection(tr.setMeta('pointer', true)).setMeta('uiEvent', 'contextmenu'));
         clearNativeTextSelection(view);
       }
-    } else if (selectedBlockRange(view.state) === null && !pointerInsideTextSelection(view, event)) {
+    } else if (
+      selectedBlockIndices(view.state).length === 0
+      && selectedBlockRange(view.state) === null
+      && !pointerInsideTextSelection(view, event)
+    ) {
       try {
         view.dispatch(textSelectionForEditorPointer(view, event));
       } catch {
