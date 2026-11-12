@@ -39,7 +39,7 @@ function betweenCollapsed(prev: ParagraphFormatValue, next: ParagraphFormatValue
     && paragraphStyleFingerprint(prev) === paragraphStyleFingerprint(next);
 }
 
-function inlineParagraphTextReplace(transaction: Transaction): boolean {
+export function inlineParagraphTextReplace(transaction: Transaction): boolean {
   if (transaction.before.childCount !== transaction.doc.childCount) {
     return false;
   }
