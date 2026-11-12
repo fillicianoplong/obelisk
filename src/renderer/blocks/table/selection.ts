@@ -2,7 +2,7 @@ import { NodeSelection, Plugin, PluginKey, TextSelection } from 'prosemirror-sta
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { caretInsideBlock, insertTextBlock } from '../../editor/block-commands.js';
-import { blockIndexAtPos } from '../../editor/block-handle-plugin.js';
+import { blockGripSelectionActive, blockIndexAtPos } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
 import { posAtCoordsForEditor } from '../../editor/layout/page-pointer.js';
 import { landCaretBesideExitBlockCommand, textCaretBesideExitBlock } from '../../editor/structured-block-caret.js';
@@ -125,21 +125,47 @@ function sameAddress(a: TableCellAddress, b: TableCellAddress): boolean {
   return a.blockIndex === b.blockIndex && a.row === b.row && a.col === b.col;
 }
 
-export function tableSelectionRange(state: EditorState): TableCellRange | null {
-  const { anchor, head } = tableSelectionState(state);
-  if (anchor === null || head === null) {
+export function fullTableCellRange(state: EditorState, blockIndex: number): TableCellRange | null {
+  if (blockIndex < 0 || blockIndex >= state.doc.childCount) {
     return null;
   }
-  if (anchor.blockIndex !== head.blockIndex) {
+  const node = state.doc.child(blockIndex);
+  if (node.type.name !== 'structured_block' || node.attrs.blockType !== 'table') {
     return null;
+  }
+  const table = parseTablePayload(node.attrs);
+  if (table === null || table.rows.length === 0) {
+    return null;
+  }
+  let cols = 0;
+  for (const row of table.rows) {
+    cols = Math.max(cols, row.cells.length);
   }
   return {
-    blockIndex: anchor.blockIndex,
-    top: Math.min(anchor.row, head.row),
-    bottom: Math.max(anchor.row, head.row),
-    left: Math.min(anchor.col, head.col),
-    right: Math.max(anchor.col, head.col),
+    blockIndex,
+    top: 0,
+    left: 0,
+    bottom: table.rows.length - 1,
+    right: Math.max(0, cols - 1),
   };
+}
+
+export function tableSelectionRange(state: EditorState): TableCellRange | null {
+  const { anchor, head } = tableSelectionState(state);
+  if (anchor !== null && head !== null && anchor.blockIndex === head.blockIndex) {
+    return {
+      blockIndex: anchor.blockIndex,
+      top: Math.min(anchor.row, head.row),
+      bottom: Math.max(anchor.row, head.row),
+      left: Math.min(anchor.col, head.col),
+      right: Math.max(anchor.col, head.col),
+    };
+  }
+  const nodeIndex = tableBlockIndexFromNodeSelection(state);
+  if (nodeIndex === null) {
+    return null;
+  }
+  return fullTableCellRange(state, nodeIndex);
 }
 
 export function tableRangeIsMultiCell(state: EditorState): boolean {
@@ -373,6 +399,9 @@ function clearTableSelectionIfOutside(view: EditorView, event: Event): boolean {
   if (!(event instanceof MouseEvent)) {
     return false;
   }
+  if (event.type === 'mouseup' && tablePressStartedInside.get(view) !== false) {
+    return false;
+  }
   if (pointerHitsBubbleChrome(view, event)) {
     return false;
   }
@@ -456,6 +485,19 @@ export function tableSelectionPlugin(): Plugin {
     key: tableSelectionKey,
     props: {
       handleDOMEvents: {
+        mousemove(view, event) {
+          if (tableSelectionState(view.state).active !== null) {
+            paintTableSelectionInDom(view.dom, view.state);
+          }
+          if (event.buttons !== 0) {
+            return false;
+          }
+          if (pointerInsideTableBlock(view, event)) {
+            clearTableBubbleOutsideSuppression(view);
+            return false;
+          }
+          return false;
+        },
         mousedown(view, event) {
           if (event.button !== 0) {
             return false;
@@ -500,8 +542,28 @@ export function tableSelectionPlugin(): Plugin {
       },
     },
     appendTransaction(transactions, _oldState, newState) {
+      const nodeIdx = tableBlockIndexFromNodeSelection(newState);
+      if (nodeIdx !== null && blockGripSelectionActive(newState)) {
+        const full = fullTableCellRange(newState, nodeIdx);
+        const current = tableSelectionState(newState);
+        if (full !== null) {
+          const coversTable = current.anchor !== null
+            && current.head !== null
+            && current.anchor.blockIndex === nodeIdx
+            && current.head.blockIndex === nodeIdx
+            && current.anchor.row === full.top
+            && current.anchor.col === full.left
+            && current.head.row === full.bottom
+            && current.head.col === full.right;
+          if (!coversTable) {
+            const active = { blockIndex: nodeIdx, row: full.top, col: full.left };
+            const anchor = { blockIndex: nodeIdx, row: full.top, col: full.left };
+            const head = { blockIndex: nodeIdx, row: full.bottom, col: full.right };
+            return setTableSelection(newState.tr, { active, anchor, head });
+          }
+        }
+      }
       if (Date.now() - tableOutsideDismissedAt < 500) {
-        const nodeIdx = tableBlockIndexFromNodeSelection(newState);
         if (nodeIdx !== null) {
           let tr = setTableSelection(newState.tr, null);
           tr = moveSelectionOutsideTableFromDoc(newState.doc, nodeIdx, tr);

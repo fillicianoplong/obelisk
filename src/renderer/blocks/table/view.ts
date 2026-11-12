@@ -314,7 +314,7 @@ export class TableBlockView implements NodeView {
     const tr = this.view.state.tr.setNodeMarkup(pos, undefined, {
       ...this.node.attrs,
       payload,
-    });
+    }).setMeta('tableCellCommit', true);
     const address = { blockIndex, row, col };
     const tableSel = tableSelectionState(this.view.state);
     if (tableRangeIsMultiCell(this.view.state) && tableSel.anchor !== null && tableSel.head !== null) {
@@ -519,7 +519,226 @@ export class TableBlockView implements NodeView {
     });
   }
 
+  private focusedCellAddress(): { row: number; col: number } | null {
+    const active = this.table.ownerDocument.activeElement;
+    if (!(active instanceof HTMLElement) || !this.table.contains(active)) {
+      return null;
+    }
+    const cell = active.closest('[data-table-cell]');
+    if (!(cell instanceof HTMLElement)) {
+      return null;
+    }
+    const row = Number(cell.dataset.row);
+    const col = Number(cell.dataset.col);
+    if (!Number.isInteger(row) || !Number.isInteger(col)) {
+      return null;
+    }
+    return { row, col };
+  }
+
+  private tableGeometryUnchanged(
+    before: NonNullable<ReturnType<typeof parseTablePayload>>,
+    after: NonNullable<ReturnType<typeof parseTablePayload>>,
+  ): boolean {
+    if (before.headerRow !== after.headerRow || before.rows.length !== after.rows.length) {
+      return false;
+    }
+    for (let row = 0; row < before.rows.length; row += 1) {
+      if ((before.rows[row]?.cells?.length ?? 0) !== (after.rows[row]?.cells?.length ?? 0)) {
+        return false;
+      }
+    }
+    let expectedCells = 0;
+    for (const row of after.rows) {
+      expectedCells += row.cells.length;
+    }
+  return this.table.querySelectorAll('[data-table-cell]').length === expectedCells;
+  }
+
+  private wireCellInput(
+    input: HTMLElement,
+    td: HTMLElement,
+    row: number,
+    col: number,
+    rowCount: number,
+    colCount: number,
+  ): void {
+    const rowLength = rowCount;
+    input.addEventListener('dblclick', (event) => {
+      if (!(event instanceof MouseEvent)) {
+        return;
+      }
+      event.preventDefault();
+      this.editing = { row, col };
+      this.selectWordInCellInput(input, event);
+    });
+    input.addEventListener('focus', () => {
+      if (this.focusingCell) {
+        return;
+      }
+      if (this.tabTarget !== null && (this.tabTarget.row !== row || this.tabTarget.col !== col)) {
+        return;
+      }
+      const blockIndex = this.blockIndex();
+      if (this.editing?.row !== row || this.editing?.col !== col) {
+        this.editing = { row, col };
+        const payload = parseTablePayload(this.node.attrs);
+        const source = payload?.rows[row]?.cells[col];
+        if (source !== undefined) {
+          let editText = cellPlainText(source);
+          if (source.kind === 'formula') {
+            editText = source.source;
+          }
+          if ((input.textContent ?? '') !== editText) {
+            input.textContent = editText;
+          }
+        }
+      }
+      if (blockIndex === null) {
+        return;
+      }
+      const current = tableSelectionState(this.view.state);
+      const active = current.active;
+      if (active?.blockIndex === blockIndex && active.row === row && active.col === col) {
+        return;
+      }
+      const address = { blockIndex, row, col };
+      const anchor = current.anchor;
+      const head = current.head;
+      const keepsRange = anchor !== null
+        && head !== null
+        && anchor.blockIndex === blockIndex
+        && head.blockIndex === blockIndex
+        && (anchor.row !== head.row || anchor.col !== head.col)
+        && row >= Math.min(anchor.row, head.row)
+        && row <= Math.max(anchor.row, head.row)
+        && col >= Math.min(anchor.col, head.col)
+        && col <= Math.max(anchor.col, head.col);
+      this.view.dispatch(setTableSelection(this.view.state.tr, keepsRange
+        ? { active: address, anchor, head }
+        : { active: address, anchor: address, head: address }).setMeta('tableFocusCell', true));
+    });
+    input.addEventListener('blur', () => {
+      if (this.suppressCellBlur || !input.isConnected) {
+        return;
+      }
+      this.commitCellFromInput(row, col, input);
+      if (this.editing?.row === row && this.editing?.col === col) {
+        this.editing = null;
+      }
+    });
+    input.addEventListener('keydown', (event) => {
+      const blockIndex = this.blockIndex();
+      if (blockIndex === null) {
+        return;
+      }
+      if (
+        event.shiftKey
+        && (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+      ) {
+        event.preventDefault();
+        const current = tableSelectionState(this.view.state);
+        const anchor = current.anchor ?? { blockIndex, row, col };
+        let nextRow = row;
+        let nextCol = col;
+        if (event.key === 'ArrowUp') {
+          nextRow = Math.max(0, row - 1);
+        } else if (event.key === 'ArrowDown') {
+          nextRow = Math.min(rowLength - 1, row + 1);
+        } else if (event.key === 'ArrowLeft') {
+          nextCol = Math.max(0, col - 1);
+        } else if (event.key === 'ArrowRight') {
+          nextCol = Math.min(colCount - 1, col + 1);
+        }
+        const head = { blockIndex, row: nextRow, col: nextCol };
+        this.editing = null;
+        input.blur();
+        this.view.dispatch(setTableSelection(this.view.state.tr, { active: head, anchor, head }));
+        paintTableSelectionInDom(this.view.dom, this.view.state);
+        return;
+      }
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && !event.altKey) {
+        const formatId = {
+          b: 'format-bold',
+          i: 'format-italic',
+          u: 'format-underline',
+        }[event.key.toLowerCase()];
+        if (formatId !== undefined) {
+          event.preventDefault();
+          tableFormatMenuCommand(formatId)?.(this.view.state, (tr) => {
+            this.view.dispatch(tr);
+          });
+          return;
+        }
+      }
+      if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        const next = this.neighborCell(row, col, event.shiftKey);
+        if (next !== null) {
+          this.advanceCell(row, col, input, next.row, next.col);
+          return;
+        }
+        this.suppressCellBlur = true;
+        this.commitCellFromInput(row, col, input);
+        this.editing = null;
+        this.suppressCellBlur = false;
+        let tr = this.view.state.tr;
+        tr = moveSelectionOutsideTableFromDoc(tr.doc, blockIndex, tr);
+        tr = setTableSelection(tr, null);
+        tr = tr.scrollIntoView();
+        this.view.dispatch(tr);
+        this.view.focus();
+      }
+    });
+    td.append(input);
+  }
+
+  private fillCellElement(
+    input: HTMLElement,
+    row: number,
+    col: number,
+    source: NonNullable<ReturnType<typeof parseTablePayload>>['rows'][number]['cells'][number],
+    ev: ReturnType<typeof evaluateTable>[number][number] | undefined,
+    options: { preserveFocusedTyping?: boolean } = {},
+  ): void {
+    const isEditing = this.editing?.row === row && this.editing?.col === col;
+    if (
+      options.preserveFocusedTyping === true
+      && isEditing
+      && input.ownerDocument.activeElement === input
+    ) {
+      return;
+    }
+    let show = cellPlainText(source);
+    if (!isEditing && source.kind === 'formula' && ev) {
+      show = ev.display;
+    } else if (isEditing && source.kind === 'formula') {
+      show = source.source;
+    } else if (!isEditing && ev && show === '' && ev.display.length > 0) {
+      show = ev.display;
+    }
+    if (source.kind === 'text') {
+      if (source.align !== undefined) {
+        input.style.textAlign = source.align;
+      } else {
+        input.style.removeProperty('text-align');
+      }
+      if (!isEditing) {
+        input.innerHTML = inlinesToHtml(source.content);
+      } else {
+        input.textContent = show;
+      }
+    } else {
+      input.textContent = show;
+    }
+    input.classList.toggle('table-cell-error-underline', ev?.underline === true && !isEditing);
+    input.classList.toggle('table-cell-error', ev?.error !== null && ev?.error !== undefined && !isEditing);
+  }
+
   private render(node: ProseNode): void {
+    const previousTable = parseTablePayload(this.node.attrs);
     this.node = node;
     const table = parseTablePayload(node.attrs);
     if (table === null) {
@@ -527,6 +746,35 @@ export class TableBlockView implements NodeView {
     }
     const grid = table.rows.map((row) => row.cells);
     const evaluated = evaluateTable(grid);
+    if (
+      previousTable !== null
+      && this.tableGeometryUnchanged(previousTable, table)
+      && this.table.querySelector('[data-table-cell]') !== null
+    ) {
+      for (let row = 0; row < grid.length; row += 1) {
+        const rowCells = grid[row] ?? [];
+        for (let col = 0; col < rowCells.length; col += 1) {
+          const td = this.table.querySelector<HTMLElement>(
+            `[data-table-cell][data-row="${row}"][data-col="${col}"]`,
+          );
+          const input = td?.querySelector<HTMLElement>('.table-cell-input');
+          if (td === undefined || td === null || input === undefined || input === null) {
+            break;
+          }
+          td.style.width = columnWidthPercent(table.columnWidths, col);
+          this.fillCellElement(
+            input,
+            row,
+            col,
+            rowCells[col]!,
+            evaluated[row]?.[col],
+            { preserveFocusedTyping: true },
+          );
+        }
+      }
+      paintTableSelectionInDom(this.view.dom, this.view.state);
+      return;
+    }
     this.table.replaceChildren();
     for (let row = 0; row < grid.length; row += 1) {
       const tr = document.createElement('tr');
@@ -540,164 +788,12 @@ export class TableBlockView implements NodeView {
         td.dataset.tableCell = 'true';
         td.dataset.row = String(row);
         td.dataset.col = String(col);
-        const ev = evaluated[row]?.[col];
-        const isEditing = this.editing?.row === row && this.editing?.col === col;
         const input = document.createElement('div');
         input.className = 'table-cell-input';
         input.contentEditable = 'true';
         input.spellcheck = false;
-        const source = rowCells[col]!;
-        let show = cellPlainText(source);
-        if (!isEditing && source.kind === 'formula' && ev) {
-          show = ev.display;
-        } else if (isEditing && source.kind === 'formula') {
-          show = source.source;
-        } else if (!isEditing && ev && show === '' && ev.display.length > 0) {
-          show = ev.display;
-        }
-        if (source.kind === 'text') {
-          if (source.align !== undefined) {
-            input.style.textAlign = source.align;
-          } else {
-            input.style.removeProperty('text-align');
-          }
-          if (!isEditing) {
-            input.innerHTML = inlinesToHtml(source.content);
-          } else {
-            input.textContent = show;
-          }
-        } else {
-          input.textContent = show;
-        }
-        if (ev?.underline === true && !isEditing) {
-          input.classList.add('table-cell-error-underline');
-        }
-        if (ev?.error !== null && ev?.error !== undefined && !isEditing) {
-          input.classList.add('table-cell-error');
-        }
-        input.addEventListener('dblclick', (event) => {
-          if (!(event instanceof MouseEvent)) {
-            return;
-          }
-          event.preventDefault();
-          this.editing = { row, col };
-          this.selectWordInCellInput(input, event);
-        });
-        input.addEventListener('focus', () => {
-          if (this.focusingCell) {
-            return;
-          }
-          if (this.tabTarget !== null && (this.tabTarget.row !== row || this.tabTarget.col !== col)) {
-            return;
-          }
-          const blockIndex = this.blockIndex();
-          if (this.editing?.row !== row || this.editing?.col !== col) {
-            this.editing = { row, col };
-            const editText = ev ? (ev.editing.length > 0 ? ev.editing : cellPlainText(rowCells[col]!)) : cellPlainText(rowCells[col]!);
-            if ((input.textContent ?? '') !== editText) {
-              input.textContent = editText;
-            }
-          }
-          if (blockIndex === null) {
-            return;
-          }
-          const current = tableSelectionState(this.view.state);
-          const active = current.active;
-          if (active?.blockIndex === blockIndex && active.row === row && active.col === col) {
-            return;
-          }
-          const address = { blockIndex, row, col };
-          const anchor = current.anchor;
-          const head = current.head;
-          const keepsRange = anchor !== null
-            && head !== null
-            && anchor.blockIndex === blockIndex
-            && head.blockIndex === blockIndex
-            && (anchor.row !== head.row || anchor.col !== head.col)
-            && row >= Math.min(anchor.row, head.row)
-            && row <= Math.max(anchor.row, head.row)
-            && col >= Math.min(anchor.col, head.col)
-            && col <= Math.max(anchor.col, head.col);
-          this.view.dispatch(setTableSelection(this.view.state.tr, keepsRange
-            ? { active: address, anchor, head }
-            : { active: address, anchor: address, head: address }).setMeta('tableFocusCell', true));
-        });
-        input.addEventListener('blur', () => {
-          if (this.suppressCellBlur || !input.isConnected) {
-            return;
-          }
-          this.commitCellFromInput(row, col, input);
-          if (this.editing?.row === row && this.editing?.col === col) {
-            this.editing = null;
-          }
-        });
-        input.addEventListener('keydown', (event) => {
-          const blockIndex = this.blockIndex();
-          if (blockIndex === null) {
-            return;
-          }
-          if (
-            event.shiftKey
-            && (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-          ) {
-            event.preventDefault();
-            const current = tableSelectionState(this.view.state);
-            const anchor = current.anchor ?? { blockIndex, row, col };
-            let nextRow = row;
-            let nextCol = col;
-            if (event.key === 'ArrowUp') {
-              nextRow = Math.max(0, row - 1);
-            } else if (event.key === 'ArrowDown') {
-              nextRow = Math.min(grid.length - 1, row + 1);
-            } else if (event.key === 'ArrowLeft') {
-              nextCol = Math.max(0, col - 1);
-            } else if (event.key === 'ArrowRight') {
-              nextCol = Math.min(rowCells.length - 1, col + 1);
-            }
-            const head = { blockIndex, row: nextRow, col: nextCol };
-            this.editing = null;
-            input.blur();
-            this.view.dispatch(setTableSelection(this.view.state.tr, { active: head, anchor, head }));
-            this.render(this.node);
-            return;
-          }
-          const mod = event.ctrlKey || event.metaKey;
-          if (mod && !event.altKey) {
-            const formatId = {
-              b: 'format-bold',
-              i: 'format-italic',
-              u: 'format-underline',
-            }[event.key.toLowerCase()];
-            if (formatId !== undefined) {
-              event.preventDefault();
-              tableFormatMenuCommand(formatId)?.(this.view.state, (tr) => {
-                this.view.dispatch(tr);
-              });
-              return;
-            }
-          }
-          if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
-            event.preventDefault();
-            event.stopPropagation();
-            const next = this.neighborCell(row, col, event.shiftKey);
-            if (next !== null) {
-              this.advanceCell(row, col, input, next.row, next.col);
-              return;
-            }
-            this.suppressCellBlur = true;
-            this.commitCellFromInput(row, col, input);
-            this.editing = null;
-            this.suppressCellBlur = false;
-            let tr = this.view.state.tr;
-            tr = moveSelectionOutsideTableFromDoc(tr.doc, blockIndex, tr);
-            tr = setTableSelection(tr, null);
-            tr = tr.scrollIntoView();
-            this.view.dispatch(tr);
-            this.view.focus();
-            return;
-          }
-        });
-        td.append(input);
+        this.fillCellElement(input, row, col, rowCells[col]!, evaluated[row]?.[col]);
+        this.wireCellInput(input, td, row, col, grid.length, rowCells.length);
         td.style.width = columnWidthPercent(table.columnWidths, col);
         tr.append(td);
       }
@@ -710,8 +806,14 @@ export class TableBlockView implements NodeView {
     if (node.type !== this.node.type || node.attrs.blockType !== 'table') {
       return false;
     }
-    if (node.attrs.payload !== this.node.attrs.payload) {
-      this.editing = null;
+    const payloadChanged = node.attrs.payload !== this.node.attrs.payload;
+    const focused = this.focusedCellAddress();
+    if (payloadChanged && this.tabTarget === null && !this.suppressCellBlur) {
+      if (focused === null) {
+        this.editing = null;
+      } else {
+        this.editing = focused;
+      }
     }
     this.render(node);
     if (this.tabTarget !== null) {

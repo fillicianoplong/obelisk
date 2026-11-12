@@ -103,6 +103,7 @@ export class TableBubble {
     const rowsDropdown = new BubbleDropdown({
       label: 'Rows',
       ariaLabel: 'Row actions',
+      triggerIcon: 'Rows3',
       pinned: true,
       ownerDocument: this.doc,
       items: [
@@ -116,6 +117,7 @@ export class TableBubble {
     const colsDropdown = new BubbleDropdown({
       label: 'Columns',
       ariaLabel: 'Column actions',
+      triggerIcon: 'Columns3',
       pinned: true,
       ownerDocument: this.doc,
       items: [
