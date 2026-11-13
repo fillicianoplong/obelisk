@@ -321,6 +321,11 @@ function onHorizontal(menus: readonly AppMenu[], session: MenuSession, delta: 1 
       });
     }
   }
+  // Pointer highlight already picked an item; the first horizontal key engages
+  // keyboard navigation without jumping to the neighbouring root menu.
+  if (delta === -1 && session.panels.length === 1 && !session.keyboard) {
+    return accept({ ...session, keyboard: true });
+  }
   const menuId = neighborMenu(menus, session.menuId, delta);
   if (session.panels.length === 0) {
     return accept({ ...session, keyboard: true, menuId, panels: [] });

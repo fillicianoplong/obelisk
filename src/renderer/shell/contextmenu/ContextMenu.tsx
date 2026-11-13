@@ -174,6 +174,12 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
       rememberSpellingTarget(detail.spelling ?? null);
       if (!detail.keyboard) {
         void (async () => {
+          const useDomMenu = window.obeliskE2e?.domContextMenu === true;
+          if (useDomMenu) {
+            const opened = pointerOpenContextMenu(CONTEXT_MENU_ID);
+            setOpen({ target: detail, session: opened.session });
+            return;
+          }
           let items;
           try {
             items = nativeMenuTemplate(contextMenuEntries(menuContextRef.current, detail));

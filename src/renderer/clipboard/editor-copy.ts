@@ -11,6 +11,7 @@ import { activeBlockIndices, deleteBlocksAtIndices } from '../editor/block-move-
 import { blocksJsonFromIndices } from '../editor/schema/mapping.js';
 import { OBELISK_BLOCKS_MIME, serializeObeliskClipboard } from './blocks-json.js';
 import { imageStoreForTab } from '../blocks/image/assets.js';
+import { blockPngDataUrl } from './block-png.js';
 import { blocksPlainText, blocksRichHtml, type BlocksRichHtmlContext } from './copy-html.js';
 import { InlineStyleClipboardSerializer } from './inline-style-serializer.js';
 import { wordClipboardHtml } from './word-clipboard-html.js';
@@ -38,12 +39,28 @@ function imageDataUrlForTab(tabId: string, sha256: string): string | null {
 }
 
 function clipboardHtmlContext(view: EditorView): BlocksRichHtmlContext {
-  const tabId = view.dom.ownerDocument.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('data-tab-id') ?? '';
+  const doc = view.dom.ownerDocument;
+  const tabId = doc.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('data-tab-id') ?? '';
   return {
     imageDataUrl(sha256) {
       return imageDataUrlForTab(tabId, sha256);
     },
+    blockPngDataUrl(block) {
+      return blockPngDataUrl(block, doc);
+    },
   };
+}
+
+function applyClipboardPayload(
+  data: DataTransfer,
+  payload: { text: string; html: string; blocks?: string },
+): void {
+  data.clearData();
+  data.setData('text/html', payload.html);
+  data.setData('text/plain', payload.text);
+  if (typeof payload.blocks === 'string' && payload.blocks.length > 0) {
+    data.setData(OBELISK_BLOCKS_MIME, payload.blocks);
+  }
 }
 
 function writeBlockClipboard(data: DataTransfer, view: EditorView, indices: readonly number[]): boolean {
@@ -51,12 +68,20 @@ function writeBlockClipboard(data: DataTransfer, view: EditorView, indices: read
   if (blocks.length === 0) {
     return false;
   }
-  const html = wordClipboardHtml(blocksRichHtml(blocks, clipboardHtmlContext(view)));
-  const text = blocksPlainText(blocks);
-  data.clearData();
-  data.setData('text/html', html);
-  data.setData('text/plain', text);
-  data.setData(OBELISK_BLOCKS_MIME, serializeObeliskClipboard(blocks));
+  applyClipboardPayload(data, {
+    text: blocksPlainText(blocks),
+    html: wordClipboardHtml(blocksRichHtml(blocks, clipboardHtmlContext(view))),
+    blocks: serializeObeliskClipboard(blocks),
+  });
+  return true;
+}
+
+function writeSelectionClipboard(data: DataTransfer, view: EditorView): boolean {
+  const payload = menuCopyPayload(view);
+  if (payload === null) {
+    return false;
+  }
+  applyClipboardPayload(data, payload);
   return true;
 }
 
@@ -191,10 +216,36 @@ export function editorCopyPlugin(): Plugin {
           return copyBlocksFromKey(view, key === 'cut');
         },
         copy(view, event) {
-          return handleBlockClipboard(view, event, false);
+          if (handleBlockClipboard(view, event, false)) {
+            return true;
+          }
+          const data = event.clipboardData;
+          if (data === null || view.state.selection.empty) {
+            return false;
+          }
+          if (!writeSelectionClipboard(data, view)) {
+            return false;
+          }
+          event.preventDefault();
+          void writeOsClipboard(view, menuCopyPayload(view)!);
+          return true;
         },
         cut(view, event) {
-          return handleBlockClipboard(view, event, true);
+          if (handleBlockClipboard(view, event, true)) {
+            return true;
+          }
+          const data = event.clipboardData;
+          if (data === null || view.state.selection.empty) {
+            return false;
+          }
+          if (!writeSelectionClipboard(data, view)) {
+            return false;
+          }
+          event.preventDefault();
+          const payload = menuCopyPayload(view)!;
+          void writeOsClipboard(view, payload);
+          view.dispatch(view.state.tr.deleteSelection().scrollIntoView().setMeta('uiEvent', 'cut'));
+          return true;
         },
       },
     },

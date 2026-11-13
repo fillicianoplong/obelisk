@@ -1,0 +1,167 @@
+import type { JsonObject } from '../../shared/ipc/types.js';
+import type { Block } from '../../shared/schema/types.js';
+import { renderStrokesSvg } from '../../shared/drawing/render.js';
+import type { Stroke } from '../../shared/schema/types.js';
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let index = 0; index < bytes.length; index += 1) {
+    binary += String.fromCharCode(bytes[index] ?? 0);
+  }
+  return btoa(binary);
+}
+
+function dataUrlFromCanvas(canvas: HTMLCanvasElement): string | null {
+  try {
+    const url = canvas.toDataURL('image/png');
+    return url.startsWith('data:image/png') ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+function rasterSvgElement(svg: SVGSVGElement, scale = 2): string | null {
+  const box = svg.getBoundingClientRect();
+  const attrWidth = Number(String(svg.getAttribute('width') ?? '').replace(/px$/, ''));
+  const attrHeight = Number(String(svg.getAttribute('height') ?? '').replace(/px$/, ''));
+  let width = Number.isFinite(attrWidth) && attrWidth > 1 ? attrWidth : box.width;
+  let height = Number.isFinite(attrHeight) && attrHeight > 1 ? attrHeight : box.height;
+  if (width < 2 || height < 2) {
+    const viewBox = svg.viewBox.baseVal;
+    if (viewBox.width > 1 && viewBox.height > 1) {
+      width = viewBox.width;
+      height = viewBox.height;
+    }
+  }
+  if (width < 2 || height < 2) {
+    return null;
+  }
+  let pixelScale = scale;
+  if (width * pixelScale > 1600) {
+    pixelScale = 1600 / width;
+  }
+  const outWidth = Math.max(1, Math.round(width * pixelScale));
+  const outHeight = Math.max(1, Math.round(height * pixelScale));
+  const canvas = svg.ownerDocument.createElement('canvas');
+  canvas.width = outWidth;
+  canvas.height = outHeight;
+  const ctx = canvas.getContext('2d');
+  if (ctx === null) {
+    return null;
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, outWidth, outHeight);
+  try {
+    ctx.drawImage(svg as unknown as CanvasImageSource, 0, 0, outWidth, outHeight);
+  } catch {
+    return null;
+  }
+  return dataUrlFromCanvas(canvas);
+}
+
+function rasterImageElement(img: HTMLImageElement): string | null {
+  const width = img.naturalWidth > 0 ? img.naturalWidth : img.width;
+  const height = img.naturalHeight > 0 ? img.naturalHeight : img.height;
+  if (width < 1 || height < 1) {
+    return null;
+  }
+  const canvas = img.ownerDocument.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (ctx === null) {
+    return null;
+  }
+  try {
+    ctx.drawImage(img, 0, 0, width, height);
+  } catch {
+    return null;
+  }
+  return dataUrlFromCanvas(canvas);
+}
+
+function drawingPngFromStrokes(doc: Document, block: JsonObject): string | null {
+  const width = typeof block.width === 'number' ? block.width : 0;
+  const height = typeof block.height === 'number' ? block.height : 0;
+  const strokes = Array.isArray(block.strokes) ? block.strokes as unknown as Stroke[] : [];
+  if (width < 1 || height < 1 || strokes.length === 0) {
+    return null;
+  }
+  const w = Math.max(1, Math.round(width));
+  const h = Math.max(1, Math.round(height));
+  const svg = renderStrokesSvg(doc, w, h, strokes, { forExport: true });
+  svg.setAttribute('width', String(w));
+  svg.setAttribute('height', String(h));
+  const mount = doc.body;
+  const hidden = doc.createElement('div');
+  hidden.setAttribute('aria-hidden', 'true');
+  hidden.style.position = 'fixed';
+  hidden.style.left = '-10000px';
+  hidden.style.top = '0';
+  hidden.style.width = '0';
+  hidden.style.height = '0';
+  hidden.style.overflow = 'hidden';
+  hidden.append(svg);
+  mount.append(hidden);
+  try {
+    return rasterSvgElement(svg);
+  } finally {
+    hidden.remove();
+  }
+}
+
+/** Synchronous PNG data URL for a visible block node, or null when it cannot be rasterized. */
+export function blockPngDataUrlFromDom(doc: Document, blockId: string): string | null {
+  if (blockId.length === 0) {
+    return null;
+  }
+  const selector = `[data-block-id="${CSS.escape(blockId)}"]`;
+  for (const node of doc.querySelectorAll(selector)) {
+    const drawingSvg = node.querySelector('.drawing-surface svg, .drawing-pad-cell svg');
+    if (drawingSvg instanceof SVGSVGElement) {
+      const raster = rasterSvgElement(drawingSvg);
+      if (raster !== null) {
+        return raster;
+      }
+    }
+    const signatureImg = node.querySelector('img.signature-block-img');
+    if (signatureImg instanceof HTMLImageElement) {
+      const raster = rasterImageElement(signatureImg);
+      if (raster !== null) {
+        return raster;
+      }
+    }
+    const diagramSvg = node.querySelector('.diagram-preview svg, .diagram-canvas-host svg');
+    if (diagramSvg instanceof SVGSVGElement) {
+      const raster = rasterSvgElement(diagramSvg);
+      if (raster !== null) {
+        return raster;
+      }
+    }
+    const blockImg = node.querySelector('.image-block-view img, .image-frame img');
+    if (blockImg instanceof HTMLImageElement) {
+      const raster = rasterImageElement(blockImg);
+      if (raster !== null) {
+        return raster;
+      }
+    }
+  }
+  return null;
+}
+
+export function blockPngDataUrl(block: Block | JsonObject, doc: Document): string | null {
+  const id = typeof block.id === 'string' ? block.id : '';
+  const fromDom = id.length > 0 ? blockPngDataUrlFromDom(doc, id) : null;
+  if (fromDom !== null) {
+    return fromDom;
+  }
+  if (block.type === 'drawing') {
+    return drawingPngFromStrokes(doc, block as JsonObject);
+  }
+  return null;
+}
+
+export function imageBytesToDataUrl(type: string, bytes: Uint8Array): string {
+  const mime = type === 'jpeg' ? 'image/jpeg' : type === 'gif' ? 'image/gif' : type === 'webp' ? 'image/webp' : 'image/png';
+  return `data:${mime};base64,${bytesToBase64(bytes)}`;
+}
