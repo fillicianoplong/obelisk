@@ -98,6 +98,11 @@
   user-select: text;
 }
 
+.table-block--range-drag .table-cell-input {
+  user-select: none;
+  caret-color: transparent;
+}
+
 .table-cell-input.table-cell-error-underline {
   text-decoration: underline wavy var(--color-error);
 }

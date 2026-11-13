@@ -101,6 +101,20 @@ test('OBL-234/OBL-317: cell commits patch the table DOM instead of replacing the
   assert.doesNotMatch(viewSource, /this\.render\(this\.node\)/);
 });
 
+test('OBL-318: pointer capture drag selects a rectangular cell range', async () => {
+  const viewSource = await readFile(path.join(root, 'src/renderer/blocks/table/view.ts'), 'utf8');
+  assert.match(viewSource, /setPointerCapture/);
+  assert.match(viewSource, /DRAG_THRESHOLD_PX/);
+  assert.match(viewSource, /table-block--range-drag/);
+  assert.match(viewSource, /dispatchRangeToCell/);
+});
+
+test('OBL-245: pointerdown focuses the cell and clears block selection', async () => {
+  const viewSource = await readFile(path.join(root, 'src/renderer/blocks/table/view.ts'), 'utf8');
+  assert.match(viewSource, /pointerdown[\s\S]*focusCell/);
+  assert.match(viewSource, /blockSelectionIsActive/);
+});
+
 test('OBL-317: selection paint is reaffirmed on editor mousemove', async () => {
   const source = await readFile(path.join(root, 'src/renderer/blocks/table/selection.ts'), 'utf8');
   assert.match(source, /handleDOMEvents:[\s\S]*mousemove[\s\S]*paintTableSelectionInDom/);
