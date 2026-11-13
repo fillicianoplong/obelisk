@@ -196,6 +196,22 @@ export function installIpc(
       return ipcError('EBUSY_EXHAUSTED', 'Launch paths could not finish opening.');
     }
   });
+  registry.setHandler('menu:popup', async (request) => {
+    const owner = BrowserWindow.getFocusedWindow()
+      ?? BrowserWindow.getAllWindows().find((item) => !item.isDestroyed()) ?? null;
+    if (owner === null || owner.isDestroyed()) {
+      return ipcError('EACCES', 'The menu could not be opened.');
+    }
+    const { popupNativeMenu } = await import('../menus/native-popup.js');
+    const bounds = owner.getBounds();
+    const command = await popupNativeMenu(
+      owner,
+      request.items,
+      Math.round(bounds.x + request.x),
+      Math.round(bounds.y + request.y),
+    );
+    return { status: 'ok' as const, command };
+  });
   registry.setHandler('clipboard:write', async (request) => {
     try {
       await writeClipboardPayload(request);

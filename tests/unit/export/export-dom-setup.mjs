@@ -51,6 +51,7 @@ export function installExportDom() {
 
 export function mountRasterPreview(document, blockId) {
   const host = document.createElement('div');
+  host.className = 'image-block-view';
   host.setAttribute('data-block-id', blockId);
   const img = document.createElement('img');
   Object.defineProperty(img, 'naturalWidth', { value: 48, configurable: true });
@@ -61,6 +62,7 @@ export function mountRasterPreview(document, blockId) {
 
 export function mountAnimatedGifPreview(document, blockId, gifBytes) {
   const host = document.createElement('div');
+  host.className = 'image-block-view';
   host.setAttribute('data-block-id', blockId);
   const img = document.createElement('img');
   Object.defineProperty(img, 'currentSrc', {

@@ -1,7 +1,4 @@
-import { writeFile, mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { rm } from 'node:fs/promises';
 import { BrowserWindow, nativeTheme } from 'electron';
 import type { WebContents } from 'electron';
 import type { DocumentMessage, ExportAssets } from '../../shared/ipc/types.js';
@@ -47,15 +44,17 @@ export interface RenderedPrintHtml extends PrintToPdfOptions {
   chromeTemplates: ReturnType<typeof buildPrintChromeTemplates>;
 }
 
+function printDocumentDataUrl(html: string): string {
+  const encoded = Buffer.from(html, 'utf8').toString('base64');
+  return `data:text/html;charset=utf-8;base64,${encoded}`;
+}
+
 async function loadHtml(
   webContents: WebContents,
   html: string,
-  retainDirectory = false,
+  _retainDirectory = false,
 ): Promise<string | undefined> {
-  const directory = await mkdtemp(join(tmpdir(), 'obelisk-print-'));
-  const file = join(directory, 'document.html');
-  await writeFile(file, html, 'utf8');
-  const url = pathToFileURL(file).href;
+  const url = printDocumentDataUrl(html);
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('print-timeout')), PRINT_READY_TIMEOUT_MS);
     const finish = () => {
@@ -76,10 +75,6 @@ async function loadHtml(
       reject(error);
     });
   });
-  if (retainDirectory) {
-    return directory;
-  }
-  await rm(directory, { recursive: true, force: true }).catch(() => undefined);
   return undefined;
 }
 

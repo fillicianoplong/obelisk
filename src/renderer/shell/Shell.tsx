@@ -104,9 +104,10 @@ import { ThemeSync } from './theme/ThemeSync.js';
 import { TitleBar } from './TitleBar.js';
 import { createAutosaveClock } from '../autosave/clock.js';
 import { firstLineFromEditor } from '../autosave/first-line.js';
-import { recoveryEligible } from '../autosave/eligibility.js';
+import { autosaveEligible, recoveryEligible } from '../autosave/eligibility.js';
 import { pauseAutosave } from '../autosave/model.js';
 import { createAutosaveScheduler } from '../autosave/scheduler.js';
+import { AUTOSAVE_DELAY_MS, RECOVERY_DELAY_MS } from '../autosave/constants.js';
 import { syncTabAutosave } from '../autosave/sync.js';
 import { dropRecoveryCopy } from './recovery/drop.js';
 import { RecoveryPrompt, type RecoveryEntryState } from './recovery/RecoveryPrompt.js';
@@ -228,27 +229,41 @@ export function Shell() {
   tabsRef.current = tabs;
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
-  const autosaveScheduler = useRef(
+  const recoveryScheduler = useRef(
     createAutosaveScheduler({
       clock: createAutosaveClock(),
+      delayMs: RECOVERY_DELAY_MS,
       onFire: (tabId, revision) => {
         const tab = tabsRef.current.find((item) => item.id === tabId);
-        if (!tab || tab.revision !== revision || isShellTab(tab)) {
+        if (!tab || tab.revision !== revision || isShellTab(tab) || !recoveryEligible(tab)) {
           return;
         }
         const after = () => {
           const latest = tabsRef.current.find((item) => item.id === tabId);
           if (latest) {
-            syncTabAutosave(autosaveScheduler.current, latest);
+            syncTabAutosave(autosaveScheduler.current, recoveryScheduler.current, latest);
           }
         };
-        if (tab.handle) {
-          void saveTabNowRef.current(tabId, 'save').finally(after);
+        void putRecoveryRef.current(tabId, revision).finally(after);
+      },
+    }),
+  );
+  const autosaveScheduler = useRef(
+    createAutosaveScheduler({
+      clock: createAutosaveClock(),
+      delayMs: AUTOSAVE_DELAY_MS,
+      onFire: (tabId, revision) => {
+        const tab = tabsRef.current.find((item) => item.id === tabId);
+        if (!tab || tab.revision !== revision || isShellTab(tab) || !autosaveEligible(tab)) {
           return;
         }
-        if (recoveryEligible(tab)) {
-          void putRecoveryRef.current(tabId, revision).finally(after);
-        }
+        const after = () => {
+          const latest = tabsRef.current.find((item) => item.id === tabId);
+          if (latest) {
+            syncTabAutosave(autosaveScheduler.current, recoveryScheduler.current, latest);
+          }
+        };
+        void saveTabNowRef.current(tabId, 'save').finally(after);
       },
     }),
   );
@@ -424,7 +439,7 @@ export function Shell() {
           if (current.recoveryId) {
             await dropRecoveryCopy(current.recoveryId);
           }
-          syncTabAutosave(autosaveScheduler.current, cleared);
+          syncTabAutosave(autosaveScheduler.current, recoveryScheduler.current, cleared);
           if (cleared.handle !== savingTab.handle) {
             const session = sessionHandles(tabsRef.current, activeIdRef.current);
             try {
@@ -441,7 +456,7 @@ export function Shell() {
         if (result.status === 'cancelled') {
           const idle = markSaveIdle(current);
           putTab(idle);
-          syncTabAutosave(autosaveScheduler.current, idle);
+          syncTabAutosave(autosaveScheduler.current, recoveryScheduler.current, idle);
           return 'cancelled';
         }
         if (result.status === 'conflict') {
@@ -454,7 +469,7 @@ export function Shell() {
         }
         const failed = markSaveFailed(current);
         putTab(failed);
-        syncTabAutosave(autosaveScheduler.current, failed);
+        syncTabAutosave(autosaveScheduler.current, recoveryScheduler.current, failed);
         setOpenMessage(result.status === 'exists' ? EXISTS_MESSAGE : result.message);
         return 'failed';
       } catch {
@@ -462,7 +477,7 @@ export function Shell() {
         if (current) {
           const failed = markSaveFailed(current);
           putTab(failed);
-          syncTabAutosave(autosaveScheduler.current, failed);
+          syncTabAutosave(autosaveScheduler.current, recoveryScheduler.current, failed);
         }
         setOpenMessage('The save failed, so it was not saved.');
         return 'failed';
@@ -1291,7 +1306,7 @@ export function Shell() {
             }
             const updated = withDocumentView(tab, nextView);
             if (updated !== tab) {
-              syncTabAutosave(autosaveScheduler.current, updated);
+              syncTabAutosave(autosaveScheduler.current, recoveryScheduler.current, updated);
             }
             return updated;
           });
@@ -1327,7 +1342,7 @@ export function Shell() {
             }
             const updated = withPagelessWidth(tab, nextWidth);
             if (updated !== tab) {
-              syncTabAutosave(autosaveScheduler.current, updated);
+              syncTabAutosave(autosaveScheduler.current, recoveryScheduler.current, updated);
             }
             return updated;
           });
@@ -1367,7 +1382,7 @@ export function Shell() {
             return tab;
           }
           const updated = noteEditorChange(tab, editor);
-          syncTabAutosave(autosaveScheduler.current, updated);
+          syncTabAutosave(autosaveScheduler.current, recoveryScheduler.current, updated);
           return updated;
         });
         tabsRef.current = next;
@@ -1400,6 +1415,7 @@ export function Shell() {
   useEffect(() => {
     return () => {
       autosaveScheduler.current.cancelAll();
+      recoveryScheduler.current.cancelAll();
       sessionSync.current.cancel();
     };
   }, []);
@@ -1410,6 +1426,19 @@ export function Shell() {
     }
     void sessionSync.current.push(sessionHandles(tabs, activeId));
   }, [tabs, activeId, shellReady]);
+
+  useEffect(() => {
+    function flushSession() {
+      void sessionSync.current.push(sessionHandles(tabsRef.current, activeIdRef.current), true);
+    }
+    function onPageHide() {
+      flushSession();
+    }
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, []);
 
   useEffect(() => {
     function onBeforeUnload(event: BeforeUnloadEvent) {
@@ -1677,7 +1706,7 @@ export function Shell() {
                   }
                   const updated = withDefaultParagraphFormat(tab, paragraphDialogValueToFormat(value));
                   if (updated !== tab) {
-                    syncTabAutosave(autosaveScheduler.current, updated);
+                    syncTabAutosave(autosaveScheduler.current, recoveryScheduler.current, updated);
                   }
                   return updated;
                 });
@@ -1696,7 +1725,7 @@ export function Shell() {
                 }
                 const updated = withDefaultParagraphFormat(tab, format);
                 if (updated !== tab) {
-                  syncTabAutosave(autosaveScheduler.current, updated);
+                  syncTabAutosave(autosaveScheduler.current, recoveryScheduler.current, updated);
                 }
                 return updated;
               });
@@ -1722,7 +1751,7 @@ export function Shell() {
                 }
                 const updated = withPageSetup(tab, page);
                 if (updated !== tab) {
-                  syncTabAutosave(autosaveScheduler.current, updated);
+                  syncTabAutosave(autosaveScheduler.current, recoveryScheduler.current, updated);
                 }
                 return updated;
               });
@@ -1908,7 +1937,7 @@ export function Shell() {
                 }
                 const updated = withBand(tab, part, paragraph);
                 if (updated !== tab) {
-                  syncTabAutosave(autosaveScheduler.current, updated);
+                  syncTabAutosave(autosaveScheduler.current, recoveryScheduler.current, updated);
                 }
                 return updated;
               });

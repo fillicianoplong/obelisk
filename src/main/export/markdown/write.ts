@@ -176,8 +176,12 @@ function renderBlock(block: Block, chunks: string[], sink: ImageSink, assets: Ex
     }
     case 'code':
       if (typeof block.text === 'string') {
-        const body = prepareExportText(block.text).replace(/\r\n/g, '\n');
-        chunks.push(['```', body, '```'].join('\n'));
+        const body = prepareExportText(block.text).replace(/\r\n/g, '\n').replace(/\n$/, '');
+        const language = typeof block.language === 'string' && block.language.length > 0
+          ? block.language.trim()
+          : '';
+        const fence = language.length > 0 ? `\`\`\`${language}` : '```';
+        chunks.push([fence, body, '```'].join('\n'));
       }
       break;
     case 'divider':

@@ -158,10 +158,11 @@ test('OBL-304: clipboard HTML keeps bold, italic, and color on body paragraphs f
 test('OBL-304: Word HTML embeds drawing ink and image bytes for paste', async () => {
   const { blocksRichHtml } = await loadRenderer(copyUrl);
   const sha = 'a'.repeat(64);
+  const drawingId = id(20);
   const html = blocksRichHtml([
     {
       type: 'drawing',
-      id: id(20),
+      id: drawingId,
       width: 48,
       height: 24,
       strokes: [{ points: [{ x: 4, y: 12 }, { x: 44, y: 12 }], width: 3, color: '#112233' }],
@@ -178,10 +179,71 @@ test('OBL-304: Word HTML embeds drawing ink and image bytes for paste', async ()
     },
   ], {
     imageDataUrl: (hash) => (hash === sha ? 'data:image/png;base64,AAAA' : null),
+    blockPngDataUrl: (block) => (
+      block.type === 'drawing' ? 'data:image/png;base64,DRAW' : null
+    ),
   });
-  assert.match(html, /data:image\/svg\+xml/);
+  assert.match(html, /src="data:image\/png;base64,DRAW"/);
   assert.match(html, /src="data:image\/png;base64,AAAA"/);
   assert.match(html, /alt="Red pixel"/);
+});
+
+test('OBL-304: clipboard HTML keeps formatting runs and PNG data URLs for every media block', async () => {
+  const { blocksRichHtml } = await loadRenderer(copyUrl);
+  const { wordClipboardHtml } = await loadRenderer(wordClipboardUrl);
+  const sha = 'b'.repeat(64);
+  const fragment = blocksRichHtml([
+    {
+      type: 'paragraph',
+      id: id(40),
+      align: 'left',
+      content: [{
+        type: 'text',
+        text: 'Bold red',
+        marks: { bold: true, color: '#b71c1c' },
+      }],
+    },
+    {
+      type: 'image',
+      id: id(41),
+      sha256: sha,
+      width: 2,
+      rotation: 0,
+      flipHorizontal: false,
+      flipVertical: false,
+      alt: 'Still',
+    },
+    {
+      type: 'drawing',
+      id: id(42),
+      width: 40,
+      height: 20,
+      strokes: [{ points: [{ x: 2, y: 10 }, { x: 38, y: 10 }], width: 2, color: '#000' }],
+    },
+    { type: 'signature', id: id(43), sha256: 'c'.repeat(64), line: true, width: 2, labels: [], align: 'left', blank: false },
+    { type: 'diagram', id: id(44), source: 'graph { a }', canvas: null },
+  ], {
+    imageDataUrl: (hash) => (hash === sha ? 'data:image/gif;base64,R0lG' : null),
+    blockPngDataUrl: (block) => {
+      if (block.type === 'drawing') {
+        return 'data:image/png;base64,DRAWPNG';
+      }
+      if (block.type === 'signature') {
+        return 'data:image/png;base64,SIGNPNG';
+      }
+      if (block.type === 'diagram') {
+        return 'data:image/png;base64,DIAGPNG';
+      }
+      return null;
+    },
+  });
+  const html = wordClipboardHtml(fragment);
+  assert.match(html, /<b>/);
+  assert.match(html, /color: #b71c1c/);
+  assert.match(html, /src="data:image\/gif;base64,R0lG"/);
+  assert.match(html, /src="data:image\/png;base64,DRAWPNG"/);
+  assert.match(html, /src="data:image\/png;base64,SIGNPNG"/);
+  assert.match(html, /src="data:image\/png;base64,DIAGPNG"/);
 });
 
 test('Word HTML includes every copied block type', async () => {
