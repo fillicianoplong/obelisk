@@ -73,8 +73,10 @@ test('OBL-68 / OBL-243 Word export embeds PNG media for each image kind', async 
   const xml = await zip.file('word/document.xml').async('string');
   const drawings = (xml.match(/<w:drawing/g) ?? []).length;
   const media = await mediaPngNames(bytes);
-  assert.ok(drawings >= 4, `expected drawing embeds, got ${drawings}; media ${media.join(', ')}`);
-  assert.ok(media.length >= 2, `expected distinct media, got ${media.length}`);
+  const allMedia = Object.keys(zip.files).filter((name) => name.startsWith('word/media/'));
+  assert.ok(drawings >= 4, `expected drawing embeds, got ${drawings}; media ${allMedia.join(', ')}`);
+  assert.ok(allMedia.length >= 2, `expected distinct media, got ${allMedia.length}`);
+  assert.ok(allMedia.some((name) => name.endsWith('.gif')) || media.length >= 2);
   assert.doesNotMatch(xml, /<w:t[^>]*>PNG block<\/w:t>/);
   assert.doesNotMatch(xml, /<w:t[^>]*>GIF block<\/w:t>/);
   assert.match(xml, /<w:drawing/);

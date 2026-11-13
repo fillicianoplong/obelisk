@@ -88,10 +88,12 @@ function stamp(
         continue;
       }
       const index = (y * width + x) * 4;
-      pixels[index] = Math.round(r * alpha + (pixels[index] ?? 0) * keep);
-      pixels[index + 1] = Math.round(g * alpha + (pixels[index + 1] ?? 0) * keep);
-      pixels[index + 2] = Math.round(b * alpha + (pixels[index + 2] ?? 0) * keep);
-      pixels[index + 3] = 255;
+      const prevA = (pixels[index + 3] ?? 0) / 255;
+      const outA = alpha + prevA * keep;
+      pixels[index] = outA > 0 ? Math.round((r * alpha + (pixels[index] ?? 0) * prevA * keep) / outA) : 0;
+      pixels[index + 1] = outA > 0 ? Math.round((g * alpha + (pixels[index + 1] ?? 0) * prevA * keep) / outA) : 0;
+      pixels[index + 2] = outA > 0 ? Math.round((b * alpha + (pixels[index + 2] ?? 0) * prevA * keep) / outA) : 0;
+      pixels[index + 3] = Math.round(outA * 255);
     }
   }
 }
@@ -151,7 +153,7 @@ export function rasterSize(width: number, height: number): { width: number; heig
 export function rasterizeStrokesRgba(block: StrokeRaster): { width: number; height: number; rgba: Uint8Array } {
   const size = rasterSize(block.width, block.height);
   const rgba = new Uint8Array(size.width * size.height * 4);
-  rgba.fill(255);
+  rgba.fill(0);
   for (const stroke of block.strokes) {
     paintStroke(rgba, size.width, size.height, size.scale, stroke);
   }

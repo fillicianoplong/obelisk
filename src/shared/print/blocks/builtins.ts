@@ -9,6 +9,8 @@ import {
 } from '../../schema/line-spacing.js';
 import { drawingBlockToSvg } from '../../drawing/svg-export.js';
 import { DEFAULT_DRAWING_HEIGHT, DEFAULT_DRAWING_WIDTH } from '../../drawing/pad-size.js';
+import { highlightCode } from '../../code/highlight.js';
+import { EXPORT_CODE_COLORS } from '../../export/code-colors.js';
 import { escapeHtml } from '../escape.js';
 import { firstFramePngForBlock, formulaAssetsForBlock } from '../assets.js';
 import { demoFlowchartSvg } from '../diagram-draw.js';
@@ -121,9 +123,34 @@ function renderQuote(block: JsonObject): string {
   return `<blockquote class="print-block">${bodyRunsHtml(block.content)}</blockquote>`;
 }
 
+function highlightedCodeHtml(text: string, language: string): string {
+  const normalized = text.replace(/\r\n/g, '\n');
+  const lines = normalized.split('\n');
+  return lines.map((line) => {
+    const leading = line.match(/^\s*/)?.[0] ?? '';
+    const tokens = highlightCode(language, line).slice().sort((a, b) => a.from - b.from);
+    let html = escapeHtml(leading);
+    let cursor = leading.length;
+    for (const token of tokens) {
+      if (token.from > cursor) {
+        html += escapeHtml(line.slice(cursor, token.from));
+      }
+      const slice = escapeHtml(line.slice(token.from, token.to));
+      html += `<span style="color:#${EXPORT_CODE_COLORS[token.kind]}">${slice}</span>`;
+      cursor = token.to;
+    }
+    if (cursor < line.length) {
+      html += escapeHtml(line.slice(cursor));
+    }
+    return html;
+  }).join('\n');
+}
+
 function renderCode(block: JsonObject): string {
   const text = typeof block.text === 'string' ? block.text : '';
-  return `<pre class="print-block print-code"><code>${escapeHtml(text)}</code></pre>`;
+  const language = typeof block.language === 'string' ? block.language : '';
+  const body = highlightedCodeHtml(text, language);
+  return `<pre class="print-block print-code"><code>${body}</code></pre>`;
 }
 
 function renderDivider(): string {

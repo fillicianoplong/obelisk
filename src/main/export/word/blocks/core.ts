@@ -15,7 +15,7 @@ import { LIST_LEVEL_MAX } from '../../../../shared/schema/limits.js';
 import type { TableCell as SchemaTableCell } from '../../../../shared/schema/types.js';
 import { evaluateTable } from '../../../../shared/table/math/index.js';
 import type { WordExportContext } from '../context.js';
-import { BODY_SIZE_HALF_PT, CODE_FONT, INDENT_STEP_TWIPS, SYMBOL_FONT, TABLE_BORDER } from '../constants.js';
+import { BODY_SIZE_HALF_PT, INDENT_STEP_TWIPS, SYMBOL_FONT, TABLE_BORDER } from '../constants.js';
 import { bodyInlineChildren } from '../inline.js';
 import { columnWidthsTwips, paragraphOptions } from '../paragraph-style.js';
 import { spaceAfterOnly, textLineSpacing } from '../spacing.js';
@@ -26,7 +26,8 @@ import { CSS_PX_PER_INCH } from '../../../../shared/print/pagination.js';
 import { takeFirstFramePng, takeImagePng } from '../context.js';
 import { headingBlockFields } from '../heading.js';
 import { mapFormulaBlock } from './formula.js';
-import { mapImageBlock, mapPngParagraph } from './image.js';
+import { mapImageBlock, mapRasterParagraph } from './image.js';
+import { mapCodeBlock } from './code.js';
 
 const NIL_BORDER = { style: BorderStyle.NIL, size: 0, color: 'auto' } as const;
 const NO_BORDERS = {
@@ -66,22 +67,7 @@ export function mapQuoteBlock(block: JsonObject, context: WordExportContext): Fi
   })];
 }
 
-export function mapCodeBlock(block: JsonObject): FileChild[] {
-  const text = typeof block.text === 'string' ? sanitizeWordText(block.text.replace(/\r\n/g, '\n')) : '';
-  const lines = text.split('\n');
-  const runs: TextRun[] = [];
-  lines.forEach((line, index) => {
-    runs.push(new TextRun({ text: line, font: CODE_FONT, size: 24 }));
-    if (index < lines.length - 1) {
-      runs.push(new TextRun({ break: 1 }));
-    }
-  });
-  return [new Paragraph({
-    shading: { type: ShadingType.CLEAR, fill: 'F2F2F2' },
-    spacing: textLineSpacing(120, 120),
-    children: runs.length > 0 ? runs : [new TextRun({ text: '', font: CODE_FONT, size: 24 })],
-  })];
-}
+export { mapCodeBlock } from './code.js';
 
 export function mapDividerBlock(): FileChild[] {
   return [new Paragraph({
@@ -306,7 +292,7 @@ export function mapDrawingBlock(block: JsonObject, context: WordExportContext): 
   }
   const widthPx = typeof block.width === 'number' && block.width > 0 ? block.width : DEFAULT_DRAWING_WIDTH;
   const widthIn = Math.min(6.5, Math.max(1, widthPx / CSS_PX_PER_INCH));
-  return mapPngParagraph(data, widthIn, description);
+  return mapRasterParagraph(data, widthIn, description);
 }
 
 export function mapSignatureBlock(block: JsonObject, context: WordExportContext): FileChild[] {
@@ -319,7 +305,7 @@ export function mapSignatureBlock(block: JsonObject, context: WordExportContext)
     return [new Paragraph({ children: [new TextRun({ text: description || 'Signature' })] })];
   }
   const widthIn = typeof block.width === 'number' && block.width > 0 ? block.width : 2;
-  return mapPngParagraph(data, widthIn, description, paragraphOptions(block));
+  return mapRasterParagraph(data, widthIn, description, paragraphOptions(block));
 }
 
 export function mapDiagramBlock(block: JsonObject, context: WordExportContext): FileChild[] {
@@ -334,7 +320,7 @@ export function mapDiagramBlock(block: JsonObject, context: WordExportContext): 
   if (data === null || data.length === 0) {
     return [new Paragraph({ children: [new TextRun({ text: description })] })];
   }
-  return mapPngParagraph(data, 4, description);
+  return mapRasterParagraph(data, 4, description);
 }
 
 function mapNestedBlock(block: JsonObject, context: WordExportContext): FileChild[] {
