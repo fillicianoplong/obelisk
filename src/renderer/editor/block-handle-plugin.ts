@@ -190,6 +190,21 @@ function clampHoverBlock(doc: ProseNode, hoverBlock: number | null): number | nu
   return hoverBlock;
 }
 
+function caretInHoveredBlock(state: EditorState): boolean {
+  const handle = blockHandleState(state);
+  if (handle.hoverBlock === null) {
+    return false;
+  }
+  return caretBlockIndex(state) === handle.hoverBlock;
+}
+
+function clearBlockHoverUnlessCaretInside(view: EditorView): void {
+  if (caretInHoveredBlock(view.state)) {
+    return;
+  }
+  dispatchHover(view, null, false);
+}
+
 function dispatchHover(
   view: EditorView,
   hoverBlock: number | null,
@@ -1458,7 +1473,7 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       return;
     }
     if (blockHandleState(view.state).drag === null) {
-      dispatchHover(view, null, false);
+      clearBlockHoverUnlessCaretInside(view);
     }
   });
   add.addEventListener('mousedown', (event) => {
@@ -1997,7 +2012,7 @@ export function blockHandlePlugin(): Plugin {
               return false;
             }
           }
-          dispatchHover(view, null, false);
+          clearBlockHoverUnlessCaretInside(view);
           return false;
         },
         mousedown(view, event) {

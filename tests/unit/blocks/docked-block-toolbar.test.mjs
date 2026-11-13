@@ -262,18 +262,20 @@ test('shape diagram tools follow shared text tools in the Diagram section', asyn
       },
       getColors: () => ({ fill: '#FFFFFF', stroke: '#1F2630', textColor: '#1F2630' }),
       setColor: () => {},
+      getConnectorStyle: () => ({ strokeWidth: 2, arrow: 'end' }),
+      setConnectorStyle: () => {},
       deleteSelection: () => {},
     });
     const root = bubble.toolbar.root;
     const order = [...root.querySelectorAll('[data-tool-id]')].map((node) => node.dataset.toolId);
     const font = order.indexOf('font');
     const divider = order.indexOf('div-diagram');
-    const section = order.indexOf('diagram-section');
     const rectangle = order.indexOf('tool-rectangle');
-    assert.ok(font >= 0 && divider > font && section > divider && rectangle > section, order.join(','));
-    assert.equal(root.querySelector('[data-bubble-section="Diagram"]')?.textContent, 'Diagram');
+    assert.ok(font >= 0 && divider > font && rectangle > divider, order.join(','));
+    assert.equal(root.querySelector('[data-bubble-section="Diagram"]'), null);
+    assert.equal(root.querySelector('[data-tool-id="line-spacing"]'), null);
     assert.ok(root.querySelector('[aria-label="Rectangle"]'));
-    for (const label of ['Rounded rectangle', 'Ellipse', 'Diamond', 'Parallelogram', 'Cylinder', 'Text', 'Connector', 'Fill colour', 'Line colour', 'Text colour', 'Delete shape']) {
+    for (const label of ['Rounded rectangle', 'Ellipse', 'Diamond', 'Parallelogram', 'Cylinder', 'Text', 'Connector', 'Fill', 'Line', 'Text', 'Delete shape']) {
       assert.ok(root.querySelector(`[aria-label="${label}"]`), label);
     }
     root.querySelector('[aria-label="Rectangle"]').dispatchEvent(new view.dom.ownerDocument.defaultView.MouseEvent('click', { bubbles: true }));

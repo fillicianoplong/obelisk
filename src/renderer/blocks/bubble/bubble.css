@@ -80,16 +80,23 @@
 }
 
 .bubble-color-btn {
-  flex-direction: column;
-  gap: 1px;
-  padding-block: 2px;
+  padding: 0 var(--space-2xs);
+}
+
+.bubble-color-btn .bubble-lucide {
+  display: block;
 }
 
 .bubble-color-bar {
   background: var(--color-text-primary);
   border-radius: var(--radius-round);
+  bottom: 4px;
   display: block;
   height: 3px;
+  left: 50%;
+  pointer-events: none;
+  position: absolute;
+  transform: translateX(-50%);
   width: 14px;
 }
 
@@ -339,6 +346,11 @@
 
 .bubble .select-wrap {
   width: auto;
+}
+
+.bubble .bubble-select--text-style {
+  min-width: 0;
+  width: 7.5rem;
 }
 
 .bubble .bubble-select--font {

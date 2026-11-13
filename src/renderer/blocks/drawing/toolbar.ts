@@ -12,6 +12,7 @@ import {
 } from '../../../shared/drawing/strokes.js';
 import { FONT_HIGHLIGHT_COLORS, FONT_TEXT_COLORS } from '../../editor/font-dialog.js';
 import { BubbleToolbar } from '../bubble/bubble-toolbar.js';
+import { createLucideIcon } from '../bubble/lucide.js';
 import { setBubbleColorButtonValue, trackNativeColorPicker } from '../bubble/color-swatch-menu.js';
 import { placeMenuInFront, restoreParkedMenu } from '../bubble/place-floating-menu.js';
 import { cloneToolIcon } from './icons.js';
@@ -361,6 +362,18 @@ export class DrawingToolbar {
 
     buildInk('pen');
     buildInk('highlighter');
+
+    const sizeBtn = iconButton(doc, 'ink-size', 'Stroke width');
+    sizeBtn.append(createLucideIcon('Spline', doc));
+    sizeBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const active = this.callbacks.getState().tool;
+      const ink = active === 'highlighter' ? 'highlighter' : 'pen';
+      this.applyTool(ink);
+      this.setPopover(ink);
+      this.sync();
+    });
+    this.bubble.register({ id: 'ink-size', node: sizeBtn, pinned: true });
 
     for (const tool of [
       { id: 'line' as const, tooltip: 'Line' },

@@ -21,6 +21,8 @@ import {
   resizeShape,
   setConnectorLabel,
   setConnectorStroke,
+  setConnectorStyle,
+  type DiagramConnectorArrow,
   setShapeColors,
   setShapeText,
   shapeAtPoint,
@@ -86,6 +88,8 @@ export class ShapeDiagramSession {
 
   private colors: DiagramColors = { fill: DIAGRAM_FILL, stroke: DIAGRAM_STROKE, textColor: DIAGRAM_TEXT };
 
+  private connectorStyle: { strokeWidth: number; arrow: DiagramConnectorArrow } = { strokeWidth: 2, arrow: 'end' };
+
   private selection: Selection = { kind: 'none' };
 
   private drag: Drag | null = null;
@@ -126,6 +130,8 @@ export class ShapeDiagramSession {
       },
       getColors: () => this.colors,
       setColor: (channel, color) => this.applyColor(channel, color),
+      getConnectorStyle: () => this.connectorStyle,
+      setConnectorStyle: (patch) => this.applyConnectorStyle(patch),
       deleteSelection: () => this.deleteSelection(),
     });
 
@@ -226,6 +232,16 @@ export class ShapeDiagramSession {
 
   private readCanvas(): DiagramCanvas {
     return parseDiagramPayload(this.node.attrs)?.canvas ?? emptyDiagramCanvas();
+  }
+
+  private applyConnectorStyle(patch: { strokeWidth?: number; arrow?: DiagramConnectorArrow }): void {
+    this.connectorStyle = {
+      strokeWidth: patch.strokeWidth ?? this.connectorStyle.strokeWidth,
+      arrow: patch.arrow ?? this.connectorStyle.arrow,
+    };
+    if (this.selection.kind === 'connector') {
+      this.commit(setConnectorStyle(this.readCanvas(), this.selection.id, patch));
+    }
   }
 
   private applyColor(channel: DiagramColorChannel, color: string): void {
@@ -407,7 +423,12 @@ export class ShapeDiagramSession {
       return;
     }
     const id = mintDiagramPartId('c');
-    const next = connectShapes(this.readCanvas(), drag.fromId, target.id, { id, stroke: this.colors.stroke });
+    const next = connectShapes(this.readCanvas(), drag.fromId, target.id, {
+      id,
+      stroke: this.colors.stroke,
+      strokeWidth: this.connectorStyle.strokeWidth,
+      arrow: this.connectorStyle.arrow,
+    });
     if (next === null) {
       this.render();
       return;
@@ -580,8 +601,12 @@ export class ShapeDiagramSession {
     line.setAttribute('x2', String(geometry.x2));
     line.setAttribute('y2', String(geometry.y2));
     line.setAttribute('stroke', connector.stroke);
-    line.setAttribute('stroke-width', this.selection.kind === 'connector' && this.selection.id === connector.id ? '3' : '2');
-    line.setAttribute('marker-end', `url(#${this.markerId})`);
+    const width = connector.strokeWidth ?? 2;
+    const selected = this.selection.kind === 'connector' && this.selection.id === connector.id;
+    line.setAttribute('stroke-width', String(selected ? width + 1 : width));
+    if ((connector.arrow ?? 'end') === 'end') {
+      line.setAttribute('marker-end', `url(#${this.markerId})`);
+    }
     group.append(line);
     if (connector.label.length > 0) {
       const text = document.createElementNS(SVG_NS, 'text');

@@ -1,4 +1,5 @@
 import type { Node as ProseNode } from 'prosemirror-model';
+import { NodeSelection } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
 import { blockStartPos } from '../table/position.js';
@@ -47,10 +48,12 @@ export class EquationBlockView implements NodeView {
         return;
       }
       event.preventDefault();
-      this.openDialog();
+      event.stopPropagation();
+      this.selectEquationBlock();
     });
     this.dom.addEventListener('dblclick', (event) => {
       event.preventDefault();
+      event.stopPropagation();
       this.openDialog();
     });
     if (payloadWantsEditing(node)) {
@@ -72,6 +75,27 @@ export class EquationBlockView implements NodeView {
       return null;
     }
     return this.view.state.doc.resolve(pos).index(0);
+  }
+
+  private selectEquationBlock(): void {
+    const index = this.blockIndex();
+    if (index === null) {
+      return;
+    }
+    let pos = 0;
+    for (let i = 0; i < index; i += 1) {
+      pos += this.view.state.doc.child(i).nodeSize;
+    }
+    const sel = this.view.state.selection;
+    if (sel instanceof NodeSelection && sel.from === pos) {
+      this.selectNode();
+      return;
+    }
+    const tr = this.view.state.tr
+      .setSelection(NodeSelection.create(this.view.state.doc, pos))
+      .setMeta('pointer', true);
+    this.view.dispatch(tr);
+    this.selectNode();
   }
 
   private currentLatex(): string {

@@ -13,6 +13,9 @@ const TOOLBAR_PRIORITY = [
   'Diagram',
   'Drawing tools',
   'Signature',
+  'Equation',
+  'Columns',
+  'Block',
   'Code',
   'Date and time',
   'Document formatting',
@@ -42,11 +45,23 @@ function preferredToolbarLabel(view: EditorView): string | null {
       return 'Signature';
     }
     if (blockType === 'formula') {
-      return null;
+      return 'Equation';
+    }
+  }
+  if (selection instanceof NodeSelection) {
+    if (selection.node.type.name === 'horizontal_rule' || selection.node.type.name === 'page_break') {
+      return 'Block';
+    }
+    if (selection.node.type.name === 'structured_block' && selection.node.attrs.blockType === 'columns') {
+      return 'Columns';
     }
   }
   if (tableSelectionState(view.state).active !== null && !tableBubbleSuppressedByOutsideClick(view)) {
     return 'Table';
+  }
+  const active = view.dom.ownerDocument.activeElement;
+  if (active instanceof HTMLElement && active.closest('.columns-block') !== null) {
+    return 'Columns';
   }
   return null;
 }
@@ -58,6 +73,12 @@ function pickActiveBubble(view: EditorView, doc: Document): HTMLElement | null {
     const match = shown.find((root) => root.getAttribute('aria-label') === preferred && root.isConnected);
     if (match !== undefined) {
       return match;
+    }
+    const docked = doc.querySelector<HTMLElement>(
+      `.bubble[aria-label="${preferred}"].bubble--shown, .bubble[aria-label="${preferred}"].bubble--docked`,
+    );
+    if (docked !== null && docked.isConnected) {
+      return docked;
     }
   }
   if (tableBubbleSuppressedByOutsideClick(view)) {

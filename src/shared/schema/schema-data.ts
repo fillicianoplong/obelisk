@@ -596,6 +596,31 @@ export const documentSchema: JsonSchema = {
             "justify"
           ]
         },
+        "lineSpacing": {
+          "$ref": "#/$defs/lineSpacing"
+        },
+        "lineSpacingAt": {
+          "$ref": "#/$defs/lineSpacingAt"
+        },
+        "spaceBefore": {
+          "enum": [
+            0,
+            6,
+            12,
+            18,
+            24
+          ]
+        },
+        "spaceAfter": {
+          "enum": [
+            0,
+            6,
+            8,
+            12,
+            18,
+            24
+          ]
+        },
         "indents": {
           "$ref": "#/$defs/indents"
         },
@@ -620,6 +645,39 @@ export const documentSchema: JsonSchema = {
           "type": "integer",
           "minimum": 0,
           "maximum": 5
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right",
+            "justify"
+          ]
+        },
+        "lineSpacing": {
+          "$ref": "#/$defs/lineSpacing"
+        },
+        "lineSpacingAt": {
+          "$ref": "#/$defs/lineSpacingAt"
+        },
+        "spaceBefore": {
+          "enum": [
+            0,
+            6,
+            12,
+            18,
+            24
+          ]
+        },
+        "spaceAfter": {
+          "enum": [
+            0,
+            6,
+            8,
+            12,
+            18,
+            24
+          ]
         },
         "content": {
           "type": "array",
@@ -646,6 +704,39 @@ export const documentSchema: JsonSchema = {
         },
         "checked": {
           "type": "boolean"
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right",
+            "justify"
+          ]
+        },
+        "lineSpacing": {
+          "$ref": "#/$defs/lineSpacing"
+        },
+        "lineSpacingAt": {
+          "$ref": "#/$defs/lineSpacingAt"
+        },
+        "spaceBefore": {
+          "enum": [
+            0,
+            6,
+            12,
+            18,
+            24
+          ]
+        },
+        "spaceAfter": {
+          "enum": [
+            0,
+            6,
+            8,
+            12,
+            18,
+            24
+          ]
         },
         "content": {
           "type": "array",
@@ -754,6 +845,39 @@ export const documentSchema: JsonSchema = {
         },
         "id": {
           "$ref": "#/$defs/blockId"
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right",
+            "justify"
+          ]
+        },
+        "lineSpacing": {
+          "$ref": "#/$defs/lineSpacing"
+        },
+        "lineSpacingAt": {
+          "$ref": "#/$defs/lineSpacingAt"
+        },
+        "spaceBefore": {
+          "enum": [
+            0,
+            6,
+            12,
+            18,
+            24
+          ]
+        },
+        "spaceAfter": {
+          "enum": [
+            0,
+            6,
+            8,
+            12,
+            18,
+            24
+          ]
         },
         "content": {
           "type": "array",

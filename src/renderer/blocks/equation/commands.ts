@@ -1,4 +1,4 @@
-import type { Command, EditorState } from 'prosemirror-state';
+import { NodeSelection, type Command, type EditorState } from 'prosemirror-state';
 import type { JsonObject } from '../../../shared/ipc/types.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
@@ -94,4 +94,27 @@ export function updateEquationLatexCommand(blockIndex: number, latex: string): C
 
 export function formulaPayloadEqual(left: FormulaBlockPayload, right: FormulaBlockPayload): boolean {
   return left.latex === right.latex;
+}
+
+/** Open the equation dialog for the selected block equation. */
+export function beginEquationEditCommand(): Command {
+  return (state, dispatch) => {
+    const { selection } = state;
+    if (!(selection instanceof NodeSelection)
+      || selection.node.type.name !== 'structured_block'
+      || selection.node.attrs.blockType !== 'formula') {
+      return false;
+    }
+    const payload = parsePayload(selection.node.attrs.payload) ?? {};
+    const latex = typeof payload.latex === 'string' ? payload.latex : defaultFormulaLatex();
+    const pos = selection.from;
+    const tr = state.tr.setNodeMarkup(pos, undefined, {
+      ...selection.node.attrs,
+      payload: stringifyPayload({ latex, editing: true }),
+    });
+    if (dispatch) {
+      dispatch(tr);
+    }
+    return true;
+  };
 }
