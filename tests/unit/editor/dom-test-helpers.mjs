@@ -60,7 +60,32 @@ function wireDocumentSelection(document, window) {
   window.getSelection = getSelection;
 }
 
+function stubAnimationFrame(window) {
+  if (window.__obeliskTestRaf === true) {
+    return;
+  }
+  window.__obeliskTestRaf = true;
+  let scheduled = false;
+  const queue = [];
+  window.requestAnimationFrame = (callback) => {
+    queue.push(callback);
+    if (!scheduled) {
+      scheduled = true;
+      setTimeout(() => {
+        scheduled = false;
+        const batch = queue.splice(0);
+        for (const fn of batch) {
+          fn(0);
+        }
+      }, 0);
+    }
+    return queue.length;
+  };
+  window.cancelAnimationFrame = () => {};
+}
+
 function stubEditorViewport(window) {
+  stubAnimationFrame(window);
   if (typeof window.innerHeight !== 'number') {
     window.innerHeight = 768;
   }

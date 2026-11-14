@@ -241,7 +241,11 @@ export class BubbleToolbar {
       if (victim === null) {
         break;
       }
+      const widthBefore = visibleWidth();
       hideVictim(victim);
+      if (visibleWidth() >= widthBefore) {
+        break;
+      }
     }
     for (const id of neverOverflow) {
       const row = this.slots.get(id);

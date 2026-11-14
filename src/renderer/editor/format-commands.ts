@@ -13,6 +13,7 @@ import {
 } from './format/reference.js';
 import { paragraphMenuCommand } from './paragraph-format-commands.js';
 import { imageLayoutMenuCommand } from '../blocks/image/commands.js';
+import { signatureMenuCommand } from '../blocks/signature/commands.js';
 import { tableFormatMenuCommand } from '../blocks/table/format-commands.js';
 import { tableSelectionRange } from '../blocks/table/selection.js';
 
@@ -197,14 +198,34 @@ export function stepFontSize(state: EditorState, larger: boolean): EditorState |
   return applyCommand(state, stepFontSizeCommand(larger));
 }
 
+function signatureLayoutMenuCommand(menuId: string): Command | null {
+  if (
+    menuId !== 'format-align-left'
+    && menuId !== 'format-align-center'
+    && menuId !== 'format-align-right'
+    && menuId !== 'format-indent-increase'
+    && menuId !== 'format-indent-decrease'
+  ) {
+    return null;
+  }
+  return signatureMenuCommand(menuId);
+}
+
 export function formatMenuCommand(menuId: string): Command | null {
   const imageLayout = imageLayoutMenuCommand(menuId);
+  const signatureLayout = signatureLayoutMenuCommand(menuId);
   const paragraph = paragraphMenuCommand(menuId);
   if (imageLayout !== null && paragraph !== null) {
     return chainCommands(imageLayout, paragraph);
   }
+  if (signatureLayout !== null && paragraph !== null) {
+    return chainCommands(signatureLayout, paragraph);
+  }
   if (imageLayout !== null) {
     return imageLayout;
+  }
+  if (signatureLayout !== null) {
+    return signatureLayout;
   }
   if (paragraph !== null) {
     return paragraph;

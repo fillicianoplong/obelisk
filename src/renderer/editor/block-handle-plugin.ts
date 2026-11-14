@@ -1994,7 +1994,7 @@ export function blockHandlePlugin(): Plugin {
             && handleState.drag === null
             && !gripModifierSelectHeld(view.dom.ownerDocument)
           ) {
-            dispatchHover(view, null, false);
+            clearBlockHoverUnlessCaretInside(view);
           }
           return false;
         },
