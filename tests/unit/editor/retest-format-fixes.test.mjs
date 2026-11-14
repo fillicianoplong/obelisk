@@ -105,9 +105,7 @@ test('text colour and highlight toolbar buttons show the current swatch and sele
     const selected = [...menu.querySelectorAll('.bubble-color-swatch')].filter((node) => node.getAttribute('aria-selected') === 'true');
     assert.equal(selected.length, 1);
     assert.equal(selected[0].title.toLowerCase(), '#3b82f6');
-    const lineSelect = host.querySelector('select[aria-label="Line spacing"]');
-    assert.ok(lineSelect);
-    assert.equal(lineSelect.options.length, 4);
+    assert.ok(host.querySelector('[aria-label="Line and paragraph spacing"]'));
   } finally {
     view.destroy();
     restore();

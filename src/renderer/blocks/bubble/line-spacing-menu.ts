@@ -225,7 +225,7 @@ export function syncLineSpacingMenuInToolbar(
   state: EditorState,
 ): void {
   const slot = toolbarRoot.querySelector('[data-tool-id="line-spacing"]');
-  if (!(slot instanceof HTMLElement)) {
+  if (slot === null || typeof slot !== 'object' || !('tagName' in slot)) {
     return;
   }
   syncLineSpacingMenuButton(slot, state, toolbarRoot.ownerDocument);
