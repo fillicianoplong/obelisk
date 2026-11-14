@@ -8,7 +8,6 @@ import {
 import type { DiagramConnectorArrow } from '../../../shared/diagram/shape-model.js';
 import { BubbleDropdown } from '../bubble/bubble-dropdown.js';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
-import { registerSharedBlockLayoutTools } from '../bubble/shared-block-layout-tools.js';
 import { trackNativeColorPicker } from '../bubble/color-swatch-menu.js';
 import { placeMenuInFront, restoreParkedMenu } from '../bubble/place-floating-menu.js';
 import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
@@ -317,14 +316,7 @@ export class DiagramBubble {
     if (callbacks === null) {
       return;
     }
-    registerSharedTextFormatTools(
-      this.toolbar,
-      this.doc,
-      (menuId) => this.runFormat(menuId),
-      this.view,
-      { lineSpacing: false, paragraphSpacing: false },
-    );
-    registerSharedBlockLayoutTools(this.toolbar, this.doc, this.view, { dividerId: 'div-diagram-layout' });
+    registerSharedTextFormatTools(this.toolbar, this.doc, (menuId) => this.runFormat(menuId), this.view);
     this.toolbar.divider('div-diagram', true);
 
     for (const tool of SHAPE_TOOLS) {
