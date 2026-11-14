@@ -105,7 +105,7 @@ test('toggling active list kind splits only the selected item (OBL-333)', async 
   assert.equal(state.doc.child(2).textContent, 'Gamma');
 });
 
-test('shared toolbar exposes paragraph dialog button, not line spacing selects (OBL-310)', async () => {
+test('shared toolbar uses line and paragraph spacing menu, not legacy selects (OBL-310)', async () => {
   const { BubbleToolbar } = await loadRenderer(toolbarUrl);
   const { registerSharedTextFormatTools } = await loadRenderer(toolsUrl);
   const { EDITOR_SHELL_COMMAND } = await loadRenderer(shellCmdUrl);
@@ -116,15 +116,62 @@ test('shared toolbar exposes paragraph dialog button, not line spacing selects (
   window.addEventListener(EDITOR_SHELL_COMMAND, (event) => {
     commands.push(event.detail?.command);
   });
-  registerSharedTextFormatTools(toolbar, document, () => {}, undefined);
-  assert.ok(toolbar.root.querySelector('[data-tool-id="paragraph"]'));
-  assert.equal(toolbar.root.querySelector('[data-tool-id="line-spacing"]'), null);
-  assert.equal(toolbar.root.querySelector('[data-tool-id="paragraph-space"]'), null);
-  const btn = toolbar.root.querySelector('[data-tool-id="paragraph"] button, [data-tool-id="paragraph"].bubble-btn');
-  assert.ok(btn instanceof window.HTMLElement);
-  btn.dispatchEvent(new document.defaultView.MouseEvent('click', { bubbles: true }));
+  const run = [];
+  registerSharedTextFormatTools(toolbar, document, (menuId) => {
+    run.push(menuId);
+  }, undefined);
+  assert.ok(toolbar.root.querySelector('[data-tool-id="line-spacing"]'));
+  assert.equal(toolbar.root.querySelector('[data-tool-id="paragraph"]'), null);
+  assert.equal(toolbar.root.querySelector('select[aria-label="Line spacing"]'), null);
+  assert.equal(toolbar.root.querySelector('select[aria-label="Paragraph spacing"]'), null);
+  const menu = toolbar.root.querySelector('.bubble-line-spacing-menu');
+  assert.ok(menu);
+  const labels = [...menu.querySelectorAll('button')].map((btn) => btn.textContent.trim());
+  assert.ok(labels.includes('1.0') && labels.includes('3.0'));
+  assert.ok(labels.some((label) => label.includes('Add space before paragraph')));
+  assert.ok(labels.includes('Line spacing options…'));
+  const more = [...menu.querySelectorAll('button')].find((btn) => btn.textContent.trim() === 'Line spacing options…');
+  assert.ok(more instanceof window.HTMLElement);
+  more.dispatchEvent(new document.defaultView.MouseEvent('click', { bubbles: true }));
   assert.deepEqual(commands, ['format-paragraph']);
+  const lineBtn = menu.querySelector('[data-line-spacing-menu="format-line-double"]');
+  assert.ok(lineBtn instanceof window.HTMLElement);
+  lineBtn.dispatchEvent(new document.defaultView.MouseEvent('click', { bubbles: true }));
+  assert.deepEqual(run, ['format-line-double']);
   restore();
+});
+
+test('line spacing toolbar menu applies to list items and toggles space (OBL-310)', async () => {
+  const { paragraphMenuCommand } = await loadRenderer(paragraphUrl);
+  const { createTabEditorState } = await loadRenderer(stateUrl);
+  const { editorDocFromDocument } = await loadRenderer(mappingUrl);
+  let state = createTabEditorState(editorDocFromDocument(emptyDoc([{
+    type: 'list',
+    id: id(3),
+    style: 'bulleted',
+    items: [{ level: 0, content: [{ type: 'text', text: 'Item' }] }],
+  }])));
+  let itemPos = null;
+  state.doc.descendants((node, pos) => {
+    if (node.type.name === 'list_item') {
+      itemPos = pos + 1;
+    }
+  });
+  state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, itemPos, itemPos)));
+  assert.equal(paragraphMenuCommand('format-line-250')(state, (tr) => {
+    state = state.apply(tr);
+  }), true);
+  const item = state.doc.child(0).child(0);
+  assert.equal(item.attrs.lineSpacing, 'multiple');
+  assert.equal(item.attrs.lineSpacingAt, 2.5);
+  assert.equal(paragraphMenuCommand('format-toggle-space-before')(state, (tr) => {
+    state = state.apply(tr);
+  }), true);
+  assert.equal(state.doc.child(0).child(0).attrs.spaceBefore, 8);
+  assert.equal(paragraphMenuCommand('format-toggle-space-before')(state, (tr) => {
+    state = state.apply(tr);
+  }), true);
+  assert.equal(state.doc.child(0).child(0).attrs.spaceBefore, 0);
 });
 
 test('DialogSpin source allows draft values before snap on blur (OBL-228)', async () => {

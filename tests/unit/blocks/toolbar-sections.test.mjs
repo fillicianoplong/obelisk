@@ -37,10 +37,10 @@ test('shared text tools are grouped into sections with a divider between each', 
   const at = (id) => ids.indexOf(id);
   assert.ok(at('text-style') >= 0 && at('font') === at('text-style') + 1, ids.join(','));
   assert.ok(at('size') >= 0 && at('div-style') === at('size') + 1, ids.join(','));
-  assert.ok(at('div-style') < at('bold') && at('highlight') < at('div-paragraph') && at('paragraph') < at('div-align'), ids.join(','));
+  assert.ok(at('div-style') < at('bold') && at('highlight') < at('div-line-spacing') && at('line-spacing') < at('div-align'), ids.join(','));
   assert.ok(at('div-align') < at('align-left') && at('align-justify') < at('div-lists'), ids.join(','));
   assert.ok(at('div-lists') < at('lists'), ids.join(','));
-  for (const id of ['div-style', 'div-paragraph', 'div-align', 'div-lists', 'div-indent']) {
+  for (const id of ['div-style', 'div-line-spacing', 'div-align', 'div-lists', 'div-indent']) {
     assert.ok(toolbar.root.querySelector(`[data-tool-id="${id}"] .bubble-divider`), id);
   }
 });
