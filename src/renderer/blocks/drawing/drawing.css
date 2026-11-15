@@ -41,6 +41,11 @@
   outline-offset: 1px;
 }
 
+/* bubble.css sets .bubble { display: flex }; keep the pad toolbar hidden until selected. */
+.drawing-block > .bubble.drawing-toolbar:not(.bubble--shown) {
+  display: none;
+}
+
 .drawing-toolbar {
   align-items: center;
   background: var(--color-surface-raised);
