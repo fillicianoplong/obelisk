@@ -63,9 +63,8 @@
   z-index: var(--z-index-block-menu);
 }
 
-.drawing-block:hover .drawing-toolbar,
-.drawing-block:focus-within .drawing-toolbar,
-.drawing-block.ProseMirror-selectednode .drawing-toolbar {
+.drawing-block.ProseMirror-selectednode .drawing-toolbar,
+.drawing-block.ProseMirror-selectednode:focus-within .drawing-toolbar {
   display: flex;
 }
 
