@@ -44,7 +44,9 @@ const BUBBLES = `(() => {
       rect: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)],
       reallyVisible: hits,
       moreInside: mr ? (mr.left >= r.left - 0.5 && mr.right <= r.right + 0.5) : 'no-more-button',
-      labels: [...b.querySelectorAll('button, select')].filter(vis).map((x) => x.getAttribute('aria-label') || x.textContent.trim()),
+      labels: [
+        ...b.querySelectorAll('button, select, .bubble-slot[data-tool-id="rows-menu"] button, .bubble-slot[data-tool-id="cols-menu"] button'),
+      ].filter(vis).map((x) => x.getAttribute('aria-label') || x.textContent.trim()),
     };
   });
 })()`;

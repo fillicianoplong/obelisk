@@ -33,8 +33,11 @@ const CANVAS_TOP = `(() => {
     ? document.querySelector('[data-global-toolbar-row] .bubble[aria-label="Drawing tools"]')
     : null;
   const inlineToolbar = block?.querySelector(':scope > .bubble.drawing-toolbar, :scope > .bubble');
-  // Docked mode moves the bar into the global row when selected; at rest it stays on the block hidden.
-  const toolbar = rowToolbar ?? inlineToolbar;
+  const selected = block.classList.contains('ProseMirror-selectednode');
+  const rowActive = rowToolbar instanceof HTMLElement && rowToolbar.classList.contains('bubble--shown');
+  const toolbar = rowActive
+    ? rowToolbar
+    : (selected ? inlineToolbar : null);
   if (!block || !surface) {
     return null;
   }
@@ -42,7 +45,7 @@ const CANVAS_TOP = `(() => {
   const toolbarStyle = toolbar ? getComputedStyle(toolbar) : null;
   return {
     top: Math.round(rect.top * 10) / 10,
-    toolbarDisplay: toolbarStyle ? toolbarStyle.display : '',
+    toolbarDisplay: toolbar && toolbarStyle ? toolbarStyle.display : 'none',
     focusWithin: block.matches(':focus-within'),
     selectedNode: block.classList.contains('ProseMirror-selectednode'),
     hovered: block.matches(':hover'),
