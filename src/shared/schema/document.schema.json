@@ -596,7 +596,9 @@
           "type": "array",
           "maxItems": 2000,
           "items": { "$ref": "#/$defs/stroke" }
-        }
+        },
+        "align": { "enum": ["left", "center", "right"] },
+        "indents": { "$ref": "#/$defs/indents" }
       }
     },
     "signatureBlock": {
@@ -679,7 +681,9 @@
         "type": { "const": "diagram" },
         "id": { "$ref": "#/$defs/blockId" },
         "source": { "type": "string", "minLength": 1, "maxLength": 50000 },
-        "canvas": { "$ref": "#/$defs/diagramCanvas" }
+        "canvas": { "$ref": "#/$defs/diagramCanvas" },
+        "align": { "enum": ["left", "center", "right"] },
+        "indents": { "$ref": "#/$defs/indents" }
       }
     },
     "nestedBlock": {

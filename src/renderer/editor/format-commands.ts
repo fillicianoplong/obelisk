@@ -12,6 +12,8 @@ import {
   pickedColor,
 } from './format/reference.js';
 import { paragraphMenuCommand } from './paragraph-format-commands.js';
+import { diagramLayoutMenuCommand } from '../blocks/diagram/commands.js';
+import { drawingLayoutMenuCommand } from '../blocks/drawing/commands.js';
 import { imageLayoutMenuCommand } from '../blocks/image/commands.js';
 import { signatureMenuCommand } from '../blocks/signature/commands.js';
 import { tableFormatMenuCommand } from '../blocks/table/format-commands.js';
@@ -211,21 +213,30 @@ function signatureLayoutMenuCommand(menuId: string): Command | null {
   return signatureMenuCommand(menuId);
 }
 
+function structuredLayoutMenuCommand(menuId: string): Command | null {
+  const candidates = [
+    drawingLayoutMenuCommand(menuId),
+    diagramLayoutMenuCommand(menuId),
+    imageLayoutMenuCommand(menuId),
+    signatureLayoutMenuCommand(menuId),
+  ].filter((command): command is Command => command !== null);
+  if (candidates.length === 0) {
+    return null;
+  }
+  if (candidates.length === 1) {
+    return candidates[0];
+  }
+  return chainCommands(...candidates);
+}
+
 export function formatMenuCommand(menuId: string): Command | null {
-  const imageLayout = imageLayoutMenuCommand(menuId);
-  const signatureLayout = signatureLayoutMenuCommand(menuId);
+  const blockLayout = structuredLayoutMenuCommand(menuId);
   const paragraph = paragraphMenuCommand(menuId);
-  if (imageLayout !== null && paragraph !== null) {
-    return chainCommands(imageLayout, paragraph);
+  if (blockLayout !== null && paragraph !== null) {
+    return chainCommands(blockLayout, paragraph);
   }
-  if (signatureLayout !== null && paragraph !== null) {
-    return chainCommands(signatureLayout, paragraph);
-  }
-  if (imageLayout !== null) {
-    return imageLayout;
-  }
-  if (signatureLayout !== null) {
-    return signatureLayout;
+  if (blockLayout !== null) {
+    return blockLayout;
   }
   if (paragraph !== null) {
     return paragraph;

@@ -1316,6 +1316,16 @@ export const documentSchema: JsonSchema = {
           "items": {
             "$ref": "#/$defs/stroke"
           }
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "indents": {
+          "$ref": "#/$defs/indents"
         }
       }
     },
@@ -1537,6 +1547,16 @@ export const documentSchema: JsonSchema = {
         },
         "canvas": {
           "$ref": "#/$defs/diagramCanvas"
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "indents": {
+          "$ref": "#/$defs/indents"
         }
       }
     },

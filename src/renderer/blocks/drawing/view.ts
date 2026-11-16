@@ -9,14 +9,17 @@ import {
   type DrawingTool,
   type PenWidthKey,
 } from '../../../shared/drawing/strokes.js';
+import { blockGapCaretAfterBlock, clearBlockGapCaret } from '../../editor/block-gap-caret.js';
 import { landCaretAfterExitBlock } from '../../editor/structured-block-caret.js';
 import { renderStrokeElement } from '../../../shared/drawing/render.js';
 import { blockStartPos } from '../table/position.js';
 import { parseDrawingPayload } from './document.js';
+import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
 import { drawingBlockFromAttrs, drawingMenuCommand } from './commands.js';
 import { stringifyPayload } from '../structured/payload.js';
 import { drawingPayloadFromBlock } from './document.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
+import { registerSharedBlockLayoutTools } from '../bubble/shared-block-layout-tools.js';
 import { DrawingToolbar } from './toolbar.js';
 import { bindStrokeSurface } from './stroke-surface.js';
 import './drawing.css';
@@ -182,6 +185,9 @@ export class DrawingBlockView implements NodeView {
         this.runDrawingCommand('drawing-clear');
       },
       ownerDocument: doc,
+      prepare: (bubble) => {
+        registerSharedBlockLayoutTools(bubble, doc, this.view, { dividerId: 'div-drawing-layout' });
+      },
     });
     this.drawingToolbar.root.classList.add('drawing-toolbar');
     this.surface.dataset.tool = this.toolState.tool;
@@ -335,17 +341,29 @@ export class DrawingBlockView implements NodeView {
     if (pos === null) {
       return;
     }
+    const index = this.blockIndex();
     const sel = this.view.state.selection;
     if (sel instanceof NodeSelection && sel.from === pos) {
+      if (index !== null && blockGapCaretAfterBlock(this.view.state, index)) {
+        this.view.dispatch(clearBlockGapCaret(this.view.state.tr).setMeta('pointer', true));
+        queueMicrotask(() => {
+          this.selectNode();
+          this.surface.focus({ preventScroll: true });
+        });
+        return;
+      }
       this.selectNode();
+      this.surface.focus({ preventScroll: true });
       return;
     }
-    const tr = this.view.state.tr
+    const tr = clearBlockGapCaret(this.view.state.tr)
       .setSelection(NodeSelection.create(this.view.state.doc, pos))
       .setMeta('pointer', true);
     this.view.dispatch(tr);
-    this.selectNode();
-    this.surface.focus({ preventScroll: true });
+    queueMicrotask(() => {
+      this.selectNode();
+      this.surface.focus({ preventScroll: true });
+    });
   }
 
   private bindSelectNode(): void {
@@ -413,6 +431,21 @@ export class DrawingBlockView implements NodeView {
     });
   }
 
+  private syncSelectionChrome(): void {
+    const pos = this.getPos();
+    const { selection } = this.view.state;
+    const index = this.blockIndex();
+    const nodeSelected = selection instanceof NodeSelection
+      && typeof pos === 'number'
+      && selection.from === pos
+      && (index === null || !blockGapCaretAfterBlock(this.view.state, index));
+    if (nodeSelected) {
+      this.selectNode();
+    } else {
+      this.deselectNode();
+    }
+  }
+
   private render(node: ProseNode): void {
     this.node = node;
     const drawing = drawingBlockFromAttrs(node.attrs);
@@ -420,6 +453,7 @@ export class DrawingBlockView implements NodeView {
       return;
     }
     this.dom.dataset.blockId = drawing.id;
+    applyStructuredBlockLayoutStyles(this.dom, { align: drawing.align, indents: drawing.indents });
     this.renderStrokes();
     this.syncToolbar();
   }
@@ -428,14 +462,7 @@ export class DrawingBlockView implements NodeView {
     if (node.type !== this.node.type || node.attrs.blockType !== 'drawing') {
       return false;
     }
-    const selection = this.view.state.selection;
-    const nodeSelected = selection instanceof NodeSelection
-      && selection.from === (this.getPos() ?? -1);
-    if (nodeSelected) {
-      this.selectNode();
-    } else {
-      this.deselectNode();
-    }
+    this.syncSelectionChrome();
     this.render(node);
     return true;
   }

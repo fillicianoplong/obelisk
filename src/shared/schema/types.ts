@@ -299,6 +299,8 @@ export interface DrawingBlock {
   width: number;
   height: number;
   strokes: Stroke[];
+  align?: "left" | "center" | "right";
+  indents?: Indents;
 }
 
 export interface SignatureBlock {
@@ -345,6 +347,8 @@ export interface DiagramBlock {
   id: BlockId;
   source: string;
   canvas?: DiagramCanvas;
+  align?: "left" | "center" | "right";
+  indents?: Indents;
 }
 
 export type NestedBlock =

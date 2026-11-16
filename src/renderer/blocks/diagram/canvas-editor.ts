@@ -34,6 +34,8 @@ import {
   type DiagramShape,
   type ShapeKind,
 } from '../../../shared/diagram/shape-model.js';
+import { blockGapCaretAfterBlock, clearBlockGapCaret } from '../../editor/block-gap-caret.js';
+import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
 import { blockStartPos } from '../table/position.js';
 import { bubbleInteractionTarget, syncBlockFocusRing } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
@@ -167,6 +169,30 @@ export class ShapeDiagramSession {
     this.textEditor.addEventListener('blur', () => this.commitTextEdit());
     this.onKeyDown = (event) => this.onEditorKey(event);
     host.addEventListener('keydown', this.onKeyDown);
+    host.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) {
+        return;
+      }
+      const target = event.target;
+      if (target instanceof Node && (target === this.svg || this.svg.contains(target))) {
+        return;
+      }
+      this.activate();
+    });
+    this.dom.addEventListener('mousedown', (event) => {
+      if (event.button !== 0) {
+        return;
+      }
+      const target = event.target;
+      if (!(target instanceof Node) || bubbleInteractionTarget(target)) {
+        return;
+      }
+      if (this.bubble.toolbar.root.contains(target)) {
+        return;
+      }
+      this.view.focus();
+      this.activate();
+    }, true);
     view.dom.addEventListener('keydown', this.onKeyDown, true);
     this.render();
   }
@@ -180,6 +206,18 @@ export class ShapeDiagramSession {
       return false;
     }
     this.node = node;
+    const selection = this.view.state.selection;
+    const pos = this.getPos();
+    const blockIndex = this.blockIndex();
+    const nodeSelected = selection instanceof NodeSelection
+      && typeof pos === 'number'
+      && selection.from === pos
+      && (blockIndex === null || !blockGapCaretAfterBlock(this.view.state, blockIndex));
+    if (nodeSelected) {
+      this.selectNode();
+    } else {
+      this.deselectNode();
+    }
     if (this.drag === null) {
       this.render();
     }
@@ -286,6 +324,8 @@ export class ShapeDiagramSession {
     const tr = replaceDiagramPayload(this.view.state.tr, pos, this.node.attrs, {
       source: payload?.source ?? 'shape',
       canvas: next,
+      align: payload?.align,
+      indents: payload?.indents,
     });
     this.preview = null;
     this.view.dispatch(tr);
@@ -546,6 +586,8 @@ export class ShapeDiagramSession {
   }
 
   private render(): void {
+    const payload = parseDiagramPayload(this.node.attrs);
+    applyStructuredBlockLayoutStyles(this.dom, { align: payload?.align, indents: payload?.indents });
     const canvas = this.canvas();
     this.svg.setAttribute('viewBox', `0 0 ${canvas.width} ${canvas.height}`);
     this.svg.replaceChildren();
@@ -799,19 +841,48 @@ export class ShapeDiagramSession {
     }
   }
 
+  private selectionPos(): number | null {
+    try {
+      const domPos = this.view.posAtDOM(this.dom, 0);
+      if (domPos >= 0) {
+        return domPos;
+      }
+    } catch {
+      // Node view not mounted in the document yet.
+    }
+    const fromPos = this.getPos();
+    if (typeof fromPos === 'number' && fromPos >= 0) {
+      return fromPos;
+    }
+    const index = this.blockIndex();
+    if (index === null) {
+      return null;
+    }
+    return blockStartPos(this.view.state.doc, index);
+  }
+
   private activate(): void {
-    const pos = this.getPos();
-    if (pos === undefined) {
+    const pos = this.selectionPos();
+    if (pos === null) {
       return;
     }
     const selection = this.view.state.selection;
+    const blockIndex = this.blockIndex();
     if (selection instanceof NodeSelection && selection.from === pos) {
+      if (blockIndex !== null && blockGapCaretAfterBlock(this.view.state, blockIndex)) {
+        this.view.dispatch(clearBlockGapCaret(this.view.state.tr).setMeta('pointer', true));
+        queueMicrotask(() => this.selectNode());
+        return;
+      }
       this.dock();
       return;
     }
     this.view.dispatch(
-      this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)).setMeta('pointer', true),
+      clearBlockGapCaret(this.view.state.tr)
+        .setSelection(NodeSelection.create(this.view.state.doc, pos))
+        .setMeta('pointer', true),
     );
+    this.selectNode();
   }
 
   private nodeIsSelected(): boolean {

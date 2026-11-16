@@ -10,6 +10,7 @@ import { BubbleDropdown } from '../bubble/bubble-dropdown.js';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
 import { trackNativeColorPicker } from '../bubble/color-swatch-menu.js';
 import { placeMenuInFront, restoreParkedMenu } from '../bubble/place-floating-menu.js';
+import { registerSharedBlockLayoutTools } from '../bubble/shared-block-layout-tools.js';
 import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
@@ -168,6 +169,7 @@ export class DiagramBubble {
       return;
     }
     registerSharedTextFormatTools(this.toolbar, this.doc, (menuId) => this.runFormat(menuId), this.view);
+    registerSharedBlockLayoutTools(this.toolbar, this.doc, this.view, { dividerId: 'div-diagram-layout' });
     this.toolbar.divider('div-diagram', true);
 
     const seg = this.doc.createElement('div');
@@ -317,6 +319,7 @@ export class DiagramBubble {
       return;
     }
     registerSharedTextFormatTools(this.toolbar, this.doc, (menuId) => this.runFormat(menuId), this.view);
+    registerSharedBlockLayoutTools(this.toolbar, this.doc, this.view, { dividerId: 'div-diagram-layout' });
     this.toolbar.divider('div-diagram', true);
 
     for (const tool of SHAPE_TOOLS) {
