@@ -115,7 +115,6 @@ test(
     const client = launchSession.client;
     assert.ok(client, 'electron client missing');
 
-    await mouseMove(client, 8, 8);
     await evaluate(
       client,
       `(() => {
@@ -123,7 +122,18 @@ test(
       editor.focus();
     })()`,
     );
+    await mouseMove(client, 1200, 700);
     await sleep(200);
+    await evaluate(
+      client,
+      `(() => {
+      const view = document.querySelector('[data-region="page-editor"]')?.editorView;
+      if (view) {
+        view.updateState(view.state);
+      }
+      return true;
+    })()`,
+    );
     const atRest = await evaluate(client, CANVAS_TOP);
     assert.ok(atRest, 'drawing block is missing');
     assert.equal(atRest.toolbarDisplay, 'none', 'toolbar should be hidden at rest');
