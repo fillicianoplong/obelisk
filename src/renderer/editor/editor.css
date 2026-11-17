@@ -350,7 +350,7 @@
 }
 
 .page-canvas[data-page-view='pages'] .page-break {
-  display: block;
+  display: flow-root;
   flex: none;
   height: 0;
   margin: 0;

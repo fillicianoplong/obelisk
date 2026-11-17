@@ -179,6 +179,7 @@ function installEditorCommands(
   view: EditorView,
   placeSelection: (editorView: EditorView) => void,
   layoutHost: PaginationHost,
+  spacingDocument: () => DocumentMessage,
 ): void {
   // Same transactions as typing, Enter, and undo. They do not need an OS key event,
   // so a window that is not in the foreground can still edit the page.
@@ -518,7 +519,9 @@ function installEditorCommands(
       return linkAround(view.state)?.address ?? null;
     },
     layoutPages() {
-      return layoutPagination(view, layoutHost);
+      const report = layoutPagination(view, layoutHost);
+      syncParagraphSpacingDom(view, spacingDocument());
+      return report;
     },
     pageSnapshot() {
       return paginationSnapshot(view);
@@ -1055,7 +1058,7 @@ export function EditorCore({
       },
     });
     writeReportedCaret(view);
-    installEditorCommands(view, placeSelectionInDom, layoutHost);
+    installEditorCommands(view, placeSelectionInDom, layoutHost, paragraphSpacingDocument);
     const source = paragraphDocumentRef.current;
     const rule = documentDefaultLineSpacingRule(source);
     view.dom.setAttribute('data-default-line-spacing', rule);

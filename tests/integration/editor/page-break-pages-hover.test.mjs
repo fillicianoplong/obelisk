@@ -118,7 +118,15 @@ test('OBL-348: page break hover does not shift blocks on the next page', { timeo
       })()`,
     );
     await layout(client);
-    await evaluate(client, `document.querySelector('.page-sheet').editorCommands.setParagraphCaret(8, 0)`);
+    await evaluate(
+      client,
+      `(() => {
+        const view = document.querySelector('.page-sheet').editorView;
+        const block = view.state.doc.child(8);
+        document.querySelector('.page-sheet').editorCommands.setParagraphCaret(8, block.textContent.length);
+        return true;
+      })()`,
+    );
     await pressKey(client, 'Enter', 'Enter', 13, 2);
     await sleep(200);
     await layout(client);

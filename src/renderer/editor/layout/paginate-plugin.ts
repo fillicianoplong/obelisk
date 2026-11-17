@@ -31,6 +31,7 @@ import {
   pageIndexAt,
   paginateFlow,
   sheetStackHeight,
+  spacerRenderHeight,
   textAreaHeight,
 } from './paginate.js';
 import {
@@ -395,7 +396,7 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
       const decorations = previous.signature === signature && !breakCountChanged
         ? previous.decorations
         : mode === 'pages'
-          ? decorationsFor(view.state.doc, layout)
+          ? decorationsFor(view.state.doc, layout, box)
           : DecorationSet.empty;
       const next: PaginationState = {
         decorations,
@@ -440,27 +441,26 @@ function decorationSignature(mode: 'pages' | 'pageless', layout: PageLayout): st
   return `pages:${layout.pageCount}:${parts.join('|')}`;
 }
 
-function decorationsFor(doc: ProseNode, layout: PageLayout): DecorationSet {
+function decorationsFor(doc: ProseNode, layout: PageLayout, box: PageBox): DecorationSet {
   const decorations = [];
   for (const spacer of layout.spacers) {
     if (spacer.height < 1 || spacer.pos < 0 || spacer.pos > doc.content.size) {
       continue;
     }
+    const height = spacerRenderHeight(spacer, box);
     if (spacer.where === 'break') {
       const node = doc.nodeAt(spacer.pos);
       if (node === null || node.type.name !== 'page_break') {
         continue;
       }
-      const height = spacer.height;
       const afterBreak = spacer.pos + node.nodeSize;
       decorations.push(Decoration.widget(afterBreak, () => spacerElement(height), {
         side: -1,
         ignoreSelection: true,
-        key: `page-break-gap-${spacer.pos}-${Math.round(height)}`,
+        key: `page-gap-${spacer.pos}-${Math.round(height)}`,
       }));
       continue;
     }
-    const height = spacer.height;
     decorations.push(Decoration.widget(spacer.pos, () => spacerElement(height), {
       side: -1,
       ignoreSelection: true,
@@ -541,8 +541,6 @@ function markCollapsedCaretParagraphs(view: EditorView): void {
       return;
     }
     dom.dataset.caretOnly = 'true';
-    dom.dataset.effectiveSpaceBefore = '0';
-    dom.dataset.effectiveSpaceAfter = '0';
   });
 }
 

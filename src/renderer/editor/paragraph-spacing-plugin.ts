@@ -123,6 +123,15 @@ function emptyParagraphBetweenStructured(doc: ProseNode, blockIndex: number, nod
   return prev?.type.name === 'structured_block' && next?.type.name === 'structured_block';
 }
 
+function pageBreakBetween(doc: ProseNode, fromBlock: number, toBlock: number): boolean {
+  for (let block = fromBlock + 1; block < toBlock; block += 1) {
+    if (doc.child(block).type.name === 'page_break') {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function syncParagraphSpacingDom(view: EditorView, document: DocumentMessage): number {
   const paragraphs: Array<{ el: HTMLElement; format: ParagraphFormatValue; node: ProseNode; blockIndex: number }> = [];
   view.state.doc.forEach((node, offset, blockIndex) => {
@@ -147,9 +156,11 @@ export function syncParagraphSpacingDom(view: EditorView, document: DocumentMess
     }
     delete el.dataset.caretOnly;
     const prev = index > 0 ? paragraphs[index - 1] : null;
+    const hardBreakBefore = prev !== null
+      && pageBreakBetween(view.state.doc, prev.blockIndex, blockIndex);
     let spaceBefore: SpacePt = format.spaceBefore;
     let spaceAfter: SpacePt = format.spaceAfter;
-    if (prev && betweenCollapsed(prev.format, format)) {
+    if (prev && !hardBreakBefore && betweenCollapsed(prev.format, format)) {
       spaceBefore = Math.max(prev.format.spaceAfter, format.spaceBefore) as SpacePt;
       prev.el.dataset.effectiveSpaceAfter = '0';
     } else if (prev) {

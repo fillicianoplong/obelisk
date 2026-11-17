@@ -72,7 +72,7 @@ test('space below the block before a page break fills the page before the gap', 
   const page = box();
   const plain = paginateFlow([line(1, 400, true), pageBreak(10)], page);
   const spaced = paginateFlow([line(1, 400, true), { ...pageBreak(10), leadingMargin: 10.5 }], page);
-  assert.equal(plain.spacers[0].where, 'break');
+  assert.equal(plain.spacers[0].where, 'break', 'trailing manual break keeps a break-anchored spacer');
   assert.equal(plain.spacers[0].height - spaced.spacers[0].height, 10.5);
 });
 
@@ -91,14 +91,17 @@ test('a line taller than the text area is not split', async () => {
   assert.equal(layout.spacers.length, 0);
 });
 
-test('manual page break spacers omit the duplicated top margin in the DOM', async () => {
+test('manual page break spacers use the same DOM height as natural overflow gaps', async () => {
   const { paginateFlow, spacerRenderHeight } = await loadRenderer(paginateUrl);
   const page = box();
   const units = [line(1, 200, true), pageBreak(30), line(32, 40, true)];
   const layout = paginateFlow(units, page);
-  const spacer = layout.spacers[0];
-  assert.equal(spacer.where, 'break');
-  assert.equal(spacerRenderHeight(spacer, page), spacer.height - 96);
+  const manual = layout.spacers[0];
+  const overflow = paginateFlow([line(1, 200, true), line(32, 700, true)], page).spacers[0];
+  assert.equal(manual.where, 'widget');
+  assert.equal(manual.pos, 31);
+  assert.equal(manual.height, overflow.height);
+  assert.equal(spacerRenderHeight(manual, page), manual.height);
 });
 
 test('a page break starts the following text on the next page', async () => {
@@ -107,8 +110,8 @@ test('a page break starts the following text on the next page', async () => {
   const layout = paginateFlow(units, box());
   assert.equal(layout.pageCount, 2);
   assert.equal(layout.spacers.length, 1);
-  assert.equal(layout.spacers[0].where, 'break');
-  assert.equal(layout.spacers[0].pos, 30);
+  assert.equal(layout.spacers[0].where, 'widget');
+  assert.equal(layout.spacers[0].pos, 31);
   assert.equal(layout.spacers[0].height, (864 - 200) + 96 + 24 + 96);
   assert.equal(pageIndexAt(units, layout.unitPage, 1), 0);
   assert.equal(pageIndexAt(units, layout.unitPage, 30), 1);

@@ -68,7 +68,30 @@ const PAGE_GEOMETRY = `(() => {
     }
     return problems;
   };
-  return { padTop, padBottom, offsetFromPageTop, overflows };
+  const firstBlockIndexOnPage = (pageNumber) => {
+    const frame = document.querySelector('.page-frame[data-page="' + pageNumber + '"]');
+    if (!(sheet instanceof HTMLElement) || !(frame instanceof HTMLElement)) return null;
+    const f = frame.getBoundingClientRect();
+    const bandTop = f.top + padTop;
+    const bandBottom = f.bottom - padBottom;
+    const blocks = [...sheet.children];
+    let bestIndex = null;
+    let bestOffset = null;
+    for (let index = 0; index < blocks.length; index += 1) {
+      const block = blocks[index];
+      if (!(block instanceof HTMLElement) || block.classList.contains('page-flow-spacer')) continue;
+      if (block.classList.contains('page-break')) continue;
+      if (block.textContent.trim() === '') continue;
+      const top = block.getBoundingClientRect().top;
+      if (top < bandTop - 1 || top > bandBottom + 1) continue;
+      const offset = Math.round(top - bandTop);
+      if (bestOffset !== null && offset >= bestOffset) continue;
+      bestOffset = offset;
+      bestIndex = index;
+    }
+    return bestIndex;
+  };
+  return { padTop, padBottom, offsetFromPageTop, overflows, firstBlockIndexOnPage };
 })()`;
 
 async function launchEditor(t) {
@@ -129,35 +152,114 @@ async function pressKey(client, key, code, virtualKey, modifiers = 0) {
   });
 }
 
-const MEASURE_MANUAL_BREAK = `(() => {
-  const breakEl = document.querySelector('.page-break');
-  if (!(breakEl instanceof HTMLElement)) return null;
-  let after = breakEl.nextElementSibling;
-  while (after instanceof HTMLElement && after.classList.contains('page-flow-spacer')) {
-    after = after.nextElementSibling;
+const FIRST_BLOCK_TOP_OFFSET = `((pageNumber) => {
+  const geo = ${PAGE_GEOMETRY};
+  if (geo === null) return null;
+  const sheet = document.querySelector('.page-sheet');
+  const frame = document.querySelector('.page-frame[data-page="' + pageNumber + '"]');
+  if (!(sheet instanceof HTMLElement) || !(frame instanceof HTMLElement)) return null;
+  const padTop = geo.padTop;
+  const f = frame.getBoundingClientRect();
+  const bandTop = f.top + padTop;
+  const bandBottom = f.bottom - geo.padBottom;
+  let best = null;
+  for (const block of sheet.children) {
+    if (!(block instanceof HTMLElement) || block.classList.contains('page-flow-spacer')) continue;
+    if (block.classList.contains('page-break')) continue;
+    if (block.textContent.trim() === '') continue;
+    const top = block.getBoundingClientRect().top;
+    if (top < bandTop - 1 || top > bandBottom + 1) continue;
+    const offset = Math.round(top - bandTop);
+    if (best !== null && offset >= best.offset) continue;
+    let spacerHeight = null;
+    let prev = block.previousElementSibling;
+    while (prev instanceof HTMLElement && prev.classList.contains('page-flow-spacer')) {
+      spacerHeight = Math.round(prev.getBoundingClientRect().height);
+      break;
+    }
+    best = {
+      offset,
+      spacerHeight,
+      tag: block.tagName,
+      effectiveSpaceBefore: block.dataset.effectiveSpaceBefore ?? null,
+    };
   }
-  if (!(after instanceof HTMLElement)) return null;
-  const padTop = Number.parseFloat(getComputedStyle(document.querySelector('.page-canvas')).getPropertyValue('--page-pad-top')) || 96;
-  const afterTop = Math.round(after.getBoundingClientRect().top);
-  const frames = [...document.querySelectorAll('.page-frame')].map((frame) => frame.getBoundingClientRect().top);
-  const topDelta = frames.reduce((best, top) => {
-    const delta = Math.abs(afterTop - Math.round(top + padTop));
-    return best === null || delta < best ? delta : best;
-  }, null);
-  return { afterTop, topDelta };
-})()`;
+  return best;
+})`;
 
-test('OBL-348: manual page break lands the next block on a page content top', { timeout: 90_000 }, async (t) => {
+test('OBL-348: manual page break matches natural page-start block offset', { timeout: 90_000 }, async (t) => {
   const { client } = await launchEditor(t);
-  await fillLines(client, 40);
+  await fillLines(client, 55);
   await layout(client);
-  await evaluate(client, `document.querySelector('.page-sheet').editorCommands.setParagraphCaret(8, 0)`);
+  const natural = await evaluate(client, `${FIRST_BLOCK_TOP_OFFSET}(2)`);
+  assert.ok(natural?.offset !== null && natural?.offset !== undefined, JSON.stringify(natural));
+
+  const breakAt = await evaluate(
+    client,
+    `(() => {
+      const geo = ${PAGE_GEOMETRY};
+      const frame = document.querySelector('.page-frame[data-page="2"]');
+      const view = document.querySelector('.page-sheet').editorView;
+      if (!geo || !frame || !view) return null;
+      const bandTop = frame.getBoundingClientRect().top + geo.padTop;
+      const bandBottom = frame.getBoundingClientRect().bottom - geo.padBottom;
+      let firstOnPage2 = null;
+      let pos = 0;
+      view.state.doc.forEach((node, offset, blockIndex) => {
+        if (firstOnPage2 !== null || node.type.name === 'page_break') return;
+        const dom = view.nodeDOM(offset);
+        if (!(dom instanceof HTMLElement) || node.textContent.trim() === '') return;
+        const top = dom.getBoundingClientRect().top;
+        if (top < bandTop - 1 || top > bandBottom + 1) return;
+        const offsetTop = Math.round(top - bandTop);
+        if (firstOnPage2 !== null && offsetTop >= firstOnPage2.offset) return;
+        firstOnPage2 = { blockIndex, offset: offsetTop };
+      });
+      if (firstOnPage2 === null || firstOnPage2.blockIndex < 1) return null;
+      const prev = view.state.doc.child(firstOnPage2.blockIndex - 1);
+      return {
+        blockIndex: firstOnPage2.blockIndex - 1,
+        len: prev.textContent.length,
+        firstOnPage2,
+      };
+    })()`,
+  );
+  assert.ok(breakAt, JSON.stringify({ natural, breakAt }));
+  await evaluate(
+    client,
+    `document.querySelector('.page-sheet').editorCommands.setParagraphCaret(${breakAt.blockIndex}, ${breakAt.len})`,
+  );
   await pressKey(client, 'Enter', 'Enter', 13, 2);
   await sleep(200);
+  await evaluate(
+    client,
+    `(() => {
+      const view = document.querySelector('.page-sheet').editorView;
+      let tr = view.state.tr;
+      let changed = false;
+      view.state.doc.forEach((node, offset, index) => {
+        if (index >= view.state.doc.childCount - 1) return;
+        if (node.type.name !== 'page_break') return;
+        const next = view.state.doc.child(index + 1);
+        if (next.type.name === 'paragraph' && next.content.size === 0) {
+          const pos = offset + node.nodeSize;
+          tr = tr.delete(pos, pos + next.nodeSize);
+          changed = true;
+        }
+      });
+      if (changed) {
+        view.dispatch(tr);
+      }
+      return changed;
+    })()`,
+  );
   await layout(client);
-  const manual = await evaluate(client, MEASURE_MANUAL_BREAK);
-  assert.ok(manual, 'manual break layout');
-  assert.ok(manual.topDelta !== null && manual.topDelta <= 8, JSON.stringify(manual));
+  await sleep(100);
+  const manual = await evaluate(client, `${FIRST_BLOCK_TOP_OFFSET}(2)`);
+  assert.ok(manual?.offset !== null && manual?.offset !== undefined, JSON.stringify(manual));
+  const gap = Math.abs(manual.offset - natural.offset);
+  t.diagnostic(JSON.stringify({ natural, manual, gap }));
+  assert.ok(gap <= 1, `manual offset ${manual.offset}px vs natural ${natural.offset}px`);
 });
 
 test('OBL-349: deleting a page break repaginates without footer overflow', { timeout: 90_000 }, async (t) => {
