@@ -1,15 +1,16 @@
-import { NodeSelection, Plugin } from 'prosemirror-state';
+import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { BubbleToolbar, bubbleButton } from '../blocks/bubble/bubble-toolbar.js';
 import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { deleteSelectedBlocksCommand } from './block-move-commands.js';
+import { isNodeSelection } from './selection-kind.js';
 
 const ATOM_BUBBLE_LABEL = 'Block';
 
 function atomBlockSelected(state: import('prosemirror-state').EditorState): boolean {
   const { selection } = state;
-  if (!(selection instanceof NodeSelection)) {
+  if (!isNodeSelection(selection)) {
     return false;
   }
   return selection.node.type.name === 'horizontal_rule' || selection.node.type.name === 'page_break';
@@ -39,7 +40,11 @@ export function atomBlockToolbarPlugin(): Plugin {
       toolbar.register({ id: 'delete', node: del });
       doc.body.append(toolbar.root);
 
+      let syncGeneration = 0;
       const sync = () => {
+        if (!view.dom.isConnected) {
+          return;
+        }
         const show = atomBlockSelected(view.state) && documentFocused(doc, view, toolbar.root);
         toolbar.setPortaledVisible(show);
         if (!show) {
@@ -62,11 +67,20 @@ export function atomBlockToolbarPlugin(): Plugin {
         toolbar.layout();
       };
 
+      const scheduleSync = () => {
+        const generation = ++syncGeneration;
+        queueMicrotask(() => {
+          if (generation !== syncGeneration || !view.dom.isConnected) {
+            return;
+          }
+          sync();
+        });
+      };
       const afterInteraction = (event?: Event) => {
         if (event !== undefined && bubbleInteractionTarget(event.target)) {
           return;
         }
-        queueMicrotask(sync);
+        scheduleSync();
       };
       doc.addEventListener('focusin', afterInteraction);
       doc.addEventListener('pointerup', afterInteraction, true);
@@ -77,6 +91,7 @@ export function atomBlockToolbarPlugin(): Plugin {
           sync();
         },
         destroy() {
+          syncGeneration += 1;
           doc.removeEventListener('focusin', afterInteraction);
           doc.removeEventListener('pointerup', afterInteraction, true);
           toolbar.destroy();

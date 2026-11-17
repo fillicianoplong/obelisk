@@ -125,6 +125,8 @@ export class DrawingBlockView implements NodeView {
 
   private themeMedia: MediaQueryList | null = null;
 
+  private pendingToolbarFrame: number | null = null;
+
   private bindThemeRefresh(): void {
     const doc = this.view.dom.ownerDocument;
     const root = doc.documentElement;
@@ -153,8 +155,11 @@ export class DrawingBlockView implements NodeView {
   }
 
   private blockIndex(): number | null {
-    const resolved = this.getPos() ?? this.view.posAtDOM(this.dom, 0);
-    if (resolved < 0) {
+    const fromGetPos = this.getPos();
+    const resolved = typeof fromGetPos === 'number'
+      ? fromGetPos
+      : this.view.posAtDOM(this.dom, 0);
+    if (typeof resolved !== 'number' || resolved < 0) {
       return null;
     }
     return this.view.state.doc.resolve(resolved).index(0);
@@ -346,10 +351,8 @@ export class DrawingBlockView implements NodeView {
     if (sel instanceof NodeSelection && sel.from === pos) {
       if (index !== null && blockGapCaretAfterBlock(this.view.state, index)) {
         this.view.dispatch(clearBlockGapCaret(this.view.state.tr).setMeta('pointer', true));
-        queueMicrotask(() => {
-          this.selectNode();
-          this.surface.focus({ preventScroll: true });
-        });
+        this.selectNode();
+        this.surface.focus({ preventScroll: true });
         return;
       }
       this.selectNode();
@@ -360,10 +363,8 @@ export class DrawingBlockView implements NodeView {
       .setSelection(NodeSelection.create(this.view.state.doc, pos))
       .setMeta('pointer', true);
     this.view.dispatch(tr);
-    queueMicrotask(() => {
-      this.selectNode();
-      this.surface.focus({ preventScroll: true });
-    });
+    this.selectNode();
+    this.surface.focus({ preventScroll: true });
   }
 
   private bindSelectNode(): void {
@@ -432,11 +433,12 @@ export class DrawingBlockView implements NodeView {
   }
 
   private syncSelectionChrome(): void {
-    const pos = this.getPos();
+    const fromPos = this.getPos();
+    const pos = typeof fromPos === 'number' ? fromPos : null;
     const { selection } = this.view.state;
     const index = this.blockIndex();
     const nodeSelected = selection instanceof NodeSelection
-      && typeof pos === 'number'
+      && pos !== null
       && selection.from === pos
       && (index === null || !blockGapCaretAfterBlock(this.view.state, index));
     if (nodeSelected) {
@@ -491,7 +493,31 @@ export class DrawingBlockView implements NodeView {
     return this.dom.contains(target);
   }
 
+  private scheduleToolbarSync(): void {
+    const win = this.view.dom.ownerDocument.defaultView;
+    if (this.pendingToolbarFrame !== null && win !== null) {
+      win.cancelAnimationFrame(this.pendingToolbarFrame);
+      this.pendingToolbarFrame = null;
+    }
+    if (win === null || typeof win.requestAnimationFrame !== 'function') {
+      return;
+    }
+    this.pendingToolbarFrame = win.requestAnimationFrame(() => {
+      this.pendingToolbarFrame = null;
+      if (!this.view.dom.isConnected) {
+        return;
+      }
+      this.syncToolbar();
+      syncGlobalBlockToolbar(this.view);
+    });
+  }
+
   selectNode(): void {
+    const index = this.blockIndex();
+    if (index !== null && blockGapCaretAfterBlock(this.view.state, index)) {
+      this.deselectNode();
+      return;
+    }
     if (blockGripSelectionActive(this.view.state)) {
       syncBlockFocusRing(this.dom, { selected: true });
     }
@@ -507,10 +533,7 @@ export class DrawingBlockView implements NodeView {
       this.toolbar.dispatchEvent(new Event('obelisk-bubble-layout', { bubbles: false }));
       syncGlobalBlockToolbar(this.view);
     }
-    requestAnimationFrame(() => {
-      this.syncToolbar();
-      syncGlobalBlockToolbar(this.view);
-    });
+    this.scheduleToolbarSync();
   }
 
   deselectNode(): void {
@@ -527,6 +550,11 @@ export class DrawingBlockView implements NodeView {
   }
 
   destroy(): void {
+    const win = this.view.dom.ownerDocument.defaultView;
+    if (this.pendingToolbarFrame !== null && win !== null) {
+      win.cancelAnimationFrame(this.pendingToolbarFrame);
+      this.pendingToolbarFrame = null;
+    }
     this.unbindSurface?.();
     this.drawingToolbar.destroy();
     this.themeObserver?.disconnect();

@@ -389,8 +389,11 @@ export function registerSharedTextFormatTools(
     { id: 'align-justify', menu: 'format-align-justify', icon: 'AlignJustify', title: 'Justify' },
   ] as const) {
     const btn = bubbleButton(doc, { label: align.title, icon: align.icon, title: align.title });
-    btn.addEventListener('mousedown', (event) => event.preventDefault());
-    btn.addEventListener('click', () => run(align.menu));
+    btn.dataset.obeliskMenu = align.menu;
+    btn.addEventListener('click', (event) => {
+      event.preventDefault();
+      run(align.menu);
+    });
     toolbar.register({ id: align.id, node: btn });
   }
 

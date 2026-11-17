@@ -18,6 +18,7 @@ import { imageLayoutMenuCommand } from '../blocks/image/commands.js';
 import { signatureMenuCommand } from '../blocks/signature/commands.js';
 import { tableFormatMenuCommand } from '../blocks/table/format-commands.js';
 import { tableSelectionRange } from '../blocks/table/selection.js';
+import { isTextSelection } from './selection-kind.js';
 
 const CHARACTER_MARK_TYPES = [
   'bold',
@@ -233,7 +234,12 @@ export function formatMenuCommand(menuId: string): Command | null {
   const blockLayout = structuredLayoutMenuCommand(menuId);
   const paragraph = paragraphMenuCommand(menuId);
   if (blockLayout !== null && paragraph !== null) {
-    return chainCommands(blockLayout, paragraph);
+    return (state, dispatch, view) => {
+      if (isTextSelection(state.selection)) {
+        return paragraph(state, dispatch, view);
+      }
+      return blockLayout(state, dispatch, view);
+    };
   }
   if (blockLayout !== null) {
     return blockLayout;
