@@ -135,7 +135,7 @@ test('the gutter stays hidden in the margin and stays up on its controls', async
       view.someProp('handleDOMEvents', (handlers) => handlers.mousemove?.(view, event));
     };
     move(layoutRect.left - 80, blockTop + 8);
-    assert.equal(blockHandleState(view.state).hoverBlock, null);
+    assert.equal(blockHandleState(view.state).hoverBlock, 0, 'caret in the block keeps the gutter visible in the margin');
 
     view.dispatch(view.state.tr.setMeta(blockHandlePluginKey, {
       ...emptyBlockHandleState(),

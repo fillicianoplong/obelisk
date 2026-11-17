@@ -42,7 +42,7 @@ function ruleText(document) {
   return [...sheet.cssRules].map((rule) => rule.cssText).join('\n');
 }
 
-test('a light highlight keeps its color and draws theme text dark', async () => {
+test('highlight fills use the mark color without forced ink overrides', async () => {
   const { DEFAULT_HIGHLIGHT_COLOR } = await loadRenderer(referenceUrl);
   const { editorDocFromDocument } = await loadRenderer(mappingUrl);
   const { createTabEditorState } = await loadRenderer(stateUrl);
@@ -62,20 +62,20 @@ test('a light highlight keeps its color and draws theme text dark', async () => 
     attributes: { class: 'page-sheet', 'data-region': 'page-editor' },
   });
   try {
-    const tokens = await readFile(path.join(root, 'src/renderer/styles/tokens.css'), 'utf8');
-    assert.match(tokens, /--color-text-primary:\s*#1F2630/);
+    const pluginSource = await readFile(path.join(root, 'src/renderer/editor/color-styles-plugin.ts'), 'utf8');
+    assert.equal(pluginSource.includes('HIGHLIGHT_INK'), false);
     const rules = ruleText(document);
     const yellow = DEFAULT_HIGHLIGHT_COLOR.toLowerCase();
     assert.match(rules, new RegExp(`\\[data-highlight="${yellow}"\\][^{]*\\{[^}]*background-color:\\s*${yellow}`));
-    assert.match(rules, new RegExp(`\\[data-highlight="${yellow}"\\][^{]*\\{[^}]*color:\\s*#1f2630`));
+    const yellowBase = rules.match(new RegExp(`\\[data-highlight="${yellow}"\\][^{]*\\{([^}]*)\\}`));
+    assert.ok(yellowBase);
+    assert.equal(/(^|;)\s*color\s*:/.test(yellowBase[1]), false);
     const darkRule = rules.match(/\[data-highlight="#1b2838"\][^{]*\{([^}]*)\}/);
     assert.ok(darkRule);
     assert.match(darkRule[1], /background-color:\s*#1b2838/);
     assert.equal(/(^|;)\s*color\s*:/.test(darkRule[1]), false);
-    assert.match(rules, /\.page-sheet span\[data-text-color\] span\[data-highlight\]\s*\{[^}]*color:\s*inherit/);
     assert.match(rules, /\[data-text-color="#b3261e"\][^{]*\{[^}]*color:\s*#b3261e/);
     assert.equal(view.dom.querySelector('[style]'), null);
-    assert.equal(view.dom.querySelector('style'), null);
     const highlighted = view.dom.querySelector(`span[data-highlight="${yellow}"]`);
     assert.equal(highlighted.getAttribute('style'), null);
   } finally {

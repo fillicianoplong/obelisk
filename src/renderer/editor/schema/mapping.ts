@@ -125,6 +125,37 @@ function createParagraphNode(schema: Schema, block: JsonObject, blockId: string,
   return schema.nodes.paragraph.create(attrs, inline);
 }
 
+function listItemSpacingAttrsFromNode(node: ProseNode): Record<string, JsonValue> {
+  const json: JsonObject = {
+    align: node.attrs.align ?? 'left',
+    lineSpacing: node.attrs.lineSpacing,
+    lineSpacingAt: node.attrs.lineSpacingAt,
+    spaceBefore: node.attrs.spaceBefore ?? 0,
+    spaceAfter: node.attrs.spaceAfter,
+  };
+  return listItemSpacingAttrs(json);
+}
+
+function listItemSpacingAttrs(item: JsonObject): Record<string, JsonValue> {
+  const fields: Record<string, JsonValue> = {};
+  if (typeof item.align === 'string' && item.align !== 'left') {
+    fields.align = item.align;
+  }
+  if (isLineSpacingRule(item.lineSpacing)) {
+    fields.lineSpacing = item.lineSpacing;
+    if (lineSpacingRuleNeedsAt(item.lineSpacing) && typeof item.lineSpacingAt === 'number') {
+      fields.lineSpacingAt = item.lineSpacingAt;
+    }
+  }
+  if (typeof item.spaceBefore === 'number' && item.spaceBefore !== 0) {
+    fields.spaceBefore = item.spaceBefore;
+  }
+  if (item.spaceAfter !== undefined && item.spaceAfter !== null) {
+    fields.spaceAfter = item.spaceAfter;
+  }
+  return fields;
+}
+
 function listItemsFromBlock(block: JsonObject, schema: Schema, checklist: boolean): ProseNode[] {
   const items = Array.isArray(block.items) ? block.items : [];
   const itemType = checklist ? schema.nodes.checklist_item : schema.nodes.list_item;
@@ -132,8 +163,8 @@ function listItemsFromBlock(block: JsonObject, schema: Schema, checklist: boolea
     const item = raw as JsonObject;
     const level = typeof item.level === 'number' ? item.level : 0;
     const attrs = checklist
-      ? { level, checked: item.checked === true }
-      : { level };
+      ? { level, checked: item.checked === true, ...listItemSpacingAttrs(item) }
+      : { level, ...listItemSpacingAttrs(item) };
     const inline = inlineContent(item.content, schema);
     return itemType.create(attrs, inline);
   });
@@ -153,6 +184,10 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
       blockId,
       level,
       align: layout.align,
+      lineSpacing: layout.lineSpacing,
+      lineSpacingAt: layout.lineSpacingAt,
+      spaceBefore: layout.spaceBefore,
+      spaceAfter: layout.spaceAfter,
       indentLeft: layout.indentLeft,
       indentRight: layout.indentRight,
       indentFirst: layout.indentFirst,
@@ -186,7 +221,15 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
   }
   if (type === 'quote') {
     const inline = inlineContent(block.content, schema);
-    return schema.nodes.blockquote.create({ blockId }, inline);
+    const layout = paragraphAttrsFrom(block, blockId);
+    return schema.nodes.blockquote.create({
+      blockId,
+      align: layout.align,
+      lineSpacing: layout.lineSpacing,
+      lineSpacingAt: layout.lineSpacingAt,
+      spaceBefore: layout.spaceBefore,
+      spaceAfter: layout.spaceAfter,
+    }, inline);
   }
   if (type === 'code') {
     const text = typeof block.text === 'string' ? block.text : '';
@@ -273,6 +316,7 @@ function paragraphBlockJson(node: ProseNode, base: JsonObject | null, mint: () =
 }
 
 function headingLayoutFields(node: ProseNode): Record<string, JsonValue> {
+  const spacing = paragraphFieldsFromNode(node) as Record<string, JsonValue>;
   const align = typeof node.attrs.align === 'string' ? node.attrs.align : 'left';
   const right = Number(node.attrs.indentRight ?? 0);
   const indents: Record<string, JsonValue> = {
@@ -286,6 +330,18 @@ function headingLayoutFields(node: ProseNode): Record<string, JsonValue> {
   const fields: Record<string, JsonValue> = {};
   if (align !== 'left') {
     fields.align = align;
+  }
+  if (typeof spacing.lineSpacing === 'string') {
+    fields.lineSpacing = spacing.lineSpacing;
+    if (typeof spacing.lineSpacingAt === 'number') {
+      fields.lineSpacingAt = spacing.lineSpacingAt;
+    }
+  }
+  if (typeof spacing.spaceBefore === 'number' && spacing.spaceBefore !== 0) {
+    fields.spaceBefore = spacing.spaceBefore;
+  }
+  if (spacing.spaceAfter !== undefined) {
+    fields.spaceAfter = spacing.spaceAfter;
   }
   if (Number(indents.left) !== 0 || Number(indents.first) !== 0 || Number(indents.hanging) !== 0 || right !== 0) {
     fields.indents = indents;
@@ -318,7 +374,9 @@ function headingBlockJson(node: ProseNode, base: JsonObject | null, mint: () => 
 }
 
 function headingLayoutFromBlock(block: JsonObject): Record<string, JsonValue> {
-  const fields: Record<string, JsonValue> = {};
+  const fields: Record<string, JsonValue> = {
+    ...listItemSpacingAttrs(block),
+  };
   if (typeof block.align === 'string' && block.align !== 'left') {
     fields.align = block.align;
   }
@@ -350,6 +408,7 @@ function listItemsToJson(node: ProseNode, checklist: boolean): JsonObject[] {
     const entry: JsonObject = {
       level: child.attrs.level ?? 0,
       content: textRunsFromNode(child),
+      ...listItemSpacingAttrsFromNode(child),
     };
     if (checklist) {
       entry.checked = child.attrs.checked === true;
@@ -372,6 +431,9 @@ function listItemsEqual(left: JsonObject[], right: JsonObject[]): boolean {
       if (item.checked !== other.checked) {
         return false;
       }
+    }
+    if (!paragraphFieldsEqual(listItemSpacingAttrs(item), listItemSpacingAttrs(other))) {
+      return false;
     }
     return JSON.stringify(item.content ?? []) === JSON.stringify(other.content ?? []);
   });
@@ -408,18 +470,47 @@ function listBlockJson(
 function quoteBlockJson(node: ProseNode, base: JsonObject | null, mint: () => string): JsonObject {
   const blockId = node.attrs.blockId || mint();
   const content = textRunsFromNode(node);
+  const nextFields = quoteLayoutFieldsFromNode(node);
+  const baseFields = base && base.type === 'quote' ? quoteLayoutFromBlock(base) : {};
   const unchanged = base
     && base.type === 'quote'
     && base.id === blockId
-    && inlineJsonEqual(base.content, content);
+    && inlineJsonEqual(base.content, content)
+    && paragraphFieldsEqual(baseFields, nextFields);
   if (unchanged) {
     return base;
   }
   return {
     type: 'quote',
     id: blockId,
+    ...nextFields,
     content,
   };
+}
+
+function quoteLayoutFieldsFromNode(node: ProseNode): Record<string, JsonValue> {
+  const fields: Record<string, JsonValue> = {};
+  const align = typeof node.attrs.align === 'string' ? node.attrs.align : 'left';
+  if (align !== 'left') {
+    fields.align = align;
+  }
+  if (typeof node.attrs.lineSpacing === 'string' && isLineSpacingRule(node.attrs.lineSpacing)) {
+    fields.lineSpacing = node.attrs.lineSpacing;
+    if (lineSpacingRuleNeedsAt(node.attrs.lineSpacing) && typeof node.attrs.lineSpacingAt === 'number') {
+      fields.lineSpacingAt = node.attrs.lineSpacingAt;
+    }
+  }
+  if (typeof node.attrs.spaceBefore === 'number' && node.attrs.spaceBefore !== 0) {
+    fields.spaceBefore = node.attrs.spaceBefore;
+  }
+  if (node.attrs.spaceAfter !== null && node.attrs.spaceAfter !== undefined) {
+    fields.spaceAfter = node.attrs.spaceAfter;
+  }
+  return fields;
+}
+
+function quoteLayoutFromBlock(block: JsonObject): Record<string, JsonValue> {
+  return listItemSpacingAttrs(block);
 }
 
 function normalizeCodeText(text: string): string {

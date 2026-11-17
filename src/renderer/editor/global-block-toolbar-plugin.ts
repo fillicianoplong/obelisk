@@ -1,10 +1,14 @@
-import { NodeSelection, Plugin } from 'prosemirror-state';
+import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { imageDrawModeBlockId } from '../blocks/image/draw-mode.js';
 import { tableBubbleSuppressedByOutsideClick, tableSelectionState } from '../blocks/table/selection.js';
 import { syncPortaledBubbles } from '../blocks/bubble/bubble-portal.js';
 import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
+import { createViewFrameScheduler } from '../blocks/bubble/view-frame-scheduler.js';
+import { blockGapCaretAfterBlock } from './block-gap-caret-key.js';
+import { editorViewLive } from './editor-view-live.js';
+import { isNodeSelection, isTextSelection } from './selection-kind.js';
 import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
 
 const TOOLBAR_PRIORITY = [
@@ -13,6 +17,9 @@ const TOOLBAR_PRIORITY = [
   'Diagram',
   'Drawing tools',
   'Signature',
+  'Equation',
+  'Columns',
+  'Block',
   'Code',
   'Date and time',
   'Document formatting',
@@ -20,7 +27,15 @@ const TOOLBAR_PRIORITY = [
 
 function preferredToolbarLabel(view: EditorView): string | null {
   const selection = view.state.selection;
-  if (selection instanceof NodeSelection && selection.node.type.name === 'structured_block') {
+  if (isTextSelection(selection)) {
+    for (let depth = selection.$from.depth; depth > 0; depth -= 1) {
+      const name = selection.$from.node(depth).type.name;
+      if (name === 'paragraph' || name === 'heading' || name === 'blockquote') {
+        return 'Document formatting';
+      }
+    }
+  }
+  if (isNodeSelection(selection) && selection.node.type.name === 'structured_block') {
     const blockType = selection.node.attrs.blockType;
     if (blockType === 'drawing') {
       return 'Drawing tools';
@@ -42,11 +57,23 @@ function preferredToolbarLabel(view: EditorView): string | null {
       return 'Signature';
     }
     if (blockType === 'formula') {
-      return null;
+      return 'Equation';
+    }
+  }
+  if (isNodeSelection(selection)) {
+    if (selection.node.type.name === 'horizontal_rule' || selection.node.type.name === 'page_break') {
+      return 'Block';
+    }
+    if (selection.node.type.name === 'structured_block' && selection.node.attrs.blockType === 'columns') {
+      return 'Columns';
     }
   }
   if (tableSelectionState(view.state).active !== null && !tableBubbleSuppressedByOutsideClick(view)) {
     return 'Table';
+  }
+  const active = view.dom.ownerDocument.activeElement;
+  if (active instanceof HTMLElement && active.closest('.columns-block') !== null) {
+    return 'Columns';
   }
   return null;
 }
@@ -58,6 +85,12 @@ function pickActiveBubble(view: EditorView, doc: Document): HTMLElement | null {
     const match = shown.find((root) => root.getAttribute('aria-label') === preferred && root.isConnected);
     if (match !== undefined) {
       return match;
+    }
+    const docked = doc.querySelector<HTMLElement>(
+      `.bubble[aria-label="${preferred}"].bubble--shown, .bubble[aria-label="${preferred}"].bubble--docked`,
+    );
+    if (docked !== null && docked.isConnected) {
+      return docked;
     }
   }
   if (tableBubbleSuppressedByOutsideClick(view)) {
@@ -90,6 +123,9 @@ function pickActiveBubble(view: EditorView, doc: Document): HTMLElement | null {
 }
 
 function syncBlockToolbarDock(view: EditorView): void {
+  if (!editorViewLive(view)) {
+    return;
+  }
   const doc = view.dom.ownerDocument;
   if (!globalToolbarEnabled(doc)) {
     return;
@@ -134,37 +170,132 @@ function syncBlockToolbarDock(view: EditorView): void {
   });
 }
 
+function diagramBlockSelected(view: EditorView): boolean {
+  if (structuredBlockSelected(view, 'diagram')) {
+    return true;
+  }
+  const active = view.dom.ownerDocument.activeElement;
+  if (active instanceof Node) {
+    const block = active instanceof HTMLElement
+      ? active.closest('.diagram-block')
+      : active.parentElement?.closest('.diagram-block');
+    if (block instanceof HTMLElement && block.contains(active)) {
+      return active.closest('.diagram-surface, .diagram-block-host, .diagram-block') !== null;
+    }
+  }
+  return false;
+}
+
+function drawingBlockSelected(view: EditorView): boolean {
+  if (structuredBlockSelected(view, 'drawing')) {
+    return true;
+  }
+  const active = view.dom.ownerDocument.activeElement;
+  if (active instanceof Node) {
+    const block = active instanceof HTMLElement
+      ? active.closest('.drawing-block')
+      : active.parentElement?.closest('.drawing-block');
+    if (block instanceof HTMLElement) {
+      if (block.contains(active) && active.closest('.drawing-surface, .drawing-resize-handle') !== null) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function structuredBlockSelected(view: EditorView, blockType: string): boolean {
+  const { selection } = view.state;
+  if (isNodeSelection(selection)
+    && selection.node.type.name === 'structured_block'
+    && selection.node.attrs.blockType === blockType) {
+    const blockIndex = selection.$from.index(0);
+    if (blockGapCaretAfterBlock(view.state, blockIndex)) {
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+function parkDrawingToolbarsUnlessSelected(view: EditorView, doc: Document): void {
+  const drawingSelected = drawingBlockSelected(view);
+  for (const toolbar of doc.querySelectorAll<HTMLElement>('.bubble[aria-label="Drawing tools"]')) {
+    if (drawingSelected) {
+      continue;
+    }
+    toolbar.classList.remove('bubble--shown', 'bubble--docked', 'bubble--portaled');
+    parkBubble(toolbar);
+  }
+  const diagramSelected = diagramBlockSelected(view);
+  for (const toolbar of doc.querySelectorAll<HTMLElement>('.bubble[aria-label="Diagram"]')) {
+    if (diagramSelected) {
+      continue;
+    }
+    toolbar.classList.remove('bubble--shown', 'bubble--docked', 'bubble--portaled');
+    parkBubble(toolbar);
+  }
+}
+
 export function syncGlobalBlockToolbar(view: EditorView): void {
+  if (!editorViewLive(view)) {
+    return;
+  }
+  const doc = view.dom.ownerDocument;
+  parkDrawingToolbarsUnlessSelected(view, doc);
   syncBlockToolbarDock(view);
 }
 
 export function globalBlockToolbarPlugin(): Plugin {
   return new Plugin({
-    view(view) {
-      const doc = view.dom.ownerDocument;
+    view(editorView) {
+      const doc = editorView.dom.ownerDocument;
+      const frameScheduler = createViewFrameScheduler(doc);
+      let runGeneration = 0;
       // The first click or focus into a block must switch the tools. Bubble
       // visibility is computed after the click's own selection update, so
       // refresh it again before choosing which bubble to dock.
       const run = () => {
-        syncPortaledBubbles(view);
-        syncBlockToolbarDock(view);
+        if (!editorViewLive(editorView)) {
+          return;
+        }
+        syncPortaledBubbles(editorView);
+        syncGlobalBlockToolbar(editorView);
+      };
+      const scheduleRun = () => {
+        if (!editorViewLive(editorView)) {
+          return;
+        }
+        const generation = ++runGeneration;
+        queueMicrotask(() => {
+          if (generation !== runGeneration || !editorViewLive(editorView)) {
+            return;
+          }
+          run();
+        });
+        frameScheduler.schedule(() => {
+          if (generation !== runGeneration || !editorViewLive(editorView)) {
+            return;
+          }
+          run();
+        });
       };
       const afterInteraction = (event?: Event) => {
         if (event !== undefined && bubbleInteractionTarget(event.target)) {
           return;
         }
-        queueMicrotask(run);
-        scheduleFrame(doc, run);
+        scheduleRun();
       };
       doc.addEventListener('focusin', afterInteraction);
       doc.addEventListener('pointerup', afterInteraction, true);
-      queueMicrotask(run);
+      scheduleRun();
       return {
         update() {
-          queueMicrotask(run);
-          scheduleFrame(doc, run);
+          scheduleRun();
         },
         destroy() {
+          runGeneration += 1;
+          frameScheduler.cancelAll();
           doc.removeEventListener('focusin', afterInteraction);
           doc.removeEventListener('pointerup', afterInteraction, true);
           const row = doc.querySelector('[data-global-toolbar-row]');

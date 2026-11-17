@@ -1,11 +1,15 @@
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
+import { NodeSelection } from 'prosemirror-state';
 import { diagramCanvasToJson } from '../../../shared/diagram/shape-model.js';
 import type { JsonObject } from '../../../shared/ipc/types.js';
 import { blockPosAtIndex, caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
+import { INDENT_LEFT_MAX_IN, INDENT_LEFT_MIN_IN, stepIndentInches } from '../../editor/format/reference.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
+import { layoutFieldsToJson } from '../structured/block-layout-payload.js';
 import { stringifyPayload } from '../structured/payload.js';
+import { blockStartPos } from '../table/position.js';
 import {
   diagramPayloadEqual,
   diagramPayloadFromBlock,
@@ -51,6 +55,119 @@ export function replaceDiagramPayload(
   }));
 }
 
+function selectedDiagramIndex(state: EditorState): number | null {
+  const { selection } = state;
+  if (selection instanceof NodeSelection
+    && selection.node.type.name === 'structured_block'
+    && selection.node.attrs.blockType === 'diagram') {
+    return selection.$from.index(0);
+  }
+  const index = caretBlockIndex(state);
+  if (index < 0 || index >= state.doc.childCount) {
+    return null;
+  }
+  const node = state.doc.child(index);
+  if (node.type.name === 'structured_block' && node.attrs.blockType === 'diagram') {
+    return index;
+  }
+  return null;
+}
+
+function withDiagramAt(
+  state: EditorState,
+  blockIndex: number,
+  fn: (payload: DiagramBlockPayload) => DiagramBlockPayload | null,
+): Transaction | null {
+  const node = state.doc.child(blockIndex);
+  if (node.type.name !== 'structured_block' || node.attrs.blockType !== 'diagram') {
+    return null;
+  }
+  const payload = parseDiagramPayload(node.attrs);
+  if (payload === null) {
+    return null;
+  }
+  const next = fn(payload);
+  if (next === null) {
+    return null;
+  }
+  const pos = blockStartPos(state.doc, blockIndex);
+  return replaceDiagramPayload(state.tr, pos, node.attrs as Record<string, unknown>, next);
+}
+
+export function applyDiagramAlignCommand(align: 'left' | 'center' | 'right'): Command {
+  return (state, dispatch) => {
+    const index = selectedDiagramIndex(state);
+    if (index === null) {
+      return false;
+    }
+    const tr = withDiagramAt(state, index, (payload) => ({
+      ...payload,
+      align: align === 'left' ? undefined : align,
+    }));
+    if (tr === null) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(tr);
+    }
+    return true;
+  };
+}
+
+export function stepDiagramIndentCommand(deltaSteps: number): Command {
+  return (state, dispatch) => {
+    const index = selectedDiagramIndex(state);
+    if (index === null) {
+      return false;
+    }
+    const tr = withDiagramAt(state, index, (payload) => {
+      const current = Number(payload.indents?.left ?? 0);
+      const next = stepIndentInches(current, deltaSteps, INDENT_LEFT_MIN_IN, INDENT_LEFT_MAX_IN);
+      if (next === current) {
+        return null;
+      }
+      const right = Number(payload.indents?.right ?? 0);
+      const first = Number(payload.indents?.first ?? 0);
+      const hanging = Number(payload.indents?.hanging ?? 0);
+      const indents = next === 0 && right === 0 && first === 0 && hanging === 0
+        ? undefined
+        : {
+            left: next,
+            first,
+            hanging,
+            ...(right !== 0 ? { right } : {}),
+          };
+      return { ...payload, indents };
+    });
+    if (tr === null) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(tr);
+    }
+    return true;
+  };
+}
+
+export function diagramLayoutMenuCommand(menuId: string): Command | null {
+  if (menuId === 'format-align-left') {
+    return applyDiagramAlignCommand('left');
+  }
+  if (menuId === 'format-align-center') {
+    return applyDiagramAlignCommand('center');
+  }
+  if (menuId === 'format-align-right') {
+    return applyDiagramAlignCommand('right');
+  }
+  if (menuId === 'format-indent-increase') {
+    return stepDiagramIndentCommand(1);
+  }
+  if (menuId === 'format-indent-decrease') {
+    return stepDiagramIndentCommand(-1);
+  }
+  return null;
+}
+
 export function insertDiagramCommand(): Command {
   return (state, dispatch) => {
     const blockId = newBlockId();
@@ -92,6 +209,7 @@ export function diagramBlockJsonFromAttrs(
   if (payload.canvas !== null) {
     json.canvas = diagramCanvasToJson(payload.canvas);
   }
+  Object.assign(json, layoutFieldsToJson(payload.align, payload.indents));
   return json;
 }
 

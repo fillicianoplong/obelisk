@@ -183,6 +183,7 @@ export function Shell() {
   const [findBarOpen, setFindBarOpen] = useState(false);
   const [linkDialog, setLinkDialog] = useState<LinkDraft | null>(null);
   const [signatureDialog, setSignatureDialog] = useState<SignatureDialogMode | null>(null);
+  const [signatureDialogTab, setSignatureDialogTab] = useState<'draw' | 'type' | 'image' | 'saved'>('draw');
   const linkDialogRef = useRef(linkDialog);
   linkDialogRef.current = linkDialog;
   const [imageInsertOpen, setImageInsertOpen] = useState(false);
@@ -1145,7 +1146,21 @@ export function Shell() {
         if (active === undefined || isShellTab(active)) {
           return;
         }
+        setSignatureDialogTab('draw');
         setSignatureDialog(command === 'insert-signature' ? 'insert' : 'change');
+        return;
+      }
+      if (command === 'signature-saved') {
+        if (linkDialogRef.current !== null || pageSetupOpenRef.current || fontDialogOpenRef.current !== null
+          || imageAltDialogRef.current !== null || dateTimeDialogRef.current !== null) {
+          return;
+        }
+        const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
+        if (active === undefined || isShellTab(active)) {
+          return;
+        }
+        setSignatureDialogTab('saved');
+        setSignatureDialog('change');
         return;
       }
       if (command === 'signature-edit-labels') {
@@ -1601,10 +1616,18 @@ export function Shell() {
       ) {
         onMenuCommand(command);
       }
+      if (command === 'signature-saved') {
+        setSignatureDialogTab('saved');
+        onMenuCommand('signature-change');
+        return;
+      }
       if (
         (command === 'insert-signature' || command === 'signature-change' || command === 'signature-edit-labels')
         && linkDialogRef.current === null
       ) {
+        if (detail?.signatureTab !== undefined) {
+          setSignatureDialogTab(detail.signatureTab);
+        }
         onMenuCommand(command);
       }
     }
@@ -1777,6 +1800,7 @@ export function Shell() {
         && !isShellTab(activeTab) ? (
         <SignatureDialog
           mode={signatureDialog}
+          initialTab={signatureDialogTab}
           initialLabels={editorPageCommands()?.signatureLabelsDraft?.()?.labels ?? []}
           initialLine={editorPageCommands()?.signatureLabelsDraft?.()?.line ?? true}
           onCancel={() => {

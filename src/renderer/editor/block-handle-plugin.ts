@@ -37,6 +37,8 @@ import {
   slashMenuOpenWithoutSlash,
 } from './block-gutter.js';
 import { slashMenuState } from './slash/slash-menu-plugin.js';
+import { isNodeSelection } from './selection-kind.js';
+import { editorViewLive } from './editor-view-live.js';
 
 export interface BlockDragState {
   sourceFrom: number;
@@ -100,7 +102,7 @@ export function blockIndexAtPos(doc: ProseNode, pos: number): number {
 }
 
 export function caretBlockIndex(state: EditorState): number {
-  if (state.selection instanceof NodeSelection && state.selection.$anchor.depth === 0) {
+  if (isNodeSelection(state.selection) && state.selection.$anchor.depth === 0) {
     return state.selection.$anchor.index(0);
   }
   return state.selection.$from.index(0);
@@ -188,6 +190,21 @@ function clampHoverBlock(doc: ProseNode, hoverBlock: number | null): number | nu
     return null;
   }
   return hoverBlock;
+}
+
+function caretInHoveredBlock(state: EditorState): boolean {
+  const handle = blockHandleState(state);
+  if (handle.hoverBlock === null) {
+    return false;
+  }
+  return caretBlockIndex(state) === handle.hoverBlock;
+}
+
+function clearBlockHoverUnlessCaretInside(view: EditorView): void {
+  if (caretInHoveredBlock(view.state)) {
+    return;
+  }
+  dispatchHover(view, null, false);
 }
 
 function dispatchHover(
@@ -672,7 +689,7 @@ export function blockSelectionIsActive(state: EditorState): boolean {
   if (blockGripSelectionActive(state)) {
     return true;
   }
-  return state.selection instanceof NodeSelection && state.selection.$anchor.depth === 0;
+  return isNodeSelection(state.selection) && state.selection.$anchor.depth === 0;
 }
 
 function selectionFromEditorGeometry(
@@ -1258,7 +1275,7 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       return;
     }
     scheduleFrame(view.dom.ownerDocument, () => {
-      if (destroyed) {
+      if (destroyed || !editorViewLive(view)) {
         return;
       }
       layoutFrame = null;
@@ -1484,7 +1501,7 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       return;
     }
     if (blockHandleState(view.state).drag === null) {
-      dispatchHover(view, null, false);
+      clearBlockHoverUnlessCaretInside(view);
     }
   });
   add.addEventListener('mousedown', (event) => {
@@ -1965,7 +1982,7 @@ export function blockHandlePlugin(): Plugin {
           return false;
         }
         let indices = selectedBlockIndices(view.state);
-        if (indices.length === 0 && view.state.selection instanceof NodeSelection) {
+        if (indices.length === 0 && isNodeSelection(view.state.selection)) {
           const node = view.state.selection.node;
           if (node.type.name === 'structured_block' || node.type.name === 'foreign_block') {
             const index = view.state.selection.$from.index(0);
@@ -2005,7 +2022,7 @@ export function blockHandlePlugin(): Plugin {
             && handleState.drag === null
             && !gripModifierSelectHeld(view.dom.ownerDocument)
           ) {
-            dispatchHover(view, null, false);
+            clearBlockHoverUnlessCaretInside(view);
           }
           return false;
         },
@@ -2023,7 +2040,7 @@ export function blockHandlePlugin(): Plugin {
               return false;
             }
           }
-          dispatchHover(view, null, false);
+          clearBlockHoverUnlessCaretInside(view);
           return false;
         },
         mousedown(view, event) {

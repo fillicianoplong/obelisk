@@ -21,6 +21,8 @@ import {
   resizeShape,
   setConnectorLabel,
   setConnectorStroke,
+  setConnectorStyle,
+  type DiagramConnectorArrow,
   setShapeColors,
   setShapeText,
   shapeAtPoint,
@@ -32,6 +34,8 @@ import {
   type DiagramShape,
   type ShapeKind,
 } from '../../../shared/diagram/shape-model.js';
+import { blockGapCaretAfterBlock, clearBlockGapCaret } from '../../editor/block-gap-caret.js';
+import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
 import { blockStartPos } from '../table/position.js';
 import { bubbleInteractionTarget, syncBlockFocusRing } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
@@ -86,6 +90,8 @@ export class ShapeDiagramSession {
 
   private colors: DiagramColors = { fill: DIAGRAM_FILL, stroke: DIAGRAM_STROKE, textColor: DIAGRAM_TEXT };
 
+  private connectorStyle: { strokeWidth: number; arrow: DiagramConnectorArrow } = { strokeWidth: 2, arrow: 'end' };
+
   private selection: Selection = { kind: 'none' };
 
   private drag: Drag | null = null;
@@ -126,6 +132,8 @@ export class ShapeDiagramSession {
       },
       getColors: () => this.colors,
       setColor: (channel, color) => this.applyColor(channel, color),
+      getConnectorStyle: () => this.connectorStyle,
+      setConnectorStyle: (patch) => this.applyConnectorStyle(patch),
       deleteSelection: () => this.deleteSelection(),
     });
 
@@ -153,6 +161,12 @@ export class ShapeDiagramSession {
     this.onPointerMove = (event) => this.pointerMove(event);
     this.onPointerUp = (event) => this.pointerUp(event);
     this.svg.addEventListener('pointerdown', this.onPointerDown);
+    this.svg.addEventListener('mousedown', (event) => {
+      if (event.button !== 0) {
+        return;
+      }
+      this.activate();
+    });
     this.svg.addEventListener('pointermove', this.onPointerMove);
     this.svg.addEventListener('pointerup', this.onPointerUp);
     this.svg.addEventListener('pointercancel', this.onPointerUp);
@@ -161,6 +175,32 @@ export class ShapeDiagramSession {
     this.textEditor.addEventListener('blur', () => this.commitTextEdit());
     this.onKeyDown = (event) => this.onEditorKey(event);
     host.addEventListener('keydown', this.onKeyDown);
+    host.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) {
+        return;
+      }
+      const target = event.target;
+      if (target instanceof Node && (target === this.svg || this.svg.contains(target))) {
+        return;
+      }
+      this.activate();
+    });
+    const onBlockMouse = (event: MouseEvent) => {
+      if (event.button !== 0) {
+        return;
+      }
+      const target = event.target;
+      if (!(target instanceof Node) || bubbleInteractionTarget(target)) {
+        return;
+      }
+      if (this.bubble.toolbar.root.contains(target)) {
+        return;
+      }
+      this.view.focus();
+      this.activate();
+    };
+    this.dom.addEventListener('mousedown', onBlockMouse, true);
+    this.dom.addEventListener('mouseup', onBlockMouse, true);
     view.dom.addEventListener('keydown', this.onKeyDown, true);
     this.render();
   }
@@ -174,6 +214,18 @@ export class ShapeDiagramSession {
       return false;
     }
     this.node = node;
+    const selection = this.view.state.selection;
+    const pos = this.selectionPos();
+    const blockIndex = this.blockIndex();
+    const nodeSelected = selection instanceof NodeSelection
+      && pos !== null
+      && selection.from === pos
+      && (blockIndex === null || !blockGapCaretAfterBlock(this.view.state, blockIndex));
+    if (nodeSelected) {
+      this.selectNode();
+    } else {
+      this.deselectNode();
+    }
     if (this.drag === null) {
       this.render();
     }
@@ -228,6 +280,16 @@ export class ShapeDiagramSession {
     return parseDiagramPayload(this.node.attrs)?.canvas ?? emptyDiagramCanvas();
   }
 
+  private applyConnectorStyle(patch: { strokeWidth?: number; arrow?: DiagramConnectorArrow }): void {
+    this.connectorStyle = {
+      strokeWidth: patch.strokeWidth ?? this.connectorStyle.strokeWidth,
+      arrow: patch.arrow ?? this.connectorStyle.arrow,
+    };
+    if (this.selection.kind === 'connector') {
+      this.commit(setConnectorStyle(this.readCanvas(), this.selection.id, patch));
+    }
+  }
+
   private applyColor(channel: DiagramColorChannel, color: string): void {
     this.colors = { ...this.colors, [channel]: color };
     this.bubble.syncColors(this.colors);
@@ -270,6 +332,8 @@ export class ShapeDiagramSession {
     const tr = replaceDiagramPayload(this.view.state.tr, pos, this.node.attrs, {
       source: payload?.source ?? 'shape',
       canvas: next,
+      align: payload?.align,
+      indents: payload?.indents,
     });
     this.preview = null;
     this.view.dispatch(tr);
@@ -407,7 +471,12 @@ export class ShapeDiagramSession {
       return;
     }
     const id = mintDiagramPartId('c');
-    const next = connectShapes(this.readCanvas(), drag.fromId, target.id, { id, stroke: this.colors.stroke });
+    const next = connectShapes(this.readCanvas(), drag.fromId, target.id, {
+      id,
+      stroke: this.colors.stroke,
+      strokeWidth: this.connectorStyle.strokeWidth,
+      arrow: this.connectorStyle.arrow,
+    });
     if (next === null) {
       this.render();
       return;
@@ -525,6 +594,8 @@ export class ShapeDiagramSession {
   }
 
   private render(): void {
+    const payload = parseDiagramPayload(this.node.attrs);
+    applyStructuredBlockLayoutStyles(this.dom, { align: payload?.align, indents: payload?.indents });
     const canvas = this.canvas();
     this.svg.setAttribute('viewBox', `0 0 ${canvas.width} ${canvas.height}`);
     this.svg.replaceChildren();
@@ -580,8 +651,12 @@ export class ShapeDiagramSession {
     line.setAttribute('x2', String(geometry.x2));
     line.setAttribute('y2', String(geometry.y2));
     line.setAttribute('stroke', connector.stroke);
-    line.setAttribute('stroke-width', this.selection.kind === 'connector' && this.selection.id === connector.id ? '3' : '2');
-    line.setAttribute('marker-end', `url(#${this.markerId})`);
+    const width = connector.strokeWidth ?? 2;
+    const selected = this.selection.kind === 'connector' && this.selection.id === connector.id;
+    line.setAttribute('stroke-width', String(selected ? width + 1 : width));
+    if ((connector.arrow ?? 'end') === 'end') {
+      line.setAttribute('marker-end', `url(#${this.markerId})`);
+    }
     group.append(line);
     if (connector.label.length > 0) {
       const text = document.createElementNS(SVG_NS, 'text');
@@ -774,19 +849,48 @@ export class ShapeDiagramSession {
     }
   }
 
+  private selectionPos(): number | null {
+    try {
+      const domPos = this.view.posAtDOM(this.dom, 0);
+      if (domPos >= 0) {
+        return domPos;
+      }
+    } catch {
+      // Node view not mounted in the document yet.
+    }
+    const fromPos = this.getPos();
+    if (typeof fromPos === 'number' && fromPos >= 0) {
+      return fromPos;
+    }
+    const index = this.blockIndex();
+    if (index === null) {
+      return null;
+    }
+    return blockStartPos(this.view.state.doc, index);
+  }
+
   private activate(): void {
-    const pos = this.getPos();
-    if (pos === undefined) {
+    const pos = this.selectionPos();
+    if (pos === null) {
       return;
     }
     const selection = this.view.state.selection;
+    const blockIndex = this.blockIndex();
     if (selection instanceof NodeSelection && selection.from === pos) {
+      if (blockIndex !== null && blockGapCaretAfterBlock(this.view.state, blockIndex)) {
+        this.view.dispatch(clearBlockGapCaret(this.view.state.tr).setMeta('pointer', true));
+        this.selectNode();
+        return;
+      }
       this.dock();
       return;
     }
     this.view.dispatch(
-      this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)).setMeta('pointer', true),
+      clearBlockGapCaret(this.view.state.tr)
+        .setSelection(NodeSelection.create(this.view.state.doc, pos))
+        .setMeta('pointer', true),
     );
+    this.selectNode();
   }
 
   private nodeIsSelected(): boolean {
@@ -803,11 +907,29 @@ export class ShapeDiagramSession {
   }
 
   private blockIndex(): number | null {
-    const resolved = this.getPos() ?? this.view.posAtDOM(this.dom, 0);
-    if (resolved < 0) {
-      return null;
+    const fromGetPos = this.getPos();
+    const resolved = typeof fromGetPos === 'number'
+      ? fromGetPos
+      : this.view.posAtDOM(this.dom, 0);
+    if (typeof resolved !== 'number' || resolved < 0) {
+      return this.blockIndexFromDom();
     }
     return this.view.state.doc.resolve(resolved).index(0);
+  }
+
+  private blockIndexFromDom(): number | null {
+    const doc = this.view.state.doc;
+    for (let index = 0; index < doc.childCount; index += 1) {
+      const pos = blockStartPos(doc, index);
+      const nodeDom = this.view.nodeDOM(pos);
+      if (nodeDom === this.dom) {
+        return index;
+      }
+      if (nodeDom instanceof Node && nodeDom.contains(this.dom)) {
+        return index;
+      }
+    }
+    return null;
   }
 
   private dock(): void {

@@ -259,6 +259,10 @@
         "id": { "$ref": "#/$defs/blockId" },
         "level": { "type": "integer", "minimum": 1, "maximum": 6 },
         "align": { "enum": ["left", "center", "right", "justify"] },
+        "lineSpacing": { "$ref": "#/$defs/lineSpacing" },
+        "lineSpacingAt": { "$ref": "#/$defs/lineSpacingAt" },
+        "spaceBefore": { "enum": [0, 6, 12, 18, 24] },
+        "spaceAfter": { "enum": [0, 6, 8, 12, 18, 24] },
         "indents": { "$ref": "#/$defs/indents" },
         "content": {
           "type": "array",
@@ -273,6 +277,11 @@
       "required": ["level", "content"],
       "properties": {
         "level": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "align": { "enum": ["left", "center", "right", "justify"] },
+        "lineSpacing": { "$ref": "#/$defs/lineSpacing" },
+        "lineSpacingAt": { "$ref": "#/$defs/lineSpacingAt" },
+        "spaceBefore": { "enum": [0, 6, 12, 18, 24] },
+        "spaceAfter": { "enum": [0, 6, 8, 12, 18, 24] },
         "content": {
           "type": "array",
           "items": { "$ref": "#/$defs/bodyInline" }
@@ -287,6 +296,11 @@
       "properties": {
         "level": { "type": "integer", "minimum": 0, "maximum": 5 },
         "checked": { "type": "boolean" },
+        "align": { "enum": ["left", "center", "right", "justify"] },
+        "lineSpacing": { "$ref": "#/$defs/lineSpacing" },
+        "lineSpacingAt": { "$ref": "#/$defs/lineSpacingAt" },
+        "spaceBefore": { "enum": [0, 6, 12, 18, 24] },
+        "spaceAfter": { "enum": [0, 6, 8, 12, 18, 24] },
         "content": {
           "type": "array",
           "items": { "$ref": "#/$defs/bodyInline" }
@@ -346,6 +360,11 @@
       "properties": {
         "type": { "const": "quote" },
         "id": { "$ref": "#/$defs/blockId" },
+        "align": { "enum": ["left", "center", "right", "justify"] },
+        "lineSpacing": { "$ref": "#/$defs/lineSpacing" },
+        "lineSpacingAt": { "$ref": "#/$defs/lineSpacingAt" },
+        "spaceBefore": { "enum": [0, 6, 12, 18, 24] },
+        "spaceAfter": { "enum": [0, 6, 8, 12, 18, 24] },
         "content": {
           "type": "array",
           "items": { "$ref": "#/$defs/bodyInline" }
@@ -577,7 +596,9 @@
           "type": "array",
           "maxItems": 2000,
           "items": { "$ref": "#/$defs/stroke" }
-        }
+        },
+        "align": { "enum": ["left", "center", "right"] },
+        "indents": { "$ref": "#/$defs/indents" }
       }
     },
     "signatureBlock": {
@@ -660,7 +681,9 @@
         "type": { "const": "diagram" },
         "id": { "$ref": "#/$defs/blockId" },
         "source": { "type": "string", "minLength": 1, "maxLength": 50000 },
-        "canvas": { "$ref": "#/$defs/diagramCanvas" }
+        "canvas": { "$ref": "#/$defs/diagramCanvas" },
+        "align": { "enum": ["left", "center", "right"] },
+        "indents": { "$ref": "#/$defs/indents" }
       }
     },
     "nestedBlock": {

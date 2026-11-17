@@ -292,7 +292,7 @@ export function mapDrawingBlock(block: JsonObject, context: WordExportContext): 
   }
   const widthPx = typeof block.width === 'number' && block.width > 0 ? block.width : DEFAULT_DRAWING_WIDTH;
   const widthIn = Math.min(6.5, Math.max(1, widthPx / CSS_PX_PER_INCH));
-  return mapRasterParagraph(data, widthIn, description);
+  return mapRasterParagraph(data, widthIn, description, paragraphOptions(block));
 }
 
 export function mapSignatureBlock(block: JsonObject, context: WordExportContext): FileChild[] {
@@ -320,7 +320,7 @@ export function mapDiagramBlock(block: JsonObject, context: WordExportContext): 
   if (data === null || data.length === 0) {
     return [new Paragraph({ children: [new TextRun({ text: description })] })];
   }
-  return mapRasterParagraph(data, 4, description);
+  return mapRasterParagraph(data, 4, description, paragraphOptions(block));
 }
 
 function mapNestedBlock(block: JsonObject, context: WordExportContext): FileChild[] {
