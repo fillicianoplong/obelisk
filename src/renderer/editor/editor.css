@@ -174,7 +174,8 @@
   -webkit-box-decoration-break: clone;
 }
 
-.page-sheet .code-block-host > .page-flow-spacer {
+.page-sheet .code-block-host > .page-flow-spacer,
+.page-sheet pre[data-code-block] .page-flow-spacer {
   display: block;
 }
 

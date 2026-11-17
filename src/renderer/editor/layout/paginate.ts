@@ -169,6 +169,14 @@ function gapAfterUsed(used: number, box: PageBox): number {
   return remain + box.marginBottom + box.gap + box.marginTop;
 }
 
+/** DOM spacer height for a layout gap (manual breaks omit the duplicated next-page top margin). */
+export function spacerRenderHeight(spacer: LayoutSpacer, box: PageBox): number {
+  if (spacer.where === 'break') {
+    return Math.max(0, spacer.height - box.marginTop);
+  }
+  return spacer.height;
+}
+
 /** Document position for a page-gap widget before a flow unit. */
 export function spacerPosForUnit(unit: FlowUnit): number {
   if (unit.spacerAtBlock === true || unit.atomic === true) {

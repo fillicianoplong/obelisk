@@ -29,9 +29,10 @@ const MEASURE_AFTER_BREAK = `(() => {
   const sheet = document.querySelector('.page-sheet');
   const breakEl = sheet?.querySelector('.page-break');
   if (!breakEl) return null;
-  const children = [...sheet.children].filter((node) => !(node instanceof HTMLElement && node.classList.contains('page-flow-spacer')));
-  const breakIndex = children.indexOf(breakEl);
-  const after = breakIndex >= 0 ? children[breakIndex + 1] : null;
+  let after = breakEl.nextElementSibling;
+  while (after instanceof HTMLElement && after.classList.contains('page-flow-spacer')) {
+    after = after.nextElementSibling;
+  }
   if (!(after instanceof HTMLElement)) return null;
   const spacer = breakEl.nextElementSibling;
   const spacerHeight = spacer instanceof HTMLElement && spacer.classList.contains('page-flow-spacer')
@@ -39,11 +40,17 @@ const MEASURE_AFTER_BREAK = `(() => {
     : 0;
   const frames = [...document.querySelectorAll('.page-frame')].map((frame) => frame.getBoundingClientRect().top);
   const padTop = Number.parseFloat(getComputedStyle(document.querySelector('.page-canvas')).getPropertyValue('--page-pad-top')) || 96;
-  const onPageTop = frames.some((top) => Math.abs(after.getBoundingClientRect().top - (top + padTop)) < 12);
+  const afterTop = Math.round(after.getBoundingClientRect().top);
+  const topDelta = frames.reduce((best, top) => {
+    const delta = Math.abs(afterTop - Math.round(top + padTop));
+    return best === null || delta < best ? delta : best;
+  }, null);
+  const onPageTop = topDelta !== null && topDelta <= 8;
   return {
     breakHeight: Math.round(breakEl.getBoundingClientRect().height),
     breakStyleHeight: breakEl.style.height,
-    afterTop: Math.round(after.getBoundingClientRect().top),
+    afterTop,
+    topDelta,
     spacerHeight,
     onPageTop,
   };
