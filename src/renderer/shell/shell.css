@@ -195,7 +195,7 @@
   position: absolute;
   right: 100%;
   top: 0;
-  width: 8px;
+  width: var(--space-s);
 }
 
 .context-menu-host[data-input='pointer'] .menu-item:not([aria-disabled='true']):hover,

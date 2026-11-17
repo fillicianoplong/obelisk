@@ -265,9 +265,7 @@ function startApp(): void {
     const window = mainWindow;
     if (window !== null) {
       window.webContents.once('did-finish-load', () => {
-        void removeStaleTempFiles(userData).catch((error: unknown) => {
-          console.error(error);
-        });
+        void cleanupUserDataTemps();
         beginColdLaunchDelivery();
       });
     }
@@ -287,6 +285,15 @@ app.setName(APP_NAME);
 Menu.setApplicationMenu(null);
 
 const userData = configureWritablePaths();
+
+function cleanupUserDataTemps(): void {
+  void removeStaleTempFiles(userData).catch((error: unknown) => {
+    console.error(error);
+  });
+}
+
+// Leftover temp files in app data. A document folder is cleaned on the next save there.
+cleanupUserDataTemps();
 if (process.env.OBELISK_PACKAGE_IO === '1') {
   const request = readPackageIoRequest(process.env);
   if (!request.ok) {

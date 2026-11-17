@@ -368,8 +368,8 @@
 }
 
 .page-sheet li[data-list-item][data-level='0'] {
-  padding-inline-start: 0;
-  text-indent: 0;
+  padding-inline-start: 1.5em;
+  text-indent: -1.5em;
 }
 
 .page-sheet li[data-checklist-item][data-level='0'] {
