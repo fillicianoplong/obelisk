@@ -1,20 +1,19 @@
 import type { Node as ProseNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
-import { NodeSelection, PluginKey } from 'prosemirror-state';
+import { NodeSelection } from 'prosemirror-state';
 import { setTableSelection } from '../blocks/table/selection.js';
 import { blockPosAtIndex } from './block-handle-plugin.js';
 import { caretInsideBlock, insertTextBlock } from './block-commands.js';
 import { newBlockId } from './block-id.js';
 import { isCaretExitBlock, landCaretBesideExitBlockCommand } from './structured-block-caret.js';
+import {
+  blockGapCaretPluginKey,
+  type BlockGapCaretSide,
+  type BlockGapCaretState,
+} from './block-gap-caret-key.js';
 
-export type BlockGapCaretSide = 'before' | 'after';
-
-export type BlockGapCaretState = {
-  blockIndex: number;
-  side: BlockGapCaretSide;
-} | null;
-
-export const blockGapCaretPluginKey = new PluginKey<BlockGapCaretState>('blockGapCaret');
+export type { BlockGapCaretSide, BlockGapCaretState };
+export { blockGapCaretPluginKey };
 
 /** Structured / code blocks that land a gap caret after insert instead of a trailing paragraph. */
 export function isComplexBlockGapCaret(node: ProseNode): boolean {
@@ -38,6 +37,8 @@ export function blockGapCaretTargetsBlock(state: EditorState, blockIndex?: numbe
   }
   return gap.blockIndex === blockIndex;
 }
+
+export { blockGapCaretAfterBlock } from './block-gap-caret-key.js';
 
 export function clearBlockGapCaret(tr: Transaction): Transaction {
   return tr.setMeta(blockGapCaretPluginKey, null);

@@ -35,11 +35,12 @@ test('shared text tools are grouped into sections with a divider between each', 
   const { toolbar } = await sharedToolbar();
   const ids = [...toolbar.root.querySelectorAll('[data-tool-id]')].map((node) => node.dataset.toolId);
   const at = (id) => ids.indexOf(id);
+  assert.ok(at('text-style') >= 0 && at('font') === at('text-style') + 1, ids.join(','));
   assert.ok(at('size') >= 0 && at('div-style') === at('size') + 1, ids.join(','));
-  assert.ok(at('div-style') < at('bold') && at('highlight') < at('div-align'), ids.join(','));
+  assert.ok(at('div-style') < at('bold') && at('highlight') < at('div-line-spacing') && at('line-spacing') < at('div-align'), ids.join(','));
   assert.ok(at('div-align') < at('align-left') && at('align-justify') < at('div-lists'), ids.join(','));
   assert.ok(at('div-lists') < at('lists'), ids.join(','));
-  for (const id of ['div-style', 'div-align', 'div-lists', 'div-indent']) {
+  for (const id of ['div-style', 'div-line-spacing', 'div-align', 'div-lists', 'div-indent']) {
     assert.ok(toolbar.root.querySelector(`[data-tool-id="${id}"] .bubble-divider`), id);
   }
 });
@@ -72,9 +73,9 @@ test('the common tools can go into a plain bar for a block with its own tools', 
     () => {},
   );
   const labels = [...bar.querySelectorAll('[aria-label]')].map((node) => node.getAttribute('aria-label'));
-  assert.ok(labels.indexOf('Font') === 0 && labels.includes('Bold') && labels.includes('Lists'), labels.join(','));
+  assert.ok(labels.indexOf('Text style') === 0 && labels.indexOf('Font') === 1 && labels.includes('Bold') && labels.includes('Lists'), labels.join(','));
   assert.ok(labels.includes('Increase indent') && labels.includes('Decrease indent'), labels.join(','));
-  assert.equal(bar.querySelectorAll('.drawing-toolbar-divider').length, 4);
+  assert.equal(bar.querySelectorAll('.drawing-toolbar-divider').length, 5);
 });
 
 

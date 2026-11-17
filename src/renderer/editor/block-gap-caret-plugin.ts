@@ -1,5 +1,4 @@
 import { Plugin } from 'prosemirror-state';
-import { NodeSelection } from 'prosemirror-state';
 import { deleteSelectedBlocksCommand } from './block-move-commands.js';
 import { blockContentElement } from './block-handle-plugin.js';
 import {
@@ -10,13 +9,14 @@ import {
   moveBlockGapCaretVerticallyCommand,
 } from './block-gap-caret.js';
 import type { BlockGapCaretState } from './block-gap-caret.js';
+import { isNodeSelection } from './selection-kind.js';
 
 function selectionMatchesGapBlock(
   tr: import('prosemirror-state').Transaction,
   blockIndex: number,
 ): boolean {
   const { selection } = tr;
-  if (!(selection instanceof NodeSelection) || selection.$anchor.depth !== 0) {
+  if (!isNodeSelection(selection) || selection.$anchor.depth !== 0) {
     return false;
   }
   return selection.$anchor.index(0) === blockIndex;

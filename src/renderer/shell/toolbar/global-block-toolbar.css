@@ -30,7 +30,12 @@
   top: auto;
 }
 
-.shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked {
+.shell[data-global-toolbar='on'] [data-global-toolbar-row] > .bubble.bubble--docked:not(.bubble--shown),
+.shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble[aria-label="Drawing tools"]:not(.bubble--shown) {
+  display: none !important;
+}
+
+.shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked.bubble--shown {
   background: transparent;
   border: 0;
   border-radius: 0;

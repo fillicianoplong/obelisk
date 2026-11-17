@@ -2,10 +2,24 @@ import { ImageRun, Paragraph, TextRun, type FileChild } from 'docx';
 import type { JsonObject } from '../../../../shared/ipc/types.js';
 import type { WordExportContext } from '../context.js';
 import { takeImagePng } from '../context.js';
+import { sniffRasterKind } from '../../markdown/sniff.js';
 import { imagePixels } from '../png-layout.js';
 import { sanitizeWordText } from '../text.js';
 import { floatedBlockSpacing } from '../spacing.js';
 import { paragraphOptions } from '../paragraph-style.js';
+
+type WordImageType = 'png' | 'gif' | 'jpg' | 'bmp';
+
+function wordImageType(data: Buffer): WordImageType {
+  const kind = sniffRasterKind(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+  if (kind === 'gif') {
+    return 'gif';
+  }
+  if (kind === 'jpeg') {
+    return 'jpg';
+  }
+  return 'png';
+}
 
 export function imageRaster(context: WordExportContext, sha256: string): Buffer | null {
   const fromAssets = takeImagePng(context);
@@ -15,7 +29,12 @@ export function imageRaster(context: WordExportContext, sha256: string): Buffer 
   return context.resolveImage(sha256);
 }
 
-export function mapPngParagraph(data: Buffer, widthIn: number, description: string, layout?: { alignment?: ReturnType<typeof paragraphOptions>['alignment']; indent?: ReturnType<typeof paragraphOptions>['indent'] }): FileChild[] {
+export function mapRasterParagraph(
+  data: Buffer,
+  widthIn: number,
+  description: string,
+  layout?: { alignment?: ReturnType<typeof paragraphOptions>['alignment']; indent?: ReturnType<typeof paragraphOptions>['indent'] },
+): FileChild[] {
   const { width, height } = imagePixels(data, widthIn);
   return [new Paragraph({
     spacing: floatedBlockSpacing(),
@@ -23,7 +42,7 @@ export function mapPngParagraph(data: Buffer, widthIn: number, description: stri
     indent: layout?.indent,
     children: [
       new ImageRun({
-        type: 'png',
+        type: wordImageType(data),
         data,
         transformation: { width, height },
         altText: {
@@ -47,5 +66,8 @@ export function mapImageBlock(block: JsonObject, context: WordExportContext): Fi
   if (data === null || data.length === 0) {
     return [new Paragraph({ children: [new TextRun({ text: description || '[image]' })] })];
   }
-  return mapPngParagraph(data, widthIn, description, paragraphOptions(block));
+  return mapRasterParagraph(data, widthIn, description, paragraphOptions(block));
 }
+
+/** @deprecated use mapRasterParagraph */
+export const mapPngParagraph = mapRasterParagraph;

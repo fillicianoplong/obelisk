@@ -28,6 +28,44 @@ function headerFooter(id) {
   };
 }
 
+test('table immediately followed by a large image moves the image to the next page', async () => {
+  const pluginUrl = new URL('../../../src/renderer/editor/layout/paginate-plugin.ts', import.meta.url);
+  const paginateUrl = new URL('../../../src/renderer/editor/layout/paginate.ts', import.meta.url);
+  const { flowUnitsFromRaw } = await loadRenderer(pluginUrl);
+  const { paginateFlow, letterPageBox, textAreaHeight } = await loadRenderer(paginateUrl);
+  const box = letterPageBox();
+  const limit = textAreaHeight(box);
+  const tableBottom = 96 + (limit - 24);
+  const imageTop = tableBottom - 40;
+  const imageBottom = imageTop + 180;
+  const { units } = flowUnitsFromRaw(null, [
+    {
+      kind: 'line',
+      pos: 1,
+      blockPos: 0,
+      top: 96,
+      bottom: tableBottom,
+      startsBlock: true,
+    },
+    {
+      kind: 'line',
+      pos: 20,
+      blockPos: 19,
+      top: imageTop,
+      bottom: imageBottom,
+      startsBlock: true,
+      atomic: true,
+      spacerAtBlock: true,
+    },
+  ], 96);
+  assert.ok(units[1].height > 0, 'overlapping atomic image keeps band height for layout');
+  const layout = paginateFlow(units, box);
+  assert.equal(layout.pageCount, 2);
+  assert.equal(layout.unitPage[1], 1, 'image unit belongs on page two');
+  const spacer = layout.spacers.find((item) => item.pos === 19);
+  assert.ok(spacer, 'page spacer precedes the image block');
+});
+
 test('a caret between a table and an image does not keep a line box or a top margin', async () => {
   const editorCss = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
   const imageCss = await readFile(path.join(root, 'src/renderer/blocks/image/image.css'), 'utf8');
@@ -54,10 +92,10 @@ test('a caret between a table and an image does not keep a line box or a top mar
   assert.equal(spacer.height, expected);
 });
 
-test('a table insert leaves an empty paragraph below for the caret', async () => {
+test('a table insert does not leave a caret-only spacer paragraph', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { insertTableCommand } = await loadRenderer(commandsUrl);
-  const { tableSelectionState } = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
+  const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
   const { syncParagraphSpacingDom } = await loadRenderer(spacingUrl);
   const { document, window } = parseHTML('<!DOCTYPE html><html><head></head><body></body></html>');
   const restore = prepareEditorDom(document, window);
@@ -76,10 +114,8 @@ test('a table insert leaves an empty paragraph below for the caret', async () =>
     }
   });
   assert.ok(tableIndex >= 0);
-  assert.equal(inserted.doc.childCount, tableIndex + 2);
-  assert.equal(inserted.doc.child(tableIndex + 1).type.name, 'paragraph');
-  assert.equal(tableSelectionState(inserted).active, null);
-  assert.equal(inserted.selection.$from.index(0), tableIndex + 1);
+  assert.equal(inserted.doc.childCount, tableIndex + 1);
+  assert.deepEqual(blockGapCaretState(inserted), { blockIndex: tableIndex, side: 'after' });
   const view = new EditorView(host, { state: inserted });
   try {
     syncParagraphSpacingDom(view, {
@@ -90,7 +126,6 @@ test('a table insert leaves an empty paragraph below for the caret', async () =>
       blocks: [],
     });
     const paragraphs = [...host.querySelectorAll('p')];
-    assert.ok(paragraphs.length >= 1);
     assert.equal(paragraphs.every((node) => node.dataset.caretOnly !== 'true'), true);
   } finally {
     view.destroy();

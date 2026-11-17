@@ -41,6 +41,11 @@
   outline-offset: 1px;
 }
 
+/* bubble.css sets .bubble { display: flex }; keep the pad toolbar hidden until selected. */
+.drawing-block > .bubble.drawing-toolbar:not(.bubble--shown) {
+  display: none !important;
+}
+
 .drawing-toolbar {
   align-items: center;
   background: var(--color-surface-raised);
@@ -58,9 +63,8 @@
   z-index: var(--z-index-block-menu);
 }
 
-.drawing-block:hover .drawing-toolbar,
-.drawing-block:focus-within .drawing-toolbar,
-.drawing-block.ProseMirror-selectednode .drawing-toolbar {
+.drawing-block.ProseMirror-selectednode .drawing-toolbar,
+.drawing-block.ProseMirror-selectednode:focus-within .drawing-toolbar {
   display: flex;
 }
 

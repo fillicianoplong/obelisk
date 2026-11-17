@@ -9,6 +9,7 @@ import { applyBlockMenuAction, blockMenuActionEnabled, insertBlockMenuCommand } 
 import {
   blockMenuLockIndex,
   caretBlockIndex,
+  selectedBlockIndices,
   selectedBlockRange,
 } from './block-handle-plugin.js';
 import {
@@ -34,12 +35,25 @@ import { blockGutterMenuCommand } from './block-gutter.js';
 
 import type { EditorView } from 'prosemirror-view';
 
+/** Shared with structured blocks; formatMenuCommand picks paragraph vs block layout. */
+const FORMAT_LAYOUT_MENU_IDS = new Set([
+  'format-align-left',
+  'format-align-center',
+  'format-align-right',
+  'format-indent-increase',
+  'format-indent-decrease',
+]);
+
 function blockCommandIndex(state: EditorState, view?: EditorView): number {
   if (view !== undefined) {
     const locked = blockMenuLockIndex(view);
     if (locked !== null) {
       return locked;
     }
+  }
+  const indices = selectedBlockIndices(state);
+  if (indices.length > 0) {
+    return indices[0];
   }
   const range = selectedBlockRange(state);
   if (range !== null) {
@@ -66,7 +80,7 @@ const INSERT_KIND: Record<string, { kind: TextBlockKind; level?: number } | 'dia
 
 export function editorMenuCommand(menuId: string): Command | null {
   const signatureCommand = signatureMenuCommand(menuId);
-  if (signatureCommand !== null) {
+  if (signatureCommand !== null && !FORMAT_LAYOUT_MENU_IDS.has(menuId)) {
     return signatureCommand;
   }
   const imageCommand = imageMenuCommand(menuId);

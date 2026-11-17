@@ -49,19 +49,16 @@ function documentWithBlocks(blocks) {
   };
 }
 
-test('insert table command adds an empty paragraph below with the caret inside it', async () => {
+test('insert table command lands gap caret on the table block', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { insertTableCommand } = await loadRenderer(tableCommandsUrl);
-  const { tableSelectionState } = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
+  const { blockGapCaretState } = await loadRenderer(gapUrl);
   let state = createTabEditorState();
   assert.ok(insertTableCommand()(state, (tr) => { state = state.apply(tr); }));
   const tableIndex = [...Array(state.doc.childCount)].findIndex((_, i) => state.doc.child(i).attrs.blockType === 'table');
   assert.ok(tableIndex >= 0);
-  assert.equal(state.doc.childCount, tableIndex + 2);
-  assert.equal(state.doc.child(tableIndex + 1).type.name, 'paragraph');
-  assert.equal(state.doc.child(tableIndex + 1).content.size, 0);
-  assert.equal(state.selection.$from.index(0), tableIndex + 1);
-  assert.equal(tableSelectionState(state).active, null);
+  assert.equal(state.doc.childCount, tableIndex + 1);
+  assert.deepEqual(blockGapCaretState(state), { blockIndex: tableIndex, side: 'after' });
 });
 
 test('Enter from the gap caret inserts a paragraph below', async () => {

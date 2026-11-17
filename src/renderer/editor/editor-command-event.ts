@@ -5,9 +5,16 @@ export interface EditorShellCommandDetail {
   command: string;
   /** For link-open: the address to offer. The shell still asks before opening it. */
   address?: string;
+  /** Signature dialog tab when opening change signature from the block toolbar. */
+  signatureTab?: 'draw' | 'type' | 'image' | 'saved';
 }
 
-export function requestShellCommand(command: string, target?: EventTarget | null, address?: string): void {
+export function requestShellCommand(
+  command: string,
+  target?: EventTarget | null,
+  address?: string,
+  signatureTab?: EditorShellCommandDetail['signatureTab'],
+): void {
   const view = (target ?? (typeof window === 'undefined' ? null : window)) as
     (EventTarget & { CustomEvent?: typeof CustomEvent }) | null;
   if (view === null || typeof view.dispatchEvent !== 'function') {
@@ -17,6 +24,12 @@ export function requestShellCommand(command: string, target?: EventTarget | null
   if (typeof Ctor !== 'function') {
     return;
   }
-  const detail: EditorShellCommandDetail = address === undefined ? { command } : { command, address };
+  const detail: EditorShellCommandDetail = { command };
+  if (address !== undefined) {
+    detail.address = address;
+  }
+  if (signatureTab !== undefined) {
+    detail.signatureTab = signatureTab;
+  }
   view.dispatchEvent(new Ctor<EditorShellCommandDetail>(EDITOR_SHELL_COMMAND, { detail }));
 }

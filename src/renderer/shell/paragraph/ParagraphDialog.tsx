@@ -335,6 +335,26 @@ function DialogSpin({
   snap: (n: number) => number;
   onChange: (next: number) => void;
 }) {
+  const [draft, setDraft] = useState(String(value));
+
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+
+  function commitDraft(raw: string): void {
+    const trimmed = raw.trim();
+    if (trimmed.length === 0) {
+      onChange(snap(0));
+      return;
+    }
+    const parsed = Number.parseFloat(trimmed);
+    if (!Number.isFinite(parsed)) {
+      setDraft(String(value));
+      return;
+    }
+    onChange(snap(parsed));
+  }
+
   return (
     <label className="dir-paragraph-field-row">
       <span className="dir-col-label">{label}</span>
@@ -346,16 +366,24 @@ function DialogSpin({
           autoComplete="off"
           spellCheck={false}
           disabled={disabled}
-          value={String(value)}
+          value={draft}
           aria-label={`${label} ${suffix}`}
-          onChange={(event) => onChange(snap(Number.parseFloat(event.target.value)))}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={() => commitDraft(draft)}
           onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              commitDraft(draft);
+              return;
+            }
             if (event.key === 'ArrowUp') {
               event.preventDefault();
-              onChange(snap(value + step));
+              const next = snap(value + step);
+              onChange(next);
             } else if (event.key === 'ArrowDown') {
               event.preventDefault();
-              onChange(snap(value - step));
+              const next = snap(value - step);
+              onChange(next);
             }
           }}
         />

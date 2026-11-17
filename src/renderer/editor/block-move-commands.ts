@@ -343,6 +343,7 @@ export function deleteSelectedBlocksCommand(): Command {
     if (tr.doc.childCount === 0) {
       return false;
     }
+    tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState());
     const nextIndex = Math.min(indices[0], tr.doc.childCount - 1);
     const inner = blockPosAtIndex(tr.doc, nextIndex) + 1;
     try {

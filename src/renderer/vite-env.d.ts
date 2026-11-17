@@ -14,6 +14,7 @@ declare global {
     obeliskStyleNonce?: string;
     obeliskE2e?: {
       openDocument?: boolean;
+      domContextMenu?: boolean;
     };
   }
 }

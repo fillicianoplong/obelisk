@@ -88,7 +88,7 @@ function caretAtEndOfFirstBlock(view) {
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1 + size)));
 }
 
-test('inserting a table adds a paragraph underneath; diagrams keep a gap caret', async () => {
+test('inserting a table uses gap caret; diagrams keep a gap caret', async () => {
   const { NodeSelection } = await import('prosemirror-state');
   const { editorMenuCommand } = await loadRenderer(menuUrl);
   const { applySlashMenuItem } = await loadRenderer(new URL('../../../src/renderer/editor/slash/slash-commands.ts', import.meta.url));
@@ -104,9 +104,8 @@ test('inserting a table adds a paragraph underneath; diagrams keep a gap caret',
     assert.ok(tableAt >= 0);
     assert.equal(view.state.doc.child(tableAt).attrs.blockType, 'table');
     assert.equal(tableSelectionState(view.state).active, null);
-    assert.equal(view.state.doc.childCount, tableAt + 2);
-    assert.equal(view.state.doc.child(tableAt + 1).type.name, 'paragraph');
-    assert.equal(view.state.selection.$from.index(0), tableAt + 1);
+    assert.equal(view.state.doc.childCount, tableAt + 1);
+    assert.ok(view.state.selection instanceof NodeSelection);
 
     caretAtEndOfFirstBlock(view);
     const slashPos = view.state.selection.from;
@@ -119,7 +118,7 @@ test('inserting a table adds a paragraph underneath; diagrams keep a gap caret',
     ));
     assert.ok(diagramAt >= 0);
     assert.ok(next.selection instanceof NodeSelection);
-    assert.equal(next.doc.childCount, 3);
+    assert.equal(next.doc.childCount, 2);
   } finally {
     view.destroy();
     restore();
