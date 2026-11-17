@@ -449,8 +449,12 @@ function decorationsFor(doc: ProseNode, layout: PageLayout): DecorationSet {
       if (node === null || node.type.name !== 'page_break') {
         continue;
       }
-      decorations.push(Decoration.node(spacer.pos, spacer.pos + node.nodeSize, {
-        style: `height: ${spacer.height}px`,
+      const height = spacer.height;
+      const afterBreak = spacer.pos + node.nodeSize;
+      decorations.push(Decoration.widget(afterBreak, () => spacerElement(height), {
+        side: -1,
+        ignoreSelection: true,
+        key: `page-break-gap-${spacer.pos}-${Math.round(height)}`,
       }));
       continue;
     }

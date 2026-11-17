@@ -333,6 +333,8 @@ export interface DiagramConnector {
   to: string;
   label: string;
   stroke: Color;
+  strokeWidth?: number;
+  arrow?: "none" | "end";
 }
 
 export interface DiagramCanvas {

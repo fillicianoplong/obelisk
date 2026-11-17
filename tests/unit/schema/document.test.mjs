@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { encodeObk } from '../../../dist/main/codec/encode/index.js';
+import { decodeObk } from '../../../dist/main/codec/decode.js';
+import { pngHeader } from '../../../scripts/make-hostile-fixtures/images.mjs';
+import { loadRenderer } from '../editor/load-renderer.mjs';
 import { bannedSpecifiersIn } from '../../../scripts/renderer-import-ban.mjs';
 import { generateSources } from '../../../scripts/generate-schema-types.mjs';
 import {
@@ -610,6 +617,111 @@ test('manifest images stay inside the format limits and match the document', () 
 function lf(text) {
   return text.replaceAll('\r\n', '\n');
 }
+
+function diagramShapeCanvas() {
+  return {
+    width: 320,
+    height: 160,
+    shapes: [
+      {
+        id: 's1',
+        kind: 'rectangle',
+        x: 8,
+        y: 8,
+        width: 64,
+        height: 32,
+        text: 'A',
+        fill: '#FFFFFF',
+        stroke: '#000000',
+        textColor: '#000000',
+      },
+      {
+        id: 's2',
+        kind: 'ellipse',
+        x: 120,
+        y: 8,
+        width: 64,
+        height: 32,
+        text: 'B',
+        fill: '#EEEEEE',
+        stroke: '#111111',
+        textColor: '#111111',
+      },
+    ],
+    connectors: [
+      {
+        id: 'c1',
+        from: 's1',
+        to: 's2',
+        label: 'go',
+        stroke: '#222222',
+        strokeWidth: 3,
+        arrow: 'end',
+      },
+    ],
+  };
+}
+
+test('OBL-346: media block types validate and round-trip through obk with diagram connector strokeWidth', async () => {
+  const imageBytes = pngHeader(8, 8);
+  const signatureBytes = pngHeader(4, 4);
+  const imageSha = createHash('sha256').update(imageBytes).digest('hex');
+  const signatureSha = createHash('sha256').update(signatureBytes).digest('hex');
+  const document = fullDocument();
+  const imageBlock = document.blocks.find((block) => block.type === 'image');
+  imageBlock.sha256 = imageSha;
+  const signatureBlock = document.blocks.find((block) => block.type === 'signature');
+  signatureBlock.sha256 = signatureSha;
+  const diagramIndex = document.blocks.findIndex((block) => block.type === 'diagram');
+  document.blocks[diagramIndex] = {
+    type: 'diagram',
+    id: id(20),
+    source: 'shape',
+    canvas: diagramShapeCanvas(),
+  };
+  const manifest = {
+    format: 'obelisk',
+    formatVersion: 1,
+    writer: '0.1.93.1',
+    images: [
+      { sha256: imageSha, type: 'png', bytes: imageBytes.length, width: 8, height: 8, frames: 1 },
+      { sha256: signatureSha, type: 'png', bytes: signatureBytes.length, width: 4, height: 4, frames: 1 },
+    ],
+  };
+  const checked = checkDocument(document);
+  assert.equal(checked.ok, true, JSON.stringify(checked));
+  const paired = checkPair(document, manifest);
+  assert.equal(paired.ok, true, JSON.stringify(paired));
+
+  const legacy = structuredClone(document);
+  delete legacy.blocks[diagramIndex].canvas.connectors[0].strokeWidth;
+  delete legacy.blocks[diagramIndex].canvas.connectors[0].arrow;
+  assert.equal(checkDocument(legacy).ok, true);
+
+  const encoded = await encodeObk(document, manifest, [
+    { sha256: imageSha, bytes: imageBytes },
+    { sha256: signatureSha, bytes: signatureBytes },
+  ]);
+  assert.equal(encoded.ok, true, encoded.ok ? '' : encoded.message);
+  const directory = await mkdtemp(path.join(tmpdir(), 'obl-346-media-'));
+  const file = path.join(directory, 'media.obk');
+  try {
+    await writeFile(file, encoded.bytes);
+    const decoded = await decodeObk(file);
+    assert.equal(decoded.ok, true, decoded.ok ? '' : decoded.message);
+    assert.equal(checkDocument(decoded.document).ok, true, JSON.stringify(checkDocument(decoded.document)));
+
+    const mappingUrl = new URL('../../../src/renderer/editor/schema/mapping.ts', import.meta.url);
+    const schemaUrl = new URL('../../../src/renderer/editor/schema/index.ts', import.meta.url);
+    const { editorDocFromDocument, documentFromEditorDoc } = await loadRenderer(mappingUrl);
+    const { editorSchema } = await loadRenderer(schemaUrl);
+    const editorDoc = editorDocFromDocument(decoded.document, editorSchema);
+    const rebuilt = documentFromEditorDoc(decoded.document, editorDoc, () => id(99));
+    assert.equal(checkDocument(rebuilt.document).ok, true, JSON.stringify(checkDocument(rebuilt.document)));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test('generated types and the schema module match document.schema.json', async () => {
   const schemaPath = path.join(root, 'src/shared/schema/document.schema.json');

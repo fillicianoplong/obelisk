@@ -55,7 +55,7 @@ export interface FlowUnit {
 export interface LayoutSpacer {
   pos: number;
   height: number;
-  /** A page break grows to this height. A widget is inserted before a line. */
+  /** A gap widget before a line, or after a page-break node (not on the break itself). */
   where: 'widget' | 'break';
 }
 
