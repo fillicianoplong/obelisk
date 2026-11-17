@@ -368,7 +368,7 @@
 }
 
 .page-sheet li[data-list-item][data-level='0'] {
-  padding-inline-start: 1.5em;
+  padding-inline-start: 0;
   text-indent: -1.5em;
 }
 
@@ -378,23 +378,23 @@
 }
 
 .page-sheet li[data-level='1'] {
-  margin-inline-start: calc(var(--indent-step) * 1);
+  margin-inline-start: calc(var(--indent-step) * 1 - 1.5em);
 }
 
 .page-sheet li[data-level='2'] {
-  margin-inline-start: calc(var(--indent-step) * 2);
+  margin-inline-start: calc(var(--indent-step) * 2 - 1.5em);
 }
 
 .page-sheet li[data-level='3'] {
-  margin-inline-start: calc(var(--indent-step) * 3);
+  margin-inline-start: calc(var(--indent-step) * 3 - 1.5em);
 }
 
 .page-sheet li[data-level='4'] {
-  margin-inline-start: calc(var(--indent-step) * 4);
+  margin-inline-start: calc(var(--indent-step) * 4 - 1.5em);
 }
 
 .page-sheet li[data-level='5'] {
-  margin-inline-start: calc(var(--indent-step) * 5);
+  margin-inline-start: calc(var(--indent-step) * 5 - 1.5em);
 }
 
 .page-sheet ul[data-list-style] + ul[data-list-style],
