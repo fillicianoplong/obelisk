@@ -196,34 +196,16 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
   const unitPage: number[] = [];
   let page = 0;
   let used = 0;
-  let pendingBreakGap: number | null = null;
-  let pendingBreakWidgetPos: number | null = null;
-
   const advance = (pos: number) => {
     spacers.push({ pos, height: gapAfterUsed(used, box), where: 'widget' });
     page += 1;
     used = 0;
   };
 
-  const flushPendingBreakGap = (widgetPos: number, where: LayoutSpacer['where'] = 'widget') => {
-    if (pendingBreakGap === null || pendingBreakGap < 1) {
-      pendingBreakGap = null;
-      pendingBreakWidgetPos = null;
-      return;
-    }
-    spacers.push({ pos: widgetPos, height: pendingBreakGap, where });
-    pendingBreakGap = null;
-    pendingBreakWidgetPos = null;
-  };
-
   for (const unit of units) {
     if (unit.kind === 'page-break') {
-      if (pendingBreakGap !== null && pendingBreakWidgetPos !== null) {
-        flushPendingBreakGap(unit.pos);
-      }
       used += unit.leadingMargin ?? 0;
-      pendingBreakGap = gapAfterUsed(used, box);
-      pendingBreakWidgetPos = unit.pos;
+      spacers.push({ pos: unit.pos, height: gapAfterUsed(used, box), where: 'break' });
       page += 1;
       used = 0;
       unitPage.push(page);
@@ -233,9 +215,6 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
     if (height <= TEXT_SLACK_PX) {
       unitPage.push(page);
       continue;
-    }
-    if (pendingBreakGap !== null) {
-      flushPendingBreakGap(breakPosForUnit(unit));
     }
     if (unit.columnsInternal === true) {
       if (unitOverflowsPage(used, height, limit)) {
@@ -261,10 +240,6 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
     }
     unitPage.push(page);
     used += height;
-  }
-
-  if (pendingBreakGap !== null && pendingBreakWidgetPos !== null) {
-    flushPendingBreakGap(pendingBreakWidgetPos, 'break');
   }
 
   return {

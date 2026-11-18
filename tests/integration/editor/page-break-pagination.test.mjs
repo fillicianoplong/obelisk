@@ -260,6 +260,38 @@ test('OBL-348: manual page break matches natural page-start block offset', { tim
   const gap = Math.abs(manual.offset - natural.offset);
   t.diagnostic(JSON.stringify({ natural, manual, gap }));
   assert.ok(gap <= 1, `manual offset ${manual.offset}px vs natural ${natural.offset}px`);
+
+  const absolute = await evaluate(
+    client,
+    `(() => {
+      const canvas = document.querySelector('.page-canvas');
+      const frame = document.querySelector('.page-frame[data-page="2"]');
+      const breakEl = document.querySelector('.page-break');
+      if (!(canvas instanceof HTMLElement) || !(frame instanceof HTMLElement) || !(breakEl instanceof HTMLElement)) {
+        return null;
+      }
+      const padTop = Number.parseFloat(getComputedStyle(canvas).getPropertyValue('--page-pad-top')) || 96;
+      const contentTop = Math.round(frame.getBoundingClientRect().top + padTop);
+      let after = breakEl.nextElementSibling;
+      while (after instanceof HTMLElement && after.classList.contains('page-flow-spacer')) {
+        after = after.nextElementSibling;
+      }
+      if (!(after instanceof HTMLElement) || after.textContent.trim() === '') return null;
+      const top = Math.round(after.getBoundingClientRect().top);
+      const gapBleed = (() => {
+        const b1 = document.querySelector('.page-frame[data-page="1"]');
+        const padBottom = Number.parseFloat(getComputedStyle(canvas).getPropertyValue('--page-pad-bottom')) || 96;
+        if (!(b1 instanceof HTMLElement)) return false;
+        const gapTop = b1.getBoundingClientRect().bottom - padBottom;
+        const center = (after.getBoundingClientRect().top + after.getBoundingClientRect().bottom) / 2;
+        return center > gapTop + 1 && center < contentTop - 1;
+      })();
+      return { contentTop, blockTop: top, offset: top - contentTop, gapBleed };
+    })()`,
+  );
+  assert.ok(absolute, JSON.stringify(absolute));
+  assert.equal(absolute.gapBleed, false, JSON.stringify(absolute));
+  assert.ok(absolute.offset >= -1 && absolute.offset <= 24, JSON.stringify(absolute));
 });
 
 test('OBL-349: deleting a page break repaginates without footer overflow', { timeout: 90_000 }, async (t) => {
