@@ -22,19 +22,18 @@ const coreSource = path.join(
   'src/main/export/word/blocks/core.ts',
 );
 
-test('drawing export rasterizes strokes before consuming first-frame PNG slots', async () => {
+test('drawing export rasterizes by block id through rasterBytesForImageBlock', async () => {
   const source = await readFile(coreSource, 'utf8');
   const fn = source.slice(source.indexOf('function rasterPngFromAssets'));
-  assert.match(fn, /block\.type === 'drawing'[\s\S]*rasterizeDrawingBlock/);
-  assert.ok(fn.indexOf('takeFirstFramePng') > fn.indexOf('rasterizeDrawingBlock'));
+  assert.match(fn, /rasterBytesForImageBlock\(context, block\)/);
 });
 
-test('signature export uses first-frame PNG directly instead of image export slots', async () => {
+test('signature export uses block-id raster bytes instead of sequential slots', async () => {
   const source = await readFile(coreSource, 'utf8');
   const start = source.indexOf('export function mapSignatureBlock');
   const end = source.indexOf('export function mapDiagramBlock', start);
   const fn = source.slice(start, end);
-  assert.match(fn, /takeFirstFramePng\(context\)/);
+  assert.match(fn, /rasterBytesForImageBlock\(context, block\)/);
   assert.doesNotMatch(fn, /mapImageBlock\(/);
 });
 
