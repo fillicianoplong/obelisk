@@ -36,7 +36,7 @@ async function mermaidDiagramPng(source: string): Promise<string> {
     return '';
   }
   const host = document.createElement('div');
-  host.style.cssText = 'position:fixed;left:-10000px;top:0;background:#ffffff';
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;background:transparent';
   document.body.append(host);
   try {
     const result = await renderDiagramSource(trimmed, 'word-export', host, diagramStyleNonce(), 'export');

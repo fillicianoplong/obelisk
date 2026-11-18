@@ -195,7 +195,9 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
             setOpen({ target: detail, session: opened.session });
             return;
           }
-          const result = await popup({ x: detail.clientX, y: detail.clientY, items });
+          const popupX = typeof detail.screenX === 'number' ? detail.screenX : detail.clientX;
+          const popupY = typeof detail.screenY === 'number' ? detail.screenY : detail.clientY;
+          const result = await popup({ x: popupX, y: popupY, items });
           if (result.status !== 'ok') {
             return;
           }

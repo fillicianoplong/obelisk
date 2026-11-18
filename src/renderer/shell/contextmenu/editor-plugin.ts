@@ -279,6 +279,11 @@ function lockGutterForBlockMenu(
   }
 }
 
+function multiBlockSelectionIncludes(state: EditorState, blockIndex: number): boolean {
+  const indices = selectedBlockIndices(state);
+  return indices.length > 1 && indices.includes(blockIndex);
+}
+
 function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEvent): void {
   event.preventDefault();
   view.dom.ownerDocument.querySelectorAll('.block-gutter-tooltip').forEach((tip) => {
@@ -317,7 +322,7 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
       target.kind === 'block'
       && target.blockIndex !== null
       && !inTextContent
-      && selectedBlockIndices(view.state).length <= 1
+      && !multiBlockSelectionIncludes(view.state, target.blockIndex)
     ) {
       const tr = selectBlockByIndex(view.state, target.blockIndex, false);
       if (tr !== null) {
@@ -327,6 +332,7 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
     } else if (
       target.blockIndex !== null
       && imageBlockIndexFromDom(view, event.target) === target.blockIndex
+      && !multiBlockSelectionIncludes(view.state, target.blockIndex)
       && selectedBlockIndices(view.state).length <= 1
     ) {
       const tr = selectBlockByIndex(view.state, target.blockIndex, false);
@@ -349,7 +355,12 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
       target = { ...target, ...gripRestore };
     }
     lockGutterForBlockMenu(view, target, grip !== null);
-    void publishContextMenu(view, { tabId, ...target });
+    void publishContextMenu(view, {
+      tabId,
+      ...target,
+      screenX: event.screenX,
+      screenY: event.screenY,
+    });
   } catch {
     // Ignore bad hit targets so the renderer does not crash.
   }
@@ -442,13 +453,20 @@ export function contextMenuEditorPlugin(tabId: string) {
         clientX: number,
         clientY: number,
         domTarget: EventTarget | null,
+        screenX?: number,
+        screenY?: number,
       ): void {
         try {
           const target = resolveContextTarget(view, clientX, clientY, domTarget, false);
           const inTextContent = pointerInTextContent(domTarget);
           if (target.kind === 'table-cell') {
             armTableCellSelection(view, domTarget, target.blockIndex);
-          } else if (target.kind === 'block' && target.blockIndex !== null && !inTextContent) {
+          } else if (
+            target.kind === 'block'
+            && target.blockIndex !== null
+            && !inTextContent
+            && !multiBlockSelectionIncludes(view.state, target.blockIndex)
+          ) {
             const tr = selectBlockByIndex(view.state, target.blockIndex, false);
             if (tr !== null) {
               view.dispatch(markPreventEditorScrollToSelection(tr.setMeta('pointer', true)).setMeta('uiEvent', 'contextmenu'));
@@ -456,7 +474,12 @@ export function contextMenuEditorPlugin(tabId: string) {
             }
           }
           lockGutterForBlockMenu(view, target, false);
-          void publishContextMenu(view, { tabId, ...target });
+          void publishContextMenu(view, {
+            tabId,
+            ...target,
+            ...(typeof screenX === 'number' ? { screenX } : {}),
+            ...(typeof screenY === 'number' ? { screenY } : {}),
+          });
         } catch {
           // Keep the editor alive if targeting fails for an odd hit target.
         }
@@ -479,14 +502,14 @@ export function contextMenuEditorPlugin(tabId: string) {
         }
         event.preventDefault();
         event.stopPropagation();
-        if (selectedBlockRange(view.state) === null) {
+        if (selectedBlockRange(view.state) === null && selectedBlockIndices(view.state).length <= 1) {
           try {
             view.dispatch(textSelectionForEditorPointer(view, event));
           } catch {
             // A pointer in the page margin may not map to a text position.
           }
         }
-        openContextMenuAtPointer(event.clientX, event.clientY, event.target);
+        openContextMenuAtPointer(event.clientX, event.clientY, event.target, event.screenX, event.screenY);
       }
       const pageRegion = view.dom.closest('.page-region');
       pageRegion?.addEventListener('contextmenu', onPageRegionContextMenu, true);

@@ -21,6 +21,7 @@ import { STATUS_BAR_LABEL } from './focus/regions.js';
 import { ContextMenu } from './contextmenu/ContextMenu.js';
 import { MenuBar } from './menus/MenuBar.js';
 import { PageArea } from './PageArea.js';
+import type { TabViewScroll } from './tabs/view-scroll.js';
 import { runActiveEditorMenuCommand } from './run-editor-menu.js';
 import { commitPageKeyboardFocus, suppressPageFocusRing } from './page-focus.js';
 import { LinkDialog } from './link/LinkDialog.js';
@@ -230,6 +231,7 @@ export function Shell() {
   tabsRef.current = tabs;
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
+  const tabViewScrollRef = useRef(new Map<string, TabViewScroll>());
   const recoveryScheduler = useRef(
     createAutosaveScheduler({
       clock: createAutosaveClock(),
@@ -355,6 +357,10 @@ export function Shell() {
 
   const selectTab = useCallback((tabId: string) => {
     setActiveId(tabId);
+  }, []);
+
+  const handleTabViewScroll = useCallback((tabId: string, scroll: TabViewScroll) => {
+    tabViewScrollRef.current.set(tabId, scroll);
   }, []);
 
   const putTab = useCallback((next: PageTab) => {
@@ -1986,6 +1992,8 @@ export function Shell() {
           find={isShellTab(activeTab) ? null : (
             <FindBar visible={findBarOpen} onVisibilityChange={setFindBarOpen} />
           )}
+          initialViewScroll={tabViewScrollRef.current.get(activeTab.id)}
+          onViewScroll={handleTabViewScroll}
         />
       )}
       {activeTab === undefined || isShellTab(activeTab) ? (
