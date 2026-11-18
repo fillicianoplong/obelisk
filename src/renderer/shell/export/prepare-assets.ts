@@ -226,15 +226,38 @@ export async function prepareExportAssets(document: DocumentMessage): Promise<Ex
       const drawn = block.type === 'image' ? await flattenedImagePng(block) : null;
       let png = drawn ?? (typeof block.id === 'string' ? await pngFromEditor(block.id) : null);
       let packaged = png ?? '';
-      if (block.type === 'image' && typeof block.sha256 === 'string') {
-        const stored = activeImageStore().get(block.sha256);
+      const sha256 = typeof block.sha256 === 'string' ? block.sha256 : null;
+      if (sha256 !== null) {
+        const stored = activeImageStore().get(sha256);
         if (stored !== undefined) {
-          const image = block as unknown as ImageBlock;
-          if (drawn === null && !imageNeedsRaster(image) && stored.type === 'gif') {
+          const image = block.type === 'image' ? (block as unknown as ImageBlock) : null;
+          if (
+            drawn === null
+            && image !== null
+            && !imageNeedsRaster(image)
+            && stored.type === 'gif'
+          ) {
             packaged = bytesToBase64(stored.bytes);
           }
           if ((png === null || png.length === 0) && drawn === null) {
-            png = await rasterizeStoredImageBlock(image, stored);
+            if (image !== null) {
+              png = await rasterizeStoredImageBlock(image, stored);
+            } else if (block.type === 'signature') {
+              png = bytesToBase64(stored.bytes);
+              if (stored.type !== 'gif' && stored.type !== 'png') {
+                try {
+                  png = await rasterizeStoredImageBlock(
+                    { sha256, width: 2, rotation: 0, flipHorizontal: false, flipVertical: false } as ImageBlock,
+                    stored,
+                  );
+                } catch {
+                  // Keep raw bytes when rasterization fails.
+                }
+              }
+            }
+          }
+          if ((packaged === '' || packaged === png) && drawn === null && stored.type === 'gif') {
+            packaged = bytesToBase64(stored.bytes);
           }
         }
       }
