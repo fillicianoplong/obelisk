@@ -666,6 +666,11 @@ export class ColumnsBlockView implements NodeView {
       this.node = node;
       return true;
     }
+    const focusedField = this.focusedEditor;
+    if (focusedField !== null && focusedField.isConnected) {
+      this.node = node;
+      return true;
+    }
     if (this.suppressRender) {
       this.suppressRender = false;
       this.node = node;
