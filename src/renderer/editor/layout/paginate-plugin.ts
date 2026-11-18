@@ -441,6 +441,19 @@ function decorationSignature(mode: 'pages' | 'pageless', layout: PageLayout): st
   return `pages:${layout.pageCount}:${parts.join('|')}`;
 }
 
+function paginationWidgetPos(doc: ProseNode, pos: number): number | null {
+  if (pos < 0 || pos > doc.content.size) {
+    return null;
+  }
+  const $pos = doc.resolve(pos);
+  for (let depth = $pos.depth; depth > 0; depth -= 1) {
+    if ($pos.node(depth).type.name === 'code_block') {
+      return $pos.before(depth);
+    }
+  }
+  return pos;
+}
+
 function decorationsFor(doc: ProseNode, layout: PageLayout, box: PageBox): DecorationSet {
   const decorations = [];
   for (const spacer of layout.spacers) {
@@ -461,10 +474,14 @@ function decorationsFor(doc: ProseNode, layout: PageLayout, box: PageBox): Decor
       }));
       continue;
     }
-    decorations.push(Decoration.widget(spacer.pos, () => spacerElement(height), {
+    const widgetPos = paginationWidgetPos(doc, spacer.pos);
+    if (widgetPos === null) {
+      continue;
+    }
+    decorations.push(Decoration.widget(widgetPos, () => spacerElement(height), {
       side: -1,
       ignoreSelection: true,
-      key: `page-gap-${spacer.pos}-${Math.round(height)}`,
+      key: `page-gap-${widgetPos}-${Math.round(height)}`,
     }));
   }
   return DecorationSet.create(doc, decorations);
