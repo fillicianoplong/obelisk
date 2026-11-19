@@ -437,11 +437,12 @@ export class DrawingBlockView implements NodeView {
     const pos = typeof fromPos === 'number' ? fromPos : null;
     const { selection } = this.view.state;
     const index = this.blockIndex();
+    const gapAfter = index !== null && blockGapCaretAfterBlock(this.view.state, index);
     const nodeSelected = selection instanceof NodeSelection
       && pos !== null
       && selection.from === pos
-      && (index === null || !blockGapCaretAfterBlock(this.view.state, index));
-    if (nodeSelected) {
+      && !gapAfter;
+    if (nodeSelected || gapAfter) {
       this.selectNode();
     } else {
       this.deselectNode();
@@ -513,11 +514,6 @@ export class DrawingBlockView implements NodeView {
   }
 
   selectNode(): void {
-    const index = this.blockIndex();
-    if (index !== null && blockGapCaretAfterBlock(this.view.state, index)) {
-      this.deselectNode();
-      return;
-    }
     if (blockGripSelectionActive(this.view.state)) {
       syncBlockFocusRing(this.dom, { selected: true });
     }
