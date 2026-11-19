@@ -716,9 +716,17 @@ export class ImageBlockView implements NodeView {
     const column = this.view.dom.closest('.page-sheet') ?? this.view.dom;
     if (globalToolbarEnabled(this.view.dom.ownerDocument)) {
       this.imageBubble.setPortaledVisible(true);
-      this.drawingToolbar.root.hidden = false;
-      dockBubbleRoot(this.imageBubble.root, this.drawingToolbar.root);
-      dockBubbleRoot(this.drawingToolbar.root, this.imageBubble.root);
+      if (drawMode) {
+        this.drawingToolbar.root.hidden = false;
+        this.drawingToolbar.bubble.setPortaledVisible(true);
+        dockBubbleRoot(this.imageBubble.root, this.drawingToolbar.root);
+        dockBubbleRoot(this.drawingToolbar.root, this.imageBubble.root);
+      } else {
+        this.drawingToolbar.bubble.setPortaledVisible(false);
+        parkBubble(this.drawingToolbar.root);
+        this.drawingToolbar.root.hidden = true;
+        dockBubbleRoot(this.imageBubble.root);
+      }
     } else if (drawMode) {
       this.imageBubble.setPortaledVisible(false);
       this.drawingToolbar.root.hidden = false;
@@ -908,8 +916,16 @@ export class ImageBlockView implements NodeView {
       syncBlockFocusRing(this.dom, { selected: true });
     }
     this.dom.classList.add('ProseMirror-selectednode');
-    this.drawingToolbar.root.hidden = false;
-    this.drawingToolbar.bubble.setPortaledVisible(true);
+    const drawMode = this.dom.classList.contains('image-block--draw-mode');
+    if (drawMode) {
+      this.drawingToolbar.root.hidden = false;
+      this.drawingToolbar.bubble.setPortaledVisible(true);
+    } else {
+      parkBubble(this.drawingToolbar.root);
+      this.drawingToolbar.root.hidden = true;
+      this.drawingToolbar.bubble.setPortaledVisible(false);
+    }
+    this.imageBubble.setPortaledVisible(true);
     this.syncToolbarPlacement();
     this.imageBubble.layout();
     scheduleFrame(this.view.dom.ownerDocument, () => {

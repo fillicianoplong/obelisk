@@ -246,6 +246,9 @@ export class ShapeDiagramSession {
     if (!(target instanceof Node)) {
       return false;
     }
+    if (target === this.textEditor || this.textEditor.contains(target)) {
+      return true;
+    }
     return this.dom.contains(target) || this.bubble.colorPopoverContains(target);
   }
 

@@ -25,16 +25,68 @@ const TOOLBAR_PRIORITY = [
   'Document formatting',
 ] as const;
 
-function preferredToolbarLabel(view: EditorView): string | null {
-  const selection = view.state.selection;
-  if (isTextSelection(selection)) {
-    for (let depth = selection.$from.depth; depth > 0; depth -= 1) {
-      const name = selection.$from.node(depth).type.name;
-      if (name === 'paragraph' || name === 'heading' || name === 'blockquote') {
-        return 'Document formatting';
-      }
+function signatureBlockSelected(view: EditorView): boolean {
+  if (structuredBlockSelected(view, 'signature')) {
+    return true;
+  }
+  const active = view.dom.ownerDocument.activeElement;
+  if (active instanceof HTMLElement) {
+    const block = active.closest('.signature-block');
+    if (block instanceof HTMLElement && view.dom.contains(block)) {
+      return true;
     }
   }
+  return false;
+}
+
+function imageBlockSelected(view: EditorView): boolean {
+  if (structuredBlockSelected(view, 'image')) {
+    return true;
+  }
+  const active = view.dom.ownerDocument.activeElement;
+  if (active instanceof HTMLElement) {
+    const block = active.closest('.image-block');
+    if (block instanceof HTMLElement && view.dom.contains(block)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function preferredToolbarLabel(view: EditorView): string | null {
+  if (tableSelectionState(view.state).active !== null && !tableBubbleSuppressedByOutsideClick(view)) {
+    return 'Table';
+  }
+  if (drawingBlockSelected(view)) {
+    return 'Drawing tools';
+  }
+  if (diagramBlockSelected(view)) {
+    return 'Diagram';
+  }
+  if (imageBlockSelected(view)) {
+    const blockId = imageDrawModeBlockId() ?? '';
+    if (blockId.length > 0) {
+      const { selection } = view.state;
+      if (isNodeSelection(selection) && selection.node.type.name === 'structured_block') {
+        const id = typeof selection.node.attrs.blockId === 'string' ? selection.node.attrs.blockId : '';
+        if (id === blockId) {
+          return 'Drawing tools';
+        }
+      }
+      const active = view.dom.ownerDocument.activeElement;
+      if (active instanceof HTMLElement) {
+        const block = active.closest('.image-block.image-block--draw-mode');
+        if (block instanceof HTMLElement && view.dom.contains(block)) {
+          return 'Drawing tools';
+        }
+      }
+    }
+    return 'Image';
+  }
+  if (signatureBlockSelected(view)) {
+    return 'Signature';
+  }
+  const selection = view.state.selection;
   if (isNodeSelection(selection) && selection.node.type.name === 'structured_block') {
     const blockType = selection.node.attrs.blockType;
     if (blockType === 'drawing') {
@@ -68,14 +120,27 @@ function preferredToolbarLabel(view: EditorView): string | null {
       return 'Columns';
     }
   }
-  if (tableSelectionState(view.state).active !== null && !tableBubbleSuppressedByOutsideClick(view)) {
-    return 'Table';
+  if (isTextSelection(selection)) {
+    for (let depth = selection.$from.depth; depth > 0; depth -= 1) {
+      const name = selection.$from.node(depth).type.name;
+      if (name === 'paragraph' || name === 'heading' || name === 'blockquote') {
+        return 'Document formatting';
+      }
+    }
   }
   const active = view.dom.ownerDocument.activeElement;
   if (active instanceof HTMLElement && active.closest('.columns-block') !== null) {
     return 'Columns';
   }
   return null;
+}
+
+function parkStaleShownBubbles(doc: Document, keep: ReadonlySet<HTMLElement>): void {
+  for (const bubble of doc.querySelectorAll<HTMLElement>('.bubble.bubble--shown')) {
+    if (!keep.has(bubble)) {
+      parkBubble(bubble);
+    }
+  }
 }
 
 function pickActiveBubble(view: EditorView, doc: Document): HTMLElement | null {
@@ -147,6 +212,8 @@ function syncBlockToolbarDock(view: EditorView): void {
     ? doc.querySelector<HTMLElement>('.image-drawing-toolbar.bubble--shown:not([hidden])')
     : null;
   const withDraw = drawRoot !== null;
+  const keep = new Set<HTMLElement>(withDraw && drawRoot !== null ? [active, drawRoot] : [active]);
+  parkStaleShownBubbles(doc, keep);
   dockBubbleRoot(active, withDraw ? drawRoot : null);
   if (withDraw) {
     dockBubbleRoot(drawRoot, active);
