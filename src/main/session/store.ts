@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { writeAtomic } from '../file/writeAtomic.js';
-import { SESSION_FILE, SESSION_PERSIST_DEBOUNCE_MS } from './constants.js';
+import { SESSION_FILE, SESSION_PERSIST_DEBOUNCE_MS, SESSION_VERSION } from './constants.js';
 import { emptySession, type SessionRecord } from './defaults.js';
 import { parseSessionText } from './validate.js';
 
@@ -51,12 +51,14 @@ export class SessionStore {
     return this.damagedOnDisk;
   }
 
-  scheduleUpdate(next: Pick<SessionRecord, 'paths' | 'activePath'>): void {
+  scheduleUpdate(next: Pick<SessionRecord, 'paths' | 'activePath' | 'order' | 'activeDraftId'>): void {
     this.ensureLoaded();
     this.record = {
-      version: this.record.version,
+      version: SESSION_VERSION,
       paths: [...next.paths],
       activePath: next.activePath,
+      order: next.order ? [...next.order] : [...next.paths.map((entry) => ({ kind: 'path' as const, path: entry }))],
+      activeDraftId: next.activeDraftId ?? null,
     };
   }
 

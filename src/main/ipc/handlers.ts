@@ -4,7 +4,7 @@ import type { RequestMap, ResultMap } from '../../shared/ipc/types.js';
 import type { ExportService } from '../export/service.js';
 import type { FileService } from '../file/service.js';
 import type { SessionHandlerOptions } from './session.js';
-import { handleSessionSet } from './session.js';
+import { handleSessionLaunchPlan, handleSessionSet } from './session.js';
 import { handleRecentsList, handleRecentsOpen } from './recents.js';
 import type { RecentsStore } from '../recents/store.js';
 import type { PrintService } from '../print/service.js';
@@ -26,6 +26,7 @@ export function createStubHandlers(): IpcHandlerMap {
     'file:saveAs': (_request) => notReady('file:saveAs'),
     'file:image': (_request) => notReady('file:image'),
     'session:set': (_request) => notReady('session:set'),
+    'session:launchPlan': () => notReady('session:launchPlan'),
     'export:run': (_request) => notReady('export:run'),
     'print:run': (_request) => notReady('print:run'),
     'prefs:get': (_request) => notReady('prefs:get'),
@@ -72,6 +73,11 @@ export function createAppHandlers(
       }
       return handleSessionSet(request, session, request.flush === true);
     },
+    'session:launchPlan': () => (
+      session === undefined
+        ? notReady('session:launchPlan')
+        : handleSessionLaunchPlan(session)
+    ),
     'recents:list': () => (recents === undefined ? notReady('recents:list') : handleRecentsList(recents)),
     'recents:open': (request) => (
       recents === undefined

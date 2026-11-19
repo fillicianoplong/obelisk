@@ -25,6 +25,7 @@ import {
   type RecoveryRestoreRequest,
   type ExportRunRequest,
   type RefusedResult,
+  type SessionOrderSnapshot,
   type SessionSetRequest,
   type SpellAddRequest,
   type SpellCheckRequest,
@@ -103,6 +104,7 @@ export function parseInvokeRequest(channel: InvokeChannel, args: readonly unknow
     case 'spell:suggest':
       return parsed(parseSpellSuggest(args));
     case 'clipboard:read':
+    case 'session:launchPlan':
     case 'file:launchWait':
     case 'image:pick':
     case 'recents:list':
@@ -549,13 +551,64 @@ function parseFileSaveAs(args: readonly unknown[]): FileSaveAsRequest | null {
   return { handle, document, images, revision };
 }
 
+function parseSessionOrderSnapshot(value: unknown): SessionOrderSnapshot | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  if (record.kind === 'saved') {
+    const handle = parseToken(record.handle);
+    return handle === null ? null : { kind: 'saved', handle };
+  }
+  if (record.kind !== 'draft') {
+    return null;
+  }
+  if (typeof record.tabId !== 'string' || record.tabId.length < 1 || record.tabId.length > 128) {
+    return null;
+  }
+  const recoveryId = record.recoveryId === null ? null : parseToken(record.recoveryId);
+  if (record.recoveryId !== null && recoveryId === null) {
+    return null;
+  }
+  if (typeof record.title !== 'string' || record.title.length < 1 || record.title.length > 256) {
+    return null;
+  }
+  const draft: SessionOrderSnapshot = {
+    kind: 'draft',
+    tabId: record.tabId,
+    recoveryId: recoveryId ?? null,
+    title: record.title,
+  };
+  if (record.document !== undefined) {
+    const document = parseDocument(record.document);
+    if (document === null) {
+      return null;
+    }
+    draft.document = document;
+  }
+  if (record.images !== undefined) {
+    const images = parseImagePayloads(record.images);
+    if (images === null) {
+      return null;
+    }
+    draft.images = images;
+  }
+  if (record.firstLine !== undefined) {
+    if (typeof record.firstLine !== 'string' || record.firstLine.length > FIRST_LINE_MAX || hasNullOrLineBreak(record.firstLine)) {
+      return null;
+    }
+    draft.firstLine = record.firstLine;
+  }
+  return draft;
+}
+
 function parseSessionSet(args: readonly unknown[]): SessionSetRequest | null {
   const value = oneObject(args);
   if (value === null) {
     return null;
   }
   const keys = Object.keys(value);
-  const allowed = new Set(['handles', 'activeHandle', 'flush']);
+  const allowed = new Set(['handles', 'activeHandle', 'flush', 'order', 'activeTabId']);
   if (!keys.every((key) => allowed.has(key)) || !Object.hasOwn(value, 'handles') || !Object.hasOwn(value, 'activeHandle')) {
     return null;
   }
@@ -576,14 +629,38 @@ function parseSessionSet(args: readonly unknown[]): SessionSetRequest | null {
     handles.push(handle);
   }
   const flush = value.flush === true;
+  let order: SessionOrderSnapshot[] | undefined;
+  if (value.order !== undefined) {
+    if (!Array.isArray(value.order)) {
+      return null;
+    }
+    order = [];
+    for (const item of value.order) {
+      const snapshot = parseSessionOrderSnapshot(item);
+      if (snapshot === null) {
+        return null;
+      }
+      order.push(snapshot);
+    }
+  }
+  let activeTabId: string | undefined;
+  if (value.activeTabId !== undefined) {
+    if (typeof value.activeTabId !== 'string' || value.activeTabId.length < 1 || value.activeTabId.length > 128) {
+      return null;
+    }
+    activeTabId = value.activeTabId;
+  }
+  const extras = { ...(order !== undefined ? { order } : {}), ...(activeTabId !== undefined ? { activeTabId } : {}) };
   if (value.activeHandle === null) {
-    return flush ? { handles, activeHandle: null, flush } : { handles, activeHandle: null };
+    const base = { handles, activeHandle: null, ...extras };
+    return flush ? { ...base, flush } : base;
   }
   const activeHandle = parseToken(value.activeHandle);
   if (activeHandle === null || !seen.has(activeHandle)) {
     return null;
   }
-  return flush ? { handles, activeHandle, flush } : { handles, activeHandle };
+  const base = { handles, activeHandle, ...extras };
+  return flush ? { ...base, flush } : base;
 }
 
 function parseExportRun(args: readonly unknown[]): ExportRunRequest | null {

@@ -1,13 +1,21 @@
-import type { SessionSetRequest, SessionSetResult } from '../../shared/ipc/types.js';
+import type {
+  SessionLaunchPlanResult,
+  SessionOrderSnapshot,
+  SessionSetRequest,
+  SessionSetResult,
+} from '../../shared/ipc/types.js';
 import { ipcError } from '../../shared/ipc/errors.js';
 import type { FileService } from '../file/service.js';
+import type { RecoveryService } from '../recoveryStore/service.js';
 import { preferencesStore } from '../preferences/store.js';
-import { sessionActivationOrder } from '../session/order.js';
+import { sessionLaunchPlan } from '../session/launch-plan.js';
+import type { SessionOrderEntry } from '../session/defaults.js';
 import { sessionStore } from '../session/store.js';
 
 export interface SessionHandlerOptions {
   userData: () => string;
   files: FileService;
+  recovery?: Pick<RecoveryService, 'put'>;
 }
 
 function pathsFromHandles(files: FileService, handles: readonly string[], activeHandle: string | null): {
@@ -31,6 +39,66 @@ function pathsFromHandles(files: FileService, handles: readonly string[], active
   return { paths, activePath };
 }
 
+async function orderFromSnapshots(
+  snapshots: readonly SessionOrderSnapshot[] | undefined,
+  options: SessionHandlerOptions,
+  activeTabId: string | undefined,
+): Promise<{
+  order: SessionOrderEntry[];
+  paths: string[];
+  activePath: string | null;
+  activeDraftId: string | null;
+} | null> {
+  if (snapshots === undefined || snapshots.length === 0) {
+    return null;
+  }
+  const order: SessionOrderEntry[] = [];
+  const paths: string[] = [];
+  let activePath: string | null = null;
+  let activeDraftId: string | null = null;
+  for (const snapshot of snapshots) {
+    if (snapshot.kind === 'saved') {
+      const issued = options.files.handles.lookup(snapshot.handle);
+      if (issued === null) {
+        continue;
+      }
+      order.push({ kind: 'path', path: issued.filePath });
+      paths.push(issued.filePath);
+      if (activeTabId === snapshot.handle || activeTabId === issued.filePath) {
+        activePath = issued.filePath;
+        activeDraftId = null;
+      }
+      continue;
+    }
+    let recoveryId = snapshot.recoveryId;
+    if (
+      options.recovery !== undefined
+      && snapshot.document !== undefined
+      && snapshot.images !== undefined
+    ) {
+      const put = await options.recovery.put({
+        recoveryId,
+        document: snapshot.document,
+        firstLine: snapshot.firstLine ?? snapshot.title,
+        images: snapshot.images,
+      });
+      if (put.status !== 'ok') {
+        continue;
+      }
+      recoveryId = put.recoveryId;
+    }
+    if (recoveryId === null || recoveryId.length === 0) {
+      continue;
+    }
+    order.push({ kind: 'draft', recoveryId, title: snapshot.title });
+    if (activeTabId === snapshot.tabId) {
+      activePath = null;
+      activeDraftId = recoveryId;
+    }
+  }
+  return { order, paths, activePath, activeDraftId };
+}
+
 export async function handleSessionSet(
   request: SessionSetRequest,
   options: SessionHandlerOptions,
@@ -51,8 +119,13 @@ export async function handleSessionSet(
     }
     return { status: 'ok' };
   }
-  const { paths, activePath } = pathsFromHandles(options.files, request.handles, request.activeHandle);
-  sessions.scheduleUpdate({ paths, activePath });
+  const resolved = await orderFromSnapshots(request.order, options, request.activeTabId);
+  const fallback = pathsFromHandles(options.files, request.handles, request.activeHandle);
+  const paths = resolved?.paths ?? fallback.paths;
+  const activePath = resolved?.activePath ?? fallback.activePath;
+  const activeDraftId = resolved?.activeDraftId ?? null;
+  const order = resolved?.order ?? fallback.paths.map((entry) => ({ kind: 'path' as const, path: entry }));
+  sessions.scheduleUpdate({ paths, activePath, order, activeDraftId });
   try {
     await sessions.queuePersist(immediate);
   } catch {
@@ -62,14 +135,16 @@ export async function handleSessionSet(
 }
 
 export function sessionPathsForLaunch(userDataDir: string): readonly string[] {
-  const restore = preferencesStore(userDataDir).getValue('restoreTabs') === true;
-  if (!restore) {
-    return [];
-  }
-  const sessions = sessionStore(userDataDir);
-  const record = sessions.read();
-  if (record.paths.length === 0) {
-    return [];
-  }
-  return sessionActivationOrder(record.paths, record.activePath);
+  return sessionLaunchPlan(userDataDir).paths;
+}
+
+export function handleSessionLaunchPlan(options: SessionHandlerOptions): SessionLaunchPlanResult {
+  const plan = sessionLaunchPlan(options.userData());
+  return {
+    status: 'ok',
+    paths: plan.paths,
+    drafts: plan.drafts,
+    activePath: plan.activePath,
+    activeDraftId: plan.activeDraftId,
+  };
 }
