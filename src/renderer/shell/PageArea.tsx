@@ -8,6 +8,7 @@ import type { PagelessWidth } from '../../shared/pageless-width.js';
 import { AboutView } from './about/AboutView.js';
 import type { ZoomPreset } from '../../shared/zoom.js';
 import { PreferencesPanel } from './preferences/PreferencesPanel.js';
+import type { TabViewScroll } from './tabs/view-scroll.js';
 
 interface PageAreaProps {
   tabId: string;
@@ -34,6 +35,8 @@ interface PageAreaProps {
   find?: ReactNode;
   onShowPageEdgesChange?: (enabled: boolean) => void;
   onSpellingPrefChange?: (enabled: boolean) => void;
+  initialViewScroll?: TabViewScroll;
+  onViewScroll?: (tabId: string, scroll: TabViewScroll) => void;
 }
 
 export function PageArea({
@@ -61,6 +64,8 @@ export function PageArea({
   find = null,
   onShowPageEdgesChange,
   onSpellingPrefChange,
+  initialViewScroll,
+  onViewScroll,
 }: PageAreaProps) {
   if (kind === 'settings') {
     return (
@@ -132,6 +137,8 @@ export function PageArea({
           defaultParagraph={defaultParagraph}
           fileHandle={fileHandle}
           documentPageCount={documentPageCount}
+          initialViewScroll={initialViewScroll}
+          onViewScroll={onViewScroll}
         />
       </div>
     </section>

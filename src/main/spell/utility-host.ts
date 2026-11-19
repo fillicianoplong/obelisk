@@ -40,6 +40,15 @@ export class SpellHost {
 
   constructor(private readonly userDataDir: () => string, private readonly appPath: () => string) {}
 
+  shutdown(): void {
+    if (this.child !== null) {
+      this.child.kill();
+      this.child = null;
+    }
+    this.ready = null;
+    this.pending.clear();
+  }
+
   check(words: readonly string[]): Promise<string[]> {
     return this.request({ kind: 'check', words: [...words] }).then((reply) => {
       return Array.isArray(reply.misspelled) ? reply.misspelled.filter((item) => typeof item === 'string') : [];

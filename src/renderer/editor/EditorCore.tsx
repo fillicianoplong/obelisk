@@ -124,6 +124,7 @@ import {
 import { parseSignaturePayload } from '../blocks/signature/document.js';
 import { structuredNodeViews } from '../blocks/image/view.js';
 import { codeBlockNodeView } from '../blocks/code/view.js';
+import type { TabViewScroll } from '../shell/tabs/view-scroll.js';
 
 interface EditorCoreProps {
   tabId: string;
@@ -146,6 +147,8 @@ interface EditorCoreProps {
   defaultParagraph?: JsonObject;
   fileHandle?: string | null;
   documentPageCount?: number;
+  initialViewScroll?: TabViewScroll;
+  onViewScroll?: (tabId: string, scroll: TabViewScroll) => void;
 }
 
 
@@ -179,6 +182,7 @@ function installEditorCommands(
   view: EditorView,
   placeSelection: (editorView: EditorView) => void,
   layoutHost: PaginationHost,
+  spacingDocument: () => DocumentMessage,
 ): void {
   // Same transactions as typing, Enter, and undo. They do not need an OS key event,
   // so a window that is not in the foreground can still edit the page.
@@ -518,7 +522,9 @@ function installEditorCommands(
       return linkAround(view.state)?.address ?? null;
     },
     layoutPages() {
-      return layoutPagination(view, layoutHost);
+      const report = layoutPagination(view, layoutHost);
+      syncParagraphSpacingDom(view, spacingDocument());
+      return report;
     },
     pageSnapshot() {
       return paginationSnapshot(view);
@@ -757,6 +763,8 @@ export function EditorCore({
   defaultParagraph,
   fileHandle = null,
   documentPageCount,
+  initialViewScroll,
+  onViewScroll,
 }: EditorCoreProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const paragraphDocumentRef = useRef<Pick<DocumentMessage, 'defaultLineSpacing' | 'defaultParagraph'>>({
@@ -776,6 +784,10 @@ export function EditorCore({
   const fileHandleRef = useRef(fileHandle);
   const documentPageCountRef = useRef(documentPageCount);
   const viewRef = useRef<EditorView | null>(null);
+  const onViewScrollRef = useRef(onViewScroll);
+  onViewScrollRef.current = onViewScroll;
+  const initialViewScrollRef = useRef(initialViewScroll);
+  initialViewScrollRef.current = initialViewScroll;
   const paragraphSpacingDocument = useCallback((): DocumentMessage => ({
     ...paragraphDocumentRef.current,
     view: 'pages',
@@ -1055,7 +1067,7 @@ export function EditorCore({
       },
     });
     writeReportedCaret(view);
-    installEditorCommands(view, placeSelectionInDom, layoutHost);
+    installEditorCommands(view, placeSelectionInDom, layoutHost, paragraphSpacingDocument);
     const source = paragraphDocumentRef.current;
     const rule = documentDefaultLineSpacingRule(source);
     view.dom.setAttribute('data-default-line-spacing', rule);
@@ -1179,6 +1191,12 @@ export function EditorCore({
     applyKeyboardFocus();
     syncParagraphSpacingDom(view, paragraphSpacingDocument());
     layoutPagination(view, layoutHost);
+    const region = view.dom.closest('.page-region');
+    const savedScroll = initialViewScrollRef.current;
+    if (region instanceof HTMLElement && savedScroll !== undefined) {
+      region.scrollTop = savedScroll.scrollTop;
+      region.scrollLeft = savedScroll.scrollLeft;
+    }
 
     return () => {
       if (syncKeyboardFrame !== null) {
@@ -1187,6 +1205,13 @@ export function EditorCore({
       focusObserver.disconnect();
       view.dom.removeEventListener('focus', syncKeyboardFocus);
       view.dom.removeEventListener('blur', syncKeyboardFocus);
+      const scrollRegion = view.dom.closest('.page-region');
+      if (scrollRegion instanceof HTMLElement) {
+        onViewScrollRef.current?.(ownedTabId, {
+          scrollTop: scrollRegion.scrollTop,
+          scrollLeft: scrollRegion.scrollLeft,
+        });
+      }
       viewRef.current = null;
       unbindPageScroll();
       unbindPageFocus();

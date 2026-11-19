@@ -66,22 +66,19 @@ export interface ShapeDiagramBubbleCallbacks {
   deleteSelection: () => void;
 }
 
-const SHAPE_TOOLS: readonly { id: DiagramTool; label: string; icon?: string }[] = [
-  { id: 'select', label: 'Select', icon: 'MousePointer2' },
+const SHAPE_DROPDOWN: readonly { id: DiagramTool; label: string; icon?: string; customIcon?: (doc: Document) => Node }[] = [
   { id: 'rectangle', label: 'Rectangle', icon: 'Square' },
   { id: 'rounded-rect', label: 'Rounded rectangle', icon: 'Squircle' },
   { id: 'ellipse', label: 'Ellipse', icon: 'Circle' },
-  { id: 'diamond', label: 'Diamond', icon: 'Diamond' },
-  { id: 'parallelogram', label: 'Parallelogram' },
+  { id: 'diamond', label: 'Diamond', customIcon: diamondIcon },
+  { id: 'parallelogram', label: 'Parallelogram', customIcon: parallelogramIcon },
   { id: 'cylinder', label: 'Cylinder', icon: 'Cylinder' },
   { id: 'text', label: 'Text', icon: 'Type' },
-  { id: 'connector', label: 'Connector', icon: 'ArrowRight' },
 ];
 
 const COLOR_CHANNELS: readonly { id: DiagramColorChannel; label: string }[] = [
   { id: 'fill', label: 'Fill' },
-  { id: 'stroke', label: 'Line' },
-  { id: 'textColor', label: 'Text' },
+  { id: 'stroke', label: 'Border' },
 ];
 
 function isShapeCallbacks(
@@ -322,29 +319,124 @@ export class DiagramBubble {
     registerSharedBlockLayoutTools(this.toolbar, this.doc, this.view, { dividerId: 'div-diagram-layout' });
     this.toolbar.divider('div-diagram', true);
 
-    for (const tool of SHAPE_TOOLS) {
-      const button = bubbleButton(this.doc, {
-        label: tool.label,
-        title: tool.label,
-        icon: tool.icon,
-        pressed: tool.id === 'select',
-      });
-      if (tool.id === 'parallelogram') {
-        button.replaceChildren(parallelogramIcon(this.doc));
+    const select = bubbleButton(this.doc, {
+      label: 'Select',
+      title: 'Select',
+      icon: 'MousePointer2',
+      pressed: true,
+    });
+    select.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    select.addEventListener('click', () => {
+      callbacks.setTool('select');
+      this.syncTool('select');
+      this.closeColor();
+    });
+    this.toolButtons.set('select', select);
+    this.toolbar.register({ id: 'tool-select', node: select });
+
+    const shapeDropdown = new BubbleDropdown({
+      label: 'Shape',
+      ownerDocument: this.doc,
+      pinned: true,
+      items: SHAPE_DROPDOWN.map((shape) => ({
+        id: `shape-${shape.id}`,
+        label: shape.label,
+        icon: shape.icon,
+        onChoose: () => {
+          callbacks.setTool(shape.id);
+          this.syncTool(shape.id);
+          this.closeColor();
+        },
+      })),
+    });
+    for (const shape of SHAPE_DROPDOWN) {
+      if (shape.customIcon === undefined) {
+        continue;
       }
-      button.dataset.diagramTool = tool.id;
-      button.addEventListener('mousedown', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-      });
-      button.addEventListener('click', () => {
-        callbacks.setTool(tool.id);
-        this.syncTool(tool.id);
-        this.closeColor();
-      });
-      this.toolButtons.set(tool.id, button);
-      this.toolbar.register({ id: `tool-${tool.id}`, node: button });
+      const item = shapeDropdown.root.querySelector(`[data-item-id="shape-${shape.id}"]`);
+      if (item instanceof HTMLElement) {
+        item.replaceChildren(shape.customIcon(this.doc), this.doc.createTextNode(shape.label));
+      }
     }
+    this.toolbar.register({ id: 'shape-menu', node: shapeDropdown.root, pinned: true });
+
+    const arrowDropdown = new BubbleDropdown({
+      label: 'Arrow',
+      triggerIcon: 'ArrowRight',
+      ownerDocument: this.doc,
+      pinned: true,
+      items: [
+        {
+          id: 'arrow-tool',
+          label: 'Connector',
+          icon: 'ArrowRight',
+          onChoose: () => {
+            callbacks.setTool('connector');
+            this.syncTool('connector');
+            this.closeColor();
+          },
+        },
+        {
+          id: 'arrow-width-1',
+          label: 'Thin line',
+          onChoose: () => {
+            callbacks.setTool('connector');
+            callbacks.setConnectorStyle({ strokeWidth: 1 });
+            this.syncTool('connector');
+          },
+        },
+        {
+          id: 'arrow-width-2',
+          label: 'Medium line',
+          onChoose: () => {
+            callbacks.setTool('connector');
+            callbacks.setConnectorStyle({ strokeWidth: 2 });
+            this.syncTool('connector');
+          },
+        },
+        {
+          id: 'arrow-width-4',
+          label: 'Thick line',
+          onChoose: () => {
+            callbacks.setTool('connector');
+            callbacks.setConnectorStyle({ strokeWidth: 4 });
+            this.syncTool('connector');
+          },
+        },
+        {
+          id: 'arrow-head-end',
+          label: 'Arrow end',
+          onChoose: () => {
+            callbacks.setTool('connector');
+            callbacks.setConnectorStyle({ arrow: 'end' });
+            this.syncTool('connector');
+          },
+        },
+        {
+          id: 'arrow-head-both',
+          label: 'Double arrow',
+          onChoose: () => {
+            callbacks.setTool('connector');
+            callbacks.setConnectorStyle({ arrow: 'both' });
+            this.syncTool('connector');
+          },
+        },
+        {
+          id: 'arrow-head-none',
+          label: 'Line only',
+          onChoose: () => {
+            callbacks.setTool('connector');
+            callbacks.setConnectorStyle({ arrow: 'none' });
+            this.syncTool('connector');
+          },
+        },
+      ],
+    });
+    decorateArrowDropdownIcons(arrowDropdown.root, this.doc);
+    this.toolbar.register({ id: 'arrow-menu', node: arrowDropdown.root, pinned: true });
 
     this.colorHost = this.doc.createElement('span');
     this.colorHost.className = 'diagram-color-host';
@@ -354,40 +446,6 @@ export class DiagramBubble {
     this.colorPopover.setAttribute('aria-label', 'Diagram colours');
     this.colorPopover.hidden = true;
     this.colorHost.append(this.colorPopover);
-
-  const connectorDropdown = new BubbleDropdown({
-      label: 'Connector',
-      ownerDocument: this.doc,
-      pinned: true,
-      items: [
-        {
-          id: 'connector-width-1',
-          label: 'Thin line',
-          onChoose: () => callbacks.setConnectorStyle({ strokeWidth: 1 }),
-        },
-        {
-          id: 'connector-width-2',
-          label: 'Medium line',
-          onChoose: () => callbacks.setConnectorStyle({ strokeWidth: 2 }),
-        },
-        {
-          id: 'connector-width-4',
-          label: 'Thick line',
-          onChoose: () => callbacks.setConnectorStyle({ strokeWidth: 4 }),
-        },
-        {
-          id: 'connector-arrow-end',
-          label: 'Arrow end',
-          onChoose: () => callbacks.setConnectorStyle({ arrow: 'end' }),
-        },
-        {
-          id: 'connector-arrow-none',
-          label: 'No arrow',
-          onChoose: () => callbacks.setConnectorStyle({ arrow: 'none' }),
-        },
-      ],
-    });
-    this.toolbar.register({ id: 'connector-style', node: connectorDropdown.root, pinned: true });
 
     for (const channel of COLOR_CHANNELS) {
       const button = bubbleButton(this.doc, { label: channel.label, title: channel.label });
@@ -507,6 +565,98 @@ export class DiagramBubble {
     this.doc.removeEventListener('pointerdown', this.outsideColor, true);
     this.outsideColor = null;
   }
+}
+
+function diamondIcon(doc: Document): SVGElement {
+  const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.5');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('class', 'bubble-lucide');
+  svg.setAttribute('aria-hidden', 'true');
+  const polygon = doc.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  polygon.setAttribute('points', '8,2 14,8 8,14 2,8');
+  svg.append(polygon);
+  return svg;
+}
+
+function decorateArrowDropdownIcons(host: HTMLElement, doc: Document): void {
+  const end = host.querySelector('[data-item-id="arrow-head-end"]');
+  const both = host.querySelector('[data-item-id="arrow-head-both"]');
+  const none = host.querySelector('[data-item-id="arrow-head-none"]');
+  if (end instanceof HTMLElement) {
+    end.replaceChildren(arrowEndIcon(doc), doc.createTextNode('Arrow end'));
+  }
+  if (both instanceof HTMLElement) {
+    both.replaceChildren(arrowBothIcon(doc), doc.createTextNode('Double arrow'));
+  }
+  if (none instanceof HTMLElement) {
+    none.replaceChildren(lineOnlyIcon(doc), doc.createTextNode('Line only'));
+  }
+}
+
+function arrowEndIcon(doc: Document): SVGElement {
+  return arrowLineIcon(doc, false);
+}
+
+function arrowBothIcon(doc: Document): SVGElement {
+  return arrowLineIcon(doc, true);
+}
+
+function arrowLineIcon(doc: Document, double: boolean): SVGElement {
+  const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.5');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('class', 'bubble-lucide');
+  svg.setAttribute('aria-hidden', 'true');
+  const line = doc.createElementNS('http://www.w3.org/2000/svg', 'line');
+  line.setAttribute('x1', double ? '4' : '3');
+  line.setAttribute('y1', '8');
+  line.setAttribute('x2', double ? '12' : '13');
+  line.setAttribute('y2', '8');
+  svg.append(line);
+  if (double) {
+    const left = doc.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    left.setAttribute('points', '6,6 4,8 6,10');
+    const right = doc.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    right.setAttribute('points', '10,6 12,8 10,10');
+    svg.append(left, right);
+  } else {
+    const head = doc.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    head.setAttribute('points', '10,6 13,8 10,10');
+    svg.append(head);
+  }
+  return svg;
+}
+
+function lineOnlyIcon(doc: Document): SVGElement {
+  const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.5');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('class', 'bubble-lucide');
+  svg.setAttribute('aria-hidden', 'true');
+  const line = doc.createElementNS('http://www.w3.org/2000/svg', 'line');
+  line.setAttribute('x1', '3');
+  line.setAttribute('y1', '8');
+  line.setAttribute('x2', '13');
+  line.setAttribute('y2', '8');
+  svg.append(line);
+  return svg;
 }
 
 function parallelogramIcon(doc: Document): SVGElement {

@@ -31,20 +31,42 @@ export function orderedAssetSlots(document: DocumentMessage): OrderedAssetSlots 
   return { imageIndices, formulaIndices };
 }
 
+export function imageSlotIndex(block: JsonObject, slots: OrderedAssetSlots): number | undefined {
+  if (typeof block.id !== 'string') {
+    return undefined;
+  }
+  return slots.imageIndices.get(block.id);
+}
+
 export function firstFramePngForBlock(
   block: JsonObject,
   slots: OrderedAssetSlots,
   assets: ExportAssets,
 ): string | null {
-  if (typeof block.id !== 'string') {
-    return null;
-  }
-  const index = slots.imageIndices.get(block.id);
+  const index = imageSlotIndex(block, slots);
   if (index === undefined) {
     return null;
   }
   const value = assets.firstFramePngs[index];
   return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+/** Packaged bytes for export (animated GIF, etc.), then raster first frame. */
+export function rasterBase64ForImageBlock(
+  block: JsonObject,
+  slots: OrderedAssetSlots,
+  assets: ExportAssets,
+): string | null {
+  const index = imageSlotIndex(block, slots);
+  if (index === undefined) {
+    return null;
+  }
+  const packaged = assets.images[index];
+  if (typeof packaged === 'string' && packaged.length > 0) {
+    return packaged;
+  }
+  const frame = assets.firstFramePngs[index];
+  return typeof frame === 'string' && frame.length > 0 ? frame : null;
 }
 
 export function formulaAssetsForBlock(

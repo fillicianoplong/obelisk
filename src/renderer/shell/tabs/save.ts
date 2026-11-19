@@ -1,12 +1,20 @@
 import type { EditorState } from 'prosemirror-state';
-import type { DocumentMessage, FileSaveAsRequest, FileSaveRequest, FileStat } from '../../../shared/ipc/types.js';
+import type {
+  DocumentMessage,
+  FileSaveAsRequest,
+  FileSaveRequest,
+  FileStat,
+  SessionOrderSnapshot,
+  SessionSetRequest,
+} from '../../../shared/ipc/types.js';
+import { firstLineFromEditor } from '../../autosave/first-line.js';
 import { isAutosavePaused } from '../../autosave/model.js';
 import type { SaveState } from '../statusbar/model.js';
 import { saveStateFromChanged } from '../statusbar/model.js';
 import { imagesForTab } from '../../blocks/image/assets.js';
 import { documentFromEditor } from './document.js';
 import { pageSetupFromUnknown } from '../page-setup/model.js';
-import { documentPagelessWidth, documentView, replaceTabEditor, tabHasUnsavedChanges } from './model.js';
+import { documentPagelessWidth, documentView, isShellTab, replaceTabEditor, tabHasUnsavedChanges } from './model.js';
 import type { PageTab } from './model.js';
 
 // FR-13. The wording is the choice the SRS names: Overwrite, Save as, or Cancel.
@@ -147,4 +155,39 @@ export function sessionHandles(tabs: readonly Pick<PageTab, 'id' | 'handle'>[], 
     }
   }
   return { handles, activeHandle };
+}
+
+export function sessionSetRequest(tabs: readonly PageTab[], activeId: string): SessionSetRequest {
+  const handles: string[] = [];
+  let activeHandle: string | null = null;
+  const order: SessionOrderSnapshot[] = [];
+  for (const tab of tabs) {
+    if (isShellTab(tab)) {
+      continue;
+    }
+    if (tab.handle) {
+      handles.push(tab.handle);
+      order.push({ kind: 'saved', handle: tab.handle });
+      if (tab.id === activeId) {
+        activeHandle = tab.handle;
+      }
+      continue;
+    }
+    const built = documentForTab(tab);
+    order.push({
+      kind: 'draft',
+      tabId: tab.id,
+      recoveryId: tab.recoveryId ?? null,
+      title: tab.title,
+      document: built.document,
+      images: imagesForTab(tab.id),
+      firstLine: firstLineFromEditor(tab.editor),
+    });
+  }
+  return {
+    handles,
+    activeHandle,
+    order,
+    activeTabId: activeId,
+  };
 }

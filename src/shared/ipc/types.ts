@@ -144,11 +144,40 @@ export type FileSaveAsResult =
   | IpcTimeoutResult
   | IpcErrorResult;
 
+export type SessionOrderSnapshot =
+  | { kind: 'saved'; handle: string }
+  | {
+    kind: 'draft';
+    tabId: string;
+    recoveryId: string | null;
+    title: string;
+    document?: DocumentMessage;
+    images?: IpcImagePayload[];
+    firstLine?: string;
+  };
+
 export interface SessionSetRequest {
   handles: string[];
   activeHandle: string | null;
   flush?: boolean;
+  order?: SessionOrderSnapshot[];
+  activeTabId?: string;
 }
+
+export interface SessionLaunchDraft {
+  recoveryId: string;
+  title: string;
+}
+
+export type SessionLaunchPlanResult =
+  | {
+    status: 'ok';
+    paths: string[];
+    drafts: SessionLaunchDraft[];
+    activePath: string | null;
+    activeDraftId: string | null;
+  }
+  | IpcErrorResult;
 
 export interface FileImageRequest {
   handle: string;
@@ -340,6 +369,7 @@ export interface RequestMap {
   'file:saveAs': FileSaveAsRequest;
   'file:image': FileImageRequest;
   'session:set': SessionSetRequest;
+  'session:launchPlan': void;
   'export:run': ExportRunRequest;
   'print:run': PrintRunRequest;
   'prefs:get': PrefsGetRequest;
@@ -371,6 +401,7 @@ export interface ResultMap {
   'file:saveAs': FileSaveAsResult;
   'file:image': FileImageResult;
   'session:set': SessionSetResult;
+  'session:launchPlan': SessionLaunchPlanResult;
   'export:run': ExportRunResult;
   'print:run': PrintRunResult;
   'prefs:get': PrefsGetResult;

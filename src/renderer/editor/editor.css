@@ -174,7 +174,8 @@
   -webkit-box-decoration-break: clone;
 }
 
-.page-sheet .code-block-host > .page-flow-spacer {
+.page-sheet .code-block-host > .page-flow-spacer,
+.page-sheet pre[data-code-block] .page-flow-spacer {
   display: block;
 }
 
@@ -349,10 +350,35 @@
 }
 
 .page-canvas[data-page-view='pages'] .page-break {
-  display: block;
-  height: auto;
-  min-height: 1.25rem;
+  display: flow-root;
+  flex: none;
+  height: 0;
+  margin: 0;
+  min-height: 0;
   overflow: visible;
+  position: relative;
+}
+
+.page-canvas[data-page-view='pages'] .page-break.block-is-hovered,
+.page-canvas[data-page-view='pages'] .page-break.block-is-selected {
+  box-shadow: none;
+}
+
+.page-canvas[data-page-view='pages'] .page-break.block-is-hovered::before,
+.page-canvas[data-page-view='pages'] .page-break.block-is-selected::before {
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-block-hover-fill);
+  content: "";
+  height: 1.25rem;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+.page-canvas[data-page-view='pages'] .page-break.block-is-selected::before {
+  box-shadow: var(--shadow-block-selected);
 }
 
 .page-canvas[data-page-view='pages'] .page-break::before,

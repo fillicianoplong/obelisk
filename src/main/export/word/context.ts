@@ -1,15 +1,20 @@
-import type { DocumentMessage, ExportAssets } from '../../../shared/ipc/types.js';
+import type { DocumentMessage, ExportAssets, JsonObject } from '../../../shared/ipc/types.js';
+import {
+  orderedAssetSlots,
+  rasterBase64ForImageBlock,
+  type OrderedAssetSlots,
+} from '../../../shared/print/assets.js';
 import type { PageTwips } from './layout.js';
 import { contentWidthTwips, pageTwipsFromDocument } from './layout.js';
+import { rasterizeDrawingBlock } from '../rasterize-drawing.js';
 
 export interface WordExportContext {
   assets: ExportAssets;
+  assetSlots: OrderedAssetSlots;
   page: PageTwips;
   textWidthTwips: number;
   convertEquations: boolean;
   formulaIndex: number;
-  frameIndex: number;
-  imageIndex: number;
   formulasAsImages: boolean;
   resolveImage: (sha256: string) => Buffer | null;
 }
@@ -25,38 +30,36 @@ export function createWordExportContext(
   const page = pageTwipsFromDocument(document.page);
   return {
     assets,
+    assetSlots: orderedAssetSlots(document),
     page,
     textWidthTwips: contentWidthTwips(page),
     convertEquations: options.convertEquations !== false,
     formulaIndex: 0,
-    frameIndex: 0,
-    imageIndex: 0,
     formulasAsImages: false,
     resolveImage: options.resolveImage ?? (() => null),
   };
 }
 
-export function takeFirstFramePng(context: WordExportContext): Buffer | null {
-  const entry = context.assets.firstFramePngs[context.frameIndex];
-  context.frameIndex += 1;
-  if (typeof entry !== 'string' || entry.length === 0) {
-    return null;
+/** Raster bytes for an image-like block (by block id), not export order. */
+export function rasterBytesForImageBlock(context: WordExportContext, block: JsonObject): Buffer | null {
+  if (block.type === 'drawing') {
+    const drawn = rasterizeDrawingBlock(block);
+    if (drawn !== null && drawn.length > 0) {
+      return drawn;
+    }
   }
-  return Buffer.from(entry, 'base64');
-}
-
-/** Raster for the next image block: packaged PNG, then first-frame. */
-export function takeImagePng(context: WordExportContext): Buffer | null {
-  const index = context.imageIndex;
-  context.imageIndex += 1;
-  const frame = context.assets.firstFramePngs[context.frameIndex];
-  context.frameIndex += 1;
-  const packaged = context.assets.images[index];
-  if (typeof packaged === 'string' && packaged.length > 0) {
-    return Buffer.from(packaged, 'base64');
+  const encoded = rasterBase64ForImageBlock(block, context.assetSlots, context.assets);
+  if (encoded !== null && encoded.length > 0) {
+    return Buffer.from(encoded, 'base64');
   }
-  if (typeof frame === 'string' && frame.length > 0) {
-    return Buffer.from(frame, 'base64');
+  if (block.type === 'image' && typeof block.sha256 === 'string') {
+    return context.resolveImage(block.sha256);
+  }
+  if (block.type === 'signature' && typeof block.sha256 === 'string') {
+    return context.resolveImage(block.sha256);
+  }
+  if (block.type === 'drawing') {
+    return rasterizeDrawingBlock(block);
   }
   return null;
 }

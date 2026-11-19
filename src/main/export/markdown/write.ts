@@ -53,12 +53,17 @@ interface ImageSink {
 }
 
 function takeImageBytes(assets: ExportAssets, sink: ImageSink): Uint8Array | null {
-  const encoded = assets.images[sink.assetIndex];
+  const index = sink.assetIndex;
   sink.assetIndex += 1;
-  if (typeof encoded !== 'string' || encoded.length < 1) {
-    return null;
+  const encoded = assets.images[index];
+  if (typeof encoded === 'string' && encoded.length > 0) {
+    return decodeBase64(encoded);
   }
-  return decodeBase64(encoded);
+  const frame = assets.firstFramePngs[index];
+  if (typeof frame === 'string' && frame.length > 0) {
+    return decodeBase64(frame);
+  }
+  return null;
 }
 
 function pushImage(

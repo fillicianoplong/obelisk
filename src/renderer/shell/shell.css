@@ -30,6 +30,15 @@
   min-width: 0;
 }
 
+.shell > .start-page {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.shell > .page-area {
+  overflow: hidden;
+}
+
 .shell > .status-bar {
   grid-row: 6;
 }

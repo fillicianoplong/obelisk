@@ -31,6 +31,7 @@ import {
   pageIndexAt,
   paginateFlow,
   sheetStackHeight,
+  spacerRenderHeight,
   textAreaHeight,
 } from './paginate.js';
 import {
@@ -81,6 +82,16 @@ interface MeasureFlowResult {
 }
 
 const paginationKey = new PluginKey<PaginationState>('pagination');
+
+function pageBreakCount(doc: ProseNode): number {
+  let count = 0;
+  doc.forEach((child) => {
+    if (child.type.name === 'page_break') {
+      count += 1;
+    }
+  });
+  return count;
+}
 
 export function paginationPluginKey(): PluginKey<PaginationState> {
   return paginationKey;
@@ -334,6 +345,9 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
   let units: FlowUnit[];
   let layout: ReturnType<typeof paginateFlow>;
   const cached = caches.get(view);
+  const breakCountChanged = cached !== undefined
+    && !cached.doc.eq(view.state.doc)
+    && pageBreakCount(cached.doc) !== pageBreakCount(view.state.doc);
   if (
     cached !== undefined
     && cached.doc.eq(view.state.doc)
@@ -345,7 +359,7 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
     layout = cached.layout;
   } else {
     // Column rows reflow across pages, so a document with columns is always measured in full.
-    const reusable = hasColumns || cached?.boxKey !== boxKey ? undefined : cached;
+    const reusable = hasColumns || cached?.boxKey !== boxKey || breakCountChanged ? undefined : cached;
     let measured = measureFlow(view, box, reusable, view.state.selection.head);
     if (mode === 'pages' && hasColumns) {
       const initial = paginateFlow(measured.units, box);
@@ -379,10 +393,10 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
     || previous.label !== label
     || previous.pageCount !== pageCount;
     if (changed) {
-      const decorations = previous.signature === signature
+      const decorations = previous.signature === signature && !breakCountChanged
         ? previous.decorations
         : mode === 'pages'
-          ? decorationsFor(view.state.doc, layout)
+          ? decorationsFor(view.state.doc, layout, box)
           : DecorationSet.empty;
       const next: PaginationState = {
         decorations,
@@ -391,21 +405,10 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
         page,
         label,
       };
-      view.dispatch(view.state.tr.setMeta(paginationKey, next));
+      view.dispatch(view.state.tr
+        .setMeta('addToHistory', false)
+        .setMeta(paginationKey, next));
       host.onLayout({ pageCount, page, label });
-    }
-    if (mode === 'pages') {
-      const win = view.dom.ownerDocument.defaultView;
-      const run = () => {
-        if (!view.isDestroyed) {
-          placeCodeSpacersOutsidePre(view);
-        }
-      };
-      if (win !== null && typeof win.requestAnimationFrame === 'function') {
-        win.requestAnimationFrame(run);
-      } else {
-        run();
-      }
     }
     if (mode === 'pages' && hasColumns) {
       applyColumnPageFlow(view, box, layout.pageCount, mode);
@@ -438,48 +441,50 @@ function decorationSignature(mode: 'pages' | 'pageless', layout: PageLayout): st
   return `pages:${layout.pageCount}:${parts.join('|')}`;
 }
 
-function decorationsFor(doc: ProseNode, layout: PageLayout): DecorationSet {
+function paginationWidgetPos(doc: ProseNode, pos: number): number | null {
+  if (pos < 0 || pos > doc.content.size) {
+    return null;
+  }
+  const $pos = doc.resolve(pos);
+  for (let depth = $pos.depth; depth > 0; depth -= 1) {
+    if ($pos.node(depth).type.name === 'code_block') {
+      return $pos.before(depth);
+    }
+  }
+  return pos;
+}
+
+function decorationsFor(doc: ProseNode, layout: PageLayout, box: PageBox): DecorationSet {
   const decorations = [];
   for (const spacer of layout.spacers) {
     if (spacer.height < 1 || spacer.pos < 0 || spacer.pos > doc.content.size) {
       continue;
     }
+    const height = spacerRenderHeight(spacer, box);
     if (spacer.where === 'break') {
       const node = doc.nodeAt(spacer.pos);
       if (node === null || node.type.name !== 'page_break') {
         continue;
       }
-      decorations.push(Decoration.node(spacer.pos, spacer.pos + node.nodeSize, {
-        style: `height: ${spacer.height}px`,
+      const afterBreak = spacer.pos + node.nodeSize;
+      decorations.push(Decoration.widget(afterBreak, () => spacerElement(height), {
+        side: -1,
+        ignoreSelection: true,
+        key: `page-gap-${spacer.pos}-${Math.round(height)}`,
       }));
       continue;
     }
-    const height = spacer.height;
-    decorations.push(Decoration.widget(spacer.pos, () => spacerElement(height), {
+    const widgetPos = paginationWidgetPos(doc, spacer.pos);
+    if (widgetPos === null) {
+      continue;
+    }
+    decorations.push(Decoration.widget(widgetPos, () => spacerElement(height), {
       side: -1,
       ignoreSelection: true,
-      key: `page-gap-${spacer.pos}-${Math.round(height)}`,
+      key: `page-gap-${widgetPos}-${Math.round(height)}`,
     }));
   }
   return DecorationSet.create(doc, decorations);
-}
-
-/** Hoist block-level page spacers from inside the pre to the host wrapper. */
-function placeCodeSpacersOutsidePre(view: EditorView): void {
-  for (const host of view.dom.querySelectorAll('.code-block-host')) {
-    if (!(host instanceof HTMLElement)) {
-      continue;
-    }
-    const pre = host.querySelector('pre[data-code-block]');
-    if (!(pre instanceof HTMLElement)) {
-      continue;
-    }
-    for (const child of [...pre.children]) {
-      if (child instanceof HTMLElement && child.classList.contains('page-flow-spacer')) {
-        host.insertBefore(child, pre.nextSibling);
-      }
-    }
-  }
 }
 
 function spacerElement(height: number): HTMLElement {
@@ -553,8 +558,6 @@ function markCollapsedCaretParagraphs(view: EditorView): void {
       return;
     }
     dom.dataset.caretOnly = 'true';
-    dom.dataset.effectiveSpaceBefore = '0';
-    dom.dataset.effectiveSpaceAfter = '0';
   });
 }
 

@@ -55,7 +55,7 @@ export interface FlowUnit {
 export interface LayoutSpacer {
   pos: number;
   height: number;
-  /** A page break grows to this height. A widget is inserted before a line. */
+  /** A gap widget before a line, or after a page-break node (not on the break itself). */
   where: 'widget' | 'break';
 }
 
@@ -169,6 +169,11 @@ function gapAfterUsed(used: number, box: PageBox): number {
   return remain + box.marginBottom + box.gap + box.marginTop;
 }
 
+/** DOM spacer height for a layout gap (same rule for overflow widgets and manual breaks). */
+export function spacerRenderHeight(spacer: LayoutSpacer, _box: PageBox): number {
+  return spacer.height;
+}
+
 /** Document position for a page-gap widget before a flow unit. */
 export function spacerPosForUnit(unit: FlowUnit): number {
   if (unit.spacerAtBlock === true || unit.atomic === true) {
@@ -191,9 +196,8 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
   const unitPage: number[] = [];
   let page = 0;
   let used = 0;
-
-  const advance = (pos: number, where: LayoutSpacer['where']) => {
-    spacers.push({ pos, height: gapAfterUsed(used, box), where });
+  const advance = (pos: number) => {
+    spacers.push({ pos, height: gapAfterUsed(used, box), where: 'widget' });
     page += 1;
     used = 0;
   };
@@ -201,7 +205,9 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
   for (const unit of units) {
     if (unit.kind === 'page-break') {
       used += unit.leadingMargin ?? 0;
-      advance(unit.pos, 'break');
+      spacers.push({ pos: unit.pos, height: gapAfterUsed(used, box), where: 'break' });
+      page += 1;
+      used = 0;
       unitPage.push(page);
       continue;
     }
@@ -223,14 +229,14 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
       if (unit.startsBlock
         && unit.blockHeight !== undefined
         && unitOverflowsPage(used, unit.blockHeight, limit)) {
-        advance(breakPosForUnit(unit), 'widget');
+        advance(breakPosForUnit(unit));
       }
       unitPage.push(page);
       used += height;
       continue;
     }
     if (unitOverflowsPage(used, height, limit)) {
-      advance(breakPosForUnit(unit), 'widget');
+      advance(breakPosForUnit(unit));
     }
     unitPage.push(page);
     used += height;

@@ -72,7 +72,7 @@ test('space below the block before a page break fills the page before the gap', 
   const page = box();
   const plain = paginateFlow([line(1, 400, true), pageBreak(10)], page);
   const spaced = paginateFlow([line(1, 400, true), { ...pageBreak(10), leadingMargin: 10.5 }], page);
-  assert.equal(plain.spacers[0].where, 'break');
+  assert.equal(plain.spacers[0].where, 'break', 'trailing manual break keeps a break-anchored spacer');
   assert.equal(plain.spacers[0].height - spaced.spacers[0].height, 10.5);
 });
 
@@ -89,6 +89,33 @@ test('a line taller than the text area is not split', async () => {
   const layout = paginateFlow([line(1, 2000, true)], box());
   assert.equal(layout.pageCount, 1);
   assert.equal(layout.spacers.length, 0);
+});
+
+test('manual page break spacers use the same DOM height as natural overflow gaps', async () => {
+  const { paginateFlow, spacerRenderHeight } = await loadRenderer(paginateUrl);
+  const page = box();
+  const units = [line(1, 200, true), pageBreak(30), line(32, 40, true)];
+  const layout = paginateFlow(units, page);
+  const manual = layout.spacers[0];
+  const overflow = paginateFlow([line(1, 200, true), line(32, 700, true)], page).spacers[0];
+  assert.equal(manual.where, 'break');
+  assert.equal(manual.pos, 30);
+  assert.equal(manual.height, overflow.height);
+  assert.equal(spacerRenderHeight(manual, page), manual.height);
+});
+
+test('a manual page break keeps its spacer on the break when the next units are zero-height', async () => {
+  const { paginateFlow } = await loadRenderer(paginateUrl);
+  const units = [
+    line(1, 200, true),
+    pageBreak(30),
+    line(32, 0, true),
+    line(33, 40, true),
+  ];
+  const layout = paginateFlow(units, box());
+  assert.equal(layout.spacers.length, 1);
+  assert.equal(layout.spacers[0].where, 'break');
+  assert.equal(layout.spacers[0].pos, 30);
 });
 
 test('a page break starts the following text on the next page', async () => {

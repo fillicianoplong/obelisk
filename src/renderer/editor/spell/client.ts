@@ -1,7 +1,22 @@
 import type { SpellCheckResult, SpellSuggestResult } from '../../../shared/ipc/types.js';
 
+const SPELL_CACHE_MAX = 8_192;
 const cache = new Map<string, boolean>();
 const listeners = new Set<() => void>();
+
+function rememberWord(word: string, misspelled: boolean): void {
+  if (cache.has(word)) {
+    cache.delete(word);
+  }
+  cache.set(word, misspelled);
+  while (cache.size > SPELL_CACHE_MAX) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) {
+      break;
+    }
+    cache.delete(oldest);
+  }
+}
 
 function api(): Window['obelisk'] | null {
   const host = globalThis as { window?: { obelisk?: Window['obelisk'] } };
@@ -15,12 +30,12 @@ export function cachedMisspelled(word: string): boolean | undefined {
 export function rememberChecked(words: readonly string[], misspelled: readonly string[]): void {
   const marked = new Set(misspelled);
   for (const word of words) {
-    cache.set(word, marked.has(word));
+    rememberWord(word, marked.has(word));
   }
 }
 
 export function rememberCorrect(word: string): void {
-  cache.set(word, false);
+  rememberWord(word, false);
   for (const listener of listeners) {
     listener();
   }

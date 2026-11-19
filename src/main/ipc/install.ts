@@ -152,14 +152,14 @@ export function installIpc(
     },
   });
   const userData = () => app.getPath('userData');
-  const sessionOptions = { userData, files };
-  const registry = createIpcRegistry(createAppHandlers(files, exports, sessionOptions, recents, printing));
   const recovery = createRecoveryService({
     userData,
     writer: app.getVersion(),
     readObk: (filePath) => readInUtilityProcess(filePath),
     privateAppData: [userData()],
   });
+  const sessionOptions = { userData, files, recovery };
+  const registry = createIpcRegistry(createAppHandlers(files, exports, sessionOptions, recents, printing));
   const spell = new SpellHost(userData, () => app.getAppPath());
   registry.setHandler('spell:add', async (request) => {
     try {
@@ -203,12 +203,11 @@ export function installIpc(
       return ipcError('EACCES', 'The menu could not be opened.');
     }
     const { popupNativeMenu } = await import('../menus/native-popup.js');
-    const bounds = owner.getBounds();
     const command = await popupNativeMenu(
       owner,
       request.items,
-      Math.round(bounds.x + request.x),
-      Math.round(bounds.y + request.y),
+      Math.round(request.x),
+      Math.round(request.y),
     );
     return { status: 'ok' as const, command };
   });
@@ -283,6 +282,9 @@ export function installIpc(
   };
   registry.setHandler('prefs:get', (request) => handlePrefsGet(request, prefs));
   registry.setHandler('prefs:set', (request) => handlePrefsSet(request, prefs));
+  app.on('will-quit', () => {
+    spell.shutdown();
+  });
   bindIpcHandlers(ipc, registry);
   return files;
 }

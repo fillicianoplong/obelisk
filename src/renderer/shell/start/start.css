@@ -3,22 +3,27 @@
   background: var(--color-surface-canvas);
   box-sizing: border-box;
   display: flex;
+  flex-direction: column;
   align-self: stretch;
   flex: 1 1 auto;
   height: 100%;
-  justify-content: center;
+  justify-content: flex-start;
   min-height: 0;
   min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: var(--space-l);
+  scroll-behavior: var(--scroll-behavior);
 }
 
 .start-panel {
   box-sizing: border-box;
   color: var(--color-text-primary);
+  flex: 0 0 auto;
   font-family: var(--font-ui);
+  margin-block: auto;
   margin-inline: auto;
   max-width: 28rem;
-  transform: translateY(calc(var(--space-l) * -1));
   width: 100%;
 }
 

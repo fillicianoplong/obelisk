@@ -6,7 +6,7 @@ import { Plugin, PluginKey } from 'prosemirror-state';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { effectiveLineSpacing, isLineSpacing } from '../../shared/schema/line-spacing.js';
 import { blockMoveKeymap, deleteSelectedBlocksCommand, moveBlockIndicesToDropCommand } from './block-move-commands.js';
-import { posAtCoordsForEditor } from './layout/page-pointer.js';
+import { pagesViewActive, posAtCoordsForEditor } from './layout/page-pointer.js';
 import { markPreventEditorScrollToSelection } from './selection-scroll.js';
 import {
   BLOCK_HANDLE_FOCUS_BINDING,
@@ -1140,6 +1140,10 @@ export function blockHandleLayoutForBlock(
   const blockRect = blockEl.getBoundingClientRect();
   const layerRect = layer.getBoundingClientRect();
   let blockHeight = blockRect.height;
+  if (view.state.doc.child(blockIndex).type.name === 'page_break' && pagesViewActive(view)) {
+    const zoom = pageZoomFactor(layer);
+    blockHeight = Math.max(blockHeight, 20 * zoom);
+  }
   if (blockEl.classList.contains('table-block')) {
     const table = blockEl.querySelector('.obelisk-table');
     if (table instanceof HTMLElement) {
@@ -2086,7 +2090,15 @@ export function blockHandlePlugin(): Plugin {
       doc.addEventListener('keydown', onModifierKey, true);
       doc.addEventListener('keyup', onModifierKey, true);
       return {
-        update(view) {
+        update(view, prevState) {
+          const handleSame = blockHandleState(view.state).hoverBlock === blockHandleState(prevState).hoverBlock
+            && blockHandleState(view.state).hoverPinned === blockHandleState(prevState).hoverPinned
+            && blockHandleState(view.state).drag === blockHandleState(prevState).drag;
+          if (view.state.doc.eq(prevState.doc)
+            && view.state.selection.eq(prevState.selection)
+            && handleSame) {
+            return;
+          }
           overlay?.sync(view);
         },
         destroy() {

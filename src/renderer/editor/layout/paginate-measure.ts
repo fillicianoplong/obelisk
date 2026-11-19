@@ -126,6 +126,21 @@ export function measureCodeBlockLines(
       spacerAtBlock: fitsOnePage,
     }];
   }
+  // Pagination widgets cannot sit inside code_block text; one unit avoids invalid gap pos.
+  if (!fitsOnePage) {
+    const lastRect = rects[rects.length - 1] ?? blockRect;
+    return [{
+      kind: 'line',
+      pos: contentStart,
+      blockPos,
+      top: blockRect.top,
+      bottom: lastRect.bottom,
+      startsBlock: true,
+      blockFitsOnePage: false,
+      blockHeight: blockHeight,
+      spacerAtBlock: true,
+    }];
+  }
   return rects.map((rect, index) => ({
     kind: 'line',
     pos: index === 0 ? contentStart : lineStart(rect, contentStart),

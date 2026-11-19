@@ -7,8 +7,7 @@ import {
 
 /** Raster used when a shape diagram is exported and the page has no image to copy. */
 export function drawShapeDiagram(ctx: CanvasRenderingContext2D, canvas: DiagramCanvas): void {
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.lineJoin = 'round';
   ctx.lineWidth = 2;
   ctx.font = '14px sans-serif';
@@ -25,13 +24,22 @@ export function drawShapeDiagram(ctx: CanvasRenderingContext2D, canvas: DiagramC
     ctx.moveTo(geometry.x1, geometry.y1);
     ctx.lineTo(geometry.x2, geometry.y2);
     ctx.stroke();
-    const angle = Math.atan2(geometry.y2 - geometry.y1, geometry.x2 - geometry.x1);
-    ctx.beginPath();
-    ctx.moveTo(geometry.x2, geometry.y2);
-    ctx.lineTo(geometry.x2 - 10 * Math.cos(angle - 0.4), geometry.y2 - 10 * Math.sin(angle - 0.4));
-    ctx.lineTo(geometry.x2 - 10 * Math.cos(angle + 0.4), geometry.y2 - 10 * Math.sin(angle + 0.4));
-    ctx.closePath();
-    ctx.fill();
+    const arrow = connector.arrow ?? 'end';
+    const drawHead = (tipX: number, tipY: number, towardsX: number, towardsY: number): void => {
+      const headAngle = Math.atan2(tipY - towardsY, tipX - towardsX);
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(tipX - 10 * Math.cos(headAngle - 0.4), tipY - 10 * Math.sin(headAngle - 0.4));
+      ctx.lineTo(tipX - 10 * Math.cos(headAngle + 0.4), tipY - 10 * Math.sin(headAngle + 0.4));
+      ctx.closePath();
+      ctx.fill();
+    };
+    if (arrow === 'end' || arrow === 'both') {
+      drawHead(geometry.x2, geometry.y2, geometry.x1, geometry.y1);
+    }
+    if (arrow === 'start' || arrow === 'both') {
+      drawHead(geometry.x1, geometry.y1, geometry.x2, geometry.y2);
+    }
     if (connector.label.length > 0) {
       ctx.fillText(connector.label, geometry.labelX, geometry.labelY);
     }

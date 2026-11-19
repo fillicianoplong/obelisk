@@ -1,6 +1,12 @@
 import { app, type BrowserWindow } from 'electron';
+import { relaunchAfterCrash } from './crash-relaunch.js';
 
 let quitting = false;
+let userDataDir = '';
+
+export function setCrashRelaunchUserData(dir: string): void {
+  userDataDir = dir;
+}
 
 export function markProcessQuitting(): void {
   quitting = true;
@@ -20,6 +26,10 @@ export function installMainProcessLifecycle(mainWindowRef: () => BrowserWindow |
     const window = mainWindowRef();
     if (window !== null && !window.isDestroyed()) {
       window.destroy();
+    }
+    if (userDataDir.length > 0) {
+      relaunchAfterCrash(userDataDir);
+      return;
     }
     app.exit(1);
   };
@@ -57,6 +67,10 @@ export function handleRendererProcessGone(
   );
   if (!window.isDestroyed()) {
     window.destroy();
+  }
+  if (userDataDir.length > 0) {
+    relaunchAfterCrash(userDataDir);
+    return;
   }
   app.exit(1);
 }
