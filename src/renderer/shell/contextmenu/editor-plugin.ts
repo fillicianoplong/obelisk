@@ -334,6 +334,7 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
       && imageBlockIndexFromDom(view, event.target) === target.blockIndex
       && !multiBlockSelectionIncludes(view.state, target.blockIndex)
       && selectedBlockIndices(view.state).length <= 1
+      && !inTextContent
     ) {
       const tr = selectBlockByIndex(view.state, target.blockIndex, false);
       if (tr !== null) {
@@ -466,6 +467,7 @@ export function contextMenuEditorPlugin(tabId: string) {
             && target.blockIndex !== null
             && !inTextContent
             && !multiBlockSelectionIncludes(view.state, target.blockIndex)
+            && selectedBlockIndices(view.state).length <= 1
           ) {
             const tr = selectBlockByIndex(view.state, target.blockIndex, false);
             if (tr !== null) {
