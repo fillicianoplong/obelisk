@@ -48,6 +48,17 @@ export function blockGapCaretPlugin(): Plugin {
       },
     },
     props: {
+      handleTextInput(view, _from, _to, text) {
+        const gap = blockGapCaretState(view.state);
+        if (gap === null || gap.side !== 'after' || text.length === 0) {
+          return false;
+        }
+        const tr = insertParagraphAfterGapBlock(view.state, gap.blockIndex);
+        const start = tr.selection.from;
+        const withText = tr.insertText(text, start, start);
+        view.dispatch(withText.scrollIntoView());
+        return true;
+      },
       handleKeyDown(view, event) {
         if (!blockGapCaretTargetsBlock(view.state)) {
           return false;

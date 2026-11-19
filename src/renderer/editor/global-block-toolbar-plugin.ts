@@ -26,6 +26,9 @@ const TOOLBAR_PRIORITY = [
 ] as const;
 
 function signatureBlockSelected(view: EditorView): boolean {
+  if (gapCaretOwnsStructuredToolbar(view, 'signature')) {
+    return true;
+  }
   if (structuredBlockSelected(view, 'signature')) {
     return true;
   }
@@ -40,6 +43,9 @@ function signatureBlockSelected(view: EditorView): boolean {
 }
 
 function imageBlockSelected(view: EditorView): boolean {
+  if (gapCaretOwnsStructuredToolbar(view, 'image')) {
+    return true;
+  }
   if (structuredBlockSelected(view, 'image')) {
     return true;
   }
