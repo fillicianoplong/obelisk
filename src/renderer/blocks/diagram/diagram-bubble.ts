@@ -337,6 +337,23 @@ export class DiagramBubble {
     this.toolButtons.set('select', select);
     this.toolbar.register({ id: 'tool-select', node: select });
 
+    const rectangle = bubbleButton(this.doc, {
+      label: 'Rectangle',
+      title: 'Rectangle',
+      icon: 'Square',
+    });
+    rectangle.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    rectangle.addEventListener('click', () => {
+      callbacks.setTool('rectangle');
+      this.syncTool('rectangle');
+      this.closeColor();
+    });
+    this.toolButtons.set('rectangle', rectangle);
+    this.toolbar.register({ id: 'tool-rectangle', node: rectangle, pinned: true });
+
     const shapeDropdown = new BubbleDropdown({
       label: 'Shape',
       ownerDocument: this.doc,

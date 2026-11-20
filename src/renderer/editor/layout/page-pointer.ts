@@ -13,6 +13,7 @@ import {
   pointerPosInListItem,
   textCaretBesideExitBlock,
 } from '../structured-block-caret.js';
+import { clickTargetsChecklistMarker } from '../checklist-click-plugin.js';
 
 const LIST_ITEM_SELECTOR = 'li[data-list-item], li[data-checklist-item]';
 
@@ -129,6 +130,9 @@ export function caretPosInListItemElement(
 export function placeListItemCaret(view: EditorView, clientX: number, clientY: number): boolean {
   const item = listItemElementAtClientPoint(view, clientX, clientY);
   if (item === null) {
+    return false;
+  }
+  if (clickTargetsChecklistMarker(item, clientX)) {
     return false;
   }
   const pos = caretPosInListItemElement(view, item, clientX, clientY);

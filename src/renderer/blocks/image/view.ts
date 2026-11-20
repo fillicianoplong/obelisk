@@ -30,6 +30,7 @@ import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../bubble/glob
 import { scheduleFrame } from '../bubble/schedule-frame.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
+import { blockGapCaretAfterBlock } from '../../editor/block-gap-caret.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { SignatureBlockView } from '../signature/view.js';
 import { imageDisplayKey } from './display-key.js';
@@ -716,9 +717,17 @@ export class ImageBlockView implements NodeView {
     const column = this.view.dom.closest('.page-sheet') ?? this.view.dom;
     if (globalToolbarEnabled(this.view.dom.ownerDocument)) {
       this.imageBubble.setPortaledVisible(true);
-      this.drawingToolbar.root.hidden = false;
-      dockBubbleRoot(this.imageBubble.root, this.drawingToolbar.root);
-      dockBubbleRoot(this.drawingToolbar.root, this.imageBubble.root);
+      if (drawMode) {
+        this.drawingToolbar.root.hidden = false;
+        this.drawingToolbar.bubble.setPortaledVisible(true);
+        dockBubbleRoot(this.imageBubble.root, this.drawingToolbar.root);
+        dockBubbleRoot(this.drawingToolbar.root, this.imageBubble.root);
+      } else {
+        this.drawingToolbar.bubble.setPortaledVisible(false);
+        parkBubble(this.drawingToolbar.root);
+        this.drawingToolbar.root.hidden = true;
+        dockBubbleRoot(this.imageBubble.root);
+      }
     } else if (drawMode) {
       this.imageBubble.setPortaledVisible(false);
       this.drawingToolbar.root.hidden = false;
@@ -848,11 +857,30 @@ export class ImageBlockView implements NodeView {
     if (node.type !== this.node.type || node.attrs.blockType !== 'image') {
       return false;
     }
-    if (node.attrs.blockId === this.node.attrs.blockId && node.attrs.payload === this.node.attrs.payload) {
-      return true;
+    if (node.attrs.blockId !== this.node.attrs.blockId || node.attrs.payload !== this.node.attrs.payload) {
+      void this.render(node);
     }
-    void this.render(node);
+    this.syncSelectionChrome();
     return true;
+  }
+
+  private syncSelectionChrome(): void {
+    const index = this.blockIndex();
+    const gapAfter = index !== null && blockGapCaretAfterBlock(this.view.state, index);
+    let pos: number | null = null;
+    if (index !== null) {
+      pos = blockStartPos(this.view.state.doc, index);
+    }
+    const selection = this.view.state.selection;
+    const nodeSelected = selection instanceof NodeSelection
+      && pos !== null
+      && selection.from === pos
+      && !gapAfter;
+    if (nodeSelected || gapAfter) {
+      this.selectNode();
+    } else if (this.dom.classList.contains('ProseMirror-selectednode')) {
+      this.deselectNode();
+    }
   }
 
   private isPlaceholder(): boolean {
@@ -908,8 +936,16 @@ export class ImageBlockView implements NodeView {
       syncBlockFocusRing(this.dom, { selected: true });
     }
     this.dom.classList.add('ProseMirror-selectednode');
-    this.drawingToolbar.root.hidden = false;
-    this.drawingToolbar.bubble.setPortaledVisible(true);
+    const drawMode = this.dom.classList.contains('image-block--draw-mode');
+    if (drawMode) {
+      this.drawingToolbar.root.hidden = false;
+      this.drawingToolbar.bubble.setPortaledVisible(true);
+    } else {
+      parkBubble(this.drawingToolbar.root);
+      this.drawingToolbar.root.hidden = true;
+      this.drawingToolbar.bubble.setPortaledVisible(false);
+    }
+    this.imageBubble.setPortaledVisible(true);
     this.syncToolbarPlacement();
     this.imageBubble.layout();
     scheduleFrame(this.view.dom.ownerDocument, () => {

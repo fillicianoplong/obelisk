@@ -6,10 +6,12 @@ import { tableSelectionState } from '../blocks/table/selection.js';
 import { BubbleToolbar } from '../blocks/bubble/bubble-toolbar.js';
 import { registerSharedTextFormatTools, syncSharedTextFormatTools } from '../blocks/bubble/shared-text-format-tools.js';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
+import { syncGlobalBlockToolbar } from './global-block-toolbar-plugin.js';
 import { caretBlockIndex } from './block-handle-plugin.js';
 import { editorMenuCommand } from './menu-commands.js';
 import { runWithSynchronousEditorUpdate } from './flush.js';
 import { isNodeSelection, isTextSelection } from './selection-kind.js';
+import { preferredToolbarLabel } from './global-block-toolbar-plugin.js';
 
 const FORMAT_BUBBLE_LABEL = 'Document formatting';
 
@@ -122,7 +124,10 @@ export function textFormatBubblePlugin(): Plugin {
         if (!view.dom.isConnected) {
           return;
         }
-        const show = caretInSharedFormatContext(view.state) && documentFocused(doc, view);
+        const owner = preferredToolbarLabel(view);
+        const show = caretInSharedFormatContext(view.state)
+          && documentFocused(doc, view)
+          && owner === 'Document formatting';
         toolbar.setPortaledVisible(show);
         if (!show) {
           if (toolbar.root.classList.contains('bubble--docked')) {
@@ -137,6 +142,8 @@ export function textFormatBubblePlugin(): Plugin {
           if (!toolbar.root.isConnected) {
             doc.body.append(toolbar.root);
           }
+          syncGlobalBlockToolbar(view);
+        } else {
           dockBubbleRoot(toolbar.root);
           if (row instanceof HTMLElement) {
             toolbar.root.style.maxWidth = `${row.clientWidth}px`;

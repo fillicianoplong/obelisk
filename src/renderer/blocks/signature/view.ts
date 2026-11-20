@@ -12,6 +12,8 @@ import { SignatureBubble } from './signature-bubble.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
+import { blockGapCaretAfterBlock } from '../../editor/block-gap-caret.js';
+import { blockStartPos } from '../table/position.js';
 import { syncBlockFocusRing } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
@@ -178,7 +180,24 @@ export class SignatureBlockView implements NodeView {
       return false;
     }
     void this.render(node);
+    this.syncSelectionChrome();
     return true;
+  }
+
+  private syncSelectionChrome(): void {
+    const index = this.blockIndex();
+    const gapAfter = index !== null && blockGapCaretAfterBlock(this.view.state, index);
+    const pos = index === null ? null : blockStartPos(this.view.state.doc, index);
+    const selection = this.view.state.selection;
+    const nodeSelected = selection instanceof NodeSelection
+      && pos !== null
+      && selection.from === pos
+      && !gapAfter;
+    if (nodeSelected || gapAfter) {
+      this.selectNode();
+    } else if (this.dom.classList.contains('ProseMirror-selectednode')) {
+      this.deselectNode();
+    }
   }
 
   destroy(): void {
@@ -228,6 +247,7 @@ export class SignatureBlockView implements NodeView {
     }
     this.dom.classList.add('ProseMirror-selectednode');
     const doc = this.view.dom.ownerDocument;
+    this.bubble.toolbar.root.classList.add('bubble--portaled');
     this.bubble.toolbar.setPortaledVisible(true);
     if (globalToolbarEnabled(doc)) {
       dockBubbleRoot(this.bubble.toolbar.root);

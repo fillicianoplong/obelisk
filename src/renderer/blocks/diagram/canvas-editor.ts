@@ -217,10 +217,11 @@ export class ShapeDiagramSession {
     const selection = this.view.state.selection;
     const pos = this.selectionPos();
     const blockIndex = this.blockIndex();
+    const gapAfter = blockIndex !== null && blockGapCaretAfterBlock(this.view.state, blockIndex);
     const nodeSelected = selection instanceof NodeSelection
       && pos !== null
       && selection.from === pos
-      && (blockIndex === null || !blockGapCaretAfterBlock(this.view.state, blockIndex));
+      && !gapAfter;
     if (nodeSelected) {
       this.selectNode();
     } else {
@@ -246,14 +247,22 @@ export class ShapeDiagramSession {
     if (!(target instanceof Node)) {
       return false;
     }
+    if (target === this.textEditor || this.textEditor.contains(target)) {
+      return true;
+    }
     return this.dom.contains(target) || this.bubble.colorPopoverContains(target);
   }
 
   selectNode(): void {
+    const blockIndex = this.blockIndex();
+    if (blockIndex !== null && blockGapCaretAfterBlock(this.view.state, blockIndex)) {
+      return;
+    }
     if (blockGripSelectionActive(this.view.state)) {
       syncBlockFocusRing(this.dom, { selected: true });
     }
     this.dom.classList.add('ProseMirror-selectednode');
+    this.bubble.toolbar.root.classList.add('bubble--portaled');
     this.dock();
   }
 
@@ -263,7 +272,12 @@ export class ShapeDiagramSession {
     }
     this.commitTextEdit();
     this.bubble.closeColor();
-    this.bubble.toolbar.setPortaledVisible(false);
+    const root = this.bubble.toolbar.root;
+    root.classList.remove('bubble--shown', 'bubble--docked', 'bubble--portaled');
+    if (root.parentElement !== this.dom) {
+      this.dom.insertBefore(root, this.dom.firstChild);
+    }
+    root.style.removeProperty('maxWidth');
     syncBlockFocusRing(this.dom, { selected: false });
     this.dom.classList.remove('ProseMirror-selectednode');
   }
@@ -945,7 +959,7 @@ export class ShapeDiagramSession {
 
   private dock(): void {
     const doc = this.view.dom.ownerDocument;
-    this.bubble.toolbar.setPortaledVisible(true);
+    this.bubble.toolbar.root.classList.add('bubble--shown', 'bubble--portaled');
     if (!globalToolbarEnabled(doc)) {
       return;
     }

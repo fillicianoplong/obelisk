@@ -6,7 +6,7 @@ import { tableBubbleSuppressedByOutsideClick, tableSelectionState } from '../blo
 import { syncPortaledBubbles } from '../blocks/bubble/bubble-portal.js';
 import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
 import { createViewFrameScheduler } from '../blocks/bubble/view-frame-scheduler.js';
-import { blockGapCaretAfterBlock } from './block-gap-caret-key.js';
+import { blockGapCaretAfterBlock, blockGapCaretState } from './block-gap-caret.js';
 import { editorViewLive } from './editor-view-live.js';
 import { isNodeSelection, isTextSelection } from './selection-kind.js';
 import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
@@ -25,16 +25,109 @@ const TOOLBAR_PRIORITY = [
   'Document formatting',
 ] as const;
 
-function preferredToolbarLabel(view: EditorView): string | null {
-  const selection = view.state.selection;
-  if (isTextSelection(selection)) {
-    for (let depth = selection.$from.depth; depth > 0; depth -= 1) {
-      const name = selection.$from.node(depth).type.name;
-      if (name === 'paragraph' || name === 'heading' || name === 'blockquote') {
-        return 'Document formatting';
-      }
+function signatureBlockSelected(view: EditorView): boolean {
+  if (structuredBlockSelected(view, 'signature')) {
+    return true;
+  }
+  const active = view.dom.ownerDocument.activeElement;
+  if (active instanceof HTMLElement) {
+    const block = active.closest('.signature-block');
+    if (block instanceof HTMLElement && view.dom.contains(block)) {
+      return true;
     }
   }
+  return false;
+}
+
+function imageBlockSelected(view: EditorView): boolean {
+  if (structuredBlockSelected(view, 'image')) {
+    return true;
+  }
+  const active = view.dom.ownerDocument.activeElement;
+  if (active instanceof HTMLElement) {
+    const block = active.closest('.image-block');
+    if (block instanceof HTMLElement && view.dom.contains(block)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function toolbarLabelForStructuredNode(
+  node: import('prosemirror-model').Node,
+  drawBlockId: string | null,
+): string | null {
+  if (node.type.name !== 'structured_block') {
+    return null;
+  }
+  const blockType = node.attrs.blockType;
+  if (blockType === 'drawing') {
+    return 'Drawing tools';
+  }
+  if (blockType === 'diagram') {
+    return 'Diagram';
+  }
+  if (blockType === 'image') {
+    const id = typeof node.attrs.blockId === 'string' ? node.attrs.blockId : '';
+    if (drawBlockId !== null && id === drawBlockId) {
+      return 'Drawing tools';
+    }
+    return 'Image';
+  }
+  if (blockType === 'signature') {
+    return 'Signature';
+  }
+  if (blockType === 'table') {
+    return 'Table';
+  }
+  if (blockType === 'formula') {
+    return 'Equation';
+  }
+  return null;
+}
+
+export function preferredToolbarLabel(view: EditorView): string | null {
+  const gap = blockGapCaretState(view.state);
+  if (gap !== null && gap.blockIndex >= 0 && gap.blockIndex < view.state.doc.childCount) {
+    const gapNode = view.state.doc.child(gap.blockIndex);
+    const gapLabel = toolbarLabelForStructuredNode(gapNode, imageDrawModeBlockId());
+    if (gapLabel !== null) {
+      return gapLabel;
+    }
+  }
+  if (tableSelectionState(view.state).active !== null && !tableBubbleSuppressedByOutsideClick(view)) {
+    return 'Table';
+  }
+  if (drawingBlockSelected(view)) {
+    return 'Drawing tools';
+  }
+  if (diagramBlockSelected(view)) {
+    return 'Diagram';
+  }
+  if (imageBlockSelected(view)) {
+    const blockId = imageDrawModeBlockId() ?? '';
+    if (blockId.length > 0) {
+      const { selection } = view.state;
+      if (isNodeSelection(selection) && selection.node.type.name === 'structured_block') {
+        const id = typeof selection.node.attrs.blockId === 'string' ? selection.node.attrs.blockId : '';
+        if (id === blockId) {
+          return 'Drawing tools';
+        }
+      }
+      const active = view.dom.ownerDocument.activeElement;
+      if (active instanceof HTMLElement) {
+        const block = active.closest('.image-block.image-block--draw-mode');
+        if (block instanceof HTMLElement && view.dom.contains(block)) {
+          return 'Drawing tools';
+        }
+      }
+    }
+    return 'Image';
+  }
+  if (signatureBlockSelected(view)) {
+    return 'Signature';
+  }
+  const selection = view.state.selection;
   if (isNodeSelection(selection) && selection.node.type.name === 'structured_block') {
     const blockType = selection.node.attrs.blockType;
     if (blockType === 'drawing') {
@@ -68,14 +161,27 @@ function preferredToolbarLabel(view: EditorView): string | null {
       return 'Columns';
     }
   }
-  if (tableSelectionState(view.state).active !== null && !tableBubbleSuppressedByOutsideClick(view)) {
-    return 'Table';
+  if (isTextSelection(selection)) {
+    for (let depth = selection.$from.depth; depth > 0; depth -= 1) {
+      const name = selection.$from.node(depth).type.name;
+      if (name === 'paragraph' || name === 'heading' || name === 'blockquote') {
+        return 'Document formatting';
+      }
+    }
   }
   const active = view.dom.ownerDocument.activeElement;
   if (active instanceof HTMLElement && active.closest('.columns-block') !== null) {
     return 'Columns';
   }
   return null;
+}
+
+function parkStaleShownBubbles(doc: Document, keep: ReadonlySet<HTMLElement>): void {
+  for (const bubble of doc.querySelectorAll<HTMLElement>('.bubble.bubble--shown')) {
+    if (!keep.has(bubble)) {
+      parkBubble(bubble);
+    }
+  }
 }
 
 function pickActiveBubble(view: EditorView, doc: Document): HTMLElement | null {
@@ -87,7 +193,7 @@ function pickActiveBubble(view: EditorView, doc: Document): HTMLElement | null {
       return match;
     }
     const docked = doc.querySelector<HTMLElement>(
-      `.bubble[aria-label="${preferred}"].bubble--shown, .bubble[aria-label="${preferred}"].bubble--docked`,
+      `.bubble[aria-label="${preferred}"].bubble--shown`,
     );
     if (docked !== null && docked.isConnected) {
       return docked;
@@ -147,6 +253,8 @@ function syncBlockToolbarDock(view: EditorView): void {
     ? doc.querySelector<HTMLElement>('.image-drawing-toolbar.bubble--shown:not([hidden])')
     : null;
   const withDraw = drawRoot !== null;
+  const keep = new Set<HTMLElement>(withDraw && drawRoot !== null ? [active, drawRoot] : [active]);
+  parkStaleShownBubbles(doc, keep);
   dockBubbleRoot(active, withDraw ? drawRoot : null);
   if (withDraw) {
     dockBubbleRoot(drawRoot, active);
@@ -171,6 +279,9 @@ function syncBlockToolbarDock(view: EditorView): void {
 }
 
 function diagramBlockSelected(view: EditorView): boolean {
+  if (gapCaretOwnsStructuredToolbar(view, 'diagram')) {
+    return true;
+  }
   if (structuredBlockSelected(view, 'diagram')) {
     return true;
   }
@@ -186,7 +297,19 @@ function diagramBlockSelected(view: EditorView): boolean {
   return false;
 }
 
+function gapCaretOwnsStructuredToolbar(view: EditorView, blockType: string): boolean {
+  const gap = blockGapCaretState(view.state);
+  if (gap === null || gap.blockIndex < 0 || gap.blockIndex >= view.state.doc.childCount) {
+    return false;
+  }
+  const node = view.state.doc.child(gap.blockIndex);
+  return node.type.name === 'structured_block' && node.attrs.blockType === blockType;
+}
+
 function drawingBlockSelected(view: EditorView): boolean {
+  if (gapCaretOwnsStructuredToolbar(view, 'drawing')) {
+    return true;
+  }
   if (structuredBlockSelected(view, 'drawing')) {
     return true;
   }

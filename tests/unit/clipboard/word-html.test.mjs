@@ -155,6 +155,29 @@ test('OBL-304: clipboard HTML keeps bold, italic, and color on body paragraphs f
   assert.match(html, />Styled body</);
 });
 
+test('OBL-304: clipboard HTML falls back to packaged signature bytes for Word paste', async () => {
+  const { blocksRichHtml } = await loadRenderer(copyUrl);
+  const { wordClipboardHtml } = await loadRenderer(wordClipboardUrl);
+  const sha = 'd'.repeat(64);
+  const fragment = blocksRichHtml([
+    {
+      type: 'signature',
+      id: id(25),
+      sha256: sha,
+      line: true,
+      width: 2,
+      labels: [],
+      align: 'left',
+      blank: false,
+    },
+  ], {
+    imageDataUrl: (hash) => (hash === sha ? 'data:image/png;base64,SIGSTORE' : null),
+  });
+  const html = wordClipboardHtml(fragment);
+  assert.match(html, /src="data:image\/png;base64,SIGSTORE"/);
+  assert.doesNotMatch(html, />Signature<\/p>/);
+});
+
 test('OBL-304: Word HTML embeds drawing ink and image bytes for paste', async () => {
   const { blocksRichHtml } = await loadRenderer(copyUrl);
   const sha = 'a'.repeat(64);
