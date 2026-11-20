@@ -34,6 +34,13 @@ function emptyListItem(state: EditorState, ctx: ListItemContext): boolean {
   return state.selection.$from.node(ctx.itemDepth).content.size === 0;
 }
 
+function attrsForNewListItem(ctx: ListItemContext): Record<string, unknown> {
+  if (ctx.itemType.name === 'checklist_item') {
+    return { ...ctx.itemAttrs, checked: false };
+  }
+  return ctx.itemAttrs;
+}
+
 function insertParagraphAfterBlock(tr: Transaction, blockIndex: number): Transaction {
   let pos = 0;
   for (let index = 0; index <= blockIndex; index += 1) {
@@ -94,7 +101,7 @@ export function listEnterCommand(): Command {
     }
     const { $from } = state.selection;
     const splitDepth = ctx.itemDepth + 1;
-    const typesAfter = [{ type: ctx.itemType, attrs: ctx.itemAttrs }];
+    const typesAfter = [{ type: ctx.itemType, attrs: attrsForNewListItem(ctx) }];
     if (!canSplit(state.doc, $from.pos, splitDepth, typesAfter)) {
       return false;
     }

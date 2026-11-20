@@ -2,7 +2,15 @@ import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { setChecklistItemChecked } from './block-commands.js';
 
-const MARKER_WIDTH_PX = 28;
+export const CHECKLIST_MARKER_WIDTH_PX = 28;
+
+export function clickTargetsChecklistMarker(item: HTMLElement, clientX: number): boolean {
+  if (!item.hasAttribute('data-checklist-item')) {
+    return false;
+  }
+  const rect = item.getBoundingClientRect();
+  return clientX - rect.left <= CHECKLIST_MARKER_WIDTH_PX;
+}
 
 function checklistToggleFromEvent(view: EditorView, event: MouseEvent): boolean {
   const target = event.target;
@@ -13,8 +21,7 @@ function checklistToggleFromEvent(view: EditorView, event: MouseEvent): boolean 
   if (!(item instanceof HTMLElement)) {
     return false;
   }
-  const rect = item.getBoundingClientRect();
-  if (event.clientX - rect.left > MARKER_WIDTH_PX) {
+  if (!clickTargetsChecklistMarker(item, event.clientX)) {
     return false;
   }
   const pos = view.posAtDOM(item, 0);
@@ -42,6 +49,7 @@ function checklistToggleFromEvent(view: EditorView, event: MouseEvent): boolean 
   const tr = setChecklistItemChecked(view.state.tr, blockIndex, itemIndex, !checked);
   view.dispatch(tr);
   event.preventDefault();
+  event.stopPropagation();
   return true;
 }
 
@@ -50,12 +58,6 @@ export function checklistClickPlugin(): Plugin {
     props: {
       handleDOMEvents: {
         mousedown(view, event) {
-          if (!(event instanceof MouseEvent) || event.button !== 0) {
-            return false;
-          }
-          return checklistToggleFromEvent(view, event);
-        },
-        click(view, event) {
           if (!(event instanceof MouseEvent) || event.button !== 0) {
             return false;
           }

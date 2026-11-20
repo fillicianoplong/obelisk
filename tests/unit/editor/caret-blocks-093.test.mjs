@@ -77,7 +77,7 @@ test('pointer selections suppress horizontal page scrolling', async () => {
 test('checklist clicks only toggle inside the marker column', async () => {
   const source = await readFile(path.join(root, 'src/renderer/editor/checklist-click-plugin.ts'), 'utf8');
   assert.doesNotMatch(source, /target !== item/);
-  assert.match(source, /MARKER_WIDTH_PX/);
+  assert.match(source, /CHECKLIST_MARKER_WIDTH_PX/);
 });
 
 test('drop index drag uses hysteresis while moving downward', async () => {
