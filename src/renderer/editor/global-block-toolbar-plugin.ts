@@ -26,9 +26,6 @@ const TOOLBAR_PRIORITY = [
 ] as const;
 
 function signatureBlockSelected(view: EditorView): boolean {
-  if (gapCaretOwnsStructuredToolbar(view, 'signature')) {
-    return true;
-  }
   if (structuredBlockSelected(view, 'signature')) {
     return true;
   }
@@ -43,9 +40,6 @@ function signatureBlockSelected(view: EditorView): boolean {
 }
 
 function imageBlockSelected(view: EditorView): boolean {
-  if (gapCaretOwnsStructuredToolbar(view, 'image')) {
-    return true;
-  }
   if (structuredBlockSelected(view, 'image')) {
     return true;
   }
@@ -199,7 +193,7 @@ function pickActiveBubble(view: EditorView, doc: Document): HTMLElement | null {
       return match;
     }
     const docked = doc.querySelector<HTMLElement>(
-      `.bubble[aria-label="${preferred}"].bubble--shown, .bubble[aria-label="${preferred}"].bubble--docked`,
+      `.bubble[aria-label="${preferred}"].bubble--shown`,
     );
     if (docked !== null && docked.isConnected) {
       return docked;
