@@ -130,6 +130,31 @@ function docStructureUnchanged(before: ProseNode, after: ProseNode): boolean {
   return true;
 }
 
+const pageBreakCaretScrollViews = new WeakSet<EditorView>();
+
+export function markPageBreakCaretScroll(view: EditorView): void {
+  pageBreakCaretScrollViews.add(view);
+}
+
+function scrollCaretIntoPageRegion(view: EditorView): void {
+  const region = view.dom.closest('.page-region');
+  if (!(region instanceof HTMLElement)) {
+    return;
+  }
+  try {
+    const coords = view.coordsAtPos(view.state.selection.head);
+    const bounds = region.getBoundingClientRect();
+    const padding = 56;
+    if (coords.top < bounds.top + padding) {
+      region.scrollTop += coords.top - bounds.top - padding;
+    } else if (coords.bottom > bounds.bottom - padding) {
+      region.scrollTop += coords.bottom - bounds.bottom + padding;
+    }
+  } catch {
+    // The caret is not mapped yet.
+  }
+}
+
 const EMPTY: PaginationState = {
   decorations: DecorationSet.empty,
   signature: '',
@@ -256,6 +281,10 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
       const runLayout = () => {
         if (!destroyed && !editorView.isDestroyed) {
           layoutPagination(editorView, host);
+          if (pageBreakCaretScrollViews.has(editorView)) {
+            pageBreakCaretScrollViews.delete(editorView);
+            scrollCaretIntoPageRegion(editorView);
+          }
         }
       };
       const schedule = (debounceTyping: boolean) => {
