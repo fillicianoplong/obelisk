@@ -7,6 +7,7 @@ import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { effectiveLineSpacing, isLineSpacing } from '../../shared/schema/line-spacing.js';
 import { blockMoveKeymap, deleteSelectedBlocksCommand, moveBlockIndicesToDropCommand } from './block-move-commands.js';
 import { pagesViewActive, posAtCoordsForEditor } from './layout/page-pointer.js';
+import { pointerOverBlockPointerBand } from './page-break-pointer.js';
 import { markPreventEditorScrollToSelection } from './selection-scroll.js';
 import {
   BLOCK_HANDLE_FOCUS_BINDING,
@@ -349,22 +350,7 @@ export function pointerOverBlockContentBox(
   clientX: number,
   clientY: number,
 ): boolean {
-  const blockEl = blockContentElement(view, blockIndex);
-  if (blockEl === null) {
-    return false;
-  }
-  const rect = blockEl.getBoundingClientRect();
-  let bottom = rect.bottom;
-  if (blockEl.classList.contains('table-block')) {
-    const table = blockEl.querySelector('.obelisk-table');
-    if (table instanceof HTMLElement) {
-      bottom = Math.max(bottom, table.getBoundingClientRect().bottom);
-    }
-  }
-  return clientX >= rect.left
-    && clientX <= rect.right
-    && clientY >= rect.top
-    && clientY <= bottom;
+  return pointerOverBlockPointerBand(view, blockIndex, clientX, clientY);
 }
 
 /** Block index whose content box contains the pointer, regardless of ProseMirror hit testing. */
@@ -374,7 +360,18 @@ export function blockIndexAtClientPoint(
   clientY: number,
 ): number | null {
   const { doc } = view.state;
+  if (pagesViewActive(view)) {
+    for (let index = 0; index < doc.childCount; index += 1) {
+      if (doc.child(index).type.name === 'page_break'
+        && pointerOverBlockContentBox(view, index, clientX, clientY)) {
+        return index;
+      }
+    }
+  }
   for (let index = 0; index < doc.childCount; index += 1) {
+    if (doc.child(index).type.name === 'page_break') {
+      continue;
+    }
     if (pointerOverBlockContentBox(view, index, clientX, clientY)) {
       return index;
     }
@@ -1988,7 +1985,10 @@ export function blockHandlePlugin(): Plugin {
         let indices = selectedBlockIndices(view.state);
         if (indices.length === 0 && isNodeSelection(view.state.selection)) {
           const node = view.state.selection.node;
-          if (node.type.name === 'structured_block' || node.type.name === 'foreign_block') {
+          if (node.type.name === 'structured_block'
+            || node.type.name === 'foreign_block'
+            || node.type.name === 'page_break'
+            || node.type.name === 'horizontal_rule') {
             const index = view.state.selection.$from.index(0);
             if (index >= 0 && index < view.state.doc.childCount) {
               indices = [index];

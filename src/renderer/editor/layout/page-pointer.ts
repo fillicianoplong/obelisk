@@ -14,6 +14,7 @@ import {
   textCaretBesideExitBlock,
 } from '../structured-block-caret.js';
 import { clickTargetsChecklistMarker } from '../checklist-click-plugin.js';
+import { pointerOverBlockPointerBand } from '../page-break-pointer.js';
 
 const LIST_ITEM_SELECTOR = 'li[data-list-item], li[data-checklist-item]';
 
@@ -300,16 +301,10 @@ export function pointerOverBlockContentBox(
   clientX: number,
   clientY: number,
 ): boolean {
-  const blockEl = blockContentElement(view, blockIndex);
-  if (blockEl === null) {
-    return false;
-  }
-  const rect = blockEl.getBoundingClientRect();
-  return clientX >= rect.left
-    && clientX <= rect.right
-    && clientY >= rect.top
-    && clientY <= rect.bottom;
+  return pointerOverBlockPointerBand(view, blockIndex, clientX, clientY);
 }
+
+export { blockPointerBandRect } from '../page-break-pointer.js';
 
 export function blockIndexForGapClick(view: EditorView, clientY: number, clickPage: number | null): number {
   const { doc } = view.state;
