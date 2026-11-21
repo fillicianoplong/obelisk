@@ -19,6 +19,13 @@ export function activeBlockIndices(state: EditorState): number[] {
   if (indices.length > 0) {
     return indices;
   }
+  const { selection } = state;
+  if (selection instanceof NodeSelection && selection.$anchor.depth === 0) {
+    const index = selection.$anchor.index(0);
+    if (index >= 0 && index < state.doc.childCount) {
+      return [index];
+    }
+  }
   const index = caretBlockIndex(state);
   return [index];
 }
