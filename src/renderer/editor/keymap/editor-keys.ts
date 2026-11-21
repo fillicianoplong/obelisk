@@ -3,7 +3,12 @@ import { Fragment } from 'prosemirror-model';
 import type { Node as ProseNode } from 'prosemirror-model';
 import { TextSelection } from 'prosemirror-state';
 import type { Command, Transaction } from 'prosemirror-state';
+import { blockPosAtIndex } from '../block-handle-plugin.js';
+import { setBlockGapCaretAfter } from '../block-gap-caret.js';
 import { newBlockId } from '../block-id.js';
+import { isGapCaretBlock } from '../structured-block-caret.js';
+import { pageBreakNeedsTrailingParagraph } from '../structured-block-trailing.js';
+import { markPageBreakCaretScroll } from '../layout/paginate-plugin.js';
 
 /** Backspace at the start of the block after a page break removes the break. */
 export function backspacePageBreak(): Command {
@@ -103,10 +108,34 @@ export function insertPageBreakCommand(): Command {
     }
 
     if (atEnd) {
+      const blockIndex = $from.index(0);
+      if (!pageBreakNeedsTrailingParagraph(tr.doc, blockIndex)) {
+        tr = tr.insert(topTo, pageBreak);
+        const nextIndex = blockIndex + 1;
+        const next = tr.doc.child(nextIndex);
+        if (isGapCaretBlock(next)) {
+          tr = setBlockGapCaretAfter(tr, nextIndex);
+        } else if (next.isTextblock) {
+          tr = placeCaret(tr, blockPosAtIndex(tr.doc, nextIndex) + textStart(next));
+        } else {
+          tr = placeCaret(tr, topTo + pageBreak.nodeSize);
+        }
+        if (dispatch) {
+          if (view !== undefined) {
+            markPageBreakCaretScroll(view);
+          }
+          dispatch(closeHistory(tr));
+          view?.focus();
+        }
+        return true;
+      }
       const empty = emptyTextBlock($from.parent, mint, schema);
       tr = tr.insert(topTo, Fragment.from([pageBreak, empty]));
       tr = placeCaret(tr, topTo + pageBreak.nodeSize + textStart(empty));
       if (dispatch) {
+        if (view !== undefined) {
+          markPageBreakCaretScroll(view);
+        }
         dispatch(closeHistory(tr));
         view?.focus();
       }
@@ -138,6 +167,9 @@ export function insertPageBreakCommand(): Command {
     const caret = topFrom + left.nodeSize + pageBreak.nodeSize + textStart(right);
     tr = placeCaret(tr, caret);
     if (dispatch) {
+      if (view !== undefined) {
+        markPageBreakCaretScroll(view);
+      }
       dispatch(closeHistory(tr));
       view?.focus();
     }
