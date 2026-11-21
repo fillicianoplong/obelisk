@@ -349,8 +349,12 @@ function structuredBlockSelected(view: EditorView, blockType: string): boolean {
 
 function parkDrawingToolbarsUnlessSelected(view: EditorView, doc: Document): void {
   const drawingSelected = drawingBlockSelected(view);
+  const imageSelected = imageBlockSelected(view);
   for (const toolbar of doc.querySelectorAll<HTMLElement>('.bubble[aria-label="Drawing tools"]')) {
     if (drawingSelected) {
+      continue;
+    }
+    if (imageSelected && toolbar.classList.contains('image-drawing-toolbar')) {
       continue;
     }
     toolbar.classList.remove('bubble--shown', 'bubble--docked', 'bubble--portaled');
