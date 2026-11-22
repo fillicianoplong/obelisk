@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ImagePickResult, SignatureSummary } from '../../../shared/ipc/types.js';
 import { DrawCanvas } from './DrawCanvas.js';
+import type { SignatureInkTool } from './signature-paint.js';
 import type { SignaturePadSize, SignatureStroke } from './raster.js';
 import { pngFromStrokes, pngFromTypedText } from './raster.js';
 
@@ -82,6 +83,7 @@ export function SignatureDialog({
   const [saved, setSaved] = useState<SignatureSummary[]>([]);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [selectedSavedId, setSelectedSavedId] = useState<string | null>(null);
+  const [drawInkTool, setDrawInkTool] = useState<SignatureInkTool>('pen');
 
   const title = mode === 'labels' ? 'Edit line and labels' : mode === 'change' ? 'Change signature' : 'Signature';
 
@@ -318,7 +320,29 @@ export function SignatureDialog({
               ))}
             </div>
             <div className="signature-dialog-panel">
-              {tab === 'draw' ? <DrawCanvas strokesRef={strokesRef} padSizeRef={padSizeRef} /> : null}
+              {tab === 'draw' ? (
+                <>
+                  <div className="signature-draw-tools" role="toolbar" aria-label="Signature drawing tools">
+                    <button
+                      type="button"
+                      className="signature-draw-tool"
+                      aria-pressed={drawInkTool === 'pen'}
+                      onClick={() => setDrawInkTool('pen')}
+                    >
+                      Pen
+                    </button>
+                    <button
+                      type="button"
+                      className="signature-draw-tool"
+                      aria-pressed={drawInkTool === 'highlighter'}
+                      onClick={() => setDrawInkTool('highlighter')}
+                    >
+                      Highlighter
+                    </button>
+                  </div>
+                  <DrawCanvas strokesRef={strokesRef} padSizeRef={padSizeRef} inkTool={drawInkTool} />
+                </>
+              ) : null}
               {tab === 'type' ? (
                 <label className="signature-dialog-field" htmlFor="signature-type-text">
                   Typed signature

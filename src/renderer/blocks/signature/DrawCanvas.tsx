@@ -1,55 +1,22 @@
 import { useEffect, useRef } from 'react';
+import {
+  paintSignatureStrokes,
+  signatureStrokeForTool,
+  type SignatureInkTool,
+} from './signature-paint.js';
 import type { SignaturePadSize, SignatureStroke, SignatureStrokePoint } from './raster.js';
 
 interface DrawCanvasProps {
   strokesRef: React.MutableRefObject<SignatureStroke[]>;
   padSizeRef: React.MutableRefObject<SignaturePadSize>;
+  inkTool: SignatureInkTool;
 }
 
-function paint(canvas: HTMLCanvasElement, strokes: readonly SignatureStroke[]): void {
-  const ctx = canvas.getContext('2d');
-  if (ctx === null) {
-    return;
-  }
-  const rect = canvas.getBoundingClientRect();
-  const width = rect.width;
-  const height = rect.height;
-  if (canvas.width !== Math.round(width * devicePixelRatio) || canvas.height !== Math.round(height * devicePixelRatio)) {
-    canvas.width = Math.round(width * devicePixelRatio);
-    canvas.height = Math.round(height * devicePixelRatio);
-    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-  }
-  ctx.clearRect(0, 0, width, height);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  const ink = getComputedStyle(canvas).getPropertyValue('--color-text-primary').trim()
-    || getComputedStyle(canvas).color
-    || '#000000';
-  ctx.strokeStyle = ink;
-  for (const stroke of strokes) {
-    if (stroke.points.length < 2) {
-      continue;
-    }
-    ctx.lineWidth = stroke.width;
-    ctx.beginPath();
-    const first = stroke.points[0];
-    if (!first) {
-      continue;
-    }
-    ctx.moveTo(first.x, first.y);
-    for (let index = 1; index < stroke.points.length; index += 1) {
-      const point = stroke.points[index];
-      if (point) {
-        ctx.lineTo(point.x, point.y);
-      }
-    }
-    ctx.stroke();
-  }
-}
-
-export function DrawCanvas({ strokesRef, padSizeRef }: DrawCanvasProps) {
+export function DrawCanvas({ strokesRef, padSizeRef, inkTool }: DrawCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const activeStroke = useRef<SignatureStroke | null>(null);
+  const inkToolRef = useRef(inkTool);
+  inkToolRef.current = inkTool;
 
   function syncPadSize(canvas: HTMLCanvasElement): void {
     const rect = canvas.getBoundingClientRect();
@@ -65,9 +32,21 @@ export function DrawCanvas({ strokesRef, padSizeRef }: DrawCanvasProps) {
       return;
     }
     syncPadSize(canvas);
+    const ctx = canvas.getContext('2d');
+    if (ctx === null) {
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const width = rect.width;
+    const height = rect.height;
+    if (canvas.width !== Math.round(width * devicePixelRatio) || canvas.height !== Math.round(height * devicePixelRatio)) {
+      canvas.width = Math.round(width * devicePixelRatio);
+      canvas.height = Math.round(height * devicePixelRatio);
+      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    }
     const preview = activeStroke.current;
     const list = preview ? [...strokesRef.current, preview] : strokesRef.current;
-    paint(canvas, list);
+    paintSignatureStrokes(ctx, list, width, height);
   }
 
   useEffect(() => {
@@ -94,7 +73,7 @@ export function DrawCanvas({ strokesRef, padSizeRef }: DrawCanvasProps) {
     if (point === null) {
       return;
     }
-    activeStroke.current = { points: [point], width: 2.5 };
+    activeStroke.current = signatureStrokeForTool(inkToolRef.current, point);
     redraw();
   }
 

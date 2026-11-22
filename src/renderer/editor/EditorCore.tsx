@@ -585,8 +585,8 @@ function installEditorCommands(
       activeImageStore().put(asset);
       let applied = false;
       runWithSynchronousEditorUpdate(() => {
-        if (replace) {
-          const blockIndex = signatureBlockIndex(view.state);
+        const blockIndex = signatureBlockIndex(view.state);
+        if (replace || blockIndex !== null) {
           if (blockIndex === null) {
             return;
           }

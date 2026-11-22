@@ -80,6 +80,27 @@ html[data-theme='dark'] .signature-block-img {
   gap: var(--space-xs);
 }
 
+.signature-composer-draw-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+
+.signature-composer-draw-tool {
+  background: var(--color-surface-subtle);
+  border: calc(var(--space-2xs) / 2) solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  color: inherit;
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body-small);
+  padding: var(--space-2xs) var(--space-xs);
+}
+
+.signature-composer-draw-tool[aria-pressed='true'] {
+  border-color: var(--color-accent);
+}
+
 .signature-composer-pad {
   background: var(--color-surface-raised);
   border: calc(var(--space-2xs) / 2) solid var(--color-border-control);

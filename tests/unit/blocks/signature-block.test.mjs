@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { encodeObk } from '../../../dist/main/codec/encode/index.js';
@@ -16,8 +17,13 @@ import { SIGNATURE_WIDTH_MAX_IN, SIGNATURE_WIDTH_MIN_IN } from '../../../src/sha
 const documentUrl = new URL('../../../src/renderer/blocks/signature/document.ts', import.meta.url);
 const commandsUrl = new URL('../../../src/renderer/blocks/signature/commands.ts', import.meta.url);
 const rasterUrl = new URL('../../../src/renderer/blocks/signature/raster.ts', import.meta.url);
+const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.url);
 const { signaturePayloadFromBlock, parseSignaturePayload } = await loadRenderer(documentUrl);
-const { signatureBlockJsonFromAttrs, signatureMenuCommand } = await loadRenderer(commandsUrl);
+const {
+  insertSignaturePlaceholderCommand,
+  signatureBlockJsonFromAttrs,
+  signatureMenuCommand,
+} = await loadRenderer(commandsUrl);
 const { signatureInkCropBounds } = await loadRenderer(rasterUrl);
 
 function sha256(bytes) {
@@ -115,6 +121,7 @@ test('AC-26 signature options clamp to the reference limits', () => {
 
 test('signature block commands cover blank mode and width reset', () => {
   for (const id of [
+    'insert-signature',
     'signature-change',
     'signature-edit-labels',
     'signature-blank-mode',
@@ -122,6 +129,27 @@ test('signature block commands cover blank mode and width reset', () => {
   ]) {
     assert.equal(typeof signatureMenuCommand(id), 'function', id);
   }
+});
+
+test('insert signature command replaces an empty paragraph with a pending block', async () => {
+  const { createTabEditorState } = await loadRenderer(stateUrl);
+  const state = createTabEditorState();
+  let applied = false;
+  const tr = insertSignaturePlaceholderCommand()(state, (next) => {
+    applied = true;
+    assert.equal(next.doc.childCount, 1);
+    assert.equal(next.doc.child(0).attrs.blockType, 'signature');
+    assert.equal(JSON.parse(next.doc.child(0).attrs.payload).sha256, '');
+  });
+  assert.equal(applied, true);
+  assert.ok(tr);
+});
+
+test('signature draw UI exposes pen and highlighter tools', async () => {
+  const dialog = await readFile(new URL('../../../src/renderer/blocks/signature/SignatureDialog.tsx', import.meta.url), 'utf8');
+  const composer = await readFile(new URL('../../../src/renderer/blocks/signature/composer.ts', import.meta.url), 'utf8');
+  assert.match(dialog, /Highlighter/);
+  assert.match(composer, /Highlighter/);
 });
 
 test('AC-26 Markdown export embeds a signature as an image link', async () => {
