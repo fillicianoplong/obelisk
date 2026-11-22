@@ -1,7 +1,7 @@
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import type { JsonObject } from '../../../shared/ipc/types.js';
 import type { SignatureBlock } from '../../../shared/schema/types.js';
-import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
+import { blockPosAtIndex, caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { stringifyPayload } from '../structured/payload.js';
@@ -47,21 +47,79 @@ function defaultBlock(asset: StoredImageAsset): SignatureBlock {
   };
 }
 
+function pendingSignatureBlock(blockId: string): SignatureBlock {
+  return {
+    type: 'signature',
+    id: blockId,
+    sha256: '',
+    line: true,
+    width: DEFAULT_SIGNATURE_WIDTH,
+    labels: [],
+    align: 'left',
+    blank: false,
+  };
+}
+
+function signatureStructuredNode(
+  schema: EditorState['schema'],
+  blockId: string,
+  block: SignatureBlock,
+) {
+  const payload = stringifyPayload(signaturePayloadFromBlock(block));
+  return schema.nodes.structured_block.create({
+    blockId,
+    blockType: 'signature',
+    payload,
+  });
+}
+
+function placeSignatureNode(
+  tr: Transaction,
+  blockIndex: number,
+  node: ReturnType<typeof signatureStructuredNode>,
+): { tr: Transaction; structuredIndex: number } {
+  const current = tr.doc.child(blockIndex);
+  if (current.type.name === 'paragraph' && current.content.size === 0) {
+    const from = blockPosAtIndex(tr.doc, blockIndex);
+    return {
+      tr: tr.replaceWith(from, from + current.nodeSize, node),
+      structuredIndex: blockIndex,
+    };
+  }
+  const pos = insertSignaturePos(tr, blockIndex);
+  const inserted = tr.insert(pos, node);
+  return {
+    tr: inserted,
+    structuredIndex: inserted.doc.resolve(pos).index(0),
+  };
+}
+
+export function insertSignaturePlaceholderCommand(): Command {
+  return (state, dispatch) => {
+    const blockId = newBlockId();
+    const node = signatureStructuredNode(state.schema, blockId, pendingSignatureBlock(blockId));
+    const index = caretBlockIndex(state);
+    const placed = placeSignatureNode(state.tr, index, node);
+    const structuredPos = blockPosAtIndex(placed.tr.doc, placed.structuredIndex);
+    const tr = finishStructuredBlockInsert(placed.tr, structuredPos, newBlockId).scrollIntoView();
+    if (dispatch) {
+      dispatch(tr);
+    }
+    return true;
+  };
+}
+
 export function insertSignatureAssetCommand(asset: StoredImageAsset, after?: number): Command {
   const block = defaultBlock(asset);
   const blockId = block.id;
-  const payload = stringifyPayload(signaturePayloadFromBlock(block));
   return (state, dispatch) => {
-    const node = state.schema.nodes.structured_block.create({
-      blockId,
-      blockType: 'signature',
-      payload,
-    });
+    const node = signatureStructuredNode(state.schema, blockId, block);
     const insertAfter = after ?? caretBlockIndex(state);
-    const pos = insertSignaturePos(state.tr, insertAfter);
-    const tr = finishStructuredBlockInsert(state.tr.insert(pos, node), pos, newBlockId);
+    const placed = placeSignatureNode(state.tr, insertAfter, node);
+    const structuredPos = blockPosAtIndex(placed.tr.doc, placed.structuredIndex);
+    const tr = finishStructuredBlockInsert(placed.tr, structuredPos, newBlockId).scrollIntoView();
     if (dispatch) {
-      dispatch(tr.scrollIntoView());
+      dispatch(tr);
     }
     return true;
   };
@@ -113,13 +171,13 @@ export function signatureBlockIndex(state: EditorState): number | null {
 }
 
 export function signatureMenuCommand(menuId: string): Command | null {
-  if (menuId === 'insert-signature' || menuId === 'signature-change') {
+  if (menuId === 'insert-signature') {
+    return insertSignaturePlaceholderCommand();
+  }
+  if (menuId === 'signature-change') {
     return (_state, _dispatch, view) => {
       if (view) {
-        requestShellCommand(
-          menuId === 'insert-signature' ? 'insert-signature' : 'signature-change',
-          view.dom.ownerDocument.defaultView,
-        );
+        requestShellCommand('signature-change', view.dom.ownerDocument.defaultView);
       }
       return true;
     };
