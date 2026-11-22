@@ -268,7 +268,6 @@ export function registerSharedTextFormatTools(
     option.textContent = row.family;
     fontSelect.append(option);
   }
-  fontSelect.addEventListener('change', () => run(selectedOptionValue(fontSelect)));
   if (view !== undefined) {
     const fontMemory = rememberSelection(view);
     fontSelect.addEventListener('mousedown', () => {
@@ -276,7 +275,10 @@ export function registerSharedTextFormatTools(
     });
     fontSelect.addEventListener('change', () => {
       fontMemory.restore();
-    }, true);
+      run(selectedOptionValue(fontSelect));
+    });
+  } else {
+    fontSelect.addEventListener('change', () => run(selectedOptionValue(fontSelect)));
   }
   fontWrap.append(fontSelect);
   toolbar.register({ id: 'font', node: fontWrap });
@@ -293,7 +295,6 @@ export function registerSharedTextFormatTools(
     option.textContent = String(pt);
     sizeSelect.append(option);
   }
-  sizeSelect.addEventListener('change', () => run(selectedOptionValue(sizeSelect)));
   if (view !== undefined) {
     const sizeMemory = rememberSelection(view);
     sizeSelect.addEventListener('mousedown', () => {
@@ -301,7 +302,10 @@ export function registerSharedTextFormatTools(
     });
     sizeSelect.addEventListener('change', () => {
       sizeMemory.restore();
-    }, true);
+      run(selectedOptionValue(sizeSelect));
+    });
+  } else {
+    sizeSelect.addEventListener('change', () => run(selectedOptionValue(sizeSelect)));
   }
   const defaultSizeValue = `format-size-${DEFAULT_FONT_SIZE}`;
   for (const option of sizeSelect.options) {

@@ -87,6 +87,7 @@ export function ParagraphDialog({
   }
 
   function applyAndClose(): void {
+    formRef.current?.querySelector<HTMLElement>(':focus')?.blur();
     onApply({
       ...value,
       scope: showScopeChoice ? value.scope : 'document',

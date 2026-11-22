@@ -70,6 +70,7 @@ export function blockGapCaretPlugin(): Plugin {
         if (event.key === 'Enter' && !event.shiftKey) {
           event.preventDefault();
           view.dispatch(insertParagraphAfterGapBlock(view.state, gap.blockIndex));
+          view.focus();
           return true;
         }
         if (event.key === 'Backspace') {
