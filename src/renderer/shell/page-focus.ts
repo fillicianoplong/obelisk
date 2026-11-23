@@ -22,7 +22,10 @@ function onKeyDown(event: KeyboardEvent): void {
   if (MODIFIER_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) {
     return;
   }
-  if (event.key === 'Tab' || event.key === 'F6') {
+  if (event.key === 'Tab' || event.key === 'F6' || event.key === 'Enter') {
+    modality = 'keyboard';
+  }
+  if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
     modality = 'keyboard';
   }
   if (event.key === 'Escape') {

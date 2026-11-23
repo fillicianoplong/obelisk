@@ -119,7 +119,13 @@ export class SessionStore {
   private async flushNow(): Promise<void> {
     const snapshot = this.pendingWrite ?? { ...this.record, paths: [...this.record.paths] };
     this.pendingWrite = null;
-    if (snapshot.paths.length === 0 && snapshot.activePath === null) {
+    const hasDraftTabs = (snapshot.order ?? []).some((entry) => entry.kind === 'draft');
+    if (
+      snapshot.paths.length === 0
+      && snapshot.activePath === null
+      && !hasDraftTabs
+      && (snapshot.activeDraftId == null || snapshot.activeDraftId === '')
+    ) {
       const filePath = sessionPath(this.userDataDir);
       if (fs.existsSync(filePath)) {
         await fs.promises.unlink(filePath).catch(() => undefined);

@@ -96,6 +96,7 @@
 .page-sheet .table-block.table-block--cell-active .table-cell-input {
   caret-color: var(--color-text-primary);
   user-select: text;
+  background: transparent;
 }
 
 .page-sheet .table-block.block-is-selected:focus-within {

@@ -21,8 +21,9 @@ import { STATUS_BAR_LABEL } from './focus/regions.js';
 import { ContextMenu } from './contextmenu/ContextMenu.js';
 import { MenuBar } from './menus/MenuBar.js';
 import { PageArea } from './PageArea.js';
-import type { TabViewScroll } from './tabs/view-scroll.js';
+import { emptyTabViewScroll, type TabViewScroll } from './tabs/view-scroll.js';
 import { runActiveEditorMenuCommand } from './run-editor-menu.js';
+import { noteLiveSelection } from './menus/live-editor.js';
 import { commitPageKeyboardFocus, suppressPageFocusRing } from './page-focus.js';
 import { LinkDialog } from './link/LinkDialog.js';
 import { ImageAltDialog, type ImageAltDraft } from './image-alt/ImageAltDialog.js';
@@ -300,6 +301,7 @@ export function Shell() {
     const number = nextNumber.current;
     nextNumber.current += 1;
     const tab = createTab(number);
+    tabViewScrollRef.current.set(tab.id, emptyTabViewScroll());
     const current = tabsRef.current;
     tabsRef.current = [...current, tab];
     activeIdRef.current = tab.id;
@@ -701,6 +703,15 @@ export function Shell() {
         sessionRestoredDraftsRef.current = restored;
         if (plan.activeDraftId !== null) {
           const activeTab = tabs.find((tab) => tab.recoveryId === plan.activeDraftId);
+          if (activeTab !== undefined) {
+            activeId = activeTab.id;
+          }
+        }
+      }
+      if (plan.status === 'ok' && plan.activePath !== null && tabs.length > 0) {
+        const activeName = plan.activePath.split(/[/\\]/).pop();
+        if (activeName !== undefined) {
+          const activeTab = tabs.find((tab) => tab.title === activeName);
           if (activeTab !== undefined) {
             activeId = activeTab.id;
           }
@@ -1404,6 +1415,9 @@ export function Shell() {
           return next;
         });
         return;
+      }
+      if (command.startsWith('format-font-') || command.startsWith('format-size-')) {
+        noteLiveSelection();
       }
       if (runActiveEditorMenuCommand(command)) {
         return;
