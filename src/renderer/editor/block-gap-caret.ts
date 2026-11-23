@@ -17,6 +17,9 @@ export { blockGapCaretPluginKey };
 
 /** Structured / code blocks that land a gap caret after insert instead of a trailing paragraph. */
 export function isComplexBlockGapCaret(node: ProseNode): boolean {
+  if (node.type.name === 'page_break' || node.type.name === 'horizontal_rule') {
+    return false;
+  }
   if (node.type.name === 'code_block') {
     return true;
   }

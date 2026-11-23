@@ -470,14 +470,26 @@ function decorationSignature(mode: 'pages' | 'pageless', layout: PageLayout): st
   return `pages:${layout.pageCount}:${parts.join('|')}`;
 }
 
-function paginationWidgetPos(doc: ProseNode, pos: number): number | null {
+export function paginationWidgetPos(doc: ProseNode, pos: number): number | null {
   if (pos < 0 || pos > doc.content.size) {
     return null;
   }
   const $pos = doc.resolve(pos);
+  const listParent = $pos.parent.type.name;
+  if (listParent === 'bullet_list' || listParent === 'ordered_list' || listParent === 'checklist') {
+    const after = $pos.nodeAfter;
+    if (after !== null && (after.type.name === 'list_item' || after.type.name === 'checklist_item')) {
+      return pos + 1;
+    }
+  }
   for (let depth = $pos.depth; depth > 0; depth -= 1) {
-    if ($pos.node(depth).type.name === 'code_block') {
+    const name = $pos.node(depth).type.name;
+    if (name === 'code_block') {
       return $pos.before(depth);
+    }
+    if (name === 'list_item' || name === 'checklist_item') {
+      // Gap widgets cannot be direct children of <ul>/<ol>; place them inside the item.
+      return $pos.before(depth) + 1;
     }
   }
   return pos;
@@ -843,23 +855,43 @@ function measureBlock(
   }
   const contentStart = pos + 1;
   const caretOnly = emptyParagraphBetweenStructured(view.state.doc, blockIndex, node);
+  const $block = view.state.doc.resolve(pos);
+  let listRootPos: number | null = null;
+  let listItemStartsBlock = true;
+  for (let depth = $block.depth; depth > 0; depth -= 1) {
+    const name = $block.node(depth).type.name;
+    if (name === 'list_item' || name === 'checklist_item') {
+      listItemStartsBlock = $block.index(depth) === 0;
+      for (let parent = depth - 1; parent > 0; parent -= 1) {
+        const parentName = $block.node(parent).type.name;
+        if (parentName === 'bullet_list' || parentName === 'ordered_list' || parentName === 'checklist') {
+          listRootPos = $block.before(parent);
+          break;
+        }
+      }
+      break;
+    }
+  }
+  const unitBlockPos = listRootPos !== null && listItemStartsBlock ? listRootPos : pos;
   const rects = caretOnly ? [] : lineRects(dom);
   const limit = textAreaHeight(box);
   const blockRect = dom.getBoundingClientRect();
   const blockHeight = blockRect.height;
   const fitsOnePage = blockHeight > 0
     && blockHeight <= limit + 1
-    && (node.type.name === 'heading' || rects.length === 1);
+    && node.type.name !== 'list_item'
+    && node.type.name !== 'checklist_item'
+    && listRootPos === null;
   if (rects.length === 0) {
     const rect = dom.getBoundingClientRect();
     if (caretOnly || rect.height <= 0) {
       raw.push({
         kind: 'line',
         pos: node.isTextblock ? contentStart : pos,
-        blockPos: pos,
+        blockPos: unitBlockPos,
         top: rect.top,
         bottom: rect.top,
-        startsBlock: true,
+        startsBlock: listRootPos === null ? true : listItemStartsBlock,
         blockFitsOnePage: fitsOnePage,
         blockHeight: fitsOnePage ? blockHeight : undefined,
         spacerAtBlock: fitsOnePage ? true : undefined,
@@ -869,10 +901,10 @@ function measureBlock(
     raw.push({
       kind: 'line',
       pos: node.isTextblock ? contentStart : pos,
-      blockPos: pos,
+      blockPos: unitBlockPos,
       top: rect.top,
       bottom: rect.bottom,
-      startsBlock: true,
+      startsBlock: listRootPos === null ? true : listItemStartsBlock,
       blockFitsOnePage: fitsOnePage,
       blockHeight: fitsOnePage ? blockHeight : undefined,
       spacerAtBlock: fitsOnePage ? true : undefined,
@@ -886,10 +918,10 @@ function measureBlock(
     raw.push({
       kind: 'line',
       pos: at,
-      blockPos: pos,
+      blockPos: unitBlockPos,
       top: rect.top,
       bottom: rect.bottom,
-      startsBlock: index === 0,
+      startsBlock: listRootPos === null ? index === 0 : listItemStartsBlock && index === 0,
       blockFitsOnePage: fitsOnePage && index === 0 ? true : undefined,
       blockHeight: fitsOnePage && index === 0 ? blockHeight : undefined,
       spacerAtBlock: fitsOnePage && index === 0 ? true : undefined,

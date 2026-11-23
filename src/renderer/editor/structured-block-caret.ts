@@ -6,7 +6,7 @@ import { commitPageKeyboardFocus } from '../shell/page-focus.js';
 import { caretInsideBlock, insertTextBlock } from './block-commands.js';
 import { blockIndexAtPos, blockPosAtIndex } from './block-handle-plugin.js';
 import { newBlockId } from './block-id.js';
-import { isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
+import { insertParagraphAfterGapBlock, isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
 
 /** Structured blocks the caret must skip when moving vertically or clicking below. */
 export const CARET_EXIT_BLOCK_TYPES = new Set([
@@ -318,6 +318,15 @@ function enterAfterSelectedBlock(): Command {
     }
     const index = state.selection.$anchor.index(0);
     const node = state.doc.child(index);
+    if (node.type.name === 'structured_block' && node.attrs.blockType === 'columns') {
+      if (dispatch) {
+        dispatch(insertParagraphAfterGapBlock(state, index));
+        if (view !== undefined) {
+          commitPageKeyboardFocus(view.dom);
+        }
+      }
+      return true;
+    }
     const eligible = isGapCaretBlock(node) || isCaretExitBlock(node);
     if (!eligible) {
       return false;
