@@ -11,14 +11,9 @@ export function blockTypeNeedsTrailingParagraph(blockType: string): boolean {
   return STRUCTURED_TRAILING_PARAGRAPH_TYPES.has(blockType);
 }
 
-/** An empty text block after a page break is only needed when there is no block to continue on. */
-export function pageBreakNeedsTrailingParagraph(doc: ProseNode, breakIndex: number): boolean {
-  const nextIndex = breakIndex + 1;
-  if (nextIndex >= doc.childCount) {
-    return true;
-  }
-  const next = doc.child(nextIndex);
-  return next.isTextblock && next.content.size === 0;
+/** An empty text block after a page break is only needed at document end. */
+export function pageBreakNeedsTrailingParagraph(doc: ProseNode, insertAfterBlockIndex: number): boolean {
+  return insertAfterBlockIndex >= doc.childCount - 1;
 }
 
 export function blockTypeNeedsTrailingParagraphFromJson(block: JsonObject): boolean {

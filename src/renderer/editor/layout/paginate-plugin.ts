@@ -881,7 +881,7 @@ function measureBlock(
     && blockHeight <= limit + 1
     && node.type.name !== 'list_item'
     && node.type.name !== 'checklist_item'
-    && (node.type.name === 'heading' || rects.length === 1);
+    && listRootPos === null;
   if (rects.length === 0) {
     const rect = dom.getBoundingClientRect();
     if (caretOnly || rect.height <= 0) {

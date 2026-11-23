@@ -3,6 +3,7 @@ import type { Command, EditorState, Selection, Transaction } from 'prosemirror-s
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { caretInsideBlock, insertTextBlock } from './block-commands.js';
+import { insertParagraphAfterGapBlock } from './block-gap-caret.js';
 import { blockIndexAtPos, blockPosAtIndex } from './block-handle-plugin.js';
 import { newBlockId } from './block-id.js';
 import { isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
@@ -318,7 +319,11 @@ function enterAfterSelectedBlock(): Command {
     const index = state.selection.$anchor.index(0);
     const node = state.doc.child(index);
     if (node.type.name === 'structured_block' && node.attrs.blockType === 'columns') {
-      return landCaretBesideExitBlockCommand(index, 'after')(state, dispatch);
+      if (dispatch) {
+        dispatch(insertParagraphAfterGapBlock(state, index));
+        view?.focus();
+      }
+      return true;
     }
     if (isGapCaretBlock(node) || isCaretExitBlock(node)) {
       return landCaretBesideExitBlockCommand(index, 'after')(state, dispatch);
