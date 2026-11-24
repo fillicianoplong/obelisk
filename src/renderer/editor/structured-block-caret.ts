@@ -327,6 +327,15 @@ function enterAfterSelectedBlock(): Command {
       }
       return true;
     }
+    if (isComplexBlockGapCaret(node)) {
+      if (dispatch) {
+        dispatch(insertParagraphAfterGapBlock(state, index));
+        if (view !== undefined) {
+          commitPageKeyboardFocus(view.dom);
+        }
+      }
+      return true;
+    }
     const eligible = isGapCaretBlock(node) || isCaretExitBlock(node);
     if (!eligible) {
       return false;
