@@ -33,6 +33,11 @@ import { drawingPassesHoverEvent } from './hover-events.js';
 
 const MIN_DRAWING_HEIGHT = 120;
 const MAX_DRAWING_HEIGHT = 8000;
+const MIN_DRAWING_WIDTH = 120;
+const MAX_DRAWING_WIDTH = 8000;
+
+const DRAW_CORNERS = ['nw', 'ne', 'se', 'sw'] as const;
+type DrawCorner = (typeof DRAW_CORNERS)[number];
 
 const DRAWING_PAD_STROKE_OPTIONS = { useDocumentColors: true } as const;
 
@@ -65,6 +70,22 @@ export class DrawingBlockView implements NodeView {
   private liveLayer: SVGGElement;
 
   private resizeHandle: HTMLElement;
+
+  private padFrame: HTMLTableElement;
+
+  private readonly cornerHandles = new Map<DrawCorner, HTMLButtonElement>();
+
+  private cornerResize: DrawCorner | null = null;
+
+  private cornerStartX = 0;
+
+  private cornerStartWidth = 0;
+
+  private cornerStartHeight = 0;
+
+  private cornerLiveWidth = 0;
+
+  private cornerLiveHeight = 0;
 
   private toolState: ToolState = {
     tool: 'pen',
@@ -104,6 +125,17 @@ export class DrawingBlockView implements NodeView {
     const cell = document.createElement('th');
     cell.className = 'drawing-pad-cell';
     cell.setAttribute('scope', 'row');
+    for (const corner of DRAW_CORNERS) {
+      const handle = document.createElement('button');
+      handle.type = 'button';
+      handle.className = `drawing-corner-handle drawing-corner-${corner}`;
+      handle.dataset.corner = corner;
+      handle.setAttribute('aria-label', 'Resize drawing pad');
+      handle.title = 'Resize drawing pad';
+      this.bindCornerHandle(handle, corner);
+      this.cornerHandles.set(corner, handle);
+      cell.append(handle);
+    }
     cell.append(this.surface, this.resizeHandle);
     const row = document.createElement('tr');
     row.append(cell);
@@ -112,6 +144,7 @@ export class DrawingBlockView implements NodeView {
     const frame = document.createElement('table');
     frame.className = 'drawing-pad-frame';
     frame.setAttribute('role', 'presentation');
+    this.padFrame = frame;
     frame.append(body);
     this.dom.append(this.toolbar, frame);
     this.bindSelectNode();
@@ -230,9 +263,15 @@ export class DrawingBlockView implements NodeView {
     if (drawing === null) {
       return;
     }
-    this.svg.setAttribute('viewBox', `0 0 ${drawing.width} ${height}`);
+    this.applyPreviewSize(drawing.width, height);
+  }
+
+  private applyPreviewSize(width: number, height: number): void {
+    this.padFrame.style.width = `min(${width}px, 100%)`;
+    this.svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    this.svg.setAttribute('width', String(width));
     this.svg.setAttribute('height', String(height));
-    this.surface.style.aspectRatio = `${drawing.width} / ${height}`;
+    this.surface.style.aspectRatio = `${width} / ${height}`;
   }
 
   private renderStrokes(): void {
@@ -257,10 +296,81 @@ export class DrawingBlockView implements NodeView {
       ));
     }
     this.svg.insertBefore(strokeLayer, this.liveLayer);
-    this.svg.setAttribute('viewBox', `0 0 ${drawing.width} ${drawing.height}`);
-    this.svg.setAttribute('width', String(drawing.width));
-    this.svg.setAttribute('height', String(drawing.height));
-    this.surface.style.aspectRatio = `${drawing.width} / ${drawing.height}`;
+    this.applyPreviewSize(drawing.width, drawing.height);
+  }
+
+  private clampDrawingWidth(width: number): number {
+    return Math.min(MAX_DRAWING_WIDTH, Math.max(MIN_DRAWING_WIDTH, Math.round(width)));
+  }
+
+  private bindCornerHandle(handle: HTMLButtonElement, corner: DrawCorner): void {
+    handle.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) {
+        return;
+      }
+      const drawing = this.drawingData();
+      if (drawing === null) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      this.cornerResize = corner;
+      this.cornerStartX = event.clientX;
+      this.cornerStartWidth = drawing.width;
+      this.cornerStartHeight = drawing.height;
+      this.cornerLiveWidth = drawing.width;
+      this.cornerLiveHeight = drawing.height;
+      try {
+        handle.setPointerCapture(event.pointerId);
+      } catch {
+        // Pointer capture may fail in synthetic tests.
+      }
+    });
+    handle.addEventListener('pointermove', (event) => {
+      if (this.cornerResize !== corner) {
+        return;
+      }
+      const rect = this.padFrame.getBoundingClientRect();
+      if (rect.width <= 0) {
+        return;
+      }
+      const horizontalFactor = corner === 'nw' || corner === 'sw' ? -1 : 1;
+      const scale = 1 + ((event.clientX - this.cornerStartX) * horizontalFactor) / rect.width;
+      const nextWidth = this.clampDrawingWidth(this.cornerStartWidth * scale);
+      const nextHeight = Math.min(
+        MAX_DRAWING_HEIGHT,
+        Math.max(MIN_DRAWING_HEIGHT, Math.round(this.cornerStartHeight * (nextWidth / this.cornerStartWidth))),
+      );
+      this.cornerLiveWidth = nextWidth;
+      this.cornerLiveHeight = nextHeight;
+      this.applyPreviewSize(nextWidth, nextHeight);
+    });
+    const finishCorner = (event: PointerEvent) => {
+      if (this.cornerResize !== corner) {
+        return;
+      }
+      try {
+        handle.releasePointerCapture(event.pointerId);
+      } catch {
+        // Ignore released capture.
+      }
+      this.cornerResize = null;
+      const drawing = this.drawingData();
+      if (drawing === null) {
+        return;
+      }
+      if (this.cornerLiveWidth !== drawing.width || this.cornerLiveHeight !== drawing.height) {
+        this.commitDrawing({
+          strokes: drawing.strokes,
+          width: this.cornerLiveWidth,
+          height: this.cornerLiveHeight,
+        });
+      } else {
+        this.renderStrokes();
+      }
+    };
+    handle.addEventListener('pointerup', finishCorner);
+    handle.addEventListener('pointercancel', finishCorner);
   }
 
   private bindResize(): void {
@@ -351,12 +461,8 @@ export class DrawingBlockView implements NodeView {
     if (sel instanceof NodeSelection && sel.from === pos) {
       if (index !== null && blockGapCaretAfterBlock(this.view.state, index)) {
         this.view.dispatch(clearBlockGapCaret(this.view.state.tr).setMeta('pointer', true));
-        this.selectNode();
-        this.surface.focus({ preventScroll: true });
-        return;
       }
       this.selectNode();
-      this.surface.focus({ preventScroll: true });
       return;
     }
     const tr = clearBlockGapCaret(this.view.state.tr)
@@ -364,7 +470,6 @@ export class DrawingBlockView implements NodeView {
       .setMeta('pointer', true);
     this.view.dispatch(tr);
     this.selectNode();
-    this.surface.focus({ preventScroll: true });
   }
 
   private bindSelectNode(): void {
@@ -381,6 +486,11 @@ export class DrawingBlockView implements NodeView {
       }
       if (target === this.resizeHandle || this.resizeHandle.contains(target)) {
         return;
+      }
+      for (const handle of this.cornerHandles.values()) {
+        if (target === handle || handle.contains(target)) {
+          return;
+        }
       }
       this.selectDrawingBlock();
     });
@@ -457,6 +567,7 @@ export class DrawingBlockView implements NodeView {
     }
     this.dom.dataset.blockId = drawing.id;
     applyStructuredBlockLayoutStyles(this.dom, { align: drawing.align, indents: drawing.indents });
+    this.padFrame.style.width = `min(${drawing.width}px, 100%)`;
     this.renderStrokes();
     this.syncToolbar();
   }
@@ -487,7 +598,8 @@ export class DrawingBlockView implements NodeView {
     }
     if (
       (event.type === 'mousedown' || event.type === 'click' || event.type === 'pointerdown')
-      && (target === this.surface || this.surface.contains(target) || target === this.resizeHandle)
+      && (target === this.surface || this.surface.contains(target) || target === this.resizeHandle
+        || [...this.cornerHandles.values()].some((handle) => target === handle || handle.contains(target)))
     ) {
       return false;
     }

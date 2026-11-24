@@ -65,7 +65,7 @@ test('OBL-280: Enter inserts a newline inside a code block', async () => {
   }
 });
 
-test('OBL-281: insert table selects the whole block with gap caret', async () => {
+test('OBL-281: insert table selects the whole block without gap caret', async () => {
   const { insertTableCommand } = await loadRenderer(new URL('../../../src/renderer/blocks/table/commands.ts', import.meta.url));
   const { blockGapCaretState } = await loadRenderer(gapUrl);
   const { createTabEditorState } = await loadRenderer(stateUrl);
@@ -75,19 +75,23 @@ test('OBL-281: insert table selects the whole block with gap caret', async () =>
   const tableIndex = [...Array(next.doc.childCount)].findIndex((_, i) => next.doc.child(i).attrs.blockType === 'table');
   assert.ok(tableIndex >= 0);
   assert.equal(next.doc.childCount, tableIndex + 1);
-  assert.deepEqual(blockGapCaretState(next), { blockIndex: tableIndex, side: 'after' });
+  assert.equal(blockGapCaretState(next), null);
 });
 
-test('OBL-325: structured blocks use gap caret after the block', async () => {
-  const { blockGapCaretState, setBlockGapCaretAfter } = await loadRenderer(gapUrl);
+test('OBL-325: Enter below a selected drawing block inserts a paragraph', async () => {
+  const { blockGapCaretState } = await loadRenderer(gapUrl);
   const { insertDrawingCommand } = await loadRenderer(new URL('../../../src/renderer/blocks/drawing/commands.ts', import.meta.url));
+  const { enterAfterSelectedBlockCommand } = await loadRenderer(
+    new URL('../../../src/renderer/editor/structured-block-caret.ts', import.meta.url),
+  );
   const { createTabEditorState } = await loadRenderer(stateUrl);
   let state = createTabEditorState();
   assert.ok(insertDrawingCommand()(state, (tr) => { state = state.apply(tr); }));
   const drawingIndex = [...Array(state.doc.childCount)].findIndex((_, i) => state.doc.child(i).attrs.blockType === 'drawing');
   assert.ok(drawingIndex >= 0);
-  state = state.apply(setBlockGapCaretAfter(state.tr, drawingIndex));
-  assert.deepEqual(blockGapCaretState(state), { blockIndex: drawingIndex, side: 'after' });
+  assert.equal(blockGapCaretState(state), null);
+  assert.ok(enterAfterSelectedBlockCommand()(state, (tr) => { state = state.apply(tr); }));
+  assert.equal(state.doc.child(drawingIndex + 1).type.name, 'paragraph');
 });
 
 test('OBL-329: turn-into code block keeps valid highlight ranges', async () => {

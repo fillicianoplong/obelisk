@@ -263,11 +263,15 @@
   box-sizing: border-box;
   color: var(--color-text-secondary);
   cursor: ns-resize;
-  display: flex;
+  display: none;
   height: var(--space-m);
   justify-content: center;
   touch-action: none;
   user-select: none;
+}
+
+.drawing-block.ProseMirror-selectednode .drawing-resize-handle {
+  display: flex;
 }
 
 .drawing-resize-handle::after {
@@ -279,13 +283,46 @@
   width: 32px;
 }
 
-.drawing-block:not(:hover):not(:focus-within):not(.ProseMirror-selectednode) .drawing-resize-handle {
-  background: transparent;
-  border-top-color: transparent;
+.drawing-corner-handle {
+  background: var(--color-text-primary);
+  border: calc(var(--space-2xs) / 2) solid var(--color-surface-raised);
+  border-radius: 50%;
+  box-sizing: border-box;
+  display: none;
+  height: var(--space-s);
+  margin: 0;
+  padding: 0;
+  position: absolute;
+  width: var(--space-s);
+  z-index: 1;
 }
 
-.drawing-block:not(:hover):not(:focus-within):not(.ProseMirror-selectednode) .drawing-resize-handle::after {
-  opacity: 0.35;
+.drawing-block.ProseMirror-selectednode .drawing-corner-handle {
+  display: block;
+}
+
+.drawing-corner-nw {
+  cursor: nwse-resize;
+  left: calc(var(--space-2xs) * -1);
+  top: calc(var(--space-2xs) * -1);
+}
+
+.drawing-corner-ne {
+  cursor: nesw-resize;
+  right: calc(var(--space-2xs) * -1);
+  top: calc(var(--space-2xs) * -1);
+}
+
+.drawing-corner-se {
+  bottom: calc(var(--space-2xs) * -1);
+  cursor: nwse-resize;
+  right: calc(var(--space-2xs) * -1);
+}
+
+.drawing-corner-sw {
+  bottom: calc(var(--space-2xs) * -1);
+  cursor: nesw-resize;
+  left: calc(var(--space-2xs) * -1);
 }
 .drawing-split-host {
   align-items: center;

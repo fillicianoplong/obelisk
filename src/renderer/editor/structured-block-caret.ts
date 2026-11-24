@@ -5,7 +5,7 @@ import type { EditorView } from 'prosemirror-view';
 import { caretInsideBlock, insertTextBlock } from './block-commands.js';
 import { blockIndexAtPos, blockPosAtIndex } from './block-handle-plugin.js';
 import { newBlockId } from './block-id.js';
-import { isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
+import { insertParagraphAfterGapBlock, isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
 
 /** Structured blocks the caret must skip when moving vertically or clicking below. */
 export const CARET_EXIT_BLOCK_TYPES = new Set([
@@ -319,6 +319,12 @@ function enterAfterSelectedBlock(): Command {
     const node = state.doc.child(index);
     if (node.type.name === 'structured_block' && node.attrs.blockType === 'columns') {
       return landCaretBesideExitBlockCommand(index, 'after')(state, dispatch);
+    }
+    if (isComplexBlockGapCaret(node)) {
+      if (dispatch) {
+        dispatch(insertParagraphAfterGapBlock(state, index));
+      }
+      return true;
     }
     if (isGapCaretBlock(node) || isCaretExitBlock(node)) {
       return landCaretBesideExitBlockCommand(index, 'after')(state, dispatch);

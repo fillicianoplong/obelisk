@@ -72,7 +72,8 @@ export function applyStructuredBlockLayoutStyles(
   const align = layout.align ?? 'left';
   dom.style.alignItems = align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start';
   const indentLeft = Number(layout.indents?.left ?? 0);
-  dom.style.paddingInlineStart = indentLeft > 0 ? `min(${zoomedInches(indentLeft)}, 70%)` : '';
+  dom.style.paddingInlineStart = '';
+  dom.style.marginInlineStart = indentLeft > 0 ? `min(${zoomedInches(indentLeft)}, 70%)` : '';
 }
 
 export function layoutFieldsToJson(

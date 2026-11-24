@@ -115,7 +115,7 @@ test('a table insert does not leave a caret-only spacer paragraph', async () => 
   });
   assert.ok(tableIndex >= 0);
   assert.equal(inserted.doc.childCount, tableIndex + 1);
-  assert.deepEqual(blockGapCaretState(inserted), { blockIndex: tableIndex, side: 'after' });
+  assert.equal(blockGapCaretState(inserted), null);
   const view = new EditorView(host, { state: inserted });
   try {
     syncParagraphSpacingDom(view, {
