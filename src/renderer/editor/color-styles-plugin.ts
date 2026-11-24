@@ -2,8 +2,13 @@ import type { Node as ProseNode } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { highlightDisplayColorDark } from '../../shared/text/highlight-display.js';
 
 const COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
+
+const HIGHLIGHT_DARK_MEDIA =
+  '@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])';
+const HIGHLIGHT_DARK_ATTR = ':root[data-theme="dark"]';
 
 function colorsFromDoc(doc: ProseNode): { text: Set<string>; highlight: Set<string> } {
   const text = new Set<string>();
@@ -45,6 +50,26 @@ function syncColorSheet(
     );
     sheet.insertRule(
       `.page-sheet span[data-highlight="${color}"]::selection { background-color: color-mix(in srgb, var(--color-selection) 42%, ${color}); }`,
+      sheet.cssRules.length,
+    );
+    const darkFill = highlightDisplayColorDark(color);
+    if (darkFill === color) {
+      continue;
+    }
+    sheet.insertRule(
+      `${HIGHLIGHT_DARK_MEDIA} .page-sheet span[data-highlight="${color}"] { background-color: ${darkFill}; } }`,
+      sheet.cssRules.length,
+    );
+    sheet.insertRule(
+      `${HIGHLIGHT_DARK_ATTR} .page-sheet span[data-highlight="${color}"] { background-color: ${darkFill}; }`,
+      sheet.cssRules.length,
+    );
+    sheet.insertRule(
+      `${HIGHLIGHT_DARK_MEDIA} .page-sheet span[data-highlight="${color}"]::selection { background-color: color-mix(in srgb, var(--color-selection) 42%, ${darkFill}); } }`,
+      sheet.cssRules.length,
+    );
+    sheet.insertRule(
+      `${HIGHLIGHT_DARK_ATTR} .page-sheet span[data-highlight="${color}"]::selection { background-color: color-mix(in srgb, var(--color-selection) 42%, ${darkFill}); }`,
       sheet.cssRules.length,
     );
   }
