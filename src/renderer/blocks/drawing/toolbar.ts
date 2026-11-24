@@ -34,6 +34,8 @@ export interface DrawingToolbarCallbacks {
   onRedo: () => void;
   onClear: () => void;
   ownerDocument: Document;
+  /** Pen and highlighter only (for signature pads). */
+  inkOnly?: boolean;
   /** Called after the bubble is created and before the ink tools are registered. */
   prepare?: (bubble: BubbleToolbar) => void;
   /** Picking pen, highlighter, line, or eraser (for example to enter image draw mode). */
@@ -362,6 +364,10 @@ export class DrawingToolbar {
 
     buildInk('pen');
     buildInk('highlighter');
+
+    if (this.callbacks.inkOnly === true) {
+      return;
+    }
 
     const sizeBtn = iconButton(doc, 'ink-size', 'Stroke width');
     sizeBtn.append(createLucideIcon('Spline', doc));

@@ -106,6 +106,21 @@ export class BubbleDropdown {
     this.setOpen(false);
   }
 
+  setTriggerIcon(icon: string): void {
+    if (!this.button.classList.contains('bubble-dropdown-btn--icon-only')) {
+      return;
+    }
+    this.button.replaceChildren(createLucideIcon(icon, this.doc));
+    this.button.append(createLucideIcon('ChevronDown', this.doc));
+  }
+
+  setTriggerContent(primary: Node): void {
+    if (!this.button.classList.contains('bubble-dropdown-btn--icon-only')) {
+      return;
+    }
+    this.button.replaceChildren(primary, createLucideIcon('ChevronDown', this.doc));
+  }
+
   private bindOutside(): void {
     if (this.outsideClose !== null) {
       return;

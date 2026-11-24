@@ -19,9 +19,11 @@ import type { TextBlockKind } from './schema/index.js';
 import { nodeForSlashRef } from './slash/slash-commands.js';
 import { openSlashMenuWithoutSlash, slashMenuPluginKey } from './slash/slash-menu-plugin.js';
 import { BLOCK_KIND_CHOICES, type SlashMenuBlockRef } from './slash/reference.js';
-import { isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
+import { isComplexBlockGapCaret } from './block-gap-caret.js';
 import { createLucideIcon } from '../blocks/bubble/lucide.js';
+import { requestShellCommand } from './editor-command-event.js';
 import { listKindForBlock, turnListItemsIntoParagraphs } from './list-toggle.js';
+import { selectComplexStructuredBlock } from './structured-block-trailing.js';
 
 export const ADD_BLOCK_LABEL = 'Add block below';
 export const GRIP_LABEL = 'Block menu';
@@ -257,7 +259,7 @@ export function insertBlockBeside(
   if (text === null) {
     const inserted = tr.doc.child(insertIndex);
     if (isComplexBlockGapCaret(inserted)) {
-      tr = setBlockGapCaretAfter(tr, insertIndex);
+      tr = selectComplexStructuredBlock(tr, insertIndex);
     }
   } else if (tr.doc.child(insertIndex).type.name === 'code_block') {
     tr = tr.setSelection(selectionInBlock(tr.doc, insertIndex, 0));
@@ -319,7 +321,7 @@ function turnBlockIntoRef(
   const pos = blockPosAtIndex(state.doc, blockIndex);
   let tr = state.tr.replaceWith(pos, pos + old.nodeSize, node);
   if (isComplexBlockGapCaret(node)) {
-    tr = setBlockGapCaretAfter(tr, blockIndex);
+    tr = selectComplexStructuredBlock(tr, blockIndex);
   }
   tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState());
   return tr;
@@ -343,6 +345,9 @@ export function applyBlockMenuAction(
     }
     if (dispatch !== undefined) {
       dispatch(tr);
+      if (turn.ref.kind === 'signature' && view !== undefined) {
+        requestShellCommand('insert-signature', view.dom.ownerDocument.defaultView);
+      }
     }
     return true;
   }

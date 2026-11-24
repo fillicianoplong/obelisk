@@ -1,7 +1,9 @@
+import { NodeSelection } from 'prosemirror-state';
 import type { Transaction } from 'prosemirror-state';
 import type { JsonObject } from '../../shared/ipc/types.js';
 import { caretInsideBlock, insertTextBlock } from './block-commands.js';
-import { isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
+import { blockPosAtIndex } from './block-handle-plugin.js';
+import { clearBlockGapCaret, isComplexBlockGapCaret } from './block-gap-caret.js';
 
 /** Blocks that still need an empty paragraph after them (not the complex gap-caret set). */
 export const STRUCTURED_TRAILING_PARAGRAPH_TYPES = new Set(['divider', 'pageBreak']);
@@ -43,7 +45,15 @@ export function finishStructuredBlockInsert(
     return withTrailingParagraphAfterStructured(tr, blockIndex, mint);
   }
   if (isComplexBlockGapCaret(node)) {
-    return setBlockGapCaretAfter(tr, blockIndex).scrollIntoView();
+    return selectComplexStructuredBlock(tr, blockIndex);
   }
   return tr.scrollIntoView();
+}
+
+/** Select a complex structured block without the gap caret line. */
+export function selectComplexStructuredBlock(tr: Transaction, blockIndex: number): Transaction {
+  const pos = blockPosAtIndex(tr.doc, blockIndex);
+  return clearBlockGapCaret(tr)
+    .setSelection(NodeSelection.create(tr.doc, pos))
+    .scrollIntoView();
 }

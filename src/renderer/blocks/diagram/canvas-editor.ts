@@ -308,6 +308,7 @@ export class ShapeDiagramSession {
       strokeWidth: patch.strokeWidth ?? this.connectorStyle.strokeWidth,
       arrow: patch.arrow ?? this.connectorStyle.arrow,
     };
+    this.bubble.syncConnectorStyle(this.connectorStyle);
     if (this.selection.kind === 'connector') {
       this.commit(setConnectorStyle(this.readCanvas(), this.selection.id, patch));
     }

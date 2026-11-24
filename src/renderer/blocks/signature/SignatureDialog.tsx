@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ImagePickResult, SignatureSummary } from '../../../shared/ipc/types.js';
 import { DrawCanvas } from './DrawCanvas.js';
-import type { SignatureInkTool } from './signature-paint.js';
+import { defaultSignatureInkState, SignatureInkToolbar } from './SignatureInkToolbar.js';
+import type { DrawingToolbarToolState } from '../drawing/toolbar.js';
 import type { SignaturePadSize, SignatureStroke } from './raster.js';
 import { pngFromStrokes, pngFromTypedText } from './raster.js';
 
@@ -83,7 +84,13 @@ export function SignatureDialog({
   const [saved, setSaved] = useState<SignatureSummary[]>([]);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [selectedSavedId, setSelectedSavedId] = useState<string | null>(null);
-  const [drawInkTool, setDrawInkTool] = useState<SignatureInkTool>('pen');
+  const inkStateRef = useRef<DrawingToolbarToolState>(defaultSignatureInkState());
+  const [, inkRevision] = useState(0);
+  const bumpInk = () => inkRevision((value) => value + 1);
+  const clearStrokes = () => {
+    strokesRef.current = [];
+    bumpInk();
+  };
 
   const title = mode === 'labels' ? 'Edit line and labels' : mode === 'change' ? 'Change signature' : 'Signature';
 
@@ -322,25 +329,17 @@ export function SignatureDialog({
             <div className="signature-dialog-panel">
               {tab === 'draw' ? (
                 <>
-                  <div className="signature-draw-tools" role="toolbar" aria-label="Signature drawing tools">
-                    <button
-                      type="button"
-                      className="signature-draw-tool"
-                      aria-pressed={drawInkTool === 'pen'}
-                      onClick={() => setDrawInkTool('pen')}
-                    >
-                      Pen
-                    </button>
-                    <button
-                      type="button"
-                      className="signature-draw-tool"
-                      aria-pressed={drawInkTool === 'highlighter'}
-                      onClick={() => setDrawInkTool('highlighter')}
-                    >
-                      Highlighter
-                    </button>
-                  </div>
-                  <DrawCanvas strokesRef={strokesRef} padSizeRef={padSizeRef} inkTool={drawInkTool} />
+                  <SignatureInkToolbar stateRef={inkStateRef} onChange={bumpInk} onClear={clearStrokes} />
+                  <DrawCanvas
+                    strokesRef={strokesRef}
+                    padSizeRef={padSizeRef}
+                    inkState={{
+                      tool: inkStateRef.current.tool === 'highlighter' ? 'highlighter' : 'pen',
+                      color: inkStateRef.current.color,
+                      widthKey: inkStateRef.current.widthKey,
+                      width: inkStateRef.current.width,
+                    }}
+                  />
                 </>
               ) : null}
               {tab === 'type' ? (
