@@ -175,7 +175,7 @@ test('OBL-272: inserting a page break leaves the caret in the block underneath',
   }
 });
 
-test('OBL-260: inserting columns leaves a gap caret until Enter adds a paragraph below', async () => {
+test('OBL-260: inserting columns selects the block until Enter adds a paragraph below', async () => {
   const { NodeSelection } = await import('prosemirror-state');
   const { editorMenuCommand } = await loadRenderer(menuUrl);
   const { view, restore } = await editorView([paragraph('Above')]);

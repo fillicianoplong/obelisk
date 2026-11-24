@@ -1,29 +1,41 @@
 import {
   DEFAULT_HIGHLIGHTER_COLOR,
-  DEFAULT_HIGHLIGHTER_SIZE,
   DEFAULT_INK,
-  DEFAULT_PEN_SIZE,
+  PEN_WIDTHS,
+  type PenWidthKey,
 } from '../../../shared/drawing/strokes.js';
 import type { SignatureStroke } from './raster.js';
 
 export type SignatureInkTool = 'pen' | 'highlighter';
 
+export interface SignatureInkState {
+  tool: SignatureInkTool;
+  color: string;
+  widthKey: PenWidthKey;
+  width?: number;
+}
+
+function inkWidth(state: SignatureInkState): number {
+  return state.width ?? PEN_WIDTHS[state.widthKey];
+}
+
 export function signatureStrokeForTool(
-  tool: SignatureInkTool,
+  state: SignatureInkState,
   point: SignatureStroke['points'][number],
 ): SignatureStroke {
-  if (tool === 'highlighter') {
+  const width = inkWidth(state);
+  if (state.tool === 'highlighter') {
     return {
       points: [point],
-      width: DEFAULT_HIGHLIGHTER_SIZE,
-      color: DEFAULT_HIGHLIGHTER_COLOR,
+      width,
+      color: state.color || DEFAULT_HIGHLIGHTER_COLOR,
       highlighter: true,
     };
   }
   return {
     points: [point],
-    width: DEFAULT_PEN_SIZE,
-    color: DEFAULT_INK,
+    width,
+    color: state.color || DEFAULT_INK,
   };
 }
 

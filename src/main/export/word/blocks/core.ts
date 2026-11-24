@@ -282,16 +282,52 @@ export function mapDrawingBlock(block: JsonObject, context: WordExportContext): 
 }
 
 export function mapSignatureBlock(block: JsonObject, context: WordExportContext): FileChild[] {
-  const alt = Array.isArray(block.labels) && typeof block.labels[0] === 'string'
-    ? block.labels[0]
-  : 'Signature sample';
-  const description = sanitizeWordText(alt);
-  const data = rasterBytesForImageBlock(context, block);
-  if (data === null || data.length === 0) {
-    return [new Paragraph({ children: [new TextRun({ text: description || 'Signature' })] })];
+  const opts = paragraphOptions(block);
+  const blank = block.blank === true;
+  const out: FileChild[] = [];
+  if (!blank) {
+    const data = rasterBytesForImageBlock(context, block);
+    if (data !== null && data.length > 0) {
+      const alt = Array.isArray(block.labels) && typeof block.labels[0] === 'string'
+        ? block.labels[0]
+        : 'Signature';
+      out.push(...mapRasterParagraph(data, typeof block.width === 'number' && block.width > 0 ? block.width : 2, sanitizeWordText(alt), opts));
+    }
   }
-  const widthIn = typeof block.width === 'number' && block.width > 0 ? block.width : 2;
-  return mapRasterParagraph(data, widthIn, description, paragraphOptions(block));
+  if (!blank && block.line !== false) {
+    out.push(new Paragraph({
+      ...opts,
+      spacing: { after: 80, before: 80 },
+      border: {
+        bottom: {
+          style: BorderStyle.SINGLE,
+          size: 6,
+          color: '000000',
+          space: 1,
+        },
+      },
+      children: [],
+    }));
+  }
+  const labels = Array.isArray(block.labels) ? block.labels : [];
+  for (const entry of labels) {
+    if (typeof entry !== 'string') {
+      continue;
+    }
+    const text = sanitizeWordText(entry);
+    if (text.length < 1) {
+      continue;
+    }
+    out.push(new Paragraph({
+      ...opts,
+      spacing: textLineSpacing(0, 80),
+      children: [new TextRun({ text })],
+    }));
+  }
+  if (out.length === 0) {
+    return [new Paragraph({ children: [new TextRun({ text: 'Signature' })] })];
+  }
+  return out;
 }
 
 export function mapDiagramBlock(block: JsonObject, context: WordExportContext): FileChild[] {

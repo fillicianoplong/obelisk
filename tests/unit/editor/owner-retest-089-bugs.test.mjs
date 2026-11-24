@@ -56,7 +56,8 @@ test('bug 6: table cell context menus list table actions before block actions', 
 
 test('bug 8: inserting a table selects the grid without gap caret', async () => {
   const { insertTableCommand } = await loadRenderer(tableCmdUrl);
-  const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
+  const { blockPosAtIndex } = await loadRenderer(new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url));
+  const { assertComplexBlockSelected } = await import('./assert-complex-selection.mjs');
   const { createTabEditorState } = await loadRenderer(stateUrl);
   let state = createTabEditorState();
   let next = state;

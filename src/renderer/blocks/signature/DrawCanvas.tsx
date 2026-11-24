@@ -2,21 +2,21 @@ import { useEffect, useRef } from 'react';
 import {
   paintSignatureStrokes,
   signatureStrokeForTool,
-  type SignatureInkTool,
+  type SignatureInkState,
 } from './signature-paint.js';
 import type { SignaturePadSize, SignatureStroke, SignatureStrokePoint } from './raster.js';
 
 interface DrawCanvasProps {
   strokesRef: React.MutableRefObject<SignatureStroke[]>;
   padSizeRef: React.MutableRefObject<SignaturePadSize>;
-  inkTool: SignatureInkTool;
+  inkState: SignatureInkState;
 }
 
-export function DrawCanvas({ strokesRef, padSizeRef, inkTool }: DrawCanvasProps) {
+export function DrawCanvas({ strokesRef, padSizeRef, inkState }: DrawCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const activeStroke = useRef<SignatureStroke | null>(null);
-  const inkToolRef = useRef(inkTool);
-  inkToolRef.current = inkTool;
+  const inkStateRef = useRef(inkState);
+  inkStateRef.current = inkState;
 
   function syncPadSize(canvas: HTMLCanvasElement): void {
     const rect = canvas.getBoundingClientRect();
@@ -73,7 +73,7 @@ export function DrawCanvas({ strokesRef, padSizeRef, inkTool }: DrawCanvasProps)
     if (point === null) {
       return;
     }
-    activeStroke.current = signatureStrokeForTool(inkToolRef.current, point);
+    activeStroke.current = signatureStrokeForTool(inkStateRef.current, point);
     redraw();
   }
 
