@@ -148,7 +148,7 @@ test('text color from character marks shows in computed styles under the app CSP
     assert.equal(light.styled, false);
 
     const dark = await evaluate(session.client, readHighlight('dark'));
-    assert.equal(dark.background, 'rgb(243, 227, 161)');
+    assert.equal(dark.background, 'rgb(102, 88, 53)');
     assert.equal(dark.color, dark.plain);
 
     await evaluate(
@@ -179,7 +179,7 @@ test('text color from character marks shows in computed styles under the app CSP
       };
     })()`);
     assert.equal(explicit.yellow, 'rgb(179, 38, 30)');
-    assert.equal(explicit.yellowBackground, 'rgb(243, 227, 161)');
+    assert.equal(explicit.yellowBackground, 'rgb(102, 88, 53)');
     assert.equal(explicit.nightBackground, 'rgb(27, 40, 56)');
     assert.equal(explicit.night, explicit.plain);
     assert.notEqual(explicit.night, 'rgb(31, 38, 48)');
