@@ -30,6 +30,8 @@ import {
   blockSelectionIsActive,
   emptyBlockHandleState,
 } from '../../editor/block-handle-plugin.js';
+import { caretInsideBlock, insertTextBlock } from '../../editor/block-commands.js';
+import { newBlockId } from '../../editor/block-id.js';
 import '../bubble/bubble.css';
 
 function domEventElement(target: EventTarget | null): HTMLElement | null {
@@ -782,6 +784,29 @@ export class TableBlockView implements NodeView {
           });
           return;
         }
+      }
+      if (event.key === 'Enter' && !event.altKey && !event.shiftKey) {
+        if (mod) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        const belowRow = row + 1;
+        if (belowRow < rowLength) {
+          this.advanceCell(row, col, input, belowRow, col);
+          return;
+        }
+        this.suppressCellBlur = true;
+        this.commitCellFromInput(row, col, input);
+        this.editing = null;
+        this.suppressCellBlur = false;
+        let tr = insertTextBlock(this.view.state.tr, 'paragraph', newBlockId, { after: blockIndex });
+        const nextIndex = blockIndex + 1;
+        tr = setTableSelection(tr, null);
+        tr = tr.setSelection(caretInsideBlock(tr.doc, nextIndex, 0)).scrollIntoView();
+        this.view.dispatch(tr);
+        this.view.focus();
+        return;
       }
       if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
         event.preventDefault();

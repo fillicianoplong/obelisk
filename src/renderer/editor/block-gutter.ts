@@ -261,10 +261,11 @@ export function insertBlockBeside(
     if (isComplexBlockGapCaret(inserted)) {
       tr = selectInsertedComplexBlock(tr, insertIndex);
     }
-  } else if (tr.doc.child(insertIndex).type.name === 'code_block') {
-    tr = tr.setSelection(selectionInBlock(tr.doc, insertIndex, 0));
   } else {
     tr = tr.setSelection(selectionInBlock(tr.doc, insertIndex, 0));
+  }
+  if (tr.doc.child(insertIndex).type.name === 'code_block') {
+    tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState());
   }
   tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState());
   return tr;

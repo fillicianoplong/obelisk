@@ -24,34 +24,35 @@ function checklistToggleFromEvent(view: EditorView, event: MouseEvent): boolean 
   if (!clickTargetsChecklistMarker(item, event.clientX)) {
     return false;
   }
-  let pos: number;
-  try {
-    const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
-    if (coords === null) {
-      return false;
-    }
-    pos = coords.pos;
-  } catch {
+  const listRoot = item.closest('ul[data-list-style="checklist"]');
+  if (!(listRoot instanceof HTMLElement)) {
     return false;
   }
-  const $pos = view.state.doc.resolve(pos);
-  let itemDepth = -1;
-  for (let depth = $pos.depth; depth > 0; depth -= 1) {
-    if ($pos.node(depth).type.name === 'checklist_item') {
-      itemDepth = depth;
+  const items = listRoot.querySelectorAll(':scope > li[data-checklist-item]');
+  let itemIndex = -1;
+  for (let index = 0; index < items.length; index += 1) {
+    if (items.item(index) === item) {
+      itemIndex = index;
       break;
     }
   }
-  if (itemDepth < 0) {
+  if (itemIndex < 0) {
     return false;
   }
-  const listDepth = itemDepth - 1;
-  if ($pos.node(listDepth).type.name !== 'checklist') {
+  const blockHost = listRoot.closest('[data-block-id]');
+  if (!(blockHost instanceof HTMLElement)) {
     return false;
   }
-  const blockIndex = $pos.index(0);
-  const itemIndex = $pos.index(itemDepth);
-  const checked = $pos.node(itemDepth).attrs.checked === true;
+  const blockPos = view.posAtDOM(blockHost, 0);
+  if (blockPos < 0) {
+    return false;
+  }
+  const blockIndex = view.state.doc.resolve(blockPos).index(0);
+  const block = view.state.doc.child(blockIndex);
+  if (block.type.name !== 'checklist' || itemIndex >= block.childCount) {
+    return false;
+  }
+  const checked = block.child(itemIndex).attrs.checked === true;
   const tr = setChecklistItemChecked(view.state.tr, blockIndex, itemIndex, !checked);
   view.dispatch(tr);
   event.preventDefault();

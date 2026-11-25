@@ -1503,8 +1503,15 @@ export function Shell() {
       flushSession();
     }
     window.addEventListener('pagehide', onPageHide);
+    function onVisibilityHidden() {
+      if (document.visibilityState === 'hidden') {
+        flushSession();
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityHidden);
     return () => {
       window.removeEventListener('pagehide', onPageHide);
+      document.removeEventListener('visibilitychange', onVisibilityHidden);
     };
   }, []);
 

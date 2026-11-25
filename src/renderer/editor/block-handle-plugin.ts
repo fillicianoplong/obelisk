@@ -7,7 +7,7 @@ import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { effectiveLineSpacing, isLineSpacing } from '../../shared/schema/line-spacing.js';
 import { blockMoveKeymap, deleteSelectedBlocksCommand, moveBlockIndicesToDropCommand } from './block-move-commands.js';
 import { pagesViewActive, posAtCoordsForEditor } from './layout/page-pointer.js';
-import { blockPointerBandRect, pointerOverBlockPointerBand } from './page-break-pointer.js';
+import { blockPointerBandRect } from './page-break-pointer.js';
 import { markPreventEditorScrollToSelection } from './selection-scroll.js';
 import {
   BLOCK_HANDLE_FOCUS_BINDING,
@@ -350,7 +350,21 @@ export function pointerOverBlockContentBox(
   clientX: number,
   clientY: number,
 ): boolean {
-  return pointerOverBlockPointerBand(view, blockIndex, clientX, clientY);
+  const band = blockPointerBandRect(view, blockIndex);
+  if (band === null) {
+    return false;
+  }
+  const blockEl = blockContentElement(view, blockIndex);
+  const isTable = blockEl?.classList.contains('table-block') === true;
+  const isBreak = view.state.doc.child(blockIndex).type.name === 'page_break';
+  const slack = isTable || isBreak ? 0 : 8;
+  if (band.height <= 0 && !isBreak) {
+    return false;
+  }
+  return clientX >= band.left - slack
+    && clientX <= band.right + slack
+    && clientY >= band.top - slack
+    && clientY <= band.bottom + slack;
 }
 
 /** Block index whose content box contains the pointer, regardless of ProseMirror hit testing. */
@@ -484,15 +498,17 @@ function applyGripBlockSelection(
   if (span === null) {
     return tr;
   }
-  const nodePos = blockPosAtIndex(tr.doc, span.from);
+  const nodePos = blockPosAtIndex(tr.doc, indices[0]);
+  const extentFrom = Math.min(...indices);
+  const extentTo = Math.max(...indices);
   return setBlockHandleState(
     tr.setSelection(NodeSelection.create(tr.doc, nodePos)).setMeta('blockHandleKeep', true),
     {
       ...prior,
       anchor,
       selected: indices,
-      from: span.from,
-      to: span.to,
+      from: extentFrom,
+      to: extentTo,
       drag: null,
     },
   );
@@ -510,6 +526,21 @@ function selectBlockByIndexOptions(
     return { shiftKey: extend, modKey: false };
   }
   return extend;
+}
+
+export function selectAllBlocksCommand(): Command {
+  return (state, dispatch) => {
+    const count = state.doc.childCount;
+    if (count === 0) {
+      return false;
+    }
+    const indices = Array.from({ length: count }, (_, index) => index);
+    const tr = applyGripBlockSelection(state.tr, indices, 0, blockHandleState(state));
+    if (dispatch) {
+      dispatch(tr);
+    }
+    return true;
+  };
 }
 
 export function selectBlockByIndex(
@@ -2067,6 +2098,18 @@ export function blockHandlePlugin(): Plugin {
           }
           if (event.target.closest('.block-handle') !== null) {
             return true;
+          }
+          if (
+            event.button === 0
+            && (event.ctrlKey || event.metaKey)
+            && !event.shiftKey
+            && !event.altKey
+          ) {
+            const chromeIndex = blockIndexAtClientPoint(view, event.clientX, event.clientY);
+            if (chromeIndex !== null) {
+              blockHandleMouseDown(view, event, chromeIndex, null);
+              return true;
+            }
           }
           if (blockSelectionIsActive(view.state)) {
             clearBlockSelectionForPointerClick(view, event);

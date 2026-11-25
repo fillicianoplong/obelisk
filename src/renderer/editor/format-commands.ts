@@ -18,7 +18,8 @@ import { imageLayoutMenuCommand } from '../blocks/image/commands.js';
 import { signatureMenuCommand } from '../blocks/signature/commands.js';
 import { tableFormatMenuCommand } from '../blocks/table/format-commands.js';
 import { tableSelectionRange } from '../blocks/table/selection.js';
-import { blockPosAtIndex, selectedBlockIndices } from './block-handle-plugin.js';
+import { blockPosAtIndex, caretBlockIndex, selectedBlockIndices } from './block-handle-plugin.js';
+import { AllSelection } from 'prosemirror-state';
 import { isTextSelection } from './selection-kind.js';
 
 const CHARACTER_MARK_TYPES = [
@@ -120,9 +121,17 @@ function setCharacterMark(name: 'fontFamily' | 'fontSize', attrs: Record<string,
       return false;
     }
     const blockIndices = selectedBlockIndices(state);
-    if (state.selection.empty && blockIndices.length > 0) {
+    const { empty, from, to } = state.selection;
+    if (state.selection instanceof AllSelection || (empty && blockIndices.length > 0)) {
+      const indices = empty && blockIndices.length > 0
+        ? blockIndices
+        : Array.from({ length: state.doc.childCount }, (_, index) => index);
       let tr = state.tr;
-      for (const blockIndex of blockIndices) {
+      for (const blockIndex of indices) {
+        const node = tr.doc.child(blockIndex);
+        if (!node.isTextblock) {
+          continue;
+        }
         tr = applyCharacterMarkToBlockText(tr, type, blockIndex, attrs, name);
       }
       if (dispatch) {
@@ -130,7 +139,17 @@ function setCharacterMark(name: 'fontFamily' | 'fontSize', attrs: Record<string,
       }
       return true;
     }
-    const { empty, from, to } = state.selection;
+    if (empty) {
+      const index = caretBlockIndex(state);
+      const node = state.doc.child(index);
+      if (node.isTextblock && node.content.size > 0) {
+        let tr = applyCharacterMarkToBlockText(state.tr, type, index, attrs, name);
+        if (dispatch) {
+          dispatch(tr);
+        }
+        return true;
+      }
+    }
     const tr = state.tr;
     const add = (): void => {
       if (name === 'fontFamily') {
