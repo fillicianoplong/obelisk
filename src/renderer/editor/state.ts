@@ -33,6 +33,7 @@ import { enterAfterDateChipCommand } from './date-time/commands.js';
 import { enterFromBlockGapCaretCommand } from './block-gap-caret.js';
 import { blockGapCaretPlugin } from './block-gap-caret-plugin.js';
 import { checklistClickPlugin } from './checklist-click-plugin.js';
+import { selectAllBlocksCommand } from './block-handle-plugin.js';
 import { enterAfterSelectedBlockCommand, structuredBlockCaretKeymap } from './structured-block-caret.js';
 import { structuredBlockCaretPlugin } from './structured-block-caret-plugin.js';
 import { textFormatBubblePlugin } from './text-format-bubble-plugin.js';
@@ -74,6 +75,7 @@ export function createTabEditorState(doc?: Node): EditorState {
       keymap(codeBlockKeymap()),
       keymap({
         ...softBreakKeymap(),
+        'Mod-a': selectAllBlocksCommand(),
         Enter: chainCommands(
           enterFromBlockGapCaretCommand(),
           enterAfterDateChipCommand(),

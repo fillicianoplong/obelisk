@@ -1,5 +1,4 @@
 import { redo, undo } from 'prosemirror-history';
-import { AllSelection } from 'prosemirror-state';
 import type { Command, EditorState } from 'prosemirror-state';
 import { insertTextBlock } from './block-commands.js';
 import { withTrailingParagraphAfterStructured } from './structured-block-trailing.js';
@@ -9,6 +8,7 @@ import { applyBlockMenuAction, blockMenuActionEnabled, insertBlockMenuCommand } 
 import {
   blockMenuLockIndex,
   caretBlockIndex,
+  selectAllBlocksCommand,
   selectedBlockIndices,
   selectedBlockRange,
 } from './block-handle-plugin.js';
@@ -126,13 +126,7 @@ export function editorMenuCommand(menuId: string): Command | null {
     return pasteMenuCommand(true);
   }
   if (menuId === 'edit-select-all') {
-    return (state, dispatch) => {
-      const tr = state.tr.setSelection(new AllSelection(state.doc));
-      if (dispatch) {
-        dispatch(tr);
-      }
-      return true;
-    };
+    return selectAllBlocksCommand();
   }
   if (menuId === 'edit-duplicate') {
     return duplicateBlocksCommand();

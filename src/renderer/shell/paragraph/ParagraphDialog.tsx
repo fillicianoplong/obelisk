@@ -79,7 +79,6 @@ export function ParagraphDialog({
 
   useEffect(() => {
     setValue(initial);
-    formRef.current?.querySelector<HTMLElement>('.dir-select, .dir-input')?.focus();
   }, [initial]);
 
   function submit(event: FormEvent<HTMLFormElement>): void {

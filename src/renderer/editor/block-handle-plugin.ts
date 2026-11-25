@@ -355,16 +355,17 @@ export function pointerOverBlockContentBox(
   }
   const rect = blockEl.getBoundingClientRect();
   let bottom = rect.bottom;
+  const slack = blockEl.classList.contains('table-block') ? 0 : 8;
   if (blockEl.classList.contains('table-block')) {
     const table = blockEl.querySelector('.obelisk-table');
     if (table instanceof HTMLElement) {
       bottom = Math.max(bottom, table.getBoundingClientRect().bottom);
     }
   }
-  return clientX >= rect.left
-    && clientX <= rect.right
-    && clientY >= rect.top
-    && clientY <= bottom;
+  return clientX >= rect.left - slack
+    && clientX <= rect.right + slack
+    && clientY >= rect.top - slack
+    && clientY <= bottom + slack;
 }
 
 /** Block index whose content box contains the pointer, regardless of ProseMirror hit testing. */
@@ -487,15 +488,17 @@ function applyGripBlockSelection(
   if (span === null) {
     return tr;
   }
-  const nodePos = blockPosAtIndex(tr.doc, span.from);
+  const nodePos = blockPosAtIndex(tr.doc, indices[0]);
+  const extentFrom = Math.min(...indices);
+  const extentTo = Math.max(...indices);
   return setBlockHandleState(
     tr.setSelection(NodeSelection.create(tr.doc, nodePos)).setMeta('blockHandleKeep', true),
     {
       ...prior,
       anchor,
       selected: indices,
-      from: span.from,
-      to: span.to,
+      from: extentFrom,
+      to: extentTo,
       drag: null,
     },
   );
@@ -513,6 +516,21 @@ function selectBlockByIndexOptions(
     return { shiftKey: extend, modKey: false };
   }
   return extend;
+}
+
+export function selectAllBlocksCommand(): Command {
+  return (state, dispatch) => {
+    const count = state.doc.childCount;
+    if (count === 0) {
+      return false;
+    }
+    const indices = Array.from({ length: count }, (_, index) => index);
+    const tr = applyGripBlockSelection(state.tr, indices, 0, blockHandleState(state));
+    if (dispatch) {
+      dispatch(tr);
+    }
+    return true;
+  };
 }
 
 export function selectBlockByIndex(
@@ -2053,6 +2071,18 @@ export function blockHandlePlugin(): Plugin {
           }
           if (event.target.closest('.block-handle') !== null) {
             return true;
+          }
+          if (
+            event.button === 0
+            && (event.ctrlKey || event.metaKey)
+            && !event.shiftKey
+            && !event.altKey
+          ) {
+            const chromeIndex = blockIndexAtClientPoint(view, event.clientX, event.clientY);
+            if (chromeIndex !== null) {
+              blockHandleMouseDown(view, event, chromeIndex, null);
+              return true;
+            }
           }
           if (blockSelectionIsActive(view.state)) {
             clearBlockSelectionForPointerClick(view, event);
