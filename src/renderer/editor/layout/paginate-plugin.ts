@@ -8,8 +8,9 @@ import {
   pointerOverBlockContentBox,
   posAtCoordsForEditor,
 } from './page-pointer.js';
+import { pageBreakIndexAtClientPoint, pageZoomFactorForView } from '../page-break-pointer.js';
+import { blockIndexAtPos, selectBlockByIndex } from '../block-handle-plugin.js';
 import { selectDrawingBlockAtClientPoint } from '../../blocks/drawing/pointer-selection.js';
-import { blockIndexAtPos } from '../block-handle-plugin.js';
 import { pointerPosInListItem } from '../structured-block-caret.js';
 import { caretLineVisible } from '../../../shared/zoom.js';
 import type { FlowUnit, PageBox, PageLayout } from './paginate.js';
@@ -240,6 +241,15 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           if (!pagesViewActive(view)) {
             return false;
           }
+          const breakIndex = pageBreakIndexAtClientPoint(view, event.clientX, event.clientY);
+          if (breakIndex !== null) {
+            const tr = selectBlockByIndex(view.state, breakIndex, false);
+            if (tr !== null) {
+              view.dispatch(tr.setMeta('pointer', true));
+              view.focus();
+            }
+            return true;
+          }
           const target = event.target;
           if (target instanceof HTMLElement && target.closest('.block-handle') !== null) {
             return false;
@@ -368,7 +378,8 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
   if (width < 1) {
     return currentReport(view);
   }
-  const boxKey = `${box.pageWidth}:${box.pageHeight}:${box.marginTop}:${box.marginRight}:${box.marginBottom}:${box.marginLeft}:${box.gap}`;
+  const zoomFactor = pageZoomFactorForView(view);
+  const boxKey = `${box.pageWidth}:${box.pageHeight}:${box.marginTop}:${box.marginRight}:${box.marginBottom}:${box.marginLeft}:${box.gap}:${zoomFactor}`;
   const hasColumns = view.dom.querySelector('.columns-block') !== null;
   clearColumnPageFlow(view);
   let units: FlowUnit[];
@@ -922,7 +933,7 @@ function measureBlock(
       top: rect.top,
       bottom: rect.bottom,
       startsBlock: listRootPos === null ? index === 0 : listItemStartsBlock && index === 0,
-      blockFitsOnePage: fitsOnePage && index === 0 ? true : undefined,
+      blockFitsOnePage: fitsOnePage ? true : undefined,
       blockHeight: fitsOnePage && index === 0 ? blockHeight : undefined,
       spacerAtBlock: fitsOnePage && index === 0 ? true : undefined,
     });

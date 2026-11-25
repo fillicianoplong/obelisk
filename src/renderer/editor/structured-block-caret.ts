@@ -2,6 +2,7 @@ import type { Node as ProseNode, ResolvedPos } from 'prosemirror-model';
 import type { Command, EditorState, Selection, Transaction } from 'prosemirror-state';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { resetPageFocusToPointer } from '../shell/page-focus.js';
 import { caretInsideBlock, insertTextBlock } from './block-commands.js';
 import { insertParagraphAfterGapBlock } from './block-gap-caret.js';
 import { blockIndexAtPos, blockPosAtIndex } from './block-handle-plugin.js';
@@ -321,12 +322,24 @@ function enterAfterSelectedBlock(): Command {
     if (node.type.name === 'structured_block' && node.attrs.blockType === 'columns') {
       if (dispatch) {
         dispatch(insertParagraphAfterGapBlock(state, index));
-        view?.focus();
+        if (view !== undefined) {
+          resetPageFocusToPointer(view.dom);
+          view.focus();
+        }
       }
       return true;
     }
     if (isGapCaretBlock(node) || isCaretExitBlock(node)) {
-      return landCaretBesideExitBlockCommand(index, 'after')(state, dispatch);
+      if (dispatch === undefined) {
+        return landCaretBesideExitBlockCommand(index, 'after')(state, dispatch);
+      }
+      return landCaretBesideExitBlockCommand(index, 'after')(state, (tr) => {
+        dispatch(tr);
+        if (view !== undefined) {
+          resetPageFocusToPointer(view.dom);
+          view.focus();
+        }
+      });
     }
     return false;
   };

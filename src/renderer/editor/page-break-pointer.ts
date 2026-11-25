@@ -6,7 +6,7 @@ function pagesViewActive(view: EditorView): boolean {
   return view.dom.closest('.page-canvas')?.getAttribute('data-page-view') === 'pages';
 }
 
-function pageZoomFactor(element: HTMLElement): number {
+export function pageZoomFactor(element: HTMLElement): number {
   const view = element.ownerDocument.defaultView;
   if (view === null || typeof view.getComputedStyle !== 'function') {
     return 1;
@@ -52,6 +52,35 @@ export function blockPointerBandRect(view: EditorView, blockIndex: number): Clie
     }
   }
   return clientBand(rect.left, top, rect.width, bottom - top);
+}
+
+export function pageZoomFactorForView(view: EditorView): number {
+  const region = view.dom.closest('.page-region');
+  if (region instanceof HTMLElement) {
+    return pageZoomFactor(region);
+  }
+  return pageZoomFactor(view.dom);
+}
+
+/** Top-level page break whose pointer band contains the point, if any. */
+export function pageBreakIndexAtClientPoint(
+  view: EditorView,
+  clientX: number,
+  clientY: number,
+): number | null {
+  if (!pagesViewActive(view)) {
+    return null;
+  }
+  const { doc } = view.state;
+  for (let index = 0; index < doc.childCount; index += 1) {
+    if (doc.child(index).type.name !== 'page_break') {
+      continue;
+    }
+    if (pointerOverBlockPointerBand(view, index, clientX, clientY)) {
+      return index;
+    }
+  }
+  return null;
 }
 
 export function pointerOverBlockPointerBand(
