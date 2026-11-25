@@ -52,8 +52,7 @@ function documentWithBlocks(blocks) {
 test('insert table command selects the table block without a gap caret', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { insertTableCommand } = await loadRenderer(tableCommandsUrl);
-  const { blockPosAtIndex } = await loadRenderer(new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url));
-  const { assertComplexBlockSelected } = await import('./assert-complex-selection.mjs');
+  const { blockGapCaretState } = await loadRenderer(gapUrl);
   let state = createTabEditorState();
   assert.ok(insertTableCommand()(state, (tr) => { state = state.apply(tr); }));
   const tableIndex = [...Array(state.doc.childCount)].findIndex((_, i) => state.doc.child(i).attrs.blockType === 'table');
