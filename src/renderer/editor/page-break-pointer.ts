@@ -31,7 +31,7 @@ export function blockPointerBandRect(view: EditorView, blockIndex: number): Clie
   }
   const node = view.state.doc.child(blockIndex);
   const rect = blockEl.getBoundingClientRect();
-  let top = rect.top;
+  const top = rect.top;
   let bottom = rect.bottom;
   if (blockEl.classList.contains('table-block')) {
     const table = blockEl.querySelector('.obelisk-table');
