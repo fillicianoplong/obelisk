@@ -3,6 +3,7 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import { NodeSelection } from 'prosemirror-state';
 import { setTableSelection } from '../blocks/table/selection.js';
 import { blockPosAtIndex } from './block-handle-plugin.js';
+import { resetPageFocusToPointer } from '../shell/page-focus.js';
 import { caretInsideBlock, insertTextBlock } from './block-commands.js';
 import { newBlockId } from './block-id.js';
 import { isCaretExitBlock, landCaretBesideExitBlockCommand } from './structured-block-caret.js';
@@ -101,13 +102,16 @@ export function moveBlockGapCaretVerticallyCommand(direction: 1 | -1): import('p
 }
 
 export function enterFromBlockGapCaretCommand(): import('prosemirror-state').Command {
-  return (state, dispatch) => {
+  return (state, dispatch, view) => {
     const gap = blockGapCaretState(state);
     if (gap === null || gap.side !== 'after') {
       return false;
     }
     if (dispatch) {
       dispatch(insertParagraphAfterGapBlock(state, gap.blockIndex));
+      if (view?.dom instanceof HTMLElement) {
+        resetPageFocusToPointer(view.dom);
+      }
     }
     return true;
   };

@@ -2,6 +2,7 @@ import { DEFAULT_DIAGRAM_SOURCE } from '../../../shared/diagram/default-source.j
 import {
   diagramCanvasToJson,
   diagramCanvasesEqual,
+  DIAGRAM_CANVAS_WIDTH,
   emptyDiagramCanvas,
   parseDiagramCanvas,
   SHAPE_DIAGRAM_SOURCE,
@@ -20,8 +21,21 @@ import { parsePayload } from '../structured/payload.js';
 export interface DiagramBlockPayload {
   source: string;
   canvas: DiagramCanvas | null;
+  /** Display width of the diagram frame in pixels (for align and resize). */
+  frameWidth?: number;
   align?: 'left' | 'center' | 'right';
   indents?: Indents;
+}
+
+export function diagramFrameWidthPx(payload: DiagramBlockPayload): number {
+  const raw = payload.frameWidth;
+  if (typeof raw === 'number' && raw > 0) {
+    return raw;
+  }
+  if (payload.canvas !== null) {
+    return payload.canvas.width;
+  }
+  return DIAGRAM_CANVAS_WIDTH;
 }
 
 export function defaultDiagramSource(): string {
@@ -37,9 +51,13 @@ export function diagramPayloadFromBlock(block: JsonObject): DiagramBlockPayload 
   const raw = typeof block.source === 'string' ? block.source.trim() : '';
   const align = structuredAlignFromRecord(block);
   const indents = structuredIndentsFromRecord(block);
+  const frameWidth = typeof block.frameWidth === 'number' ? block.frameWidth : undefined;
   const base: DiagramBlockPayload = canvas !== null
     ? { source: raw.length > 0 ? raw : SHAPE_DIAGRAM_SOURCE, canvas }
     : { source: raw.length > 0 ? raw : defaultDiagramSource(), canvas: null };
+  if (frameWidth !== undefined && frameWidth > 0) {
+    base.frameWidth = frameWidth;
+  }
   if (align !== undefined) {
     base.align = align;
   }
@@ -61,6 +79,9 @@ export function diagramPayloadJson(payload: DiagramBlockPayload): JsonObject {
   const json: JsonObject = { source: payload.source };
   if (payload.canvas !== null) {
     json.canvas = diagramCanvasToJson(payload.canvas);
+  }
+  if (payload.frameWidth !== undefined && payload.frameWidth > 0) {
+    json.frameWidth = payload.frameWidth;
   }
   mergeStructuredAlign(json, payload.align);
   mergeStructuredIndents(json, payload.indents);

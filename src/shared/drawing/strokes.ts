@@ -135,6 +135,30 @@ export function strokeIndexAtPoint(strokes: readonly Stroke[], x: number, y: num
   return bestIndex;
 }
 
+/** Scale stroke geometry when a pad is resized (uniform or independent axes). */
+export function scaleStrokes(
+  strokes: readonly Stroke[],
+  fromWidth: number,
+  fromHeight: number,
+  toWidth: number,
+  toHeight: number,
+): Stroke[] {
+  if (fromWidth <= 0 || fromHeight <= 0 || toWidth <= 0 || toHeight <= 0) {
+    return strokes.slice();
+  }
+  const sx = toWidth / fromWidth;
+  const sy = toHeight / fromHeight;
+  const widthScale = Math.sqrt(sx * sy);
+  return strokes.map((stroke) => ({
+    ...stroke,
+    width: stroke.width * widthScale,
+    points: stroke.points.map((point) => ({
+      x: point.x * sx,
+      y: point.y * sy,
+    })),
+  }));
+}
+
 export function removeStrokeAtIndex(strokes: readonly Stroke[], index: number): Stroke[] {
   if (index < 0 || index >= strokes.length) {
     return strokes.slice();

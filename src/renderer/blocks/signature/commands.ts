@@ -18,6 +18,8 @@ import {
   signaturePayloadFromBlock,
   signaturePayloadString,
 } from './document.js';
+import { SIGNATURE_WIDTH_MAX_IN, SIGNATURE_WIDTH_MIN_IN } from '../../../shared/schema/limits.js';
+import { NodeSelection } from 'prosemirror-state';
 
 function insertSignaturePos(tr: Transaction, after: number | undefined): number {
   if (after === undefined || after < 0 || after >= tr.doc.childCount) {
@@ -162,12 +164,48 @@ function withSignatureAt(
 }
 
 export function signatureBlockIndex(state: EditorState): number | null {
+  const { selection } = state;
+  if (selection instanceof NodeSelection
+    && selection.node.type.name === 'structured_block'
+    && selection.node.attrs.blockType === 'signature') {
+    return selection.$from.index(0);
+  }
   const index = caretBlockIndex(state);
+  if (index < 0 || index >= state.doc.childCount) {
+    return null;
+  }
   const node = state.doc.child(index);
   if (node.type.name === 'structured_block' && node.attrs.blockType === 'signature') {
     return index;
   }
   return null;
+}
+
+function clampSignatureWidthInches(width: number): number {
+  if (!Number.isFinite(width)) {
+    return DEFAULT_SIGNATURE_WIDTH;
+  }
+  return Math.min(SIGNATURE_WIDTH_MAX_IN, Math.max(SIGNATURE_WIDTH_MIN_IN, width));
+}
+
+export function updateSignatureWidthCommand(widthIn: number): Command {
+  return (state, dispatch) => {
+    const blockIndex = signatureBlockIndex(state);
+    if (blockIndex === null) {
+      return false;
+    }
+    const next = clampSignatureWidthInches(widthIn);
+    const tr = withSignatureAt(state, blockIndex, (block) => (
+      block.width === next ? null : { ...block, width: next }
+    ));
+    if (tr === null) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(tr);
+    }
+    return true;
+  };
 }
 
 export function signatureMenuCommand(menuId: string): Command | null {
