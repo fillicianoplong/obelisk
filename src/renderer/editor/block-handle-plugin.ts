@@ -7,7 +7,7 @@ import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { effectiveLineSpacing, isLineSpacing } from '../../shared/schema/line-spacing.js';
 import { blockMoveKeymap, deleteSelectedBlocksCommand, moveBlockIndicesToDropCommand } from './block-move-commands.js';
 import { pagesViewActive, posAtCoordsForEditor } from './layout/page-pointer.js';
-import { blockPointerBandRect } from './page-break-pointer.js';
+import { blockPointerBandRect, pageBreakIndexAtClientPoint } from './page-break-pointer.js';
 import { markPreventEditorScrollToSelection } from './selection-scroll.js';
 import {
   BLOCK_HANDLE_FOCUS_BINDING,
@@ -1037,6 +1037,9 @@ export function clearBlockSelectionForPointerClick(view: EditorView, event: Mous
     return false;
   }
   if (event.target.closest('.block-handle') !== null) {
+    return false;
+  }
+  if (pageBreakIndexAtClientPoint(view, event.clientX, event.clientY) !== null) {
     return false;
   }
   if (!blockSelectionIsActive(view.state)) {
@@ -2110,6 +2113,9 @@ export function blockHandlePlugin(): Plugin {
               blockHandleMouseDown(view, event, chromeIndex, null);
               return true;
             }
+          }
+          if (pageBreakIndexAtClientPoint(view, event.clientX, event.clientY) !== null) {
+            return false;
           }
           if (blockSelectionIsActive(view.state)) {
             clearBlockSelectionForPointerClick(view, event);
