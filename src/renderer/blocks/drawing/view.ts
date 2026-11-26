@@ -6,6 +6,7 @@ import {
   DEFAULT_INK,
   DEFAULT_PEN_SIZE,
   isHighlighterStroke,
+  scaleStrokes,
   type DrawingTool,
   type PenWidthKey,
 } from '../../../shared/drawing/strokes.js';
@@ -263,15 +264,19 @@ export class DrawingBlockView implements NodeView {
     if (drawing === null) {
       return;
     }
-    this.applyPreviewSize(drawing.width, height);
+    this.applyPreviewFrame(drawing.width, height);
+  }
+
+  private applyPreviewFrame(width: number, height: number): void {
+    this.padFrame.style.width = `min(${width}px, 100%)`;
+    this.surface.style.aspectRatio = `${width} / ${height}`;
   }
 
   private applyPreviewSize(width: number, height: number): void {
-    this.padFrame.style.width = `min(${width}px, 100%)`;
+    this.applyPreviewFrame(width, height);
     this.svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-    this.svg.setAttribute('width', String(width));
-    this.svg.setAttribute('height', String(height));
-    this.surface.style.aspectRatio = `${width} / ${height}`;
+    this.svg.removeAttribute('width');
+    this.svg.removeAttribute('height');
   }
 
   private renderStrokes(): void {
@@ -343,7 +348,7 @@ export class DrawingBlockView implements NodeView {
       );
       this.cornerLiveWidth = nextWidth;
       this.cornerLiveHeight = nextHeight;
-      this.applyPreviewSize(nextWidth, nextHeight);
+      this.applyPreviewFrame(nextWidth, nextHeight);
     });
     const finishCorner = (event: PointerEvent) => {
       if (this.cornerResize !== corner) {
@@ -360,8 +365,15 @@ export class DrawingBlockView implements NodeView {
         return;
       }
       if (this.cornerLiveWidth !== drawing.width || this.cornerLiveHeight !== drawing.height) {
+        const strokes = scaleStrokes(
+          drawing.strokes,
+          drawing.width,
+          drawing.height,
+          this.cornerLiveWidth,
+          this.cornerLiveHeight,
+        );
         this.commitDrawing({
-          strokes: drawing.strokes,
+          strokes,
           width: this.cornerLiveWidth,
           height: this.cornerLiveHeight,
         });
@@ -427,7 +439,8 @@ export class DrawingBlockView implements NodeView {
         Math.max(MIN_DRAWING_HEIGHT, Math.round(this.resizeStartHeight + delta)),
       );
       if (height !== drawing.height) {
-        this.commitDrawing({ strokes: drawing.strokes, height });
+        const strokes = scaleStrokes(drawing.strokes, drawing.width, drawing.height, drawing.width, height);
+        this.commitDrawing({ strokes, height });
       } else {
         this.renderStrokes();
       }

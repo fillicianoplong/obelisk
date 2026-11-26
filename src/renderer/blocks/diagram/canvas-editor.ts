@@ -36,6 +36,14 @@ import {
 } from '../../../shared/diagram/shape-model.js';
 import { blockGapCaretAfterBlock, clearBlockGapCaret } from '../../editor/block-gap-caret.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
+import { attachFrameCornerResize } from '../structured/frame-resize-handles.js';
+import { diagramFrameWidthPx } from './document.js';
+import { updateDiagramFrameWidthCommand } from './commands.js';
+import {
+  DIAGRAM_CANVAS_MAX,
+  DIAGRAM_CANVAS_MIN,
+} from '../../../shared/diagram/shape-model.js';
+import '../structured/structured-frame.css';
 import { blockStartPos } from '../table/position.js';
 import { bubbleInteractionTarget, syncBlockFocusRing } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
@@ -83,6 +91,10 @@ export class ShapeDiagramSession {
   private readonly placeholder: HTMLElement;
 
   private readonly textEditor: HTMLTextAreaElement;
+
+  private readonly contentFrame: HTMLElement;
+
+  private detachFrameResize: (() => void) | null = null;
 
   private readonly markerId: string;
 
@@ -139,6 +151,8 @@ export class ShapeDiagramSession {
 
     const host = document.createElement('div');
     host.className = 'diagram-canvas-host';
+    this.contentFrame = document.createElement('div');
+    this.contentFrame.className = 'structured-content-frame diagram-canvas-host-wrap';
     this.svg = document.createElementNS(SVG_NS, 'svg');
     this.svg.setAttribute('class', 'diagram-surface');
     this.svg.setAttribute('role', 'application');
@@ -154,8 +168,24 @@ export class ShapeDiagramSession {
     this.textEditor.rows = 2;
     this.textEditor.setAttribute('aria-label', 'Shape text');
     host.append(this.svg, this.placeholder, this.textEditor);
-    this.dom.append(this.bubble.toolbar.root, host);
+    this.contentFrame.append(host);
+    this.dom.append(this.bubble.toolbar.root, this.contentFrame);
     this.bubble.bindHost(this.dom);
+    this.detachFrameResize = attachFrameCornerResize({
+      host: this.contentFrame,
+      minWidth: DIAGRAM_CANVAS_MIN,
+      maxWidth: DIAGRAM_CANVAS_MAX,
+      readWidth: () => {
+        const payload = parseDiagramPayload(this.node.attrs);
+        return payload !== null ? diagramFrameWidthPx(payload) : DIAGRAM_CANVAS_MIN;
+      },
+      onPreview: (widthPx) => {
+        this.contentFrame.style.width = `min(${widthPx}px, 100%)`;
+      },
+      onCommit: (widthPx) => {
+        updateDiagramFrameWidthCommand(widthPx)(this.view.state, this.view.dispatch.bind(this.view));
+      },
+    });
 
     this.onPointerDown = (event) => this.pointerDown(event);
     this.onPointerMove = (event) => this.pointerMove(event);
@@ -234,6 +264,8 @@ export class ShapeDiagramSession {
   }
 
   destroy(): void {
+    this.detachFrameResize?.();
+    this.detachFrameResize = null;
     this.view.dom.removeEventListener('keydown', this.onKeyDown, true);
     this.commitTextEdit();
     this.bubble.destroy();
@@ -613,6 +645,10 @@ export class ShapeDiagramSession {
   private render(): void {
     const payload = parseDiagramPayload(this.node.attrs);
     applyStructuredBlockLayoutStyles(this.dom, { align: payload?.align, indents: payload?.indents });
+    if (payload !== null) {
+      const frameWidth = diagramFrameWidthPx(payload);
+      this.contentFrame.style.width = `min(${frameWidth}px, 100%)`;
+    }
     const canvas = this.canvas();
     this.svg.setAttribute('viewBox', `0 0 ${canvas.width} ${canvas.height}`);
     this.svg.replaceChildren();

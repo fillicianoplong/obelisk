@@ -6,6 +6,7 @@ import { caretInsideBlock, insertTextBlock } from './block-commands.js';
 import { blockIndexAtPos, blockPosAtIndex } from './block-handle-plugin.js';
 import { newBlockId } from './block-id.js';
 import { insertParagraphAfterGapBlock, isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
+import { resetPageFocusToPointer } from '../shell/page-focus.js';
 
 /** Structured blocks the caret must skip when moving vertically or clicking below. */
 export const CARET_EXIT_BLOCK_TYPES = new Set([
@@ -323,6 +324,9 @@ function enterAfterSelectedBlock(): Command {
     if (isComplexBlockGapCaret(node)) {
       if (dispatch) {
         dispatch(insertParagraphAfterGapBlock(state, index));
+        if (view?.dom instanceof HTMLElement) {
+          resetPageFocusToPointer(view.dom);
+        }
       }
       return true;
     }

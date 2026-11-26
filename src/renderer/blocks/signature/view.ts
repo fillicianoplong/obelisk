@@ -1,13 +1,18 @@
 import type { Node as ProseNode } from 'prosemirror-model';
 import { NodeSelection } from 'prosemirror-state';
-import { zoomedInches } from '../image/layout.js';
+import { pageZoomFactor, pixelsPerInch, zoomedInches } from '../image/layout.js';
+import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
+import { attachFrameCornerResize } from '../structured/frame-resize-handles.js';
+import { updateSignatureWidthCommand } from './commands.js';
+import { SIGNATURE_WIDTH_MAX_IN, SIGNATURE_WIDTH_MIN_IN } from '../../../shared/schema/limits.js';
+import '../structured/structured-frame.css';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import { bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
 import { activeImageStore, assetFromRawBytes } from '../image/assets.js';
 import { replaceSignatureImage } from './commands.js';
 import { SignatureComposer } from './composer.js';
-import { parseSignaturePayload } from './document.js';
+import { DEFAULT_SIGNATURE_WIDTH, parseSignaturePayload } from './document.js';
 import { SignatureBubble } from './signature-bubble.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
@@ -46,6 +51,10 @@ export class SignatureBlockView implements NodeView {
 
   private objectUrl: string | null = null;
 
+  private detachFrameResize: (() => void) | null = null;
+
+  private liveWidthIn = DEFAULT_SIGNATURE_WIDTH;
+
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
     this.view = view;
@@ -58,7 +67,7 @@ export class SignatureBlockView implements NodeView {
       void this.commitBytes(bytes);
     });
     this.wrap = document.createElement('div');
-    this.wrap.className = 'signature-block-wrap';
+    this.wrap.className = 'signature-block-wrap structured-content-frame';
     this.figure = document.createElement('figure');
     this.figure.className = 'signature-block-figure';
     this.img = document.createElement('img');
@@ -72,6 +81,24 @@ export class SignatureBlockView implements NodeView {
     this.labels.className = 'signature-block-labels';
     this.wrap.append(this.composer.root, this.figure, this.line, this.labels);
     this.dom.append(this.bubble.toolbar.root, this.wrap);
+    const pxPerIn = () => pixelsPerInch() * pageZoomFactor(this.dom);
+    this.detachFrameResize = attachFrameCornerResize({
+      host: this.wrap,
+      minWidth: SIGNATURE_WIDTH_MIN_IN * pxPerIn(),
+      maxWidth: SIGNATURE_WIDTH_MAX_IN * pxPerIn(),
+      readWidth: () => {
+        const block = parseSignaturePayload(this.node.attrs as Record<string, unknown>);
+        return (block?.width ?? DEFAULT_SIGNATURE_WIDTH) * pxPerIn();
+      },
+      onPreview: (widthPx) => {
+        this.liveWidthIn = widthPx / pxPerIn();
+        this.wrap.style.width = zoomedInches(this.liveWidthIn);
+      },
+      onCommit: (widthPx) => {
+        const widthIn = widthPx / pxPerIn();
+        updateSignatureWidthCommand(widthIn)(this.view.state, this.view.dispatch.bind(this.view));
+      },
+    });
     this.dom.addEventListener(
       'mousedown',
       (event: MouseEvent) => {
@@ -141,7 +168,8 @@ export class SignatureBlockView implements NodeView {
     if (signature === null) {
       return;
     }
-    this.wrap.style.textAlign = signature.align;
+    applyStructuredBlockLayoutStyles(this.dom, { align: signature.align });
+    this.liveWidthIn = signature.width;
     this.wrap.style.width = zoomedInches(signature.width);
     const pending = !isStoredSha256(signature.sha256);
     this.dom.classList.toggle('signature-block--pending', pending);
@@ -201,6 +229,8 @@ export class SignatureBlockView implements NodeView {
   }
 
   destroy(): void {
+    this.detachFrameResize?.();
+    this.detachFrameResize = null;
     this.revokeUrl();
     this.bubble.destroy();
   }

@@ -1,9 +1,11 @@
 .signature-block {
+  box-sizing: border-box;
   margin: var(--space-m) 0;
+  width: 100%;
 }
 
 .signature-block-wrap {
-  display: inline-block;
+  display: block;
   max-width: 100%;
 }
 
