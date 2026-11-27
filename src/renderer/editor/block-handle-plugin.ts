@@ -332,10 +332,25 @@ export function blockIndexFromGutterColumn(
     if (blockEl === null) {
       continue;
     }
-    const blockRect = blockEl.getBoundingClientRect();
-    if (clientY < blockRect.top || clientY > blockRect.bottom) {
+    const node = doc.child(blockIndex);
+    let bandTop: number;
+    let bandBottom: number;
+    if (node.type.name === 'page_break' && pagesViewActive(view)) {
+      const band = blockPointerBandRect(view, blockIndex);
+      if (band === null) {
+        continue;
+      }
+      bandTop = band.top;
+      bandBottom = band.bottom;
+    } else {
+      const blockRect = blockEl.getBoundingClientRect();
+      bandTop = blockRect.top;
+      bandBottom = blockRect.bottom;
+    }
+    if (clientY < bandTop || clientY > bandBottom) {
       continue;
     }
+    const blockRect = blockEl.getBoundingClientRect();
     const gutterLeft = blockRect.left - gutterWidth;
     if (clientX >= gutterLeft && clientX < blockRect.left) {
       return blockIndex;
@@ -1039,7 +1054,7 @@ function blockHandleMouseDown(
   if (tr === null) {
     return;
   }
-  view.dispatch(tr.setMeta('pointer', true));
+  view.dispatch(tr.setMeta('pointer', true).setMeta('blockHandleKeep', true));
   view.focus();
   const indices = selectedBlockIndices(view.state);
   if (indices.length === 0) {
