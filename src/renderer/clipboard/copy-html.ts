@@ -250,18 +250,17 @@ function plainCodeSpan(text: string): string {
 function codeToHtml(text: string, language: string): string {
   const normalized = text.replace(/\r\n/g, '\n');
   const lines = normalized.split('\n');
-  const lineHtml = lines.map((line) => highlightedLineHtml(line, language)).join('<br>');
-  const cell = styleAttr({
+  const body = lines.map((line) => highlightedLineHtml(line.replace(/\t/g, '    '), language)).join('<br>');
+  return `<pre${styleAttr({
     'background-color': CODE_BG,
     color: TEXT_COLOR,
     'font-family': CODE_FONT,
     'font-size': CODE_FONT_SIZE,
-    padding: '8px 12px',
+  padding: '8px 12px',
     margin: '0',
     border: '1px solid #D7DEE8',
-    'vertical-align': 'top',
-  });
-  return `<table style="border-collapse: collapse; border: none; margin: 0"><tr><td${cell}>${lineHtml}</td></tr></table>`;
+    'white-space': 'pre-wrap',
+  })}>${body}</pre>`;
 }
 
 function columnsToHtml(block: ColumnsBlock, context?: BlocksRichHtmlContext): string {

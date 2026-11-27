@@ -32,6 +32,8 @@ export interface ContextMenuTarget {
   keyboard: boolean;
   selectionAnchor: number;
   selectionHead: number;
+  /** Active grip-selected block indices when the menu opened. */
+  gripBlockIndices?: readonly number[];
   /** Upper half of the nearest block inserts above it. Lower half inserts below. */
   insertSide: InsertBlockSide;
 }

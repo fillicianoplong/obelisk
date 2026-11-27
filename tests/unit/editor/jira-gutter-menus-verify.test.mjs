@@ -116,10 +116,10 @@ test('OBL-329: turn-into code block keeps valid highlight ranges', async () => {
 
 test('OBL-338: top-level list markers indent from the text edge', async () => {
   const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
-  assert.match(css, /\.page-sheet ul\[data-list-style\][\s\S]*padding-inline-start:\s*2\.25em/);
-  assert.match(css, /\.page-sheet ol\[data-list-style\][\s\S]*padding-inline-start:\s*2\.25em/);
+  assert.match(css, /\.page-sheet ul\[data-list-style\][\s\S]*padding-inline-start:\s*var\(--indent-step\)/);
+  assert.match(css, /\.page-sheet ol\[data-list-style\][\s\S]*padding-inline-start:\s*var\(--indent-step\)/);
   assert.match(css, /li\[data-list-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*0/);
-  assert.match(css, /li\[data-checklist-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*1\.75em/);
+  assert.match(css, /li\[data-checklist-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*var\(--indent-step\)/);
 });
 
 test('OBL-339: checklist marker toggles checked state on click', async () => {

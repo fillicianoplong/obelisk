@@ -30,6 +30,7 @@ import {
   blockSelectionIsActive,
   emptyBlockHandleState,
 } from '../../editor/block-handle-plugin.js';
+import { resetPageFocusToPointer } from '../../shell/page-focus.js';
 import { caretInsideBlock, insertTextBlock } from '../../editor/block-commands.js';
 import { newBlockId } from '../../editor/block-id.js';
 import '../bubble/bubble.css';
@@ -787,6 +788,16 @@ export class TableBlockView implements NodeView {
       }
       if (event.key === 'Enter' && !event.altKey && !event.shiftKey) {
         if (mod) {
+          event.preventDefault();
+          event.stopPropagation();
+          input.focus();
+          const doc = input.ownerDocument;
+          const selection = doc.getSelection();
+          if (selection !== null && selection.rangeCount > 0) {
+            doc.execCommand('insertLineBreak');
+          } else {
+            input.textContent = `${input.textContent ?? ''}\n`;
+          }
           return;
         }
         event.preventDefault();
@@ -803,9 +814,11 @@ export class TableBlockView implements NodeView {
         let tr = insertTextBlock(this.view.state.tr, 'paragraph', newBlockId, { after: blockIndex });
         const nextIndex = blockIndex + 1;
         tr = setTableSelection(tr, null);
+        tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState());
         tr = tr.setSelection(caretInsideBlock(tr.doc, nextIndex, 0)).scrollIntoView();
         this.view.dispatch(tr);
         this.view.focus();
+        resetPageFocusToPointer(this.view.dom);
         return;
       }
       if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {

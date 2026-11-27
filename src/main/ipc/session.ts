@@ -99,6 +99,70 @@ async function orderFromSnapshots(
   return { order, paths, activePath, activeDraftId };
 }
 
+function orderFromSnapshotsSync(
+  snapshots: readonly SessionOrderSnapshot[] | undefined,
+  options: SessionHandlerOptions,
+  activeTabId: string | undefined,
+): ReturnType<typeof orderFromSnapshots> extends Promise<infer T> ? T : never | null {
+  if (snapshots === undefined || snapshots.length === 0) {
+    return null;
+  }
+  const order: SessionOrderEntry[] = [];
+  const paths: string[] = [];
+  let activePath: string | null = null;
+  let activeDraftId: string | null = null;
+  for (const snapshot of snapshots) {
+    if (snapshot.kind === 'saved') {
+      const issued = options.files.handles.lookup(snapshot.handle);
+      if (issued === null) {
+        continue;
+      }
+      order.push({ kind: 'path', path: issued.filePath });
+      paths.push(issued.filePath);
+      if (activeTabId === snapshot.handle || activeTabId === issued.filePath) {
+        activePath = issued.filePath;
+        activeDraftId = null;
+      }
+      continue;
+    }
+    const recoveryId = snapshot.recoveryId;
+    if (recoveryId === null || recoveryId.length === 0) {
+      continue;
+    }
+    order.push({ kind: 'draft', recoveryId, title: snapshot.title });
+    if (activeTabId === snapshot.tabId) {
+      activePath = null;
+      activeDraftId = recoveryId;
+    }
+  }
+  return { order, paths, activePath, activeDraftId };
+}
+
+export function handleSessionSetBlocking(
+  request: SessionSetRequest,
+  options: SessionHandlerOptions,
+): SessionSetResult {
+  const kept = options.files.retainOpenHandles(request.handles);
+  if (kept.status !== 'ok') {
+    return kept;
+  }
+  const userData = options.userData();
+  const restore = preferencesStore(userData).getValue('restoreTabs') === true;
+  const sessions = sessionStore(userData);
+  if (!restore) {
+    return { status: 'ok' };
+  }
+  const resolved = orderFromSnapshotsSync(request.order, options, request.activeTabId);
+  const fallback = pathsFromHandles(options.files, request.handles, request.activeHandle);
+  const paths = resolved?.paths ?? fallback.paths;
+  const activePath = resolved?.activePath ?? fallback.activePath;
+  const activeDraftId = resolved?.activeDraftId ?? null;
+  const order = resolved?.order ?? fallback.paths.map((entry) => ({ kind: 'path' as const, path: entry }));
+  sessions.scheduleUpdate({ paths, activePath, order, activeDraftId });
+  sessions.queuePersistBlocking();
+  return { status: 'ok' };
+}
+
 export async function handleSessionSet(
   request: SessionSetRequest,
   options: SessionHandlerOptions,

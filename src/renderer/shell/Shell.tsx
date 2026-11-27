@@ -1497,7 +1497,14 @@ export function Shell() {
 
   useEffect(() => {
     function flushSession() {
-      void sessionSync.current.push(sessionSetRequest(tabsRef.current, activeIdRef.current), true);
+      sessionSync.current.cancel();
+      const request = sessionSetRequest(tabsRef.current, activeIdRef.current);
+      const sync = window.obelisk?.['session:setSync'];
+      if (typeof sync === 'function') {
+        sync({ ...request, flush: true });
+        return;
+      }
+      void sessionSync.current.push(request, true);
     }
     function onPageHide() {
       flushSession();

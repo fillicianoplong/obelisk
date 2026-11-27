@@ -1,7 +1,10 @@
 import type { JsonObject } from '../../shared/ipc/types.js';
-import type { Block } from '../../shared/schema/types.js';
+import type { Block, DiagramCanvas } from '../../shared/schema/types.js';
 import { renderStrokesSvg } from '../../shared/drawing/render.js';
 import type { Stroke } from '../../shared/schema/types.js';
+import { drawShapeDiagram } from '../blocks/diagram/shape-draw.js';
+import { renderFormulaLatex } from '../../shared/formula/render.js';
+import katex from 'katex';
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -149,6 +152,58 @@ export function blockPngDataUrlFromDom(doc: Document, blockId: string): string |
   return null;
 }
 
+function diagramPngFromCanvas(doc: Document, canvas: DiagramCanvas): string | null {
+  if (canvas.width < 1 || canvas.height < 1) {
+    return null;
+  }
+  const surface = doc.createElement('canvas');
+  surface.width = Math.max(1, Math.round(canvas.width));
+  surface.height = Math.max(1, Math.round(canvas.height));
+  const ctx = surface.getContext('2d');
+  if (ctx === null) {
+    return null;
+  }
+  drawShapeDiagram(ctx, canvas);
+  return dataUrlFromCanvas(surface);
+}
+
+function formulaPngFromLatex(doc: Document, latex: string): string | null {
+  const trimmed = latex.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  let html: string;
+  try {
+    html = katex.renderToString(trimmed, { output: 'html', throwOnError: false, displayMode: true });
+  } catch {
+    return null;
+  }
+  const host = doc.createElement('div');
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;background:#fff;color:#1a1a1a;padding:8px';
+  host.innerHTML = html;
+  doc.body.append(host);
+  const width = Math.ceil(host.getBoundingClientRect().width) + 8;
+  const height = Math.ceil(host.getBoundingClientRect().height) + 8;
+  const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(height));
+  const foreign = doc.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
+  foreign.setAttribute('width', '100%');
+  foreign.setAttribute('height', '100%');
+  foreign.append(host.cloneNode(true));
+  svg.append(foreign);
+  const mount = doc.createElement('div');
+  mount.append(svg);
+  doc.body.append(mount);
+  try {
+    return rasterSvgElement(svg);
+  } finally {
+    host.remove();
+    mount.remove();
+  }
+}
+
 export function blockPngDataUrl(block: Block | JsonObject, doc: Document): string | null {
   const id = typeof block.id === 'string' ? block.id : '';
   const fromDom = id.length > 0 ? blockPngDataUrlFromDom(doc, id) : null;
@@ -157,6 +212,18 @@ export function blockPngDataUrl(block: Block | JsonObject, doc: Document): strin
   }
   if (block.type === 'drawing') {
     return drawingPngFromStrokes(doc, block as JsonObject);
+  }
+  if (block.type === 'diagram') {
+    const canvas = block.canvas as DiagramCanvas | undefined;
+    if (canvas !== undefined) {
+      return diagramPngFromCanvas(doc, canvas);
+    }
+  }
+  if (block.type === 'formula' && typeof block.latex === 'string') {
+    const rendered = renderFormulaLatex(block.latex, true);
+    if (rendered.ok) {
+      return formulaPngFromLatex(doc, block.latex);
+    }
   }
   return null;
 }

@@ -233,7 +233,7 @@ export function turnBlockInto(
 function selectionInBlock(doc: ProseNode, blockIndex: number, offset = 0) {
   const pos = blockPosAtIndex(doc, blockIndex);
   const block = doc.child(blockIndex);
-  if (block.isTextblock) {
+  if (block.type.name === 'code_block' || block.isTextblock) {
     const clamped = Math.max(0, Math.min(offset, block.content.size));
     return TextSelection.create(doc, pos + 1 + clamped);
   }
@@ -263,9 +263,6 @@ export function insertBlockBeside(
     }
   } else {
     tr = tr.setSelection(selectionInBlock(tr.doc, insertIndex, 0));
-  }
-  if (tr.doc.child(insertIndex).type.name === 'code_block') {
-    tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState());
   }
   tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState());
   return tr;

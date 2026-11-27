@@ -301,7 +301,7 @@ export function pointerOverBlockContentBox(
   clientX: number,
   clientY: number,
 ): boolean {
-  return pointerOverBlockPointerBand(view, blockIndex, clientX, clientY);
+  return pointerOverBlockPointerBand(view, blockIndex, clientX, clientY, true);
 }
 
 export { blockPointerBandRect } from '../page-break-pointer.js';
