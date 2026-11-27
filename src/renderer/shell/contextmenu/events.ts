@@ -9,6 +9,8 @@ export interface OpenGripContextMenuDetail {
   blockIndex: number;
   clientX: number;
   clientY: number;
+  screenX?: number;
+  screenY?: number;
   keyboard: boolean;
   selectionAnchor?: number;
   selectionHead?: number;
@@ -24,6 +26,7 @@ export interface ContextMenuRestoreDetail {
   selectionAnchor: number;
   selectionHead: number;
   keepSelection?: boolean;
+  gripBlockIndices?: readonly number[];
 }
 
 export function dispatchContextMenuRequest(detail: ContextMenuRequestDetail): void {
