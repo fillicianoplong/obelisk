@@ -25,6 +25,8 @@ import { insertDiagramCommand } from '../blocks/diagram/commands.js';
 import { insertEquationCommand } from '../blocks/equation/commands.js';
 import { imageCommandEnabled, imageMenuCommand } from '../blocks/image/commands.js';
 import { tableCommandEnabled, tableMenuCommand } from '../blocks/table/commands.js';
+import { columnsCommandEnabled, columnsMenuCommand } from '../blocks/columns/commands.js';
+import { blockGutterMenuCommand } from './block-gutter.js';
 
 import type { EditorView } from 'prosemirror-view';
 
@@ -65,6 +67,10 @@ export function editorMenuCommand(menuId: string): Command | null {
   const imageCommand = imageMenuCommand(menuId);
   if (imageCommand !== null) {
     return imageCommand;
+  }
+  const columnsCommand = columnsMenuCommand(menuId);
+  if (columnsCommand !== null) {
+    return columnsCommand;
   }
   const tableCommand = tableMenuCommand(menuId);
   if (tableCommand !== null) {
@@ -128,6 +134,13 @@ export function editorMenuCommand(menuId: string): Command | null {
   if (menuId === 'insert-equation') {
     return insertEquationCommand();
   }
+  if (menuId === 'insert-columns') {
+    return columnsMenuCommand('insert-columns');
+  }
+  const gutter = blockGutterMenuCommand(menuId);
+  if (gutter !== null) {
+    return gutter;
+  }
   const insert = INSERT_KIND[menuId];
   if (insert !== undefined) {
     if (insert === null) {
@@ -153,6 +166,9 @@ export function editorMenuCommand(menuId: string): Command | null {
 
 export function editorMenuCommandEnabled(state: EditorState, menuId: string): boolean {
   if (imageCommandEnabled(state, menuId)) {
+    return true;
+  }
+  if (columnsCommandEnabled(state, menuId)) {
     return true;
   }
   if (tableCommandEnabled(state, menuId)) {

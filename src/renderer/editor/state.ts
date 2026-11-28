@@ -24,6 +24,8 @@ import { editorPastePlugin } from '../clipboard/editor-paste.js';
 import { linkBubbleKeymap, linkBubblePlugin } from './link/link-bubble-plugin.js';
 import { imageSelectionCaretPlugin } from '../blocks/image/selection-caret-plugin.js';
 import { tableSelectionPlugin } from '../blocks/table/selection.js';
+import { columnsEdgeDropPlugin } from '../blocks/columns/edge-drop-plugin.js';
+import { columnsPlainTextFromNode } from '../blocks/columns/text.js';
 
 function applyCommand(state: EditorState, command: Command): EditorState | null {
   let next: EditorState | null = null;
@@ -69,6 +71,7 @@ export function createTabEditorState(doc?: Node): EditorState {
       linkBubblePlugin(),
       tableSelectionPlugin(),
       imageSelectionCaretPlugin(),
+      columnsEdgeDropPlugin(),
     ],
   });
 }
@@ -77,6 +80,11 @@ export function editorText(state: EditorState): string {
   const parts: string[] = [];
   state.doc.forEach((node) => {
     switch (node.type.name) {
+      case 'structured_block':
+        if (node.attrs.blockType === 'columns') {
+          parts.push(columnsPlainTextFromNode(node));
+        }
+        break;
       case 'paragraph':
       case 'heading':
       case 'blockquote':

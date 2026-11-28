@@ -13,7 +13,8 @@ export type SlashMenuBlockRef =
   | { kind: 'table' }
   | { kind: 'equation' }
   | { kind: 'image' }
-  | { kind: 'diagram' };
+  | { kind: 'diagram' }
+  | { kind: 'columns'; count?: number };
 
 export interface SlashMenuItem {
   id: string;
@@ -45,7 +46,7 @@ const EXISTING: SlashMenuItem[] = [
   { id: 'checklist', label: 'Checklist', block: { kind: 'checklist' } },
   { id: 'quote', label: 'Quote', block: { kind: 'quote' } },
   { id: 'code-block', label: 'Code block', block: { kind: 'code' } },
-  { id: 'columns', label: 'Columns', block: null },
+  { id: 'columns', label: 'Columns', block: { kind: 'columns', count: 2 } },
   { id: 'table', label: 'Table', block: { kind: 'table' } },
   { id: 'image', label: 'Image', block: { kind: 'image' } },
   { id: 'equation', label: 'Equation', block: { kind: 'equation' } },

@@ -9,6 +9,7 @@ import { setTableSelection } from './selection.js';
 import { EquationBlockView } from '../equation/view.js';
 import { DiagramBlockView } from '../diagram/view.js';
 import { stringifyPayload } from '../structured/payload.js';
+import { ColumnsBlockView } from '../columns/view.js';
 
 function columnWidthPercent(columnWidths: number[], col: number): string {
   const total = columnWidths.reduce((sum, width) => sum + (width > 0 ? width : 0), 0);
@@ -210,6 +211,10 @@ export class TableBlockView implements NodeView {
 }
 
 export function tableNodeViews(): Record<string, (node: ProseNode, view: EditorView, getPos: () => number | undefined) => NodeView> {
+  return structuredNodeViews();
+}
+
+export function structuredNodeViews(): Record<string, (node: ProseNode, view: EditorView, getPos: () => number | undefined) => NodeView> {
   return {
     structured_block(node, view, getPos) {
       if (node.attrs.blockType === 'table') {
@@ -220,6 +225,9 @@ export function tableNodeViews(): Record<string, (node: ProseNode, view: EditorV
       }
       if (node.attrs.blockType === 'diagram') {
         return new DiagramBlockView(node, view, getPos);
+      }
+      if (node.attrs.blockType === 'columns') {
+        return new ColumnsBlockView(node, view, getPos);
       }
       return new (class implements NodeView {
         dom = document.createElement('div');

@@ -9,6 +9,8 @@ import { createDiagramNode } from '../../blocks/diagram/commands.js';
 import { defaultDiagramSource } from '../../blocks/diagram/document.js';
 import { createTableNode } from '../../blocks/table/commands.js';
 import { defaultTableBody } from '../../blocks/table/document.js';
+import { createColumnsNode } from '../../blocks/columns/commands.js';
+import { defaultColumnsBody } from '../../blocks/columns/document.js';
 import { caretInsideBlock, createTextBlockNode } from '../block-commands.js';
 import { newBlockId } from '../block-id.js';
 import type { TextBlockKind } from '../schema/index.js';
@@ -131,6 +133,7 @@ const EXACT_SLASH_IDS: Readonly<Record<string, string>> = {
   img: 'image',
   picture: 'image',
   photo: 'image',
+  column: 'columns',
 };
 
 function slashItemById(itemId: string): SlashMenuItem | null {
@@ -179,6 +182,7 @@ function blockRefToKind(ref: SlashMenuBlockRef): { kind: TextBlockKind; level?: 
     case 'equation':
     case 'image':
     case 'diagram':
+    case 'columns':
       return { kind: 'paragraph' };
     default:
       return { kind: 'paragraph' };
@@ -208,12 +212,16 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
       { type: 'diagram', id: priorBlockId, source: defaultDiagramSource() },
       priorBlockId,
     );
+  } else if (ref.kind === 'columns') {
+    const count = ref.count ?? 2;
+    const body = defaultColumnsBody(count);
+    node = createColumnsNode(tr.doc.type.schema, { type: 'columns', id: priorBlockId, ...body } as never, priorBlockId);
   } else {
     const { kind, level } = blockRefToKind(ref);
     node = createTextBlockNode(kind, tr.doc.type.schema, () => priorBlockId, { level });
   }
   const replaced = tr.replaceWith(pos, pos + old.nodeSize, node);
-  if (ref.kind === 'table' || ref.kind === 'equation' || ref.kind === 'diagram') {
+  if (ref.kind === 'table' || ref.kind === 'equation' || ref.kind === 'diagram' || ref.kind === 'columns') {
     return replaced;
   }
   const selection = caretInsideBlock(replaced.doc, blockIndex, 0);
