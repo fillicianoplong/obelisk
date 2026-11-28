@@ -63,9 +63,47 @@
 }
 
 .block-is-selected {
-  background: var(--color-surface-subtle);
+  background-color: var(--color-block-selection-fill);
   border-radius: var(--radius-control);
-  box-shadow: inset 0 0 0 calc(var(--space-2xs) / 2) var(--color-selection);
+  color: var(--color-block-selection-text);
+  box-shadow: none;
+}
+
+.page-sheet .block-is-selected {
+  color: var(--color-block-selection-text);
+  isolation: isolate;
+  position: relative;
+  z-index: 0;
+  background: transparent;
+  box-shadow: none;
+  caret-color: transparent;
+  user-select: none;
+}
+
+.page-sheet .block-is-selected.block-is-hovered {
+  box-shadow: none;
+}
+
+.page-sheet .block-is-selected::before {
+  background-color: var(--color-block-selection-fill);
+  border-radius: var(--radius-control);
+  bottom: calc(-1 * var(--size-block-selection-inset-y));
+  content: '';
+  left: calc(-1 * var(--size-block-selection-inset-x));
+  position: absolute;
+  right: calc(-1 * var(--size-block-selection-inset-x));
+  top: calc(-1 * var(--size-block-selection-inset-y));
+  z-index: -1;
+}
+
+.page-sheet .block-is-selected + .block-is-selected {
+  margin-block-start: var(--space-xs);
+}
+
+.page-sheet .block-is-selected ::selection,
+.page-sheet .block-is-selected *::selection {
+  background: transparent;
+  color: inherit;
 }
 
 .page-sheet p {

@@ -1,9 +1,10 @@
 import { Plugin, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
+  blockPosAtIndex,
   lockBlockMenuGutter,
-  selectedBlockRange,
   selectBlockByIndex,
+  selectedBlockRange,
   textSelectionForEditorPointer,
   textSelectionFromDocumentCoords,
 } from '../../editor/block-handle-plugin.js';
@@ -20,6 +21,10 @@ import {
 } from './events.js';
 import { setTableSelection } from '../../blocks/table/selection.js';
 import { proseBlockType, resolveContextTarget } from './target.js';
+
+function clearNativeTextSelection(view: EditorView): void {
+  view.dom.ownerDocument.getSelection()?.removeAllRanges();
+}
 
 function armTableCellSelection(
   view: EditorView,
@@ -129,6 +134,50 @@ function restoreEditorAfterContextMenu(view: EditorView, detail: ContextMenuRest
  * The menu opens under the pointer, so without the lock the editor's mouseleave
  * would hide them. Only the block menu gives the grip its pressed look.
  */
+function blockContextMenuAnchor(
+  view: EditorView,
+  blockIndex: number,
+  gripRect: DOMRect,
+): { clientX: number; clientY: number } {
+  const pos = blockPosAtIndex(view.state.doc, blockIndex) + 1;
+  const blockEl = view.nodeDOM(pos);
+  if (blockEl instanceof HTMLElement) {
+    const blockRect = blockEl.getBoundingClientRect();
+    return {
+      clientX: gripRect.right,
+      clientY: blockRect.bottom + 10,
+    };
+  }
+  return {
+    clientX: gripRect.right,
+    clientY: gripRect.bottom,
+  };
+}
+
+function anchorFromBlockGrip(
+  view: EditorView,
+  domTarget: EventTarget | null,
+): { blockIndex: number; clientX: number; clientY: number } | null {
+  if (!(domTarget instanceof HTMLElement)) {
+    return null;
+  }
+  const handle = domTarget.closest('.block-handle');
+  if (handle === null) {
+    return null;
+  }
+  const blockIndex = Number(handle.getAttribute('data-block-index'));
+  if (!Number.isInteger(blockIndex) || blockIndex < 0 || blockIndex >= view.state.doc.childCount) {
+    return null;
+  }
+  const rect = handle.getBoundingClientRect();
+  const anchor = blockContextMenuAnchor(view, blockIndex, rect);
+  return {
+    blockIndex,
+    clientX: anchor.clientX,
+    clientY: anchor.clientY,
+  };
+}
+
 function lockGutterForBlockMenu(
   view: EditorView,
   target: { kind: string; blockIndex: number | null; keyboard: boolean },
@@ -170,18 +219,20 @@ export function contextMenuEditorPlugin(tabId: string) {
         const tr = selectBlockByIndex(view.state, blockIndex, false);
         if (tr !== null) {
           view.dispatch(tr);
+          clearNativeTextSelection(view);
         }
         const node = view.state.doc.child(blockIndex);
         lockBlockMenuGutter(view, blockIndex, 'context');
         const rect = handle.getBoundingClientRect();
+        const anchor = blockContextMenuAnchor(view, blockIndex, rect);
         const selection = { selectionAnchor: view.state.selection.anchor, selectionHead: view.state.selection.head };
         void publishContextMenu(view, {
           tabId,
           kind: 'block',
           blockType: proseBlockType(node),
           blockIndex,
-          clientX: rect.right,
-          clientY: rect.top + rect.height / 2,
+          clientX: anchor.clientX,
+          clientY: anchor.clientY,
           keyboard: false,
           ...selection,
         });
@@ -196,6 +247,12 @@ export function contextMenuEditorPlugin(tabId: string) {
           const target = resolveContextTarget(view, clientX, clientY, domTarget, false);
           if (target.kind === 'table-cell') {
             armTableCellSelection(view, domTarget, target.blockIndex);
+          } else if (target.kind === 'block' && target.blockIndex !== null) {
+            const tr = selectBlockByIndex(view.state, target.blockIndex, false);
+            if (tr !== null) {
+              view.dispatch(tr);
+              clearNativeTextSelection(view);
+            }
           }
           lockGutterForBlockMenu(view, target);
           void publishContextMenu(view, { tabId, ...target });
@@ -236,17 +293,34 @@ export function contextMenuEditorPlugin(tabId: string) {
       handleDOMEvents: {
         contextmenu(view, event) {
           noteLiveSelection();
-          if (selectedBlockRange(view.state) === null && !pointerInsideTextSelection(view, event)) {
-            try {
-              view.dispatch(textSelectionForEditorPointer(view, event));
-            } catch {
-              // Selection at block edges can fail; still open a context target.
-            }
-          }
           try {
-            const target = resolveContextTarget(view, event.clientX, event.clientY, event.target, false);
+            const grip = anchorFromBlockGrip(view, event.target);
+            let target = resolveContextTarget(view, event.clientX, event.clientY, event.target, false);
+            if (grip !== null) {
+              const node = view.state.doc.child(grip.blockIndex);
+              target = {
+                ...target,
+                kind: 'block',
+                blockType: proseBlockType(node),
+                blockIndex: grip.blockIndex,
+                clientX: grip.clientX,
+                clientY: grip.clientY,
+              };
+            }
             if (target.kind === 'table-cell') {
               armTableCellSelection(view, event.target, target.blockIndex);
+            } else if (target.kind === 'block' && target.blockIndex !== null) {
+              const tr = selectBlockByIndex(view.state, target.blockIndex, false);
+              if (tr !== null) {
+                view.dispatch(tr);
+                clearNativeTextSelection(view);
+              }
+            } else if (selectedBlockRange(view.state) === null && !pointerInsideTextSelection(view, event)) {
+              try {
+                view.dispatch(textSelectionForEditorPointer(view, event));
+              } catch {
+                // Selection at block edges can fail; still open a context target.
+              }
             }
             lockGutterForBlockMenu(view, target);
             void publishContextMenu(view, { tabId, ...target });

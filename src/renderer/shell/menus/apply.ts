@@ -1,4 +1,5 @@
 import type { EditorState } from 'prosemirror-state';
+import { blockMenuActionEnabled } from '../../editor/block-gutter.js';
 import { editorMenuCommandEnabled } from '../../editor/menu-commands.js';
 import { DEFAULT_ZOOM, zoomFromSaved, zoomInDisabled, zoomOutDisabled } from '../../../shared/zoom.js';
 import type { AppMenu, MenuEntry, MenuItem } from './model.js';
@@ -22,8 +23,6 @@ const NEEDS_RANGE = new Set([
 /** Present in the menu bar but not wired to a handler yet. */
 export const CONTEXT_ONLY_UNWIRED: ReadonlySet<string> = new Set([
   'ctx-spelling',
-  'block-insert-above',
-  'block-insert-below',
   'block-turn-into-text',
   'block-turn-into-heading-1',
   'block-turn-into-heading-2',
@@ -71,8 +70,12 @@ export const UNWIRED_MENU_IDS: ReadonlySet<string> = new Set([
   'insert-drawing',
   'insert-signature',
   'insert-date-time',
-  'format-paragraph',
   'help-shortcuts',
+]);
+
+const SHELL_DIALOG_COMMANDS = new Set([
+  'format-font-dialog',
+  'format-paragraph',
 ]);
 
 const SHELL_ALWAYS = new Set([
@@ -94,17 +97,28 @@ const SHELL_DOCUMENT = new Set([
   'file-export-pdf',
   'file-export-word',
   'file-export-markdown',
+  'format-font-dialog',
 ]);
 
 export interface LiveMenuContext {
   documentTab: boolean;
   selectionEmpty: boolean;
   editorState: EditorState | null;
+  /** Top-level block index when the context menu opened on a block. */
+  contextBlockIndex?: number | null;
   spelling?: boolean;
   documentView?: 'pages' | 'pageless';
   zoom?: number;
   bandEditing?: boolean;
 }
+
+const CONTEXT_BLOCK_COMMANDS = new Set([
+  'block-insert-above',
+  'block-insert-below',
+  'block-move-up',
+  'block-move-down',
+  'block-delete',
+]);
 
 function hasSubmenu(item: MenuItem): boolean {
   return item.submenu !== undefined && item.submenu.length > 0;
@@ -122,6 +136,9 @@ function leafEnabled(item: MenuItem, context: LiveMenuContext): boolean {
   }
   if (!context.documentTab || context.editorState === null) {
     return false;
+  }
+  if (SHELL_DIALOG_COMMANDS.has(item.id)) {
+    return true;
   }
   if (item.command === 'spell-add' || item.command?.startsWith('spell-replace:') === true) {
     return context.documentTab && context.editorState !== null;
@@ -151,6 +168,15 @@ function leafEnabled(item: MenuItem, context: LiveMenuContext): boolean {
     return context.bandEditing === true;
   }
   try {
+    const blockIndex = context.contextBlockIndex;
+    if (
+      blockIndex !== null
+      && blockIndex !== undefined
+      && item.command !== undefined
+      && CONTEXT_BLOCK_COMMANDS.has(item.command)
+    ) {
+      return blockMenuActionEnabled(context.editorState, blockIndex, item.command);
+    }
     return editorMenuCommandEnabled(context.editorState, item.id);
   } catch {
     return false;
@@ -164,7 +190,7 @@ function submenuParentEnabled(item: MenuItem, context: LiveMenuContext): boolean
   if (item.id === 'file-template') {
     return true;
   }
-  if (item.id === 'block-turn-into') {
+  if (item.id === 'block-turn-into' || item.id === 'ctx-block') {
     return context.documentTab && context.editorState !== null;
   }
   if (item.id.startsWith('format-') && hasSubmenu(item)) {
