@@ -90,8 +90,9 @@ export function installIpc(
     privateAppData: [userDataPath],
     platform: process.platform,
   });
-  const registry = createIpcRegistry(createAppHandlers(files, exports));
   const userData = () => app.getPath('userData');
+  const sessionOptions = { userData, files };
+  const registry = createIpcRegistry(createAppHandlers(files, exports, sessionOptions));
   const recovery = createRecoveryService({
     userData,
     writer: app.getVersion(),
