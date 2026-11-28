@@ -56,6 +56,7 @@ import { AllSelection } from 'prosemirror-state';
 import { contextMenuEditorPlugin } from '../shell/contextmenu/editor-plugin.js';
 import { findCommands } from './find/find-plugin.js';
 import { markCloseHistoryGroup } from './history/groups.js';
+import { foreignNodeViews } from '../blocks/foreign/view.js';
 import { tableNodeViews } from '../blocks/table/view.js';
 
 interface EditorCoreProps {
@@ -74,6 +75,8 @@ interface EditorCoreProps {
   onBandClose?: (reason?: 'escape') => void;
   onBandChange?: (part: 'header' | 'footer', paragraph: JsonObject) => void;
   onBandMove?: (direction: 1 | -1) => void;
+  fileHandle?: string | null;
+  documentPageCount?: number;
 }
 
 
@@ -405,6 +408,8 @@ export function EditorCore({
   onBandClose,
   onBandChange,
   onBandMove,
+  fileHandle = null,
+  documentPageCount,
 }: EditorCoreProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
@@ -415,7 +420,11 @@ export function EditorCore({
   const zoomRef = useRef(zoom);
   const onBandCloseRef = useRef(onBandClose);
   const bandEditRef = useRef(bandEdit);
+  const fileHandleRef = useRef(fileHandle);
+  const documentPageCountRef = useRef(documentPageCount);
   const viewRef = useRef<EditorView | null>(null);
+  fileHandleRef.current = fileHandle;
+  documentPageCountRef.current = documentPageCount;
   onChangeRef.current = onChange;
   onPageLabelRef.current = onPageLabel;
   viewModeRef.current = viewMode;
@@ -428,6 +437,7 @@ export function EditorCore({
   const bandPxRef = useRef(bandPx);
   bandPxRef.current = bandPx;
   const [pageCount, setPageCount] = useState(1);
+  const displayPageCount = Math.max(pageCount, documentPageCount ?? pageCount);
   const [caretPage, setCaretPage] = useState(0);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
   const layoutHostRef = useRef<PaginationHost | null>(null);
@@ -443,6 +453,7 @@ export function EditorCore({
           left: current.left,
         }, orientationRef.current), zoomRef.current);
       },
+      getDocumentPageCount: () => documentPageCountRef.current,
       onLayout: (report: PageLayoutReport) => {
         setPageCount((current) => (current === report.pageCount ? current : report.pageCount));
         setCaretPage((current) => (current === report.page ? current : report.page));
@@ -514,7 +525,10 @@ export function EditorCore({
     const wordClicks = createWordClickSession();
     const view = new EditorView(host, {
       state: viewState,
-      nodeViews: tableNodeViews(),
+      nodeViews: {
+        ...tableNodeViews(),
+        ...foreignNodeViews({ tabHandle: fileHandleRef.current }),
+      },
       attributes: {
         'aria-label': DOCUMENT_LABEL,
         class: 'page-sheet',
@@ -736,7 +750,19 @@ export function EditorCore({
         region.removeAttribute('data-focus-source');
       }
     }
-  }, [viewMode, zoom, orientation, margins.top, margins.right, margins.bottom, margins.left, bandPx.header, bandPx.footer]);
+  }, [viewMode, zoom, orientation, margins.top, margins.right, margins.bottom, margins.left, bandPx.header, bandPx.footer, documentPageCount]);
+
+  useLayoutEffect(() => {
+    if (typeof documentPageCount !== 'number' || documentPageCount < 1) {
+      return;
+    }
+    const view = viewRef.current;
+    const layoutHost = layoutHostRef.current;
+    if (view === null || view.isDestroyed || layoutHost === null) {
+      return;
+    }
+    layoutPagination(view, layoutHost);
+  }, [documentPageCount]);
 
   useLayoutEffect(() => {
     const canvas = hostRef.current?.closest('.page-canvas');
@@ -809,7 +835,7 @@ export function EditorCore({
             >
               <PageBands
                 page={index + 1}
-                pageCount={pageCount}
+                pageCount={displayPageCount}
                 header={header}
                 footer={footer}
                 editing={bandEdit}

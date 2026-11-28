@@ -262,6 +262,7 @@ Spike S-05 also tried an existing `.obk` name with a Word `.docx` filter. Window
 | Channel | Direction | Payload | Results |
 |---|---|---|---|
 | `file:open` | R to M | None; main shows the Open dialog | ok with handle, name, document, stat; cancelled; refused with reason and message; error; alreadyOpen with tabId |
+| `file:image` | R to M | Handle and image sha256 from an open package | ok with base64 PNG bytes from the open archive; notFound when the handle or sha256 is unknown |
 | `file:save` | R to M | Handle, document, revision, expected stat | ok, conflict, exists, timeout, error (section 6.1) |
 | `file:saveAs` | R to M | Handle or none, document, revision | Main shows the Save dialog, owned by the app window. On Windows that dialog is the replace prompt (spike S-05). Main sets replaceConfirmed when it returns an existing path, then saves: file:save results with a new handle and name, or cancelled |
 | `file:activated` | M to R | One file:open result per file: double-click, second instance, or session restore | None |

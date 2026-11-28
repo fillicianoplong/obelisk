@@ -3,6 +3,7 @@ import { ipcError, type IpcErrorResult } from '../../shared/ipc/errors.js';
 import type { RequestMap, ResultMap } from '../../shared/ipc/types.js';
 import type { ExportService } from '../export/service.js';
 import type { FileService } from '../file/service.js';
+import type { PrintService } from '../print/service.js';
 
 export type IpcHandler<C extends InvokeChannel> = (
   request: RequestMap[C],
@@ -19,6 +20,7 @@ export function createStubHandlers(): IpcHandlerMap {
     'file:open': () => notReady('file:open'),
     'file:save': (_request) => notReady('file:save'),
     'file:saveAs': (_request) => notReady('file:saveAs'),
+    'file:image': (_request) => notReady('file:image'),
     'session:set': (_request) => notReady('session:set'),
     'export:run': (_request) => notReady('export:run'),
     'print:run': (_request) => notReady('print:run'),
@@ -42,12 +44,17 @@ export function createStubHandlers(): IpcHandlerMap {
 
 // file:open shows the dialog and decodes. file:save and file:saveAs write.
 // A handle main did not issue is refused before anything is read or written.
-export function createAppHandlers(files: FileService, exports: ExportService): IpcHandlerMap {
+export function createAppHandlers(
+  files: FileService,
+  exports: ExportService,
+  printing?: PrintService,
+): IpcHandlerMap {
   return {
     ...createStubHandlers(),
     'file:open': () => files.openFromDialog(),
     'file:save': (request) => files.save(request),
     'file:saveAs': (request) => files.saveAs(request),
+    'file:image': (request) => files.readOpenImage(request),
     'session:set': (request) => files.retainOpenHandles(request.handles),
     'export:run': (request) => {
       if (request.handle !== null) {
@@ -57,6 +64,12 @@ export function createAppHandlers(files: FileService, exports: ExportService): I
         }
       }
       return exports.run(request);
+    },
+    'print:run': (request) => {
+      if (printing === undefined) {
+        return notReady('print:run');
+      }
+      return printing.run(request);
     },
   };
 }

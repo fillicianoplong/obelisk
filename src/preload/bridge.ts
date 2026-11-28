@@ -2,6 +2,7 @@ import type { ObeliskApi } from '../shared/ipc/api.js';
 import { IPC_EVENT_CHANNEL } from '../shared/ipc/channels.js';
 import type {
   ExportRunResult,
+  FileImageResult,
   FileOpenResult,
   FileSaveAsResult,
   FileSaveResult,
@@ -102,6 +103,7 @@ export function createObeliskApi(ipc: PreloadIpc): ObeliskApi {
     'file:open': () => ipc.invoke('file:open') as Promise<FileOpenResult>,
     'file:save': (request) => ipc.invoke('file:save', request) as Promise<FileSaveResult>,
     'file:saveAs': (request) => ipc.invoke('file:saveAs', request) as Promise<FileSaveAsResult>,
+    'file:image': (request) => ipc.invoke('file:image', request) as Promise<FileImageResult>,
     'session:set': (request) => ipc.invoke('session:set', request) as Promise<SessionSetResult>,
     'export:run': (request) => ipc.invoke('export:run', request) as Promise<ExportRunResult>,
     'print:run': (request) => ipc.invoke('print:run', request) as Promise<PrintRunResult>,

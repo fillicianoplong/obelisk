@@ -208,7 +208,14 @@ export const APP_MENUS: readonly AppMenu[] = [
         command: 'save-as',
       }),
       separator('file-sep-2'),
-      item({ id: 'file-print', label: 'Print', accessKey: 'p', shortcut: 'Ctrl+P', ellipsis: true }),
+      item({
+        id: 'file-print',
+        label: 'Print',
+        accessKey: 'p',
+        shortcut: 'Ctrl+P',
+        ellipsis: true,
+        command: 'print',
+      }),
       submenu('file-export', 'Export', 'e', [
         item({ id: 'file-export-pdf', label: 'PDF', accessKey: 'p', ellipsis: true, command: 'export-pdf' }),
         item({ id: 'file-export-word', label: 'Word', accessKey: 'w', ellipsis: true, command: 'export-word' }),

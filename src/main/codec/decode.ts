@@ -1,6 +1,6 @@
 import type { Document, Manifest } from '../../shared/schema/index.js';
 import { readArchivePayload, type ArchiveResult } from './archive/index.js';
-import { checkImageEntries } from './images/index.js';
+import { checkImageEntries, sha256FromImageEntryName } from './images/index.js';
 import { jsonFileMessage, parseJson, type JsonReason } from './json/index.js';
 import { migrateOpened } from './migrate/index.js';
 import { validateOpened, type JsonEntry } from './validate/index.js';
@@ -28,6 +28,11 @@ export interface DecodeFailure extends DecodeCounts {
   entry: string;
 }
 
+export interface OpenImagePayload {
+  sha256: string;
+  bytes: Uint8Array;
+}
+
 export interface DecodeSuccess extends DecodeCounts {
   ok: true;
   stage: 'document';
@@ -37,6 +42,7 @@ export interface DecodeSuccess extends DecodeCounts {
   entry: '';
   document: Document;
   manifest: Manifest;
+  openImages: OpenImagePayload[];
 }
 
 export type DecodeResult = DecodeSuccess | DecodeFailure;
@@ -129,6 +135,14 @@ export async function decodeObk(filePath: string): Promise<DecodeResult> {
     };
   }
 
+  const openImages: OpenImagePayload[] = [];
+  for (const entry of opened.images) {
+    const sha256 = sha256FromImageEntryName(entry.name);
+    if (sha256 !== null) {
+      openImages.push({ sha256, bytes: new Uint8Array(entry.bytes) });
+    }
+  }
+
   return {
     ok: true,
     stage: 'document',
@@ -138,6 +152,7 @@ export async function decodeObk(filePath: string): Promise<DecodeResult> {
     entry: '',
     document: checked.document,
     manifest: checked.manifest,
+    openImages,
     ...countsOf(opened.result),
   };
 }

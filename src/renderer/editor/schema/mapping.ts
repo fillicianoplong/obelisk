@@ -10,7 +10,7 @@ import {
 } from './inline-json.js';
 import { paragraphFieldsFromNode } from '../paragraph-format-commands.js';
 import { createTableNode, tableBlockJsonFromAttrs } from '../../blocks/table/commands.js';
-import { payloadEqual } from '../../blocks/structured/payload.js';
+import { payloadEqual, stringifyPayload } from '../../blocks/structured/payload.js';
 import { tablePayloadFromBlock } from '../../blocks/table/document.js';
 
 const TEXT_TYPES = new Set([
@@ -152,7 +152,11 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
     return createTableNode(schema, block, blockId);
   }
   if (typeof type === 'string') {
-    return schema.nodes.foreign_block.create({ blockId, blockType: type });
+    return schema.nodes.foreign_block.create({
+      blockId,
+      blockType: type,
+      payload: stringifyPayload(block),
+    });
   }
   return null;
 }

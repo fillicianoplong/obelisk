@@ -6,6 +6,8 @@ import type { DecodeResult } from '../codec/decode.js';
 import { ipcError, type IpcErrorResult } from '../../shared/ipc/errors.js';
 import type {
   DocumentMessage,
+  FileImageRequest,
+  FileImageResult,
   FileOpenResult,
   FileSaveAsRequest,
   FileSaveAsResult,
@@ -14,6 +16,11 @@ import type {
   FileStat,
   SessionSetResult,
 } from '../../shared/ipc/types.js';
+import {
+  forgetOpenImages,
+  openImageBytes,
+  rememberOpenImages,
+} from './open-images.js';
 import { FORMAT_NAME, FORMAT_VERSION } from '../../shared/schema/index.js';
 import type { Document } from '../../shared/schema/index.js';
 import { createHandleMap, pathNotAllowed, type HandleMap, type IssuedFile } from './handles.js';
@@ -66,6 +73,7 @@ export interface FileService {
   saveAs(request: FileSaveAsRequest): Promise<FileSaveAsResult>;
   guardHandle(handle: string): IpcErrorResult | null;
   retainOpenHandles(handles: readonly string[]): SessionSetResult;
+  readOpenImage(request: FileImageRequest): FileImageResult;
   handles: HandleMap;
 }
 
@@ -218,6 +226,9 @@ export function createFileService(deps: FileServiceDeps): FileService {
       return { status: 'alreadyOpen', tabId: again };
     }
     const handle = handles.issue(filePath, name, inspected.stat);
+    if (decoded.openImages.length > 0) {
+      rememberOpenImages(handle, decoded.openImages);
+    }
     return {
       status: 'ok',
       handle,
@@ -312,6 +323,7 @@ export function createFileService(deps: FileServiceDeps): FileService {
       return { status: 'ok', handle: previous.handle, name, stat, revision };
     }
     if (previous) {
+      forgetOpenImages(previous.handle);
       handles.forget(previous.handle);
     }
     const handle = handles.issue(filePath, name, stat);
@@ -426,10 +438,40 @@ export function createFileService(deps: FileServiceDeps): FileService {
       return null;
     },
     retainOpenHandles(openHandles) {
+      const before = handles.listOpen();
       if (!handles.retain(openHandles)) {
         return pathNotAllowed();
       }
+      const kept = new Set(handles.listOpen());
+      for (const handle of before) {
+        if (!kept.has(handle)) {
+          forgetOpenImages(handle);
+        }
+      }
       return { status: 'ok' };
+    },
+    readOpenImage(request) {
+      if (handles.lookup(request.handle) === null) {
+        return pathNotAllowed();
+      }
+      const bytes = openImageBytes(request.handle, request.sha256);
+      if (bytes === null) {
+        return { status: 'refused', reason: 'not-in-open-file', message: 'That image is not in the open file.' };
+      }
+      let mime: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp' = 'image/png';
+      if (bytes.length > 2 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+        mime = 'image/jpeg';
+      } else if (bytes.length > 2 && bytes[0] === 0x47 && bytes[1] === 0x49) {
+        mime = 'image/gif';
+      } else if (bytes.length > 11
+        && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[8] === 0x57 && bytes[9] === 0x45) {
+        mime = 'image/webp';
+      }
+      return {
+        status: 'ok',
+        mime,
+        base64: Buffer.from(bytes).toString('base64'),
+      };
     },
   };
 }

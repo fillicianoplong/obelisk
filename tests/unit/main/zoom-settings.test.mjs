@@ -15,8 +15,10 @@ test('zoom defaults to 100% and a value that is not a preset falls back', async 
   const { parseInvokeRequest } = await import(validateUrl);
   const directory = await mkdtemp(path.join(tmpdir(), 'obelisk-zoom-'));
   await writeFile(path.join(directory, LEGACY_SETTINGS_FILE), `${JSON.stringify({ theme: 'dark', zoom: 90 })}\n`);
+  const { preferencesStore } = await import(prefsUrl);
   assert.equal(readZoomSetting(directory), 100);
   assert.equal(readThemeSetting(directory), 'dark');
+  await preferencesStore(directory).whenPersisted();
   clearPreferencesStoreCache();
   await writeFile(path.join(directory, PREFERENCES_FILE), `${JSON.stringify({ theme: 'light', zoom: '150' })}\n`);
   clearPreferencesStoreCache();

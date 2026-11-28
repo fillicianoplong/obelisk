@@ -22,6 +22,7 @@ export interface PageLayoutReport {
 export interface PaginationHost {
   getMode: () => 'pages' | 'pageless';
   getBox: () => PageBox;
+  getDocumentPageCount?: () => number | undefined;
   onLayout: (report: PageLayoutReport) => void;
 }
 
@@ -194,14 +195,19 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
   }
   const layout = paginateFlow(units, box);
   const page = pageIndexAt(units, layout.unitPage, view.state.selection.head) + 1;
-  const label = pageCountLabel(page, layout.pageCount);
+  const documentPages = host.getDocumentPageCount?.();
+  const pageCount = Math.max(
+    layout.pageCount,
+    typeof documentPages === 'number' && documentPages > 0 ? documentPages : layout.pageCount,
+  );
+  const label = pageCountLabel(page, pageCount);
   const signature = decorationSignature(mode, layout);
   const previous = paginationKey.getState(view.state) ?? EMPTY;
-  applySheetBox(view, mode, box, layout.pageCount);
+  applySheetBox(view, mode, box, pageCount);
   const changed = previous.signature !== signature
     || previous.page !== page
     || previous.label !== label
-    || previous.pageCount !== layout.pageCount;
+    || previous.pageCount !== pageCount;
   if (changed) {
     const decorations = previous.signature === signature
       ? previous.decorations
@@ -211,14 +217,14 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
     const next: PaginationState = {
       decorations,
       signature,
-      pageCount: layout.pageCount,
+      pageCount,
       page,
       label,
     };
     view.dispatch(view.state.tr.setMeta(paginationKey, next));
-    host.onLayout({ pageCount: layout.pageCount, page, label });
+    host.onLayout({ pageCount, page, label });
   }
-  return { pageCount: layout.pageCount, page, label };
+  return { pageCount, page, label };
 }
 
 export function paginationSnapshot(view: EditorView): PageLayoutReport {

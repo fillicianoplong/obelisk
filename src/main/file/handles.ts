@@ -21,6 +21,7 @@ export interface IssuedFile {
 export interface HandleMap {
   issue(filePath: string, name: string, stat: FileStat): string;
   lookup(handle: string): IssuedFile | null;
+  listOpen(): string[];
   handleForPath(filePath: string): string | null;
   // Drops every handle that is not in the list. An unknown handle changes nothing.
   retain(handles: readonly string[]): boolean;
@@ -60,6 +61,9 @@ export function createHandleMap(): HandleMap {
     },
     lookup(handle) {
       return byHandle.get(handle) ?? null;
+    },
+    listOpen() {
+      return [...byHandle.keys()];
     },
     handleForPath(filePath) {
       return byPath.get(pathKey(filePath)) ?? null;

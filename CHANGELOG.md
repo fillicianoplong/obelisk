@@ -2,6 +2,12 @@
 
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
+## [0.1.71.0] - 2026-11-28
+
+### Added
+
+- PDF export and File > Print use paginated Pages layout with headers, footers, tables, and prepared image assets through a Chromium print view.
+
 ## [0.1.52.0] - 2026-11-27
 
 ### Added

@@ -26,7 +26,8 @@ import { suppressPageFocusRing } from './page-focus.js';
 import { LinkDialog } from './link/LinkDialog.js';
 import { PageSetupDialog } from './page-setup/PageSetupDialog.js';
 import { ExportDialog } from './export/ExportDialog.js';
-import { emptyExportAssets } from './export/assets.js';
+import { prepareExportAssets } from './export/assets.js';
+import { buildPrintHtmlDocument } from '../../shared/print/html-document.js';
 import { exportFormatFromCommand } from './export/model.js';
 import { EDITOR_SHELL_COMMAND, type EditorShellCommandDetail } from '../editor/editor-command-event.js';
 import type { LinkDraft } from '../editor/link/commands.js';
@@ -169,6 +170,17 @@ export function Shell() {
   >(async () => 'failed');
 
   const activeTab = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
+  const documentPageCount = useMemo(() => {
+    if (activeTab === undefined || isShellTab(activeTab)) {
+      return undefined;
+    }
+    const { document } = documentForTab(activeTab);
+    return buildPrintHtmlDocument(document, {
+      mathml: [],
+      formulaPngs: [],
+      firstFramePngs: [],
+    }).pageCount;
+  }, [activeTab]);
   const closePromptTab = closePromptId === null ? undefined : tabs.find((tab) => tab.id === closePromptId);
 
   const addTab = useCallback(() => {
@@ -609,6 +621,26 @@ export function Shell() {
     applyZoom(zoomCommandResult(zoomRef.current, command));
   }, [applyZoom]);
 
+  const runPrint = useCallback(async () => {
+    const tab = tabsRef.current.find((item) => item.id === activeIdRef.current);
+    if (tab === undefined || isShellTab(tab)) {
+      return;
+    }
+    const built = documentForTab(tab);
+    try {
+      const assets = await prepareExportAssets(built.document);
+      const result = await window.obelisk['print:run']({
+        document: built.document,
+        assets,
+      });
+      if (result.status === 'error') {
+        setOpenMessage(result.message);
+      }
+    } catch {
+      setOpenMessage('Printing failed.');
+    }
+  }, []);
+
   const runExport = useCallback(async (format: ExportFormat) => {
     const tab = tabsRef.current.find((item) => item.id === activeIdRef.current);
     if (tab === undefined || isShellTab(tab)) {
@@ -617,11 +649,12 @@ export function Shell() {
     setExportDialogOpen(false);
     const built = documentForTab(tab);
     try {
+      const assets = await prepareExportAssets(built.document);
       const result = await window.obelisk['export:run']({
         format,
         handle: tab.handle ?? null,
         document: built.document,
-        assets: emptyExportAssets(),
+        assets,
       });
       if (result.status === 'error' || result.status === 'timeout') {
         setOpenMessage(result.message);
@@ -682,6 +715,10 @@ export function Shell() {
       }
       if (command === 'save-as') {
         runSave('save-as');
+        return;
+      }
+      if (command === 'print') {
+        void runPrint();
         return;
       }
       if (command === 'export') {
@@ -958,6 +995,10 @@ export function Shell() {
         onMenuCommand('export');
         return;
       }
+      if (command === 'print') {
+        onMenuCommand('print');
+        return;
+      }
       runSave('save-as');
     }
     window.addEventListener('keydown', onKeyDown);
@@ -1146,6 +1187,8 @@ export function Shell() {
               : { ...current, part: current.part === 'header' ? 'footer' : 'header' }
           ));
         }}
+        fileHandle={activeTab.handle ?? null}
+        documentPageCount={documentPageCount}
         onShowPageEdgesChange={setShowPageEdges}
         onSpellingPrefChange={(enabled) => {
           setSpellingOn(enabled);

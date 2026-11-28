@@ -2,6 +2,8 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, type IpcMainInvo
 import { SpellHost } from '../spell/utility-host.js';
 import { readInUtilityProcess } from '../codec/utility-host.js';
 import { createExportService } from '../export/service.js';
+import { createPrintService } from '../print/service.js';
+import { registerElectronPdfBackend } from '../print/register.js';
 import { createFileService } from '../file/service.js';
 import { pickOpenDialogOwner, type OpenDialogOptions } from '../file/openDialog.js';
 import type { ReplacePromptOptions, SaveDialogOptions, SaveDialogResult } from '../file/saveDialog.js';
@@ -88,7 +90,19 @@ export function installIpc(
     privateAppData: [userDataPath],
     platform: process.platform,
   });
-  const registry = createIpcRegistry(createAppHandlers(files, exports));
+  registerElectronPdfBackend(__dirname);
+  const printing = createPrintService({
+    owner: () => {
+      const window = BrowserWindow.getAllWindows().find((item) => !item.isDestroyed() && item.isVisible());
+      return window ?? null;
+    },
+    showPrintWindow: (_printWindow, parent) => {
+      if (parent !== null && !parent.isDestroyed()) {
+        parent.focus();
+      }
+    },
+  });
+  const registry = createIpcRegistry(createAppHandlers(files, exports, printing));
   const userData = () => app.getPath('userData');
   const spell = new SpellHost(userData, () => app.getAppPath());
   registry.setHandler('spell:add', async (request) => {
