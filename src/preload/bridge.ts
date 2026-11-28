@@ -18,6 +18,8 @@ import type {
   SpellCheckResult,
   SpellSuggestResult,
   ClipboardReadResult,
+  RecentsListResult,
+  RecentsOpenResult,
   SigDeleteResult,
   SigGetResult,
   SigListResult,
@@ -121,6 +123,8 @@ export function createObeliskApi(ipc: PreloadIpc): ObeliskApi {
     'spell:suggest': (request) => ipc.invoke('spell:suggest', request) as Promise<SpellSuggestResult>,
     'clipboard:read': () => ipc.invoke('clipboard:read') as Promise<ClipboardReadResult>,
     'image:pick': () => ipc.invoke('image:pick') as Promise<import('../shared/ipc/types.js').ImagePickResult>,
+    'recents:list': () => ipc.invoke('recents:list') as Promise<RecentsListResult>,
+    'recents:open': (request) => ipc.invoke('recents:open', request) as Promise<RecentsOpenResult>,
     'file:activated': createFileActivatedApi(ipc),
     'spell:context': createSpellContextApi(ipc),
   };

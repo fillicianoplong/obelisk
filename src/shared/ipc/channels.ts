@@ -25,6 +25,8 @@ export const IPC_CHANNELS = [
   'spell:context',
   'clipboard:read',
   'image:pick',
+  'recents:list',
+  'recents:open',
 ] as const;
 
 export type IpcChannelName = (typeof IPC_CHANNELS)[number];
@@ -68,6 +70,8 @@ export const IPC_DIRECTION = {
   'spell:context': 'main-to-renderer',
   'clipboard:read': 'renderer-to-main',
   'image:pick': 'renderer-to-main',
+  'recents:list': 'renderer-to-main',
+  'recents:open': 'renderer-to-main',
 } as const satisfies Record<IpcChannelName, 'renderer-to-main' | 'main-to-renderer'>;
 
 const INVOKE_CHANNEL_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(IPC_INVOKE_CHANNELS);

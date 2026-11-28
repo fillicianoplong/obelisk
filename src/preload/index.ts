@@ -5,6 +5,7 @@ import { installThemeBridge } from './theme.js';
 import { installViewBridge } from './view.js';
 import { installStyleNonceBridge } from './style-nonce.js';
 import { installZoomBridge } from './zoom.js';
+import { installE2eBridge } from './e2e.js';
 
 declare function require(moduleName: string): unknown;
 
@@ -42,6 +43,7 @@ installThemeBridge(contextBridge, ipcRenderer, process.argv, themeRoot);
 installZoomBridge(contextBridge, process.argv);
 installViewBridge(contextBridge, process.argv);
 installStyleNonceBridge(contextBridge, process.argv);
+installE2eBridge(contextBridge, process.argv);
 
 const preloadProcess = process as NodeJS.Process & PreloadProcess;
 

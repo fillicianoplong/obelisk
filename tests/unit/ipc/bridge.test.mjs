@@ -62,7 +62,7 @@ test('the channel list matches the architecture IPC table', async () => {
     }
   }
   assert.deepEqual([...names].sort(), [...IPC_CHANNELS].sort());
-  assert.equal(IPC_INVOKE_CHANNELS.length, 22);
+  assert.equal(IPC_INVOKE_CHANNELS.length, 24);
   assert.equal(IPC_CHANNELS.includes(IPC_EVENT_CHANNEL), true);
   assert.equal(IPC_INVOKE_CHANNELS.includes(IPC_EVENT_CHANNEL), false);
   assert.equal(IPC_INVOKE_CHANNELS.includes('prefs:get'), true);
@@ -361,6 +361,7 @@ test('preload exposes only listed channels', async () => {
       || channel === 'recovery:list'
       || channel === 'clipboard:read'
       || channel === 'image:pick'
+      || channel === 'recents:list'
     ) {
       await api[channel]();
       assert.equal(invocations.at(-1).channel, channel);

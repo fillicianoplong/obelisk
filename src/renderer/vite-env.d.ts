@@ -12,5 +12,8 @@ declare global {
     obeliskZoom?: ZoomPreset;
     obeliskView?: AppDocumentView;
     obeliskStyleNonce?: string;
+    obeliskE2e?: {
+      openDocument?: boolean;
+    };
   }
 }
