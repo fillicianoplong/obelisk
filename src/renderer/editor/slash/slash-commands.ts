@@ -5,6 +5,8 @@ import { blockIndexAtPos } from '../block-handle-plugin.js';
 import { createEquationNode } from '../../blocks/equation/commands.js';
 import { defaultFormulaLatex } from '../../blocks/equation/document.js';
 import { runImagePick } from '../../blocks/image/pick.js';
+import { createDiagramNode } from '../../blocks/diagram/commands.js';
+import { defaultDiagramSource } from '../../blocks/diagram/document.js';
 import { createTableNode } from '../../blocks/table/commands.js';
 import { defaultTableBody } from '../../blocks/table/document.js';
 import { caretInsideBlock, createTextBlockNode } from '../block-commands.js';
@@ -176,6 +178,7 @@ function blockRefToKind(ref: SlashMenuBlockRef): { kind: TextBlockKind; level?: 
       return { kind: 'paragraph' };
     case 'equation':
     case 'image':
+    case 'diagram':
       return { kind: 'paragraph' };
     default:
       return { kind: 'paragraph' };
@@ -199,12 +202,18 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
       { type: 'formula', id: priorBlockId, latex: defaultFormulaLatex() },
       priorBlockId,
     );
+  } else if (ref.kind === 'diagram') {
+    node = createDiagramNode(
+      tr.doc.type.schema,
+      { type: 'diagram', id: priorBlockId, source: defaultDiagramSource() },
+      priorBlockId,
+    );
   } else {
     const { kind, level } = blockRefToKind(ref);
     node = createTextBlockNode(kind, tr.doc.type.schema, () => priorBlockId, { level });
   }
   const replaced = tr.replaceWith(pos, pos + old.nodeSize, node);
-  if (ref.kind === 'table' || ref.kind === 'equation') {
+  if (ref.kind === 'table' || ref.kind === 'equation' || ref.kind === 'diagram') {
     return replaced;
   }
   const selection = caretInsideBlock(replaced.doc, blockIndex, 0);

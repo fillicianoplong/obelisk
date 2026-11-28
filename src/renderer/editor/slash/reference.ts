@@ -12,7 +12,8 @@ export type SlashMenuBlockRef =
   | { kind: 'page-break' }
   | { kind: 'table' }
   | { kind: 'equation' }
-  | { kind: 'image' };
+  | { kind: 'image' }
+  | { kind: 'diagram' };
 
 export interface SlashMenuItem {
   id: string;
@@ -48,7 +49,7 @@ const EXISTING: SlashMenuItem[] = [
   { id: 'table', label: 'Table', block: { kind: 'table' } },
   { id: 'image', label: 'Image', block: { kind: 'image' } },
   { id: 'equation', label: 'Equation', block: { kind: 'equation' } },
-  { id: 'diagram', label: 'Diagram', block: null },
+  { id: 'diagram', label: 'Diagram', block: { kind: 'diagram' } },
   { id: 'drawing', label: 'Drawing', block: null },
   { id: 'signature', label: 'Signature', block: null },
   { id: 'date', label: 'Date', block: null },

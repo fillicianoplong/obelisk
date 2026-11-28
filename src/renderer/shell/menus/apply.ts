@@ -59,7 +59,6 @@ export const CONTEXT_ONLY_UNWIRED: ReadonlySet<string> = new Set([
 export const UNWIRED_MENU_IDS: ReadonlySet<string> = new Set([
   'file-print',
   'insert-columns',
-  'insert-diagram',
   'insert-drawing',
   'insert-signature',
   'insert-date-time',

@@ -7,6 +7,7 @@ import { setCellText } from './model.js';
 import { blockStartPos } from './position.js';
 import { setTableSelection } from './selection.js';
 import { EquationBlockView } from '../equation/view.js';
+import { DiagramBlockView } from '../diagram/view.js';
 import { stringifyPayload } from '../structured/payload.js';
 
 function columnWidthPercent(columnWidths: number[], col: number): string {
@@ -216,6 +217,9 @@ export function tableNodeViews(): Record<string, (node: ProseNode, view: EditorV
       }
       if (node.attrs.blockType === 'formula') {
         return new EquationBlockView(node, view, getPos);
+      }
+      if (node.attrs.blockType === 'diagram') {
+        return new DiagramBlockView(node, view, getPos);
       }
       return new (class implements NodeView {
         dom = document.createElement('div');
