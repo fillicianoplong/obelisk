@@ -50,6 +50,7 @@ const electronTestFiles = [
   path.join('tests', 'integration', 'editor', 'page-click.test.mjs'),
   path.join('tests', 'integration', 'editor', 'text-blocks.test.mjs'),
   path.join('tests', 'integration', 'editor', 'image-insert.test.mjs'),
+  path.join('tests', 'integration', 'editor', 'image-tools.test.mjs'),
   path.join('tests', 'integration', 'editor', 'format-colors.test.mjs'),
   path.join('tests', 'integration', 'editor', 'paragraph-indent.test.mjs'),
   path.join('tests', 'integration', 'editor', 'spellcheck.test.mjs'),
