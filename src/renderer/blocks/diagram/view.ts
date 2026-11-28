@@ -12,12 +12,12 @@ import { renderDiagramSource } from './render.js';
 import { registerDiagramRepaint } from './theme-sync.js';
 import { blockStartPos } from '../table/position.js';
 import { stringifyPayload } from '../structured/payload.js';
-import { diagramFrameWidthPx, parseDiagramPayload } from './document.js';
-import { updateDiagramFrameWidthCommand } from './commands.js';
+import { diagramFrameHeightPx, diagramFrameWidthPx, parseDiagramPayload } from './document.js';
+import { updateDiagramFrameSizeCommand } from './commands.js';
 import { ShapeDiagramSession } from './canvas-editor.js';
 import { DiagramBubble } from './diagram-bubble.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
-import { attachFrameCornerResize } from '../structured/frame-resize-handles.js';
+import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
@@ -133,17 +133,30 @@ class MermaidDiagramView implements NodeView {
     this.contentFrame.append(this.preview, this.errorBox);
     this.dom.append(this.bubble.toolbar.root, this.source, this.contentFrame);
     this.bubble.bindHost(this.dom);
-    this.detachFrameResize = attachFrameCornerResize({
+    this.detachFrameResize = attachStructuredFrameResize({
       host: this.contentFrame,
       minWidth: DIAGRAM_CANVAS_MIN,
       maxWidth: DIAGRAM_CANVAS_MAX,
-      readWidth: () => diagramFrameWidthPx(parseDiagramPayload(this.node.attrs) ?? { source: '', canvas: null }),
-      onPreview: (widthPx) => {
-        this.contentFrame.style.width = `min(${widthPx}px, 100%)`;
+      minHeight: DIAGRAM_CANVAS_MIN,
+      maxHeight: DIAGRAM_CANVAS_MAX,
+      readSize: () => {
+        const diagram = parseDiagramPayload(this.node.attrs) ?? { source: '', canvas: null };
+        return {
+          width: diagramFrameWidthPx(diagram),
+          height: diagramFrameHeightPx(diagram),
+        };
       },
-      onCommit: (widthPx) => {
-        updateDiagramFrameWidthCommand(widthPx)(this.view.state, this.view.dispatch.bind(this.view));
+      onPreview: (size) => {
+        this.contentFrame.style.width = `min(${size.width}px, 100%)`;
+        this.contentFrame.style.height = `${size.height}px`;
       },
+      onCommit: (size) => {
+        updateDiagramFrameSizeCommand(size.width, size.height)(
+          this.view.state,
+          this.view.dispatch.bind(this.view),
+        );
+      },
+      cornerLocksAspect: false,
     });
     this.setMode('display');
     this.render(node);
@@ -388,7 +401,9 @@ class MermaidDiagramView implements NodeView {
       indents: diagram?.indents,
     });
     const frameWidth = diagram !== null ? diagramFrameWidthPx(diagram) : DIAGRAM_CANVAS_WIDTH;
+    const frameHeight = diagram !== null ? diagramFrameHeightPx(diagram) : Math.round(DIAGRAM_CANVAS_WIDTH * 0.55);
     this.contentFrame.style.width = `min(${frameWidth}px, 100%)`;
+    this.contentFrame.style.height = `${frameHeight}px`;
     const source = diagram?.source ?? '';
     if (this.source.value !== source) {
       this.source.value = source;

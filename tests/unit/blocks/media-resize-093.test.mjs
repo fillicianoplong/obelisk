@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { loadRenderer } from '../editor/load-renderer.mjs';
+
+const strokesUrl = new URL('../../../src/shared/drawing/strokes.ts', import.meta.url);
+const contentWidthUrl = new URL('../../../src/renderer/blocks/structured/content-width.ts', import.meta.url);
+const frameUrl = new URL('../../../src/renderer/blocks/structured/frame-resize-handles.ts', import.meta.url);
+
+const { scaleStrokes } = await loadRenderer(strokesUrl);
+
+test('scaleStrokes scales ink when a drawing pad is resized', () => {
+  const strokes = [{
+    points: [{ x: 100, y: 50 }],
+    width: 4,
+    color: '#000000',
+  }];
+  const scaled = scaleStrokes(strokes, 200, 100, 400, 200);
+  assert.equal(scaled[0].points[0].x, 200);
+  assert.equal(scaled[0].points[0].y, 100);
+  assert.ok(scaled[0].width > 4);
+});
+
+test('structured frame resize exposes corner and edge handles', async () => {
+  const { attachStructuredFrameResize, FRAME_EDGES, FRAME_CORNERS } = await loadRenderer(frameUrl);
+  assert.equal(FRAME_CORNERS.length, 4);
+  assert.equal(FRAME_EDGES.length, 4);
+  const host = document.createElement('div');
+  const detach = attachStructuredFrameResize({
+    host,
+    minWidth: 80,
+    maxWidth: 800,
+    minHeight: 60,
+    maxHeight: 600,
+    readSize: () => ({ width: 200, height: 100 }),
+    onPreview: () => {},
+    onCommit: () => {},
+  });
+  assert.equal(host.querySelectorAll('.structured-frame-handle').length, 8);
+  detach();
+});
+
+test('image payload stores explicit display height', async () => {
+  const imageDocUrlFixed = new URL('../../../src/renderer/blocks/image/document.ts', import.meta.url);
+  const { imageBlockFromPayload, imagePayloadFromBlock } = await loadRenderer(imageDocUrlFixed);
+  const block = imageBlockFromPayload('img-1', {
+    sha256: 'a'.repeat(64),
+    width: 3,
+    height: 1.5,
+    rotation: 0,
+    flipHorizontal: false,
+    flipVertical: false,
+    alt: '',
+  });
+  assert.equal(block.height, 1.5);
+  const payload = imagePayloadFromBlock(block);
+  assert.equal(payload.height, 1.5);
+});
+
+test('structuredColumnWidthPx reads page sheet inner width', async () => {
+  const { structuredColumnWidthPx } = await loadRenderer(contentWidthUrl);
+  const sheet = document.createElement('div');
+  sheet.className = 'page-sheet';
+  sheet.style.width = '700px';
+  sheet.style.padding = '20px';
+  document.body.append(sheet);
+  const host = document.createElement('div');
+  sheet.append(host);
+  try {
+    Object.defineProperty(sheet, 'clientWidth', { value: 700, configurable: true });
+    const width = structuredColumnWidthPx(host, 624);
+    assert.ok(width >= 650, `expected inner width near 660, got ${width}`);
+  } finally {
+    sheet.remove();
+  }
+});

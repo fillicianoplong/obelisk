@@ -13,6 +13,14 @@ export function clampImageWidthInches(inches: number): number {
   return Math.max(IMAGE_MIN_WIDTH_IN, Math.min(rounded, IMAGE_TEXT_WIDTH_IN));
 }
 
+export function clampImageHeightInches(inches: number): number {
+  const rounded = Math.round(inches * 1000) / 1000;
+  if (rounded <= 0) {
+    return IMAGE_MIN_WIDTH_IN;
+  }
+  return Math.max(IMAGE_MIN_WIDTH_IN, Math.min(rounded, IMAGE_TEXT_WIDTH_IN * 4));
+}
+
 /** A pasted or measured width. Tiny images stay their real size; wide ones stop at the text column. */
 export function fitImageWidthInches(inches: number): number {
   const rounded = Math.round(inches * 1000) / 1000;
