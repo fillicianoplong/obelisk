@@ -27,6 +27,8 @@ import { LinkDialog } from './link/LinkDialog.js';
 import { ImageAltDialog, type ImageAltDraft } from './image-alt/ImageAltDialog.js';
 import { DateTimeDialog } from './date-time/DateTimeDialog.js';
 import { PageSetupDialog } from './page-setup/PageSetupDialog.js';
+import { ParagraphDialog, paragraphDialogApplyOptions } from './paragraph/ParagraphDialog.js';
+import { paragraphDialogInitial, paragraphDialogValueToFormat } from './paragraph/model.js';
 import { ExportDialog } from './export/ExportDialog.js';
 import { emptyExportAssets } from './export/assets.js';
 import { exportFormatFromCommand } from './export/model.js';
@@ -67,6 +69,7 @@ import {
   withBand,
   withDocumentView,
   withPagelessWidth,
+  withDefaultParagraphFormat,
   withPageSetup,
 } from './tabs/model.js';
 import type { PageTab } from './tabs/model.js';
@@ -101,6 +104,7 @@ import { syncTabAutosave } from '../autosave/sync.js';
 import './shell.css';
 import './find/find-bar.css';
 import './page-setup/page-setup.css';
+import './paragraph/paragraph.css';
 import './preferences/preferences.css';
 import './export/export-dialog.css';
 import './image-alt/picture-dialog.css';
@@ -169,6 +173,9 @@ export function Shell() {
   const dateTimeDialogRef = useRef(dateTimeDialog);
   dateTimeDialogRef.current = dateTimeDialog;
   const [pageSetupOpen, setPageSetupOpen] = useState(false);
+  const [paragraphDialogOpen, setParagraphDialogOpen] = useState(false);
+  const [paragraphDialogEditor, setParagraphDialogEditor] = useState<EditorState | null>(null);
+  const [paragraphDialogShowScope, setParagraphDialogShowScope] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const exportDialogOpenRef = useRef(exportDialogOpen);
   exportDialogOpenRef.current = exportDialogOpen;
@@ -180,6 +187,9 @@ export function Shell() {
   bandEditRef.current = bandEdit;
   const pageSetupOpenRef = useRef(pageSetupOpen);
   pageSetupOpenRef.current = pageSetupOpen;
+  const paragraphDialogOpenRef = useRef(paragraphDialogOpen);
+  paragraphDialogOpenRef.current = paragraphDialogOpen;
+  const paragraphDialogBlockRangeRef = useRef<{ from: number; to: number } | null>(null);
   const [spellingOn, setSpellingOn] = useState(true);
   const [showPageEdges, setShowPageEdges] = useState(true);
   const [zoom, setZoom] = useState<ZoomPreset>(() => zoomFromSaved(window.obeliskZoom));
@@ -915,12 +925,46 @@ export function Shell() {
           || fontDialogOpenRef.current !== null
           || imageAltDialogRef.current !== null
           || dateTimeDialogRef.current !== null
+          || paragraphDialogOpenRef.current
         ) {
           return;
         }
         const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
         if (active !== undefined && !isShellTab(active) && documentView(active) !== 'pageless') {
           setPageSetupOpen(true);
+        }
+        return;
+      }
+      if (command === 'format-paragraph') {
+        if (
+          linkDialogRef.current !== null
+          || pageSetupOpenRef.current
+          || fontDialogOpenRef.current !== null
+          || imageAltDialogRef.current !== null
+          || dateTimeDialogRef.current !== null
+        ) {
+          return;
+        }
+        const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
+        if (active !== undefined && !isShellTab(active)) {
+          const page = document.querySelector<HTMLElement & {
+            editorCommands?: {
+              selectedBlockCount?: () => number;
+              selectedBlockRange?: () => { from: number; to: number } | null;
+              holdBlockSelectionForParagraphDialog?: () => void;
+              proseMirrorState?: () => EditorState;
+            };
+          }>('[data-region="page-editor"]');
+          const selectedBlocks = page?.editorCommands?.selectedBlockCount?.() ?? 0;
+          paragraphDialogBlockRangeRef.current = selectedBlocks > 1
+            ? page?.editorCommands?.selectedBlockRange?.() ?? null
+            : null;
+          if (selectedBlocks > 1) {
+            page?.editorCommands?.holdBlockSelectionForParagraphDialog?.();
+          }
+          setParagraphDialogShowScope(selectedBlocks > 1);
+          setParagraphDialogEditor(page?.editorCommands?.proseMirrorState?.() ?? active.editor);
+          setParagraphDialogOpen(true);
         }
         return;
       }
@@ -1254,6 +1298,14 @@ export function Shell() {
         onMenuCommand(command);
       }
       if (
+        command === 'format-paragraph'
+        && linkDialogRef.current === null
+        && imageAltDialogRef.current === null
+        && dateTimeDialogRef.current === null
+      ) {
+        onMenuCommand(command);
+      }
+      if (
         (command === 'insert-signature' || command === 'signature-change' || command === 'signature-edit-labels')
         && linkDialogRef.current === null
       ) {
@@ -1302,8 +1354,82 @@ export function Shell() {
           }}
         />
       ) : null}
+      {paragraphDialogOpen && linkDialog === null && imageAltDialog === null && fontDialogDraft === null
+        && dateTimeDialog === null && conflict === null && closePromptTab === undefined
+        && pageSetupOpen === false && !isShellTab(activeTab) ? (
+        <ParagraphDialog
+          initial={paragraphDialogInitial(
+            activeTab.baseDocument,
+            paragraphDialogEditor ?? activeTab.editor,
+          )}
+          showScopeChoice={paragraphDialogShowScope}
+          onCancel={() => {
+            setParagraphDialogOpen(false);
+            setParagraphDialogEditor(null);
+            setParagraphDialogShowScope(false);
+            paragraphDialogBlockRangeRef.current = null;
+            document.querySelector<HTMLElement & {
+              editorCommands?: { releaseBlockSelectionForParagraphDialog?: () => void };
+            }>('[data-region="page-editor"]')?.editorCommands?.releaseBlockSelectionForParagraphDialog?.();
+            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+          }}
+          onApply={(value) => {
+            setParagraphDialogOpen(false);
+            setParagraphDialogEditor(null);
+            setParagraphDialogShowScope(false);
+            const page = document.querySelector<HTMLElement & {
+              editorCommands?: {
+                applyParagraphDialog?: (options: ReturnType<typeof paragraphDialogApplyOptions> & {
+                  selectedBlockRange?: { from: number; to: number } | null;
+                }) => boolean;
+                releaseBlockSelectionForParagraphDialog?: () => void;
+              };
+            }>('[data-region="page-editor"]');
+            const options = paragraphDialogApplyOptions(value);
+            if (value.scope === 'selection' && paragraphDialogBlockRangeRef.current !== null) {
+              options.selectedBlockRange = paragraphDialogBlockRangeRef.current;
+            }
+            paragraphDialogBlockRangeRef.current = null;
+            page?.editorCommands?.releaseBlockSelectionForParagraphDialog?.();
+            if (value.scope === 'document') {
+              setTabs((current) => {
+                const next = current.map((tab) => {
+                  if (tab.id !== activeIdRef.current) {
+                    return tab;
+                  }
+                  const updated = withDefaultParagraphFormat(tab, paragraphDialogValueToFormat(value));
+                  if (updated !== tab) {
+                    syncTabAutosave(autosaveScheduler.current, updated);
+                  }
+                  return updated;
+                });
+                tabsRef.current = next;
+                return next;
+              });
+            }
+            page?.editorCommands?.applyParagraphDialog?.(options);
+            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+          }}
+          onSetDefault={(format) => {
+            setTabs((current) => {
+              const next = current.map((tab) => {
+                if (tab.id !== activeIdRef.current) {
+                  return tab;
+                }
+                const updated = withDefaultParagraphFormat(tab, format);
+                if (updated !== tab) {
+                  syncTabAutosave(autosaveScheduler.current, updated);
+                }
+                return updated;
+              });
+              tabsRef.current = next;
+              return next;
+            });
+          }}
+        />
+      ) : null}
       {pageSetupOpen && linkDialog === null && imageAltDialog === null && dateTimeDialog === null && fontDialogDraft === null && conflict === null
-        && closePromptTab === undefined && documentTab ? (
+        && closePromptTab === undefined && paragraphDialogOpen === false && documentTab ? (
         <PageSetupDialog
           initial={pageSetupFromUnknown(activeTab.baseDocument.page)}
           onCancel={() => {
@@ -1445,6 +1571,8 @@ export function Shell() {
           footer={activeTab.baseDocument.footer}
           bandEdit={documentView(activeTab) === 'pages' ? bandEdit : null}
           zoom={zoom}
+          defaultLineSpacing={activeTab.baseDocument.defaultLineSpacing}
+          defaultParagraph={activeTab.baseDocument.defaultParagraph}
           onChange={updateEditor}
           onPageLabel={setPageLabel}
           onBandEdit={(part, page) => setBandEdit({ part, page })}

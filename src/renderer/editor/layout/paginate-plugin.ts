@@ -54,6 +54,7 @@ export function paginationPluginKey(): PluginKey<PaginationState> {
   return paginationKey;
 }
 const caches = new WeakMap<EditorView, MeasureCache>();
+const layoutRunning = new WeakMap<EditorView, boolean>();
 
 const EMPTY: PaginationState = {
   decorations: DecorationSet.empty,
@@ -208,6 +209,11 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
   if (view.isDestroyed) {
     return EMPTY;
   }
+  if (layoutRunning.get(view) === true) {
+    return currentReport(view);
+  }
+  layoutRunning.set(view, true);
+  try {
   const box = host.getBox();
   const mode = host.getMode();
   const width = Math.round(view.dom.clientWidth);
@@ -246,28 +252,31 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
     || previous.page !== page
     || previous.label !== label
     || previous.pageCount !== layout.pageCount;
-  if (changed) {
-    const decorations = previous.signature === signature
-      ? previous.decorations
-      : mode === 'pages'
-        ? decorationsFor(view.state.doc, layout)
-        : DecorationSet.empty;
-    const next: PaginationState = {
-      decorations,
-      signature,
-      pageCount: layout.pageCount,
-      page,
-      label,
-    };
-    view.dispatch(view.state.tr.setMeta(paginationKey, next));
-    host.onLayout({ pageCount: layout.pageCount, page, label });
+    if (changed) {
+      const decorations = previous.signature === signature
+        ? previous.decorations
+        : mode === 'pages'
+          ? decorationsFor(view.state.doc, layout)
+          : DecorationSet.empty;
+      const next: PaginationState = {
+        decorations,
+        signature,
+        pageCount: layout.pageCount,
+        page,
+        label,
+      };
+      view.dispatch(view.state.tr.setMeta(paginationKey, next));
+      host.onLayout({ pageCount: layout.pageCount, page, label });
+    }
+    if (mode === 'pages' && hasColumns) {
+      applyColumnPageFlow(view, box, layout.pageCount, mode);
+    } else {
+      clearColumnPageFlow(view);
+    }
+    return { pageCount: layout.pageCount, page, label };
+  } finally {
+    layoutRunning.set(view, false);
   }
-  if (mode === 'pages' && hasColumns) {
-    applyColumnPageFlow(view, box, layout.pageCount, mode);
-  } else {
-    clearColumnPageFlow(view);
-  }
-  return { pageCount: layout.pageCount, page, label };
 }
 
 export function paginationSnapshot(view: EditorView): PageLayoutReport {
