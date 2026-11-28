@@ -52,6 +52,9 @@ const electronTestFiles = [
   path.join('tests', 'integration', 'editor', 'spellcheck.test.mjs'),
   path.join('tests', 'integration', 'editor', 'find-replace.test.mjs'),
   path.join('tests', 'integration', 'editor', 'text-as-markup.test.mjs'),
+  path.join('tests', 'integration', 'editor', 'columns-page-break.test.mjs'),
+  path.join('tests', 'integration', 'editor', 'columns-guides-single-page.test.mjs'),
+  path.join('tests', 'integration', 'editor', 'columns-typing.test.mjs'),
   path.join('tests', 'integration', 'packaging', 'writes-app-data.test.mjs'),
 ];
 

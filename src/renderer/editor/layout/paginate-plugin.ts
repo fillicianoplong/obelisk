@@ -4,12 +4,15 @@ import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { EditorView } from 'prosemirror-view';
 import { caretLineVisible } from '../../../shared/zoom.js';
 import type { FlowUnit, PageBox, PageLayout } from './paginate.js';
+import { applyColumnPageFlow, clearColumnPageFlow } from '../../blocks/columns/column-paging.js';
 import {
+  columnRowSegmentHeights,
   letterPageBox,
   pageCountLabel,
   pageIndexAt,
   paginateFlow,
   sheetStackHeight,
+  textAreaHeight,
 } from './paginate.js';
 
 export interface PageLayoutReport {
@@ -179,17 +182,25 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
     return currentReport(view);
   }
   const boxKey = `${box.pageWidth}:${box.pageHeight}:${box.marginTop}:${box.marginRight}:${box.marginBottom}:${box.marginLeft}:${box.gap}`;
-  const cached = caches.get(view);
+  const hasColumns = view.dom.querySelector('.columns-block') !== null;
+  clearColumnPageFlow(view);
   let units: FlowUnit[];
+  const cached = caches.get(view);
   if (
     cached !== undefined
     && cached.doc.eq(view.state.doc)
     && cached.width === width
     && cached.boxKey === boxKey
+    && !hasColumns
   ) {
     units = cached.units;
   } else {
-    units = measureFlow(view);
+    units = measureFlow(view, box);
+    if (mode === 'pages' && hasColumns) {
+      const initial = paginateFlow(units, box);
+      applyColumnPageFlow(view, box, initial.pageCount, mode);
+      units = measureFlow(view, box);
+    }
     caches.set(view, { doc: view.state.doc, width, boxKey, units });
   }
   const layout = paginateFlow(units, box);
@@ -217,6 +228,11 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
     };
     view.dispatch(view.state.tr.setMeta(paginationKey, next));
     host.onLayout({ pageCount: layout.pageCount, page, label });
+  }
+  if (mode === 'pages' && hasColumns) {
+    applyColumnPageFlow(view, box, layout.pageCount, mode);
+  } else {
+    clearColumnPageFlow(view);
   }
   return { pageCount: layout.pageCount, page, label };
 }
@@ -300,16 +316,17 @@ interface RawUnit {
   top: number;
   bottom: number;
   startsBlock: boolean;
+  columnsInternal?: boolean;
 }
 
-function measureFlow(view: EditorView): FlowUnit[] {
+function measureFlow(view: EditorView, box: PageBox): FlowUnit[] {
   const sheet = view.dom;
   sheet.classList.add('page-measuring');
   // Spacers and page-break gaps are hidden so line heights stay the unpaginated flow.
   void sheet.offsetHeight;
   let raw: RawUnit[];
   try {
-    raw = collectRaw(view);
+    raw = collectRaw(view, box);
   } finally {
     sheet.classList.remove('page-measuring');
   }
@@ -337,6 +354,7 @@ function measureFlow(view: EditorView): FlowUnit[] {
       blockPos: item.blockPos,
       height,
       startsBlock: item.startsBlock,
+      columnsInternal: item.columnsInternal,
     });
     if (bottom > cursor) {
       cursor = bottom;
@@ -345,7 +363,7 @@ function measureFlow(view: EditorView): FlowUnit[] {
   return units;
 }
 
-function collectRaw(view: EditorView): RawUnit[] {
+function collectRaw(view: EditorView, box: PageBox): RawUnit[] {
   const raw: RawUnit[] = [];
   const walk = (node: ProseNode, pos: number) => {
     if (node.type.name === 'page_break') {
@@ -360,7 +378,7 @@ function collectRaw(view: EditorView): RawUnit[] {
       return;
     }
     if (node.isTextblock || node.isLeaf) {
-      measureBlock(view, node, pos, raw);
+      measureBlock(view, node, pos, raw, box);
       return;
     }
     node.forEach((child, offset) => {
@@ -373,9 +391,36 @@ function collectRaw(view: EditorView): RawUnit[] {
   return raw;
 }
 
-function measureBlock(view: EditorView, node: ProseNode, pos: number, raw: RawUnit[]): void {
+function measureColumnsBlock(_view: EditorView, dom: HTMLElement, pos: number, raw: RawUnit[], box: PageBox): void {
+  const rowBox = dom.getBoundingClientRect();
+  if (rowBox.height <= 0) {
+    return;
+  }
+  const limit = textAreaHeight(box);
+  const segments = columnRowSegmentHeights(rowBox.height, limit);
+  let top = rowBox.top;
+  segments.forEach((height, index) => {
+    const bottom = top + height;
+    raw.push({
+      kind: 'line',
+      pos,
+      blockPos: pos,
+      top,
+      bottom,
+      startsBlock: index === 0,
+      columnsInternal: true,
+    });
+    top = bottom;
+  });
+}
+
+function measureBlock(view: EditorView, node: ProseNode, pos: number, raw: RawUnit[], box: PageBox): void {
   const dom = view.nodeDOM(pos);
   if (!(dom instanceof HTMLElement)) {
+    return;
+  }
+  if (dom.classList.contains('columns-block')) {
+    measureColumnsBlock(view, dom, pos, raw, box);
     return;
   }
   const contentStart = pos + 1;

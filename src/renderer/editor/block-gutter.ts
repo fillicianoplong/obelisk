@@ -1,12 +1,14 @@
 import type { Node as ProseNode } from 'prosemirror-model';
+import { columnsPlainTextFromNode } from '../blocks/columns/text.js';
 import { TextSelection } from 'prosemirror-state';
-import type { EditorState, Transaction } from 'prosemirror-state';
+import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import { caretInsideBlock, createTextBlockNode } from './block-commands.js';
 import { newBlockId } from './block-id.js';
 import {
   blockHandlePluginKey,
   blockPosAtIndex,
+  caretBlockIndex,
   emptyBlockHandleState,
 } from './block-handle-plugin.js';
 import { editorMenuCommand } from './menu-commands.js';
@@ -45,6 +47,16 @@ const TURN_INTO: readonly TurnIntoAction[] = [
 ];
 
 const TURN_BY_ID = new Map(TURN_INTO.map((action) => [action.id, action]));
+
+export function blockGutterMenuCommand(menuId: string): Command | null {
+  if (!TURN_BY_ID.has(menuId)) {
+    return null;
+  }
+  return (state: EditorState, dispatch?: (tr: Transaction) => void, view?: EditorView) => {
+    const index = caretBlockIndex(state);
+    return applyBlockMenuAction(state, index, menuId, dispatch, view);
+  };
+}
 
 export const BLOCK_MENU_ACTIONS: readonly BlockMenuAction[] = [
   { id: 'edit-cut', label: 'Cut', shortcut: 'Ctrl+X' },
@@ -213,6 +225,23 @@ export function applyBlockMenuAction(
   return command(state, dispatch, view);
 }
 
+function blockHasVisibleContent(node: ProseNode): boolean {
+  if (node.type.name === 'structured_block' && node.attrs.blockType === 'columns') {
+    return columnsPlainTextFromNode(node).trim().length > 0;
+  }
+  return node.textContent.trim().length > 0;
+}
+
+function documentHasContentBesidesIndex(doc: ProseNode, blockIndex: number): boolean {
+  let found = false;
+  doc.forEach((node, index) => {
+    if (index !== blockIndex && blockHasVisibleContent(node)) {
+      found = true;
+    }
+  });
+  return found;
+}
+
 function caretInEmptyHintBlock(state: EditorState): number | null {
   const { selection } = state;
   if (!(selection instanceof TextSelection) || !selection.empty) {
@@ -220,6 +249,10 @@ function caretInEmptyHintBlock(state: EditorState): number | null {
   }
   const from = selection.$from;
   if (!from.parent.isTextblock || from.parent.content.size > 0) {
+    return null;
+  }
+  const blockIndex = from.index(0);
+  if (documentHasContentBesidesIndex(state.doc, blockIndex)) {
     return null;
   }
   // The slash menu opened from + sits on this block, so the "Press /" hint would only repeat it.

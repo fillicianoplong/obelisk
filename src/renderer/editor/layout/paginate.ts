@@ -36,6 +36,8 @@ export interface FlowUnit {
   kind: 'line' | 'page-break';
   /** The line is the first line of its block, so the gap before it travels with the block. */
   startsBlock: boolean;
+  /** Column row segments paginate inside the block; the sheet does not insert a spacer. */
+  columnsInternal?: boolean;
 }
 
 export interface LayoutSpacer {
@@ -161,6 +163,15 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
       unitPage.push(page);
       continue;
     }
+    if (unit.columnsInternal === true) {
+      if (used > TEXT_SLACK_PX && used + height > limit + TEXT_SLACK_PX) {
+        page += 1;
+        used = 0;
+      }
+      unitPage.push(page);
+      used += height;
+      continue;
+    }
     if (used > TEXT_SLACK_PX && used + height > limit + TEXT_SLACK_PX) {
       advance(unit.startsBlock ? unit.blockPos : unit.pos, 'widget');
     }
@@ -201,3 +212,18 @@ export function pageIndexAt(
 }
 
 export const PAGE_PX_PER_INCH = CSS_PX_PER_INCH;
+
+/** Split a column row taller than one page into segment heights (FR-74). */
+export function columnRowSegmentHeights(rowHeight: number, pageLimit: number): number[] {
+  if (rowHeight <= pageLimit) {
+    return [rowHeight];
+  }
+  const segments: number[] = [];
+  let remain = rowHeight;
+  while (remain > TEXT_SLACK_PX) {
+    const slice = Math.min(pageLimit, remain);
+    segments.push(slice);
+    remain -= slice;
+  }
+  return segments.length > 0 ? segments : [rowHeight];
+}
