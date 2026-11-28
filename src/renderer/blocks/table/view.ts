@@ -18,6 +18,7 @@ function columnWidthPercent(columnWidths: number[], col: number): string {
   const unit = typeof part === 'number' && part > 0 ? part : 1;
   return `${(unit / basis) * 100}%`;
 }
+import { DrawingBlockView } from '../drawing/view.js';
 
 export class TableBlockView implements NodeView {
   dom: HTMLElement;
@@ -228,6 +229,9 @@ export function structuredNodeViews(): Record<string, (node: ProseNode, view: Ed
       }
       if (node.attrs.blockType === 'columns') {
         return new ColumnsBlockView(node, view, getPos);
+      }
+      if (node.attrs.blockType === 'drawing') {
+        return new DrawingBlockView(node, view, getPos);
       }
       return new (class implements NodeView {
         dom = document.createElement('div');

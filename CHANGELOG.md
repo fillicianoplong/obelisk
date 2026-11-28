@@ -2,6 +2,13 @@
 
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
+## [0.1.85.0] - 2026-11-28
+
+### Added
+
+- Insert > Drawing and /drawing add a drawing pad block with an icon toolbar (pen, highlighter, line, eraser, colour and width popovers, undo, redo, clear), height resize, and vector strokes in the `.obk` file.
+- On screen in dark mode, palette inks map to lighter readable variants; export and print keep the stored document colours.
+
 ## [0.1.83.0] - 2026-11-28
 
 ### Added
