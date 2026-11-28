@@ -50,6 +50,7 @@ test('each limit matches the File format reference and the schema', async () => 
   assert.match(schemaSection, /Up to 100,000 characters per block/);
   assert.match(schemaSection, /up to 2,048 characters/);
   assert.match(formatting, /8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72 pt; default 12 pt/);
+  assert.match(formatting, /Single, 1\.15, 1\.25, 1\.5, double/);
   assert.match(formatting, /0, 6, 12, 18, 24 pt/);
   assert.match(formatting, /Left 0 to 3 in; first line 0 to 1 in; hanging 0 to 1 in; steps of 0\.25 in/);
   assert.match(pageSetup, /Letter \(8\.5 by 11 in\) only/);
@@ -116,7 +117,10 @@ test('each limit matches the File format reference and the schema', async () => 
   assert.equal(limits.INDENT_HANGING_MAX_IN, 1);
   assert.equal(limits.INDENT_GRID_IN, 0.25);
   assert.equal(limits.INDENT_STEP_IN, 0.5);
-  assert.deepEqual(limits.SPACE_BEFORE_AFTER_PT, [0, 6, 12, 18, 24]);
+  assert.deepEqual(limits.SPACE_BEFORE_PT, [0, 6, 12, 18, 24]);
+  assert.deepEqual(limits.SPACE_AFTER_PT, [0, 6, 8, 12, 18, 24]);
+  assert.deepEqual(limits.SPACE_BEFORE_AFTER_PT, limits.SPACE_AFTER_PT);
+  assert.equal(limits.DEFAULT_SPACE_AFTER_PT, 8);
   assert.equal(limits.HEADING_LEVEL_MIN, 1);
   assert.equal(limits.HEADING_LEVEL_MAX, 6);
   assert.equal(limits.LIST_LEVEL_MIN, 0);
@@ -142,7 +146,8 @@ test('each limit matches the File format reference and the schema', async () => 
   assert.equal(defs.indents.properties.hanging.multipleOf, limits.INDENT_GRID_IN);
   assert.equal(defs.indents.properties.first.maximum, limits.INDENT_FIRST_MAX_IN);
   assert.equal(defs.indents.properties.hanging.maximum, limits.INDENT_HANGING_MAX_IN);
-  assert.deepEqual(defs.headerParagraph.properties.spaceBefore.enum, [...limits.SPACE_BEFORE_AFTER_PT]);
+  assert.deepEqual(defs.headerParagraph.properties.spaceBefore.enum, [...limits.SPACE_BEFORE_PT]);
+  assert.deepEqual(defs.paragraphBlock.properties.spaceAfter.enum, [...limits.SPACE_AFTER_PT]);
   assert.deepEqual(defs.textMarks.properties.size.enum, [...limits.FONT_SIZES_PT]);
   assert.equal(defs.textMarks.properties.font.minLength, limits.FONT_NAME_MIN_CHARS);
   assert.equal(defs.textMarks.properties.font.maxLength, limits.FONT_NAME_MAX_CHARS);

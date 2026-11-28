@@ -14,6 +14,7 @@ const nodeIntegrationFiles = [
   path.join('tests', 'integration', 'file', 'kill-during-save.test.mjs'),
   path.join('tests', 'integration', 'file', 'open.test.mjs'),
   path.join('tests', 'integration', 'file', 'save.test.mjs'),
+  path.join('tests', 'integration', 'file', 'paragraph-spacing.test.mjs'),
   path.join('tests', 'integration', 'export', 'run.test.mjs'),
   path.join('tests', 'integration', 'hostile.test.mjs'),
 ];
@@ -49,6 +50,8 @@ const electronTestFiles = [
   path.join('tests', 'integration', 'editor', 'text-blocks.test.mjs'),
   path.join('tests', 'integration', 'editor', 'format-colors.test.mjs'),
   path.join('tests', 'integration', 'editor', 'paragraph-indent.test.mjs'),
+  path.join('tests', 'integration', 'editor', 'default-space-after.test.mjs'),
+  path.join('tests', 'integration', 'editor', 'paragraph-format-cdp.test.mjs'),
   path.join('tests', 'integration', 'editor', 'spellcheck.test.mjs'),
   path.join('tests', 'integration', 'editor', 'find-replace.test.mjs'),
   path.join('tests', 'integration', 'editor', 'text-as-markup.test.mjs'),
