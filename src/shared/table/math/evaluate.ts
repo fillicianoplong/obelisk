@@ -1,4 +1,4 @@
-import type { TableCell } from '../../../../shared/schema/types.js';
+import type { TableCell } from '../../schema/types.js';
 import { formatMathValue } from './format.js';
 import { parseFormula, type Expr, type ParsedFormula } from './parse.js';
 import { readCell } from './text.js';

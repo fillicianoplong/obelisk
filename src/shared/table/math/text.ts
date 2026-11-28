@@ -1,4 +1,4 @@
-import type { TableCell } from '../../../../shared/schema/types.js';
+import type { TableCell } from '../../schema/types.js';
 
 /** Digits, or digits plus a fraction. Sign is separate. No thousands separators. */
 const CELL_NUMBER = /^[+-]?(?:\d+\.\d+|\d+)$/;
