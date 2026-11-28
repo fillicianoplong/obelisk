@@ -185,7 +185,10 @@
   --shadow-tooltip: 0 4px 8px rgba(31, 38, 48, 0.14);
   --shadow-menu: 0 8px 16px rgba(31, 38, 48, 0.14), 0 0 0 1px rgba(31, 38, 48, 0.08);
   --shadow-dialog: 0 32px 64px rgba(31, 38, 48, 0.19), 0 2px 21px rgba(31, 38, 48, 0.15), 0 0 0 1px rgba(31, 38, 48, 0.08);
+  --color-block-selection-fill: var(--color-selection);
+  --color-block-selection-text: var(--color-selection-text);
   --shadow-block-hover-fill: inset 0 0 0 var(--size-block-hover-inset-spread) color-mix(in srgb, var(--color-accent-subtle) 20%, transparent);
+  --shadow-block-selected-fill: inset 0 0 0 var(--size-block-hover-inset-spread) var(--color-block-selection-fill);
 }
 
 /* ---------- Dark values (shared by Match Windows dark and data-theme="dark") ---------- */
@@ -254,7 +257,10 @@
     --shadow-tooltip: 0 4px 8px rgba(0, 0, 0, 0.40);
     --shadow-menu: 0 8px 16px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(255, 255, 255, 0.08);
     --shadow-dialog: 0 32px 64px rgba(0, 0, 0, 0.55), 0 2px 21px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --color-block-selection-fill: var(--color-selection);
+    --color-block-selection-text: var(--color-selection-text);
     --shadow-block-hover-fill: inset 0 0 0 var(--size-block-hover-inset-spread) color-mix(in srgb, var(--color-accent-subtle) 20%, transparent);
+    --shadow-block-selected-fill: inset 0 0 0 var(--size-block-hover-inset-spread) var(--color-block-selection-fill);
   }
 }
 :root[data-theme="dark"] {
@@ -321,7 +327,10 @@
   --shadow-tooltip: 0 4px 8px rgba(0, 0, 0, 0.40);
   --shadow-menu: 0 8px 16px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(255, 255, 255, 0.08);
   --shadow-dialog: 0 32px 64px rgba(0, 0, 0, 0.55), 0 2px 21px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --color-block-selection-fill: var(--color-selection);
+  --color-block-selection-text: var(--color-selection-text);
   --shadow-block-hover-fill: inset 0 0 0 var(--size-block-hover-inset-spread) color-mix(in srgb, var(--color-accent-subtle) 20%, transparent);
+  --shadow-block-selected-fill: inset 0 0 0 var(--size-block-hover-inset-spread) var(--color-block-selection-fill);
 }
 
 /* ---------- Windows animation effects off (NFR-20) ---------- */
@@ -401,6 +410,9 @@
     --shadow-tooltip: none;
     --shadow-menu: none;
     --shadow-dialog: none;
+    --color-block-selection-fill: var(--color-selection);
+    --color-block-selection-text: var(--color-selection-text);
     --shadow-block-hover-fill: inset 0 0 0 var(--size-block-hover-inset-spread) color-mix(in srgb, var(--color-accent-subtle) 20%, transparent);
+    --shadow-block-selected-fill: inset 0 0 0 var(--size-block-hover-inset-spread) var(--color-block-selection-fill);
   }
 }

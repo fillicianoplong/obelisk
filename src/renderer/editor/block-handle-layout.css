@@ -54,6 +54,15 @@
   color: var(--color-accent);
 }
 
+.block-handle[data-block-selection-handle='true'] .block-gutter-grip:not(:focus-visible) {
+  background: var(--color-subtle-fill-hover);
+  color: var(--color-accent);
+}
+
+.block-handle[data-block-selection-handle='true'] .block-gutter-add {
+  display: none;
+}
+
 .block-gutter-button:focus-visible {
   background: transparent;
   box-shadow:

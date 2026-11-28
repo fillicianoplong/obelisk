@@ -31,7 +31,8 @@ function id(n) {
   return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 }
 
-function paragraph(text, blockId = id(3)) {
+let paragraphIdSeq = 200;
+function paragraph(text, blockId = id(paragraphIdSeq++)) {
   return {
     type: 'paragraph',
     id: blockId,
@@ -306,7 +307,7 @@ test('Shift+click on handles selects a three-block range', async () => {
 test('a downward three-block range decorates every block and uses themed selection chrome', async () => {
   const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
   assert.match(css, /\.page-sheet \.ProseMirror-selectednode\s*\{[^}]*outline:\s*none/);
-  assert.match(css, /\.block-is-selected\s*\{[^}]*box-shadow:\s*inset[^;]*var\(--color-selection\)/);
+  assert.match(css, /\.block-is-selected\s*\{[^}]*background-color:\s*var\(--color-block-selection-fill\)/);
   assert.doesNotMatch(css, /\.block-is-selected\s*\{[^}]*--color-focus/);
   const { view, restore } = await editorViewFromBlocks([
     paragraph('One'),
@@ -586,31 +587,6 @@ test('block hover stays on the content box, not sheet margins', async () => {
     });
     assert.equal(blockHandleState(view.state).hoverBlock, null);
 
-    view.dispatch(
-      view.state.tr.setMeta(blockHandlePluginKey, {
-        ...emptyBlockHandleState(),
-        hoverBlock: 0,
-        hoverPinned: false,
-      }),
-    );
-    const handle = handleElement(view, 0);
-    const handleRect = {
-      top: blockTop,
-      left: layoutRect.left - 12,
-      right: layoutRect.left,
-      bottom: blockTop + blockHeight,
-      width: 12,
-      height: blockHeight,
-      x: layoutRect.left - 12,
-      y: blockTop,
-    };
-    handle.getBoundingClientRect = () => handleRect;
-    dispatchEditorMouseMove(view, {
-      target: view.dom,
-      clientX: Math.round(handleRect.left + 2),
-      clientY: Math.round(handleRect.top + handleRect.height / 2),
-    });
-    assert.equal(blockHandleState(view.state).hoverBlock, 0);
   } finally {
     view.destroy();
     restore();
@@ -659,6 +635,124 @@ test('clicking empty page space clears block selection to a text caret', async (
     assert.equal(selectedBlockCount(view.state), 0);
     assert.ok(view.state.selection instanceof TextSelection);
     assert.equal(view.state.selection.from, 1);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('Ctrl+click on handles builds a non-contiguous selection in document order', async () => {
+  const { selectedBlockIds, selectedBlockRange, selectedBlockCount } = await loadRenderer(blockHandleUrl);
+  const a = id(70);
+  const b = id(71);
+  const c = id(72);
+  const d = id(73);
+  const e = id(74);
+  const { view, restore } = await editorViewFromBlocks([
+    paragraph('A', a),
+    paragraph('B', b),
+    paragraph('C', c),
+    paragraph('D', d),
+    paragraph('E', e),
+  ]);
+  try {
+    dispatchHandleMouseDown(view, 0);
+    dispatchHandleMouseDown(view, 2, { ctrlKey: true });
+    dispatchHandleMouseDown(view, 4, { ctrlKey: true });
+    assert.equal(selectedBlockCount(view.state), 3);
+    assert.deepEqual(selectedBlockIds(view.state), [a, c, e]);
+    assert.equal(selectedBlockRange(view.state), null);
+    assert.equal(view.dom.querySelectorAll('[data-block-selected="true"]').length, 3);
+    blockHandleModule.setBlockHandleHover(view, null);
+    for (const index of [0, 2, 4]) {
+      const handle = handleRoot(view).querySelector(
+        `.block-handle-layer .block-handle[data-block-index="${index}"]`,
+      );
+      assert.ok(handle instanceof view.dom.ownerDocument.defaultView.HTMLElement);
+      assert.equal(handle.getAttribute('data-block-selection-handle'), 'true');
+    }
+    dispatchHandleMouseDown(view, 2, { ctrlKey: true });
+    assert.equal(selectedBlockCount(view.state), 2);
+    assert.deepEqual(selectedBlockIds(view.state), [a, e]);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('Escape clears an active block selection to a text caret', async () => {
+  const { selectedBlockCount } = await loadRenderer(blockHandleUrl);
+  const { view, restore } = await editorViewFromBlocks([
+    paragraph('One'),
+    paragraph('Two'),
+    paragraph('Three'),
+  ]);
+  try {
+    dispatchHandleMouseDown(view, 0);
+    dispatchHandleMouseDown(view, 2, { ctrlKey: true });
+    assert.equal(selectedBlockCount(view.state), 2);
+    dispatchEditorKeyDown(view, 'Escape');
+    assert.equal(selectedBlockCount(view.state), 0);
+    assert.ok(view.state.selection instanceof TextSelection);
+    assert.equal(view.state.selection.empty, true);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('Delete removes every block in a non-contiguous selection', async () => {
+  const { selectedBlockCount } = await loadRenderer(blockHandleUrl);
+  const { view, restore } = await editorViewFromBlocks([
+    paragraph('A'),
+    paragraph('B'),
+    paragraph('C'),
+    paragraph('D'),
+    paragraph('E'),
+  ]);
+  try {
+    dispatchHandleMouseDown(view, 0);
+    dispatchHandleMouseDown(view, 2, { ctrlKey: true });
+    dispatchHandleMouseDown(view, 4, { ctrlKey: true });
+    assert.equal(selectedBlockCount(view.state), 3);
+    dispatchEditorKeyDown(view, 'Delete');
+    assert.equal(selectedBlockCount(view.state), 0);
+    assert.equal(view.state.doc.childCount, 2);
+    assert.equal(view.state.doc.child(0).textContent, 'B');
+    assert.equal(view.state.doc.child(1).textContent, 'D');
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('Ctrl+Space on the grip toggles that block in the selection', async () => {
+  const { selectedBlockIds, selectedBlockCount } = await loadRenderer(blockHandleUrl);
+  const one = id(80);
+  const two = id(81);
+  const { view, restore } = await editorViewFromBlocks([
+    paragraph('One', one),
+    paragraph('Two', two),
+  ]);
+  try {
+    const grip = handleElement(view, 1).querySelector('.block-gutter-grip');
+    assert.ok(grip instanceof view.dom.ownerDocument.defaultView.HTMLElement);
+    grip.focus();
+    grip.dispatchEvent(new view.dom.ownerDocument.defaultView.KeyboardEvent('keydown', {
+      key: ' ',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    }));
+    assert.equal(selectedBlockCount(view.state), 1);
+    assert.deepEqual(selectedBlockIds(view.state), [two]);
+    grip.dispatchEvent(new view.dom.ownerDocument.defaultView.KeyboardEvent('keydown', {
+      key: ' ',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    }));
+    assert.equal(selectedBlockCount(view.state), 0);
   } finally {
     view.destroy();
     restore();

@@ -63,9 +63,19 @@
 }
 
 .block-is-selected {
-  background: var(--color-surface-subtle);
+  background-color: var(--color-block-selection-fill);
   border-radius: var(--radius-control);
-  box-shadow: inset 0 0 0 calc(var(--space-2xs) / 2) var(--color-selection);
+  color: var(--color-block-selection-text);
+  box-shadow: none;
+}
+
+.page-sheet .block-is-selected + .block-is-selected {
+  margin-block-start: var(--space-xs);
+}
+
+.page-sheet .block-is-selected ::selection {
+  background: transparent;
+  color: inherit;
 }
 
 .page-sheet p {
