@@ -12,7 +12,13 @@ import { fillImagePlaceholder, imageMenuCommand, replaceImageBytesAt, updateImag
 import { runImageReplace } from './pick.js';
 import { createImagePlaceholderUi, imageBytesFromTransfer, transferHasImage, type ImagePlaceholderUi } from './placeholder-ui.js';
 import { defaultImageDrawingLayer, parseImagePayload } from './document.js';
-import { clampImageWidthInches, pageZoomFactor, pixelsPerInch, zoomedInches } from './layout.js';
+import {
+  clampImageHeightInches,
+  clampImageWidthInches,
+  pageZoomFactor,
+  pixelsPerInch,
+  zoomedInches,
+} from './layout.js';
 import { tableNodeViews } from '../table/view.js';
 import { blockStartPos } from '../table/position.js';
 import { cloneToolIcon } from '../drawing/icons.js';
@@ -45,7 +51,9 @@ const MIME: Record<string, string> = {
 };
 
 const CORNERS = ['nw', 'ne', 'se', 'sw'] as const;
-type Corner = (typeof CORNERS)[number];
+const EDGES = ['n', 's', 'e', 'w'] as const;
+const RESIZE_HANDLES = [...CORNERS, ...EDGES] as const;
+type ResizeHandle = (typeof RESIZE_HANDLES)[number];
 
 async function stillFrameUrl(bytes: Uint8Array, mime: string): Promise<string | null> {
   if (typeof ImageDecoder === 'undefined') {
@@ -111,7 +119,7 @@ export class ImageBlockView implements NodeView {
 
   private readonly imageBubble: BubbleToolbar;
 
-  private readonly handles = new Map<Corner, HTMLButtonElement>();
+  private readonly handles = new Map<ResizeHandle, HTMLButtonElement>();
 
   private node: ProseNode;
 
@@ -125,13 +133,19 @@ export class ImageBlockView implements NodeView {
 
   private renderedDisplayKey = '';
 
-  private resizeCorner: Corner | null = null;
+  private resizeHandle: ResizeHandle | null = null;
 
   private resizeStartX = 0;
 
+  private resizeStartY = 0;
+
   private resizeStartWidthIn = 1;
 
+  private resizeStartHeightIn = 1;
+
   private resizeLiveWidthIn = 1;
+
+  private resizeLiveHeightIn = 1;
 
   private readonly drawSurface: HTMLElement;
 
@@ -176,15 +190,15 @@ export class ImageBlockView implements NodeView {
     this.img.className = 'image-block-img';
     this.img.draggable = false;
     this.imageBubble = this.buildImageBubble();
-    for (const corner of CORNERS) {
+    for (const handleId of RESIZE_HANDLES) {
       const handle = document.createElement('button');
       handle.type = 'button';
-      handle.className = `image-resize-handle image-resize-${corner}`;
-      handle.dataset.corner = corner;
+      handle.className = `image-resize-handle image-resize-${handleId}`;
+      handle.dataset.handle = handleId;
       handle.setAttribute('aria-label', 'Resize image');
       handle.title = 'Resize image';
-      this.bindResizeHandle(handle, corner);
-      this.handles.set(corner, handle);
+      this.bindResizeHandle(handle, handleId);
+      this.handles.set(handleId, handle);
       this.frame.append(handle);
     }
     this.drawSurface = document.createElement('div');
@@ -506,15 +520,21 @@ export class ImageBlockView implements NodeView {
     return bubble;
   }
 
-  private applyLayout(image: ImageBlock, asset: StoredImageAsset | undefined, widthIn?: number): void {
+  private applyLayout(
+    image: ImageBlock,
+    asset: StoredImageAsset | undefined,
+    widthIn?: number,
+    heightIn?: number,
+  ): void {
     const contentWidthIn = widthIn ?? image.width;
     const ratio = aspectRatio(asset);
-    const contentHeightIn = contentWidthIn * ratio;
+    const contentHeightIn = heightIn ?? image.height ?? contentWidthIn * ratio;
     const rotated = image.rotation === 90 || image.rotation === 270;
     const frameWidthIn = rotated ? contentHeightIn : contentWidthIn;
     const frameHeightIn = rotated ? contentWidthIn : contentHeightIn;
     const fitted = `min(${zoomedInches(frameWidthIn)}, 100%)`;
     const placeholder = !isStoredSha256(image.sha256);
+    const transform = orientationTransform(image);
     this.dom.style.width = '100%';
     this.dom.style.maxWidth = '100%';
     if (placeholder) {
@@ -524,56 +544,65 @@ export class ImageBlockView implements NodeView {
       this.frame.style.aspectRatio = 'auto';
       this.frame.style.minHeight = zoomedInches(1.75);
       this.frame.style.marginInlineStart = '';
+      this.frame.style.position = '';
       return;
     }
     this.frame.style.width = fitted;
     this.frame.style.maxWidth = '100%';
-    this.frame.style.height = 'auto';
     this.frame.style.minHeight = '';
     this.frame.style.overflow = 'hidden';
-    this.frame.style.aspectRatio = frameHeightIn > 0 ? `${frameWidthIn} / ${frameHeightIn}` : 'auto';
+    this.frame.style.position = 'relative';
+    this.frame.style.marginInlineStart = '';
     this.dom.style.display = 'flex';
     this.dom.style.justifyContent = image.align === 'center' ? 'center' : image.align === 'right' ? 'flex-end' : 'flex-start';
     const indentLeft = Number(image.indents?.left ?? 0);
     this.dom.style.boxSizing = 'border-box';
     this.dom.style.paddingInlineStart = '';
     this.frame.style.marginInlineStart = indentLeft > 0 ? `min(${zoomedInches(indentLeft)}, 70%)` : '';
+    this.figure.style.width = '100%';
+    this.figure.style.maxWidth = '100%';
+    this.figure.style.height = '100%';
+    this.orient.style.maxWidth = 'none';
+    this.img.style.transform = '';
     if (rotated) {
-      this.frame.style.aspectRatio = '';
       this.frame.style.height = zoomedInches(frameHeightIn);
-      this.frame.style.display = 'flex';
-      this.frame.style.alignItems = 'center';
-      this.frame.style.justifyContent = 'center';
+      this.frame.style.aspectRatio = '';
+      this.frame.style.display = 'block';
+      this.orient.style.position = 'absolute';
+      this.orient.style.left = '50%';
+      this.orient.style.top = '50%';
       this.orient.style.width = zoomedInches(contentWidthIn);
       this.orient.style.height = zoomedInches(contentHeightIn);
-      this.orient.style.display = '';
-      this.orient.style.alignItems = '';
-      this.orient.style.justifyContent = '';
+      this.orient.style.transform = transform.length > 0
+        ? `translate(-50%, -50%) ${transform}`
+        : 'translate(-50%, -50%)';
+      this.orient.style.transformOrigin = 'center center';
       this.img.style.width = '100%';
       this.img.style.maxWidth = '100%';
       this.img.style.height = '100%';
+      this.img.style.objectFit = 'fill';
     } else {
-      this.frame.style.height = 'auto';
-      this.frame.style.display = 'inline-flex';
-      this.frame.style.alignItems = 'center';
+      this.frame.style.height = zoomedInches(frameHeightIn);
+      this.frame.style.aspectRatio = '';
+      this.frame.style.display = 'block';
+      this.orient.style.position = '';
+      this.orient.style.left = '';
+      this.orient.style.top = '';
       this.orient.style.width = '100%';
-      this.orient.style.height = '';
-      this.orient.style.display = '';
+      this.orient.style.height = '100%';
+      this.orient.style.transform = transform;
+      this.orient.style.transformOrigin = 'center center';
       this.img.style.width = '100%';
       this.img.style.maxWidth = '100%';
-      this.img.style.height = 'auto';
+      this.img.style.height = '100%';
+      this.img.style.objectFit = 'fill';
     }
-    this.orient.style.maxWidth = '100%';
-    this.orient.style.transform = orientationTransform(image);
-    this.figure.style.width = '100%';
-    this.figure.style.maxWidth = '100%';
-    if (!rotated) {
-      this.img.style.height = 'auto';
-    }
-    this.img.style.transform = '';
   }
 
-  private bindResizeHandle(handle: HTMLButtonElement, corner: Corner): void {
+  private bindResizeHandle(handle: HTMLButtonElement, handleId: ResizeHandle): void {
+    const horizontalFactor = handleId === 'nw' || handleId === 'sw' || handleId === 'w' ? -1 : 1;
+    const verticalFactor = handleId === 'nw' || handleId === 'ne' || handleId === 'n' ? -1 : 1;
+    const isCorner = (CORNERS as readonly string[]).includes(handleId);
     handle.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) {
         return;
@@ -584,10 +613,16 @@ export class ImageBlockView implements NodeView {
       if (image === null) {
         return;
       }
-      this.resizeCorner = corner;
+      const asset = activeImageStore().get(image.sha256);
+      const ratio = aspectRatio(asset);
+      const startHeight = image.height ?? image.width * ratio;
+      this.resizeHandle = handleId;
       this.resizeStartX = event.clientX;
+      this.resizeStartY = event.clientY;
       this.resizeStartWidthIn = image.width;
+      this.resizeStartHeightIn = startHeight;
       this.resizeLiveWidthIn = image.width;
+      this.resizeLiveHeightIn = startHeight;
       try {
         handle.setPointerCapture(event.pointerId);
       } catch {
@@ -595,38 +630,57 @@ export class ImageBlockView implements NodeView {
       }
     });
     handle.addEventListener('pointermove', (event) => {
-      if (this.resizeCorner !== corner) {
+      if (this.resizeHandle !== handleId) {
         return;
       }
-      const deltaPx = event.clientX - this.resizeStartX;
-      const horizontalFactor = corner === 'nw' || corner === 'sw' ? -1 : 1;
-      const deltaIn = (deltaPx * horizontalFactor) / (pixelsPerInch() * pageZoomFactor(this.dom));
-      const next = clampImageWidthInches(this.resizeStartWidthIn + deltaIn);
-      this.resizeLiveWidthIn = next;
+      const scale = pixelsPerInch() * pageZoomFactor(this.dom);
+      const deltaXIn = ((event.clientX - this.resizeStartX) * horizontalFactor) / scale;
+      const deltaYIn = ((event.clientY - this.resizeStartY) * verticalFactor) / scale;
+      let nextW = this.resizeStartWidthIn;
+      let nextH = this.resizeStartHeightIn;
+      if (handleId === 'e' || handleId === 'w' || isCorner) {
+        nextW = clampImageWidthInches(this.resizeStartWidthIn + deltaXIn);
+      }
+      if (handleId === 'n' || handleId === 's' || isCorner) {
+        nextH = clampImageHeightInches(this.resizeStartHeightIn + deltaYIn);
+      }
+      if (isCorner) {
+        const aspect = this.resizeStartHeightIn / this.resizeStartWidthIn;
+        if (handleId === 'nw' || handleId === 'ne' || handleId === 'se' || handleId === 'sw') {
+          const scaleFactor = Math.max(
+            nextW / this.resizeStartWidthIn,
+            nextH / this.resizeStartHeightIn,
+          );
+          nextW = clampImageWidthInches(this.resizeStartWidthIn * scaleFactor);
+          nextH = clampImageHeightInches(this.resizeStartWidthIn * scaleFactor * aspect);
+        }
+      }
+      this.resizeLiveWidthIn = nextW;
+      this.resizeLiveHeightIn = nextH;
       const image = parseImagePayload(this.node.attrs);
       if (image !== null) {
         const asset = activeImageStore().get(image.sha256);
-        this.applyLayout(image, asset, next);
+        this.applyLayout(image, asset, nextW, nextH);
         this.syncToolbarPlacement();
       }
     });
     handle.addEventListener('pointerup', (event) => {
-      if (this.resizeCorner !== corner) {
+      if (this.resizeHandle !== handleId) {
         return;
       }
-      this.resizeCorner = null;
+      this.resizeHandle = null;
       try {
         handle.releasePointerCapture(event.pointerId);
       } catch {
         // A handle that lost capture before pointerup is ignored.
       }
-      this.commitWidth(this.resizeLiveWidthIn);
+      this.commitSize(this.resizeLiveWidthIn, this.resizeLiveHeightIn);
     });
     handle.addEventListener('pointercancel', () => {
-      if (this.resizeCorner !== corner) {
+      if (this.resizeHandle !== handleId) {
         return;
       }
-      this.resizeCorner = null;
+      this.resizeHandle = null;
       void this.render(this.node);
     });
     handle.addEventListener('keydown', (event) => {
@@ -644,9 +698,8 @@ export class ImageBlockView implements NodeView {
       }
       event.preventDefault();
       event.stopPropagation();
-      const horizontalFactor = corner === 'nw' || corner === 'sw' ? -1 : 1;
       const next = clampImageWidthInches(image.width + delta * horizontalFactor);
-      this.commitWidth(next);
+      this.commitSize(next, image.height ?? next * aspectRatio(activeImageStore().get(image.sha256)));
     });
   }
 
@@ -764,13 +817,14 @@ export class ImageBlockView implements NodeView {
     this.drawingToolbar.layout();
   }
 
-  private commitWidth(widthIn: number): void {
+  private commitSize(widthIn: number, heightIn: number): void {
     const index = this.blockIndex();
     if (index === null) {
       return;
     }
-    const clamped = clampImageWidthInches(widthIn);
-    let tr = updateImageAt(this.view.state, index, { width: clamped });
+    const clampedW = clampImageWidthInches(widthIn);
+    const clampedH = clampImageHeightInches(heightIn);
+    let tr = updateImageAt(this.view.state, index, { width: clampedW, height: clampedH });
     if (tr === null) {
       return;
     }
@@ -922,6 +976,9 @@ export class ImageBlockView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
+    if (event instanceof KeyboardEvent) {
+      return false;
+    }
     if (event.type === 'contextmenu') {
       this.selectImageBlock();
       return false;

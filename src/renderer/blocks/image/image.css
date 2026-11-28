@@ -133,6 +133,34 @@
   left: calc(var(--space-2xs) * -1);
 }
 
+.image-resize-n {
+  cursor: ns-resize;
+  left: 50%;
+  top: calc(var(--space-2xs) * -1);
+  transform: translateX(-50%);
+}
+
+.image-resize-s {
+  bottom: calc(var(--space-2xs) * -1);
+  cursor: ns-resize;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.image-resize-e {
+  cursor: ew-resize;
+  right: calc(var(--space-2xs) * -1);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.image-resize-w {
+  cursor: ew-resize;
+  left: calc(var(--space-2xs) * -1);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
 .image-toolbar {
   align-items: center;
   background: var(--color-surface-raised);

@@ -2,8 +2,8 @@ import type { Node as ProseNode } from 'prosemirror-model';
 import { NodeSelection } from 'prosemirror-state';
 import { pageZoomFactor, pixelsPerInch, zoomedInches } from '../image/layout.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
-import { attachFrameCornerResize } from '../structured/frame-resize-handles.js';
-import { updateSignatureWidthCommand } from './commands.js';
+import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
+import { updateSignatureSizeCommand } from './commands.js';
 import { SIGNATURE_WIDTH_MAX_IN, SIGNATURE_WIDTH_MIN_IN } from '../../../shared/schema/limits.js';
 import '../structured/structured-frame.css';
 import type { EditorView, NodeView } from 'prosemirror-view';
@@ -53,6 +53,8 @@ export class SignatureBlockView implements NodeView {
 
   private liveWidthIn = DEFAULT_SIGNATURE_WIDTH;
 
+  private liveHeightIn: number | null = null;
+
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
     this.view = view;
@@ -86,22 +88,49 @@ export class SignatureBlockView implements NodeView {
     this.wrap.append(this.placeholder, this.figure, this.line, this.labels);
     this.dom.append(this.bubble.toolbar.root, this.wrap);
     const pxPerIn = () => pixelsPerInch() * pageZoomFactor(this.dom);
-    this.detachFrameResize = attachFrameCornerResize({
+    const signatureHeightIn = (block: ReturnType<typeof parseSignaturePayload>): number => {
+      if (block === null) {
+        return DEFAULT_SIGNATURE_WIDTH * 0.35;
+      }
+      if (block.height !== undefined && block.height > 0) {
+        return block.height;
+      }
+      const asset = activeImageStore().get(block.sha256);
+      if (asset !== undefined && asset.pixelWidth > 0) {
+        return block.width * (asset.pixelHeight / asset.pixelWidth);
+      }
+      return block.width * 0.35;
+    };
+    this.detachFrameResize = attachStructuredFrameResize({
       host: this.wrap,
       minWidth: SIGNATURE_WIDTH_MIN_IN * pxPerIn(),
       maxWidth: SIGNATURE_WIDTH_MAX_IN * pxPerIn(),
-      readWidth: () => {
+      minHeight: 0.25 * pxPerIn(),
+      maxHeight: SIGNATURE_WIDTH_MAX_IN * pxPerIn(),
+      readSize: () => {
         const block = parseSignaturePayload(this.node.attrs as Record<string, unknown>);
-        return (block?.width ?? DEFAULT_SIGNATURE_WIDTH) * pxPerIn();
+        const heightIn = this.liveHeightIn ?? signatureHeightIn(block);
+        return {
+          width: (block?.width ?? DEFAULT_SIGNATURE_WIDTH) * pxPerIn(),
+          height: heightIn * pxPerIn(),
+        };
       },
-      onPreview: (widthPx) => {
-        this.liveWidthIn = widthPx / pxPerIn();
+      onPreview: (size) => {
+        const px = pxPerIn();
+        this.liveWidthIn = size.width / px;
+        this.liveHeightIn = size.height / px;
         this.wrap.style.width = zoomedInches(this.liveWidthIn);
+        this.figure.style.height = zoomedInches(this.liveHeightIn);
       },
-      onCommit: (widthPx) => {
-        const widthIn = widthPx / pxPerIn();
-        updateSignatureWidthCommand(widthIn)(this.view.state, this.view.dispatch.bind(this.view));
+      onCommit: (size) => {
+        const px = pxPerIn();
+        this.liveHeightIn = null;
+        updateSignatureSizeCommand(size.width / px, size.height / px)(
+          this.view.state,
+          this.view.dispatch.bind(this.view),
+        );
       },
+      cornerLocksAspect: false,
     });
     this.dom.addEventListener(
       'mousedown',
@@ -179,6 +208,12 @@ export class SignatureBlockView implements NodeView {
     applyStructuredBlockLayoutStyles(this.dom, { align: signature.align });
     this.liveWidthIn = signature.width;
     this.wrap.style.width = zoomedInches(signature.width);
+    const asset = activeImageStore().get(signature.sha256);
+    const heightIn = signature.height ?? (asset !== undefined && asset.pixelWidth > 0
+      ? signature.width * (asset.pixelHeight / asset.pixelWidth)
+      : signature.width * 0.35);
+    this.figure.style.height = zoomedInches(heightIn);
+    this.img.style.objectFit = 'fill';
     const pending = !isStoredSha256(signature.sha256);
     this.dom.classList.toggle('signature-block--pending', pending);
     this.placeholder.hidden = !pending;
@@ -197,7 +232,6 @@ export class SignatureBlockView implements NodeView {
       this.revokeUrl();
       return;
     }
-    const asset = activeImageStore().get(signature.sha256);
     if (!asset) {
       this.img.removeAttribute('src');
       this.revokeUrl();

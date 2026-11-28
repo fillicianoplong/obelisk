@@ -11,7 +11,7 @@ import { layoutFieldsToJson } from '../structured/block-layout-payload.js';
 import { stringifyPayload } from '../structured/payload.js';
 import { blockStartPos } from '../table/position.js';
 import {
-  scaleDiagramCanvas,
+  scaleDiagramCanvasBox,
   DIAGRAM_CANVAS_MAX,
   DIAGRAM_CANVAS_MIN,
 } from '../../../shared/diagram/shape-model.js';
@@ -19,6 +19,7 @@ import {
   diagramPayloadEqual,
   diagramPayloadFromBlock,
   diagramPayloadJson,
+  diagramFrameHeightPx,
   diagramFrameWidthPx,
   type DiagramBlockPayload,
   newShapeDiagramPayload,
@@ -155,22 +156,33 @@ export function stepDiagramIndentCommand(deltaSteps: number): Command {
   };
 }
 
+function clampDiagramFramePx(value: number): number {
+  return Math.min(DIAGRAM_CANVAS_MAX, Math.max(DIAGRAM_CANVAS_MIN, Math.round(value)));
+}
+
 export function updateDiagramFrameWidthCommand(widthPx: number): Command {
+  return updateDiagramFrameSizeCommand(widthPx, undefined);
+}
+
+export function updateDiagramFrameSizeCommand(widthPx: number, heightPx: number | undefined): Command {
   return (state, dispatch) => {
     const index = selectedDiagramIndex(state);
     if (index === null) {
       return false;
     }
-    const clamped = Math.min(DIAGRAM_CANVAS_MAX, Math.max(DIAGRAM_CANVAS_MIN, Math.round(widthPx)));
+    const clampedW = clampDiagramFramePx(widthPx);
     const tr = withDiagramAt(state, index, (payload) => {
-      if (diagramFrameWidthPx(payload) === clamped) {
+      const nextH = heightPx === undefined
+        ? diagramFrameHeightPx(payload)
+        : clampDiagramFramePx(heightPx);
+      if (diagramFrameWidthPx(payload) === clampedW && diagramFrameHeightPx(payload) === nextH) {
         return null;
       }
       if (payload.canvas !== null) {
-        const canvas = scaleDiagramCanvas(payload.canvas, clamped);
-        return { ...payload, canvas, frameWidth: canvas.width };
+        const canvas = scaleDiagramCanvasBox(payload.canvas, clampedW, nextH);
+        return { ...payload, canvas, frameWidth: canvas.width, frameHeight: canvas.height };
       }
-      return { ...payload, frameWidth: clamped };
+      return { ...payload, frameWidth: clampedW, frameHeight: nextH };
     });
     if (tr === null) {
       return false;
