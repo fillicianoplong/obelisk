@@ -48,6 +48,13 @@ import {
   applyCharacterMarksCommand,
   formatMenuCommand,
 } from './format-commands.js';
+import {
+  applyFontDialogCommand,
+  fontDialogPreviewText,
+  fontDialogValueFromState,
+  type FontDialogSession,
+  type FontDialogValue,
+} from './font-dialog.js';
 import { applyLinkCommand, linkAround, linkDraftFromState, removeLinkCommand } from './link/commands.js';
 import { eventTargetsLink, linkClickAction } from './link/open-on-click.js';
 import { openLinkBubble } from './link/link-bubble-plugin.js';
@@ -363,6 +370,21 @@ function installEditorCommands(
       let applied = false;
       runWithSynchronousEditorUpdate(() => {
         applied = applyImageAltCommand(alt)(view.state, dispatch);
+      });
+      return applied;
+    },
+    fontDialogDraft(): FontDialogSession {
+      const { from, to, empty } = view.state.selection;
+      return {
+        initial: fontDialogValueFromState(view.state),
+        preview: fontDialogPreviewText(view.state),
+        selectionRange: empty ? null : { from, to },
+      };
+    },
+    applyFontDialog(value: FontDialogValue, selectionRange: { from: number; to: number } | null) {
+      let applied = false;
+      runWithSynchronousEditorUpdate(() => {
+        applied = applyFontDialogCommand(value, selectionRange)(view.state, dispatch);
       });
       return applied;
     },

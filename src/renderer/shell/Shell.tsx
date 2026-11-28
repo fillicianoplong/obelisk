@@ -31,7 +31,9 @@ import { emptyExportAssets } from './export/assets.js';
 import { exportFormatFromCommand } from './export/model.js';
 import { EDITOR_SHELL_COMMAND, type EditorShellCommandDetail } from '../editor/editor-command-event.js';
 import type { LinkDraft } from '../editor/link/commands.js';
-import { editShellShortcut, linkShellShortcut, shellShortcut } from './shortcuts.js';
+import { editShellShortcut, formatFontShellShortcut, linkShellShortcut, shellShortcut } from './shortcuts.js';
+import { FontDialog } from './font/FontDialog.js';
+import type { FontDialogSession, FontDialogValue } from '../editor/font-dialog.js';
 import {
   applyWheelSteps,
   consumeZoomWheel,
@@ -96,6 +98,7 @@ import './page-setup/page-setup.css';
 import './preferences/preferences.css';
 import './export/export-dialog.css';
 import './image-alt/picture-dialog.css';
+import './font/font-dialog.css';
 
 type SaveWaitResult = 'saved' | 'cancelled' | 'failed' | 'conflict';
 
@@ -105,6 +108,8 @@ function editorPageCommands(): {
   applyLink?: (text: string, address: string) => boolean;
   imageAltDraft?: () => ImageAltDraft | null;
   applyImageAlt?: (alt: string) => boolean;
+  fontDialogDraft?: () => FontDialogSession | null;
+  applyFontDialog?: (value: FontDialogValue, selectionRange: { from: number; to: number } | null) => boolean;
 } | null {
   const page = document.querySelector<HTMLElement>('[data-region="page-editor"]');
   if (page === null) {
@@ -117,6 +122,8 @@ function editorPageCommands(): {
       applyLink?: (text: string, address: string) => boolean;
       imageAltDraft?: () => ImageAltDraft | null;
       applyImageAlt?: (alt: string) => boolean;
+      fontDialogDraft?: () => FontDialogSession | null;
+      applyFontDialog?: (value: FontDialogValue, selectionRange: { from: number; to: number } | null) => boolean;
     };
   }).editorCommands;
   return commands ?? null;
@@ -140,6 +147,9 @@ export function Shell() {
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const exportDialogOpenRef = useRef(exportDialogOpen);
   exportDialogOpenRef.current = exportDialogOpen;
+  const [fontDialogDraft, setFontDialogDraft] = useState<FontDialogSession | null>(null);
+  const fontDialogOpenRef = useRef(fontDialogDraft);
+  fontDialogOpenRef.current = fontDialogDraft;
   const [bandEdit, setBandEdit] = useState<BandEdit | null>(null);
   const bandEditRef = useRef(bandEdit);
   bandEditRef.current = bandEdit;
@@ -700,8 +710,37 @@ export function Shell() {
         runSave('save-as');
         return;
       }
+      if (command === 'format-font-dialog') {
+        if (
+          linkDialogRef.current !== null
+          || pageSetupOpenRef.current
+          || exportDialogOpenRef.current
+          || fontDialogOpenRef.current !== null
+          || imageAltDialogRef.current !== null
+        ) {
+          return;
+        }
+        const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
+        if (active === undefined || isShellTab(active)) {
+          return;
+        }
+        const draft = editorPageCommands()?.fontDialogDraft?.() ?? null;
+        if (draft !== null) {
+          setFontDialogDraft(draft);
+        }
+        return;
+      }
+      if (command === 'format-paragraph') {
+        runActiveEditorMenuCommand(command);
+        return;
+      }
       if (command === 'export') {
-        if (linkDialogRef.current === null && !pageSetupOpenRef.current) {
+        if (
+          linkDialogRef.current === null
+          && !pageSetupOpenRef.current
+          && fontDialogOpenRef.current === null
+          && imageAltDialogRef.current === null
+        ) {
           const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
           if (active !== undefined && !isShellTab(active)) {
             setExportDialogOpen(true);
@@ -723,7 +762,7 @@ export function Shell() {
         return;
       }
       if (command === 'insert-link' || command === 'link-edit') {
-        if (pageSetupOpenRef.current || imageAltDialogRef.current !== null) {
+        if (pageSetupOpenRef.current || imageAltDialogRef.current !== null || fontDialogOpenRef.current !== null) {
           return;
         }
         const draft = editorPageCommands()?.linkDraft?.() ?? null;
@@ -731,7 +770,7 @@ export function Shell() {
         return;
       }
       if (command === 'format-picture' || command === 'image-alt-text') {
-        if (linkDialogRef.current !== null || pageSetupOpenRef.current) {
+        if (linkDialogRef.current !== null || pageSetupOpenRef.current || fontDialogOpenRef.current !== null) {
           return;
         }
         const draft = editorPageCommands()?.imageAltDraft?.() ?? null;
@@ -765,7 +804,7 @@ export function Shell() {
         return;
       }
       if (command === 'format-page-setup') {
-        if (linkDialogRef.current !== null) {
+        if (linkDialogRef.current !== null || fontDialogOpenRef.current !== null) {
           return;
         }
         const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
@@ -990,8 +1029,14 @@ export function Shell() {
         onMenuCommand(editCommand);
         return;
       }
+      const fontCommand = formatFontShellShortcut(event);
+      if (fontCommand !== null && fontDialogOpenRef.current === null) {
+        event.preventDefault();
+        onMenuCommand(fontCommand);
+        return;
+      }
       const linkCommand = linkShellShortcut(event);
-      if (linkCommand !== null && linkDialogRef.current === null) {
+      if (linkCommand !== null && linkDialogRef.current === null && fontDialogOpenRef.current === null) {
         event.preventDefault();
         onMenuCommand(linkCommand);
         return;
@@ -1101,7 +1146,27 @@ export function Shell() {
       {!isShellTab(activeTab) ? (
         <ContextMenu tabId={activeTab.id} menuContext={menuContext} onCommand={onMenuCommand} />
       ) : null}
-      {pageSetupOpen && linkDialog === null && imageAltDialog === null && conflict === null
+      {fontDialogDraft !== null && linkDialog === null && imageAltDialog === null && conflict === null
+        && closePromptTab === undefined && !isShellTab(activeTab) ? (
+        <FontDialog
+          initial={fontDialogDraft.initial}
+          preview={fontDialogDraft.preview}
+          onCancel={() => {
+            setFontDialogDraft(null);
+            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+          }}
+          onSetDefault={(value) => {
+            void window.obelisk['prefs:set']({ key: 'defaultFont', value: value.family } as never);
+            void window.obelisk['prefs:set']({ key: 'defaultSize', value: value.sizePt } as never);
+          }}
+          onApply={(value) => {
+            editorPageCommands()?.applyFontDialog?.(value, fontDialogDraft.selectionRange);
+            setFontDialogDraft(null);
+            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+          }}
+        />
+      ) : null}
+      {pageSetupOpen && linkDialog === null && imageAltDialog === null && fontDialogDraft === null && conflict === null
         && closePromptTab === undefined && !isShellTab(activeTab) ? (
         <PageSetupDialog
           initial={pageSetupFromUnknown(activeTab.baseDocument.page)}
@@ -1129,7 +1194,7 @@ export function Shell() {
           }}
         />
       ) : null}
-      {exportDialogOpen && linkDialog === null && imageAltDialog === null && conflict === null
+      {exportDialogOpen && linkDialog === null && imageAltDialog === null && fontDialogDraft === null && conflict === null
         && closePromptTab === undefined && !isShellTab(activeTab) ? (
         <ExportDialog
           onCancel={() => {
@@ -1141,7 +1206,7 @@ export function Shell() {
           }}
         />
       ) : null}
-      {linkDialog !== null && imageAltDialog === null && conflict === null && closePromptTab === undefined ? (
+      {linkDialog !== null && imageAltDialog === null && fontDialogDraft === null && conflict === null && closePromptTab === undefined ? (
         <LinkDialog
           draft={linkDialog}
           onCancel={() => setLinkDialog(null)}

@@ -89,7 +89,16 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
   onCommandRef.current = onCommand;
 
   const targetKind = open?.target.kind ?? 'text';
-  const shownContext = open === null ? menuContext : withLiveEditor(menuContext);
+  const shownContext = useMemo(() => {
+    if (open === null) {
+      return menuContext;
+    }
+    const live = withLiveEditor(menuContext);
+    if (open.target.kind !== 'block' || open.target.blockIndex === null) {
+      return live;
+    }
+    return { ...live, contextBlockIndex: open.target.blockIndex };
+  }, [menuContext, open]);
   const entries = useMemo(() => {
     try {
       const spelling = open?.target.spelling ?? null;
