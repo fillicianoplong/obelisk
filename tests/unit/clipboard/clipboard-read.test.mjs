@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 const OBELISK_BLOCKS_MIME = 'application/x-obelisk-blocks+json';
-import { clipboardHtmlFragment, clipboardPayload, readClipboardItems } from '../../../dist/main/clipboard/read.js';
+import {
+  clipboardHtmlFragment,
+  clipboardImageFromNativePng,
+  clipboardPayload,
+  readClipboardItems,
+} from '../../../dist/main/clipboard/read.js';
+import { pngHeader } from '../../../scripts/make-hostile-fixtures/images.mjs';
+import { IMAGE_INSERT_TOO_LARGE } from '../../../dist/shared/images/messages.js';
+import { IMAGE_MAX_BYTES } from '../../../dist/shared/schema/index.js';
+import { inspectFileImageBytes } from '../../../dist/main/images/inspect.js';
 
 test('clipboard HTML keeps the fragment and drops the Windows header', () => {
   const wrapped = [
@@ -47,4 +56,14 @@ test('readClipboard returns Obelisk blocks when the MIME type is present', async
 test('clipboardPayload caps huge block payloads', () => {
   const capped = clipboardPayload('t', '<p>x</p>', 'b'.repeat(8_000_010));
   assert.equal(capped.blocks?.length, 8_000_000);
+});
+
+test('clipboard read shares the insert image limits for bitmap payloads', () => {
+  const bytes = pngHeader(8, 8);
+  const encoded = clipboardImageFromNativePng(bytes);
+  assert.ok(encoded && encoded.length > 0);
+  const big = new Uint8Array(IMAGE_MAX_BYTES + 1);
+  big.set(pngHeader(4, 4));
+  assert.equal(inspectFileImageBytes(big).message, IMAGE_INSERT_TOO_LARGE);
+  assert.equal(clipboardImageFromNativePng(big), null);
 });

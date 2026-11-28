@@ -4,17 +4,10 @@ import type { EditorView } from 'prosemirror-view';
 import type { ClipboardReadResult, JsonObject } from '../../shared/ipc/types.js';
 import type { Block, BodyInline } from '../../shared/schema/types.js';
 import { blockNodeFromJson } from '../editor/schema/mapping.js';
+import { activeImageStore } from '../blocks/image/assets.js';
 import { OBELISK_BLOCKS_MIME, parseObeliskClipboard, remintObeliskBlocks } from './blocks-json.js';
 import { parseDetachedHtml, sanitizePaste } from './sanitize.js';
 import type { PasteInput } from './types.js';
-
-const PARAGRAPH = {
-  align: 'left',
-  lineSpacing: 'single',
-  spaceBefore: 0,
-  spaceAfter: 0,
-  indents: { left: 0, first: 0, hanging: 0 },
-};
 
 function parserFrom(view: EditorView): (typeof DOMParser) | undefined {
   const fromWindow = view.dom.ownerDocument.defaultView?.DOMParser;
@@ -51,15 +44,6 @@ async function imageBytes(data: DataTransfer | null): Promise<Uint8Array | undef
   return undefined;
 }
 
-function paragraphJson(id: string, content: readonly BodyInline[]): JsonObject {
-  return {
-    type: 'paragraph',
-    id,
-    ...PARAGRAPH,
-    content: content as unknown as JsonObject,
-  };
-}
-
 function textOf(content: readonly BodyInline[] | undefined): string {
   if (!content) {
     return '';
@@ -83,9 +67,7 @@ function nodesFromBlocks(blocks: readonly Block[], schema: EditorView['state']['
   };
   for (const block of blocks) {
     if (block.type === 'image') {
-      if (block.alt.length > 0) {
-        push(paragraphJson(block.id, [{ type: 'text', text: block.alt }]));
-      }
+      push(block as unknown as JsonObject);
       continue;
     }
     push(block as unknown as JsonObject);
@@ -199,6 +181,9 @@ export async function applySanitizedPaste(
     );
     return;
   }
+  if (result.images.length > 0) {
+    activeImageStore().rememberAllPasted(result.images);
+  }
   const nodes = nodesFromBlocks(result.blocks, view.state.schema);
   if (nodes.length === 0) {
     return;
@@ -266,10 +251,14 @@ export function pasteMenuCommand(plain: boolean): Command {
         return;
       }
       target.focus();
+      const image = typeof result.image === 'string' && result.image.length > 0
+        ? Uint8Array.from(atob(result.image), (char) => char.charCodeAt(0))
+        : undefined;
       void applySanitizedPaste(target, {
         html: result.html,
         text: result.text,
         obeliskBlocks: result.blocks,
+        image,
         plain,
       }, belowBlock);
     }).catch(() => {

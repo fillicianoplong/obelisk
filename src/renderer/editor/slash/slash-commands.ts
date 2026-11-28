@@ -4,6 +4,7 @@ import { TextSelection } from 'prosemirror-state';
 import { blockIndexAtPos } from '../block-handle-plugin.js';
 import { createEquationNode } from '../../blocks/equation/commands.js';
 import { defaultFormulaLatex } from '../../blocks/equation/document.js';
+import { runImagePick } from '../../blocks/image/pick.js';
 import { createTableNode } from '../../blocks/table/commands.js';
 import { defaultTableBody } from '../../blocks/table/document.js';
 import { caretInsideBlock, createTextBlockNode } from '../block-commands.js';
@@ -124,6 +125,10 @@ const EXACT_SLASH_IDS: Readonly<Record<string, string>> = {
   math: 'equation',
   latex: 'equation',
   formula: 'equation',
+  image: 'image',
+  img: 'image',
+  picture: 'image',
+  photo: 'image',
 };
 
 function slashItemById(itemId: string): SlashMenuItem | null {
@@ -170,6 +175,7 @@ function blockRefToKind(ref: SlashMenuBlockRef): { kind: TextBlockKind; level?: 
     case 'table':
       return { kind: 'paragraph' };
     case 'equation':
+    case 'image':
       return { kind: 'paragraph' };
     default:
       return { kind: 'paragraph' };
@@ -205,7 +211,12 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
   return replaced.setSelection(selection);
 }
 
-export function applySlashMenuItem(state: EditorState, slashPos: number, item: SlashMenuItem): Transaction | null {
+export function applySlashMenuItem(
+  state: EditorState,
+  slashPos: number,
+  item: SlashMenuItem,
+  view?: import('prosemirror-view').EditorView,
+): Transaction | null {
   if (item.block === null) {
     if (item.command === undefined) {
       return null;
@@ -215,6 +226,14 @@ export function applySlashMenuItem(state: EditorState, slashPos: number, item: S
   }
   const head = state.selection.head;
   const tr = state.tr.delete(slashPos, head);
+  if (item.block.kind === 'image') {
+    if (view) {
+      queueMicrotask(() => {
+        runImagePick(view);
+      });
+    }
+    return tr;
+  }
   const blockIndex = blockIndexAtPos(tr.doc, slashPos);
   return replaceTopLevelBlock(tr, blockIndex, item.block, newBlockId);
 }
