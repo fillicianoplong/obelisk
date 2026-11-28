@@ -1,0 +1,41 @@
+/* Bundled fonts for list preview rows (paths relative to spikes/dialog-style/). */
+
+@font-face {
+  font-family: "Liberation Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("../../../assets/fonts/LiberationSerif-Regular.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Liberation Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("../../../assets/fonts/LiberationSans-Regular.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Liberation Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("../../../assets/fonts/LiberationMono-Regular.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Carlito";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("../../../assets/fonts/Carlito-Regular.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("../../../assets/fonts/NotoSans-Regular.ttf") format("truetype");
+}

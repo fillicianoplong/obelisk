@@ -1,0 +1,227 @@
+/* Dimmed Obelisk window chrome for dialog mockups (1280×800). */
+
+.mock-app {
+  background: var(--color-surface-canvas);
+  display: grid;
+  grid-template-rows:
+    var(--size-titlebar)
+    var(--size-menubar)
+    var(--size-tabstrip)
+    minmax(0, 1fr)
+    var(--size-statusbar);
+  height: 800px;
+  overflow: hidden;
+  position: relative;
+  width: 1280px;
+}
+
+.mock-titlebar {
+  align-items: center;
+  background: var(--color-surface-chrome);
+  color: var(--color-text-chrome);
+  display: flex;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-caption);
+  gap: var(--space-s);
+  padding: 0 var(--space-s);
+}
+
+.mock-titlebar-icon {
+  background: var(--color-accent);
+  border-radius: var(--radius-control);
+  height: 14px;
+  opacity: 0.85;
+  width: 14px;
+}
+
+.mock-titlebar-text {
+  opacity: 0.9;
+}
+
+.mock-menubar {
+  align-items: center;
+  background: var(--color-surface-chrome);
+  color: var(--color-text-chrome);
+  display: flex;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body);
+  gap: var(--space-m);
+  padding: 0 var(--space-m);
+}
+
+.mock-tabstrip {
+  align-items: flex-end;
+  background: var(--color-surface-chrome);
+  display: flex;
+  gap: var(--space-2xs);
+  padding: 0 var(--space-s) var(--space-2xs);
+}
+
+.mock-tab {
+  background: var(--color-surface-canvas);
+  border-radius: var(--radius-tab) var(--radius-tab) 0 0;
+  color: var(--color-text-tab);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body-small);
+  padding: var(--space-xs) var(--space-m);
+}
+
+.mock-tab::after {
+  background: var(--color-accent);
+  border-radius: var(--radius-round);
+  content: '';
+  display: block;
+  height: var(--size-menu-accent);
+  margin-top: var(--space-2xs);
+  width: 100%;
+}
+
+.mock-canvas {
+  align-items: flex-start;
+  background: var(--color-surface-canvas);
+  display: flex;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+  padding: var(--space-xl) var(--page-gap);
+}
+
+.mock-page {
+  background: var(--color-surface-page);
+  box-shadow: var(--shadow-page);
+  color: var(--color-text-primary);
+  font-family: var(--font-page);
+  font-size: var(--font-size-page);
+  line-height: var(--line-height-page);
+  max-width: 6.5in;
+  min-height: 8in;
+  padding: var(--page-margin);
+  width: 100%;
+}
+
+.mock-page p {
+  margin: 0 0 0.75em;
+}
+
+.mock-statusbar {
+  align-items: center;
+  background: var(--color-surface-chrome);
+  color: var(--color-text-status);
+  display: flex;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-caption);
+  gap: var(--space-l);
+  justify-content: space-between;
+  padding: 0 var(--space-m);
+}
+
+.mock-scrim {
+  background: var(--color-surface-overlay);
+  inset: 0;
+  position: absolute;
+  z-index: 10;
+}
+
+.mock-dialog-layer {
+  align-items: center;
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  pointer-events: none;
+  position: absolute;
+  z-index: 11;
+}
+
+.mock-dialog-layer > * {
+  pointer-events: auto;
+}
+
+/* Shared dialog affordances (overridden per direction). */
+
+.spike-btn {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-control);
+  color: var(--color-text-primary);
+  cursor: default;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  padding: var(--space-xs) var(--space-m);
+}
+
+.spike-btn-primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+.spike-btn:focus-visible,
+.spike-input:focus-visible,
+.spike-seg button:focus-visible {
+  outline: var(--size-focus-ring) solid var(--color-focus-outer);
+  outline-offset: var(--size-focus-inner);
+}
+
+.spike-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  justify-content: flex-end;
+}
+
+.spike-actions-split {
+  align-items: center;
+  display: flex;
+  gap: var(--space-s);
+  justify-content: space-between;
+}
+
+.spike-actions-main {
+  display: flex;
+  gap: var(--space-xs);
+  margin-left: auto;
+}
+
+.spike-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text-secondary);
+}
+
+.spike-btn-ghost:hover {
+  background: var(--color-surface-raised-hover);
+  color: var(--color-text-primary);
+}
+
+.dir-fields-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  min-width: 0;
+}
+
+.dir-footer--end {
+  justify-content: flex-end;
+}
+
+.dir-preview-side {
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.dir-unit {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+.dir-orient-label {
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+}
+
+.dir-paper-label {
+  font-weight: var(--font-weight-semibold);
+}

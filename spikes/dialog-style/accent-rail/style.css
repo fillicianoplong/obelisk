@@ -1,0 +1,369 @@
+@import url("../_shared/shell.css");
+@import url("../_shared/fonts-spike.css");
+@import url("../_shared/dialog-chrome.css");
+
+/* Accent Rail — left accent strip, hairline sections, segmented underline. */
+
+.dir-dialog {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-subtle);
+  border-left: var(--size-menu-accent) solid var(--color-accent);
+  border-radius: var(--radius-overlay);
+  box-shadow: var(--shadow-dialog);
+  box-sizing: border-box;
+  color: var(--color-text-primary);
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body);
+  gap: var(--space-m);
+  max-width: calc(100% - var(--space-xl));
+  padding: var(--space-m) var(--space-l) var(--space-l);
+}
+
+.dir-dialog--font {
+  width: 600px;
+}
+
+.dir-dialog--page {
+  width: 580px;
+}
+
+.dir-header {
+  border-bottom: 1px solid var(--color-border-subtle);
+  padding-bottom: var(--space-s);
+}
+
+.dir-header-mark {
+  align-items: center;
+  background: var(--color-accent-subtle);
+  border-radius: var(--radius-control);
+  color: var(--color-accent);
+  display: flex;
+  font-family: var(--font-ui-display);
+  font-size: var(--font-size-subtitle);
+  font-weight: var(--font-weight-semibold);
+  height: 36px;
+  justify-content: center;
+  width: 36px;
+}
+
+.dir-title {
+  font-family: var(--font-ui-display);
+  font-size: var(--font-size-subtitle);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-subtitle);
+  margin: 0;
+}
+
+.dir-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding-top: var(--space-xs);
+}
+
+.dir-section + .dir-section {
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: var(--space-m);
+}
+
+.dir-section-label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.06em;
+  line-height: var(--line-height-caption);
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.dir-triplet {
+  display: grid;
+  gap: var(--space-s);
+  grid-template-columns: 1.35fr 1fr 72px;
+}
+
+.dir-col-label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+}
+
+.dir-input {
+  background: var(--color-surface-input);
+  border: 1px solid var(--color-border-control);
+  border-radius: 6px;
+  box-sizing: border-box;
+  color: var(--color-text-primary);
+  font: inherit;
+  min-height: var(--size-control-small);
+  padding: var(--space-2xs) var(--space-s);
+  width: 100%;
+}
+
+.dir-list {
+  background: var(--color-surface-input);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  box-sizing: border-box;
+  height: 132px;
+  list-style: none;
+  margin: 0;
+  overflow: hidden;
+  padding: var(--space-2xs) 0;
+}
+
+.dir-list li {
+  font-size: var(--font-size-body-small);
+  line-height: var(--line-height-body-small);
+  padding: var(--space-2xs) var(--space-s);
+}
+
+.dir-list li[aria-selected="true"] {
+  background: color-mix(in srgb, var(--color-accent-subtle) 55%, transparent);
+  border-left: var(--size-menu-accent) solid var(--color-accent);
+  padding-left: calc(var(--space-s) - var(--size-menu-accent));
+}
+
+.dir-list .ff-serif { font-family: "Liberation Serif", serif; }
+.dir-list .ff-sans { font-family: "Liberation Sans", sans-serif; }
+
+.dir-ink-row {
+  display: grid;
+  gap: var(--space-s);
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.dir-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.dir-picker-btn {
+  align-items: center;
+  background: var(--color-control-fill);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  display: flex;
+  font: inherit;
+  gap: var(--space-xs);
+  min-height: var(--size-control-small);
+  padding: var(--space-2xs) var(--space-s);
+  text-align: left;
+}
+
+.dir-swatch {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 3px;
+  height: 14px;
+  width: 14px;
+}
+
+.dir-swatch--auto {
+  background: linear-gradient(135deg, var(--color-control-fill) 46%, var(--color-border-subtle) 46%, var(--color-border-subtle) 54%, var(--color-control-fill) 54%);
+}
+
+.dir-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-control);
+  width: 100%;
+}
+
+.dir-seg button {
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  color: var(--color-text-secondary);
+  flex: 1;
+  font: inherit;
+  font-size: var(--font-size-body-small);
+  min-height: calc(var(--size-control-small) - 4px);
+  padding: 0 var(--space-xs);
+}
+
+.dir-seg button[aria-pressed="true"] {
+  background: var(--color-surface-raised);
+  box-shadow: 0 1px 2px rgba(31, 38, 48, 0.12);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.dir-effects {
+  column-gap: var(--space-l);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  row-gap: var(--space-s);
+}
+
+.dir-check {
+  align-items: center;
+  display: flex;
+  font-size: var(--font-size-body-small);
+  gap: var(--space-xs);
+}
+
+.dir-check input {
+  accent-color: var(--color-accent);
+}
+
+.dir-preview {
+  background: var(--color-accent-subtle);
+  border-radius: var(--radius-control);
+  padding: var(--space-m);
+  text-align: center;
+}
+
+.dir-preview-text {
+  font-family: "Liberation Serif", serif;
+  font-size: 14pt;
+  margin: 0;
+}
+
+.dir-preview-cap {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  margin: var(--space-xs) 0 0;
+  text-align: center;
+}
+
+/* Page setup */
+
+.dir-body-grid {
+  display: grid;
+  gap: var(--space-l);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.dir-paper {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body-small);
+  margin: 0;
+}
+
+.dir-section-h {
+  font-size: var(--font-size-body-small);
+  font-weight: var(--font-weight-semibold);
+  margin: 0 0 var(--space-xs);
+}
+
+.dir-orient {
+  display: grid;
+  gap: var(--space-s);
+  grid-template-columns: 1fr 1fr;
+}
+
+.dir-orient-card {
+  align-items: center;
+  background: var(--color-control-fill);
+  border: var(--size-focus-ring) solid var(--color-border-control);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-height: 72px;
+  padding: var(--space-s);
+}
+
+.dir-orient-card[aria-checked="true"] {
+  border-color: var(--color-accent);
+}
+
+.dir-thumb {
+  border: 1px solid var(--color-border-control);
+  height: 36px;
+  width: 28px;
+}
+
+.dir-thumb--land {
+  height: 28px;
+  width: 36px;
+}
+
+.dir-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+
+.dir-preset {
+  background: var(--color-surface-subtle);
+  border: 0;
+  border-radius: var(--radius-round);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--font-size-body-small);
+  padding: var(--space-2xs) var(--space-s);
+}
+
+.dir-preset[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+.dir-margins {
+  display: grid;
+  gap: var(--space-s);
+  grid-template-columns: 1fr 1fr;
+}
+
+.dir-margin label {
+  color: var(--color-text-secondary);
+  display: block;
+  font-size: var(--font-size-caption);
+}
+
+.dir-margin .dir-input {
+  width: 72px;
+}
+
+.dir-hint {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  margin: 0;
+}
+
+.dir-preview-well {
+  background: var(--color-surface-canvas);
+  border-radius: var(--radius-control);
+  padding: var(--space-m);
+}
+
+.dir-sheet {
+  background: var(--color-surface-page);
+  border: 1px solid var(--color-border-subtle);
+  height: 156px;
+  position: relative;
+  width: 120px;
+}
+
+.dir-sheet-inner {
+  border: 1px dashed var(--color-border-control);
+  inset: 12%;
+  position: absolute;
+}
+
+.dir-sheet-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  inset: 8px;
+  position: absolute;
+}
+
+.dir-sheet-lines span {
+  background: color-mix(in srgb, var(--color-text-secondary) 35%, transparent);
+  display: block;
+  height: 1px;
+}
+
+.dir-sheet-cap {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  margin: var(--space-xs) 0 0;
+  text-align: center;
+}

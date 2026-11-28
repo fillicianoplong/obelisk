@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="__THEME__">
+<head>
+<meta charset="utf-8"/>
+<title>Soft Panels — Font</title>
+<link rel="stylesheet" href="../../../src/renderer/styles/tokens.css"/>
+<link rel="stylesheet" href="style.css"/>
+</head>
+<body style="margin:0">
+<div class="mock-app">
+<div class="mock-titlebar"><span class="mock-titlebar-icon"></span><span class="mock-titlebar-text">Essay draft — Obelisk</span></div>
+<div class="mock-menubar" aria-hidden="true">File  Edit  View  Insert  Format  Tools  Help</div>
+<div class="mock-tabstrip"><div class="mock-tab">Essay draft</div></div>
+<main class="mock-canvas"><article class="mock-page" aria-hidden="true"><p>Climate policy memo</p><p>The regional grid still relies on legacy coal plants during peak demand.</p></article></main>
+<footer class="mock-statusbar" aria-hidden="true"><span>Page 1 of 3</span><span>Words: 412</span><span>Saved</span></footer>
+<div class="mock-scrim"></div>
+<div class="mock-dialog-layer">
+<form class="dir-dialog dir-dialog--font" role="dialog">
+<div class="dir-header">
+  <div class="dir-header-main"><div class="dir-header-titles"><h2 class="dir-title">Font</h2><p class="dir-subtitle">Character formatting for the current selection</p></div></div>
+  <button type="button" class="dir-close" aria-label="Close">×</button>
+</div>
+<section class="dir-panel"><h3 class="dir-panel-title">Typeface</h3><div class="dir-triplet">
+  <div class="dir-field-col"><label class="dir-col-label">Font</label><input class="dir-input spike-input" value="Liberation Serif" readonly/><ul class="dir-list" role="listbox" aria-label="Font family"><li class="ff-serif" aria-selected="true">Liberation Serif</li><li class="ff-sans">Liberation Sans</li><li>Carlito</li><li>Noto Sans</li></ul></div>
+  <div class="dir-field-col"><label class="dir-col-label">Font style</label><input class="dir-input spike-input" value="Regular" readonly/><ul class="dir-list" role="listbox" aria-label="Font style"><li aria-selected="true">Regular</li><li>Italic</li><li>Bold</li><li>Bold Italic</li></ul></div>
+  <div class="dir-field-col"><label class="dir-col-label">Size</label><input class="dir-input spike-input" value="12" readonly/><ul class="dir-list" role="listbox" aria-label="Font size"><li>10</li><li>11</li><li aria-selected="true">12</li><li>14</li><li>16</li></ul></div>
+</div></section>
+<section class="dir-panel"><h3 class="dir-panel-title">Color &amp; underline</h3><div class="dir-ink-row">
+  <div class="dir-picker"><span class="dir-col-label">Font color</span><button type="button" class="dir-picker-btn spike-input"><span class="dir-swatch dir-swatch--auto"></span> Automatic</button></div>
+  <div class="dir-picker"><span class="dir-col-label">Underline style</span><button type="button" class="dir-picker-btn spike-input">None</button></div>
+  <div class="dir-picker"><span class="dir-col-label">Highlight</span><button type="button" class="dir-picker-btn spike-input"><span class="dir-swatch dir-swatch--auto"></span> None</button></div>
+</div></section>
+<section class="dir-panel"><h3 class="dir-panel-title">Effects</h3>
+<div class="dir-effects">
+<label class="dir-check"><input type="checkbox"/> Strikethrough</label>
+<label class="dir-check"><input type="checkbox"/> Superscript</label>
+<label class="dir-check"><input type="checkbox"/> Subscript</label>
+<label class="dir-check"><input type="checkbox"/> Code</label>
+</div></section>
+<section class="dir-panel"><h3 class="dir-panel-title">Preview</h3><div class="dir-preview-panel"><p class="dir-preview-text">The quick brown fox jumps over the lazy dog.</p><p class="dir-preview-cap">TrueType font</p></div></section>
+<div class="dir-footer">
+  <button type="button" class="spike-btn spike-btn-ghost">Set As Default</button>
+  <div class="spike-actions"><button type="button" class="spike-btn">Cancel</button><button type="button" class="spike-btn spike-btn-primary">OK</button></div>
+</div>
+</form></div></div></body></html>

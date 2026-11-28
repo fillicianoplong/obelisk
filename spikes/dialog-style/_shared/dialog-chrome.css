@@ -1,0 +1,80 @@
+/* Shared dialog chrome: header close, label gaps, footer actions. */
+
+.dir-header {
+  align-items: center;
+  display: flex;
+  gap: var(--space-s);
+  justify-content: space-between;
+  min-height: var(--size-control-small);
+  width: 100%;
+}
+
+.dir-header-main {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  gap: var(--space-s);
+  min-width: 0;
+}
+
+.dir-close {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  cursor: default;
+  display: flex;
+  flex-shrink: 0;
+  font-size: var(--font-size-subtitle);
+  height: var(--size-control-small);
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  width: var(--size-control-small);
+}
+
+.dir-close:hover {
+  background: var(--color-surface-raised-hover);
+  color: var(--color-text-primary);
+}
+
+.dir-field-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.dir-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.dir-footer {
+  align-items: center;
+  display: flex;
+  gap: var(--space-s);
+  justify-content: space-between;
+  margin-top: var(--space-xs);
+  width: 100%;
+}
+
+.dir-footer .spike-actions {
+  margin-left: auto;
+}
+
+.dir-margin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.dir-margin-line {
+  align-items: center;
+  display: flex;
+  gap: var(--space-xs);
+}

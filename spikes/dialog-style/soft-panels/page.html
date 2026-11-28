@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="__THEME__">
+<head>
+<meta charset="utf-8"/>
+<title>Soft Panels — Page setup</title>
+<link rel="stylesheet" href="../../../src/renderer/styles/tokens.css"/>
+<link rel="stylesheet" href="style.css"/>
+</head>
+<body style="margin:0">
+<div class="mock-app">
+<div class="mock-titlebar"><span class="mock-titlebar-icon"></span><span class="mock-titlebar-text">Essay draft — Obelisk</span></div>
+<div class="mock-menubar" aria-hidden="true">File  Edit  View  Insert  Format  Tools  Help</div>
+<div class="mock-tabstrip"><div class="mock-tab">Essay draft</div></div>
+<main class="mock-canvas"><article class="mock-page" aria-hidden="true"><p>Climate policy memo</p><p>The regional grid still relies on legacy coal plants during peak demand.</p></article></main>
+<footer class="mock-statusbar" aria-hidden="true"><span>Page 1 of 3</span><span>Words: 412</span><span>Saved</span></footer>
+<div class="mock-scrim"></div>
+<div class="mock-dialog-layer">
+<form class="dir-dialog dir-dialog--page" role="dialog">
+<div class="dir-header">
+  <div class="dir-header-main"><div class="dir-header-titles"><h2 class="dir-title">Page setup</h2><p class="dir-subtitle">Letter paper, margins, and orientation</p></div></div>
+  <button type="button" class="dir-close" aria-label="Close">×</button>
+</div>
+<div class="dir-body-grid">
+<div class="dir-fields-stack">
+<section class="dir-panel"><h3 class="dir-panel-title">Paper &amp; orientation</h3>
+<p class="dir-paper"><span class="dir-paper-label">Paper</span> US Letter (8.5 × 11 in)</p>
+<div class="dir-orient">
+  <label class="dir-orient-card" aria-checked="true"><input type="radio" name="ori" checked hidden/><div class="dir-thumb"></div><span class="dir-orient-label">Portrait</span></label>
+  <label class="dir-orient-card" aria-checked="false"><input type="radio" name="ori" hidden/><div class="dir-thumb dir-thumb--land"></div><span class="dir-orient-label">Landscape</span></label>
+</div></section>
+<section class="dir-panel"><h3 class="dir-panel-title">Margins</h3>
+<div class="dir-presets"><button type="button" class="dir-preset" aria-pressed="true">Normal</button><button type="button" class="dir-preset">Narrow</button><button type="button" class="dir-preset">Wide</button><button type="button" class="dir-preset">Custom</button></div>
+<div class="dir-margins">
+  <div class="dir-margin"><label>Top</label><div class="dir-margin-line"><input class="dir-input spike-input" value="1.00"/><span class="dir-unit">in</span></div></div>
+  <div class="dir-margin"><label>Right</label><div class="dir-margin-line"><input class="dir-input spike-input" value="1.00"/><span class="dir-unit">in</span></div></div>
+  <div class="dir-margin"><label>Bottom</label><div class="dir-margin-line"><input class="dir-input spike-input" value="1.00"/><span class="dir-unit">in</span></div></div>
+  <div class="dir-margin"><label>Left</label><div class="dir-margin-line"><input class="dir-input spike-input" value="1.00"/><span class="dir-unit">in</span></div></div>
+</div>
+<p class="dir-hint">Each margin stays between 0.25 and 3 inches.</p></section>
+</div>
+<section class="dir-preview-side"><div class="dir-sheet"><div class="dir-sheet-inner"></div><div class="dir-sheet-lines"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><p class="dir-sheet-cap">Portrait, Normal margins</p></section>
+</div>
+<div class="dir-footer dir-footer--end"><div class="spike-actions"><button type="button" class="spike-btn">Cancel</button><button type="button" class="spike-btn spike-btn-primary">OK</button></div></div>
+</form></div></div></body></html>
