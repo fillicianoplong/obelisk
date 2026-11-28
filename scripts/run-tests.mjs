@@ -15,6 +15,7 @@ const nodeIntegrationFiles = [
   path.join('tests', 'integration', 'file', 'open.test.mjs'),
   path.join('tests', 'integration', 'file', 'save.test.mjs'),
   path.join('tests', 'integration', 'export', 'run.test.mjs'),
+  path.join('tests', 'integration', 'export', 'word.test.mjs'),
   path.join('tests', 'integration', 'hostile.test.mjs'),
 ];
 

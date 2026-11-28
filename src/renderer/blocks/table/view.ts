@@ -1,6 +1,6 @@
 import type { Node as ProseNode } from 'prosemirror-model';
 import type { EditorView, NodeView } from 'prosemirror-view';
-import { evaluateTable } from './math/index.js';
+import { evaluateTable } from '../../../shared/table/math/index.js';
 import { cellPlainText } from './cell-text.js';
 import { parseTablePayload, tablePayloadFromBlock } from './document.js';
 import { setCellText } from './model.js';

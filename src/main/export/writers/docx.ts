@@ -1,14 +1,13 @@
 import type { DocumentMessage, ExportAssets } from '../../../shared/ipc/types.js';
+import { exportWordDocument } from '../word/index.js';
 import type { ExportWriter, ExportWriterResult } from './types.js';
 
-// OBL-67 adds the real Word exporter behind this registration point.
-const PLACEHOLDER = 'Obelisk Word export placeholder';
-
 export const docxExportWriter: ExportWriter = {
-  write(_document: DocumentMessage, _assets: ExportAssets): ExportWriterResult {
+  async write(document: DocumentMessage, assets: ExportAssets): Promise<ExportWriterResult> {
+    const result = await exportWordDocument(document, assets);
     return {
-      bytes: new TextEncoder().encode(PLACEHOLDER),
-      formulasAsImages: false,
+      bytes: result.bytes,
+      formulasAsImages: result.formulasAsImages,
     };
   },
 };

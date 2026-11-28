@@ -1,0 +1,44 @@
+import { ImageRun, Paragraph, TextRun, type FileChild } from 'docx';
+import type { JsonObject } from '../../../../shared/ipc/types.js';
+import type { WordExportContext } from '../context.js';
+import { takeImagePng } from '../context.js';
+import { imagePixels } from '../png-layout.js';
+import { sanitizeWordText } from '../text.js';
+import { floatedBlockSpacing } from '../spacing.js';
+
+export function imageRaster(context: WordExportContext, sha256: string): Buffer | null {
+  const fromAssets = takeImagePng(context);
+  if (fromAssets !== null) {
+    return fromAssets;
+  }
+  return context.resolveImage(sha256);
+}
+
+export function mapImageBlock(block: JsonObject, context: WordExportContext): FileChild[] {
+  const alt = typeof block.alt === 'string' ? block.alt : '';
+  const description = sanitizeWordText(alt);
+  const sha256 = typeof block.sha256 === 'string' ? block.sha256 : '';
+  const widthIn = typeof block.width === 'number' && Number.isFinite(block.width) && block.width > 0
+    ? block.width
+    : 2;
+  const data = imageRaster(context, sha256);
+  if (data === null || data.length === 0) {
+    return [new Paragraph({ children: [new TextRun({ text: description || '[image]' })] })];
+  }
+  const { width, height } = imagePixels(data, widthIn);
+  return [new Paragraph({
+    spacing: floatedBlockSpacing(),
+    children: [
+      new ImageRun({
+        type: 'png',
+        data,
+        transformation: { width, height },
+        altText: {
+          name: description.slice(0, 40) || 'image',
+          description,
+          title: description.slice(0, 40) || 'image',
+        },
+      }),
+    ],
+  })];
+}

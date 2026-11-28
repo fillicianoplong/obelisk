@@ -2,6 +2,12 @@
 
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
+## [0.1.78.0] - 2026-11-28
+
+### Added
+
+- Word export builds a .docx with the docx library, mapping document blocks through `src/main/export/word/` and honoring Letter page size, document margins, equation PNG fallbacks, image alt text, and XML-safe text (OBL-68).
+
 ## [0.1.52.0] - 2026-11-27
 
 ### Added

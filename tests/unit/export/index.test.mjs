@@ -10,9 +10,14 @@ test('exportDocument is the architecture export(format, document, assets, target
     footer: {},
     blocks: [],
   };
-  const assets = { mathml: [], formulaPngs: [], firstFramePngs: [] };
-  const result = await exportDocument('markdown', document, assets, { filePath: '/tmp/out.md' });
-  assert.equal(typeof result.bytes, 'object');
-  assert.equal(result.bytes.byteLength > 0, true);
-  assert.equal(result.formulasAsImages, false);
+  const assets = { mathml: [], formulaPngs: [], firstFramePngs: [], imagePngs: [] };
+  const markdown = await exportDocument('markdown', document, assets, { filePath: '/tmp/out.md' });
+  assert.equal(typeof markdown.bytes, 'object');
+  assert.equal(markdown.bytes.byteLength > 0, true);
+  assert.equal(markdown.formulasAsImages, false);
+
+  const docx = await exportDocument('docx', document, assets, { filePath: '/tmp/out.docx' });
+  assert.equal(docx.bytes.byteLength > 1000, true);
+  assert.equal(docx.bytes[0], 0x50);
+  assert.equal(docx.bytes[1], 0x4b);
 });
