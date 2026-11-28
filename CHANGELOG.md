@@ -2,6 +2,14 @@
 
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
+## [0.1.77.0] - 2026-11-28
+
+### Added
+
+- Selected images show accent corner handles and an overlay toolbar to rotate, flip, reset size, and open alt text.
+- Format > Picture and the image context menu store alt text on the image block and expose it on the `<img>` element.
+- Image width, rotation, and flip settings round-trip through `.obk` save and open.
+
 ## [0.1.56.0] - 2026-11-28
 
 ### Added

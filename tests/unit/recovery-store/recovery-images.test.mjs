@@ -39,7 +39,7 @@ test('recovery put and restore keep packed images', async () => {
   try {
     const recovery = createRecoveryService({
       userData: () => userDataDir,
-      writer: '0.1.56.0',
+      writer: '0.1.77.0',
       readObk: (filePath) => decodeObk(filePath),
       privateAppData: [userDataDir],
     });

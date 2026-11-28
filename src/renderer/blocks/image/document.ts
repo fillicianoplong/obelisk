@@ -1,12 +1,18 @@
 import type { JsonObject } from '../../../shared/ipc/types.js';
 import type { ImageBlock } from '../../../shared/schema/types.js';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
+import { clampImageWidthInches } from './layout.js';
+
+function normalizeRotation(value: unknown): 0 | 90 | 180 | 270 {
+  return value === 90 || value === 180 || value === 270 ? value : 0;
+}
 
 export function imagePayloadFromBlock(block: JsonObject): JsonObject {
+  const rawWidth = typeof block.width === 'number' ? block.width : 1;
   return {
     sha256: typeof block.sha256 === 'string' ? block.sha256 : '',
-    width: typeof block.width === 'number' ? block.width : 1,
-    rotation: block.rotation ?? 0,
+    width: clampImageWidthInches(rawWidth),
+    rotation: normalizeRotation(block.rotation),
     flipHorizontal: block.flipHorizontal === true,
     flipVertical: block.flipVertical === true,
     alt: typeof block.alt === 'string' ? block.alt : '',

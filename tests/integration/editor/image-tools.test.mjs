@@ -1,0 +1,241 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { landscapeSamplePng, pngHeader } from '../../../scripts/make-hostile-fixtures/images.mjs';
+import {
+  bindLaunchedApp,
+  debuggerTargets,
+  electronBinary,
+  evaluate,
+  freePort,
+  launchWithSandboxFallback,
+  openCdp,
+  STEP_TIMEOUT_MS,
+  waitFor,
+} from '../electron-launch.mjs';
+
+const READY = `(() => {
+  const editor = document.querySelector('[data-region="page-editor"]');
+  if (!editor || !editor.editorCommands) {
+    return null;
+  }
+  if (document.documentElement.dataset.shellCommands !== 'ready') {
+    return null;
+  }
+  return true;
+})()`;
+
+const SNAPSHOT = `(() => {
+  const editor = document.querySelector('[data-region="page-editor"]');
+  if (!editor || !editor.editorCommands) {
+    return null;
+  }
+  return editor.editorCommands.blockSnapshot();
+})()`;
+
+const IMAGE_PAYLOAD = `(() => {
+  const view = document.querySelector('[data-region="page-editor"]')?.editorView;
+  if (!view) {
+    return null;
+  }
+  let payload = null;
+  view.state.doc.forEach((node) => {
+    if (node.type.name === 'structured_block' && node.attrs.blockType === 'image') {
+      try {
+        payload = JSON.parse(node.attrs.payload);
+      } catch {
+        payload = null;
+      }
+    }
+  });
+  return payload;
+})()`;
+
+async function launchEditor(session, port, env = {}) {
+  const binary = electronBinary();
+  const args = ['.', `--remote-debugging-port=${port}`, `--user-data-dir=${session.userDataDir}`];
+  session.child = await launchWithSandboxFallback({
+    binary,
+    args,
+    env,
+    ready(running) {
+      session.client?.close();
+      session.client = undefined;
+      return waitFor(
+        running,
+        async () => {
+          const pages = (await debuggerTargets(port)).filter(
+            (target) => target.type === 'page' && target.webSocketDebuggerUrl,
+          );
+          if (pages.length !== 1) {
+            return null;
+          }
+          session.client = openCdp(pages[0].webSocketDebuggerUrl);
+          const ready = await evaluate(session.client, READY);
+          return ready ? true : null;
+        },
+        25_000,
+      );
+    },
+  });
+  return session.client;
+}
+
+async function waitForSnapshot(client, predicate, label) {
+  const deadline = Date.now() + STEP_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const snapshot = await evaluate(client, SNAPSHOT);
+    if (snapshot && predicate(snapshot)) {
+      return snapshot;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`Timed out waiting for ${label}`);
+}
+
+async function waitForImagePayload(client, predicate, label) {
+  const deadline = Date.now() + STEP_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const payload = await evaluate(client, IMAGE_PAYLOAD);
+    if (payload && predicate(payload)) {
+      return payload;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`Timed out waiting for ${label}`);
+}
+
+async function insertImage(client) {
+  await evaluate(client, `(() => {
+    const editor = document.querySelector('[data-region="page-editor"]');
+    editor.editorCommands.runMenuCommand('insert-image');
+    editor.focus();
+  })()`);
+  await waitForSnapshot(client, (blocks) => blocks.some((block) => block.type === 'image'), 'image block');
+}
+
+async function selectImageBlock(client) {
+  await evaluate(client, `(() => {
+    const editor = document.querySelector('[data-region="page-editor"]');
+    const index = editor.editorCommands.blockSnapshot().findIndex((block) => block.type === 'image');
+    if (index < 0) {
+      throw new Error('image block missing');
+    }
+    editor.editorCommands.selectNodeBlock(index);
+  })()`);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+}
+
+test('FR-50: dragging a corner resizes width within the column', { timeout: 60_000 }, async (t) => {
+  const work = await mkdtemp(path.join(tmpdir(), 'obelisk-image-resize-'));
+  const pngPath = path.join(work, 'chart.png');
+  await writeFile(pngPath, landscapeSamplePng(320, 200));
+  const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-image-resize-app-'));
+  const port = await freePort();
+  const session = { child: undefined, client: undefined, userDataDir };
+  const finish = bindLaunchedApp(t, session);
+  try {
+    const client = await launchEditor(session, port, { OBELISK_IMAGE_PICK_PATH: pngPath });
+    await insertImage(client);
+    await waitForSnapshot(
+      client,
+      (blocks) => blocks.some((block) => block.type === 'image'),
+      'image snapshot',
+    );
+    const imageBefore = await evaluate(client, IMAGE_PAYLOAD);
+    const startWidth = imageBefore.width;
+    await selectImageBlock(client);
+    const resized = await evaluate(client, `(() => {
+      const handle = document.querySelector('.image-resize-se');
+      if (!handle) {
+        return { ok: false, reason: 'handle missing' };
+      }
+      const rect = handle.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      handle.dispatchEvent(new PointerEvent('pointerdown', {
+        bubbles: true, button: 0, clientX: x, clientY: y, pointerId: 42, pointerType: 'mouse',
+      }));
+      handle.dispatchEvent(new PointerEvent('pointermove', {
+        bubbles: true, clientX: x + 48, clientY: y, pointerId: 42, pointerType: 'mouse',
+      }));
+      handle.dispatchEvent(new PointerEvent('pointerup', {
+        bubbles: true, clientX: x + 48, clientY: y, pointerId: 42, pointerType: 'mouse',
+      }));
+      const editor = document.querySelector('[data-region="page-editor"]');
+      const snap = editor.editorCommands.blockSnapshot();
+      const img = document.querySelector('.image-block-img');
+      return {
+        ok: true,
+        orientWidth: document.querySelector('.image-block-orient')?.style.width ?? null,
+        imgHeightAuto: img?.style.height === 'auto',
+      };
+    })()`);
+    const afterPayload = await evaluate(client, IMAGE_PAYLOAD);
+    assert.equal(resized.ok, true, resized.reason);
+    assert.ok(afterPayload.width > startWidth - 0.01);
+    assert.equal(resized.imgHeightAuto, true);
+    assert.ok(resized.orientWidth?.endsWith('in'));
+  } finally {
+    await finish();
+    await rm(work, { recursive: true, force: true });
+  }
+});
+
+test('FR-51 and FR-52: rotate, flip, and alt text update the image block', { timeout: 60_000 }, async (t) => {
+  const work = await mkdtemp(path.join(tmpdir(), 'obelisk-image-orient-'));
+  const pngPath = path.join(work, 'photo.png');
+  await writeFile(pngPath, landscapeSamplePng(160, 160));
+  const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-image-orient-app-'));
+  const port = await freePort();
+  const session = { child: undefined, client: undefined, userDataDir };
+  const finish = bindLaunchedApp(t, session);
+  try {
+    const client = await launchEditor(session, port, { OBELISK_IMAGE_PICK_PATH: pngPath });
+    await insertImage(client);
+    await selectImageBlock(client);
+    await evaluate(client, `(() => {
+      const editor = document.querySelector('[data-region="page-editor"]');
+      editor.editorCommands.runMenuCommand('image-rotate-right');
+      editor.editorCommands.runMenuCommand('image-flip-vertical');
+    })()`);
+    const oriented = await waitForImagePayload(
+      client,
+      (payload) => payload.rotation === 90 && payload.flipVertical === true,
+      'rotated image',
+    );
+    assert.equal(oriented.rotation, 90);
+    assert.equal(oriented.flipVertical, true);
+    await evaluate(client, `(() => {
+      const editor = document.querySelector('[data-region="page-editor"]');
+      editor.editorCommands.applyImageAlt('Figure 2: greenhouse rows in late spring');
+    })()`);
+    const alt = await evaluate(client, `(() => {
+      const img = document.querySelector('.image-block-img');
+      const view = document.querySelector('[data-region="page-editor"]').editorView;
+      return {
+        domAlt: img?.alt ?? null,
+        stored: (() => {
+          let value = null;
+          view.state.doc.forEach((node) => {
+            if (node.type.name === 'structured_block' && node.attrs.blockType === 'image') {
+              try {
+                value = JSON.parse(node.attrs.payload).alt;
+              } catch {
+                value = null;
+              }
+            }
+          });
+          return value;
+        })(),
+      };
+    })()`);
+    assert.equal(alt.domAlt, 'Figure 2: greenhouse rows in late spring');
+    assert.equal(alt.stored, 'Figure 2: greenhouse rows in late spring');
+  } finally {
+    await finish();
+    await rm(work, { recursive: true, force: true });
+  }
+});

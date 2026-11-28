@@ -1,4 +1,62 @@
-import { crc32 } from 'node:zlib';
+import { crc32, deflateSync } from 'node:zlib';
+
+function pngChunk(type, data) {
+  const typeBuf = Buffer.from(type, 'ascii');
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length, 0);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])) >>> 0, 0);
+  return Buffer.concat([length, typeBuf, data, crc]);
+}
+
+function encodeRgbaPng(width, height, rgba) {
+  const stride = width * 4;
+  const raw = Buffer.alloc((stride + 1) * height);
+  for (let y = 0; y < height; y += 1) {
+    const row = y * (stride + 1);
+    raw[row] = 0;
+    rgba.copy(raw, row + 1, y * stride, (y + 1) * stride);
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  return Buffer.concat([
+    signature,
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(raw)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+/** Decoded landscape sample with sky, hills, and a pond for UI screenshots and tests. */
+export function landscapeSamplePng(width = 320, height = 200) {
+  const rgba = Buffer.alloc(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = (y * width + x) * 4;
+      const sky = y < height * 0.45;
+      const pond = y > height * 0.72 && x > width * 0.2 && x < width * 0.75;
+      if (sky) {
+        rgba[i] = 70 + Math.floor((x / width) * 40);
+        rgba[i + 1] = 130 + Math.floor((y / (height * 0.45)) * 50);
+        rgba[i + 2] = 210;
+      } else if (pond) {
+        rgba[i] = 35;
+        rgba[i + 1] = 95;
+        rgba[i + 2] = 140;
+      } else {
+        rgba[i] = 45 + Math.floor((x / width) * 20);
+        rgba[i + 1] = 120 + Math.floor((y / height) * 30);
+        rgba[i + 2] = 55;
+      }
+      rgba[i + 3] = 255;
+    }
+  }
+  return encodeRgbaPng(width, height, rgba);
+}
 
 // Small image headers. Frame counts and sizes come from the container, the
 // same way spike S-06 counted GIF blocks and WebP chunks, so a 1,001-frame
