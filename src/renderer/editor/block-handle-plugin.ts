@@ -17,10 +17,12 @@ import {
   applyBlockMenuAction,
   blockMenuOptionIds,
   createBlockMenu,
+  clearBlockGripTooltipLayout,
   createGripTooltip,
   createGutterButton,
   emptyBlockHintDecoration,
   GRIP_TOOLTIP_HOVER_MS,
+  layoutBlockGripTooltip,
   insertEmptyBlockWithSlashMenu,
   paintBlockMenu,
   slashMenuOpenWithoutSlash,
@@ -954,6 +956,7 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
   ]);
   const onScrollOrResize = (): void => {
     scheduleLayout();
+    layoutTooltip();
   };
   const win = view.dom.ownerDocument.defaultView;
   for (const target of scrollTargets) {
@@ -961,18 +964,34 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
   }
   win?.addEventListener('resize', onScrollOrResize, { passive: true });
 
+  const layoutTooltip = (): void => {
+    if (tooltip.dataset.open !== 'true') {
+      return;
+    }
+    const raw = Number(gutter.getAttribute('data-block-index'));
+    const blockIndex = Number.isInteger(raw) ? raw : -1;
+    const blockEl = blockIndex >= 0 ? blockContentElement(view, blockIndex) : null;
+    const textLeft = blockEl instanceof HTMLElement ? blockEl.getBoundingClientRect().left : null;
+    layoutBlockGripTooltip(grip, tooltip, textLeft, win);
+  };
+
   const hideTooltip = (): void => {
     if (tooltipTimer !== null) {
       win?.clearTimeout(tooltipTimer);
       tooltipTimer = null;
     }
     tooltip.dataset.open = 'false';
+    clearBlockGripTooltipLayout(tooltip);
   };
   const showTooltip = (immediate: boolean): void => {
     hideTooltip();
     const reveal = (): void => {
       tooltipTimer = null;
       tooltip.dataset.open = 'true';
+      layoutTooltip();
+      if (win !== null) {
+        win.requestAnimationFrame(() => layoutTooltip());
+      }
     };
     if (immediate || win === null) {
       reveal();
