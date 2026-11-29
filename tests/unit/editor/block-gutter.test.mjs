@@ -292,6 +292,26 @@ test('clicking the grip opens a searchable menu headed by the block type', async
   }
 });
 
+test('an empty paragraph shows no slash hint when another block follows', async () => {
+  const { view, restore } = await editorViewFromBlocks([
+    paragraph(''),
+    {
+      type: 'table',
+      id: id(21),
+      headerRow: false,
+      columnWidths: [2],
+      rows: [{ cells: [{ kind: 'text', content: [{ type: 'text', text: 'Cell text' }] }] }],
+    },
+  ]);
+  try {
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
+    assert.equal(view.dom.querySelector('.block-empty-hint'), null);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
 test('an empty block shows a slash hint until text is typed', async () => {
   const { EMPTY_BLOCK_HINT } = await loadRenderer(gutterUrl);
   const { view, restore } = await editorViewFromBlocks([paragraph('')]);
