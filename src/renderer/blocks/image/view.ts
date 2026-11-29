@@ -14,9 +14,12 @@ import { tableNodeViews } from '../table/view.js';
 import { DrawingToolbar, type DrawingToolbarToolState } from '../drawing/toolbar.js';
 import { bindStrokeSurface, paintStrokeLayer } from '../drawing/stroke-surface.js';
 import { imageDrawModeBlockId, setImageDrawMode, subscribeImageDrawMode } from './draw-mode.js';
+import { cloneToolIcon } from '../drawing/icons.js';
 import '../drawing/drawing.css';
 import './image.css';
 import { SignatureBlockView } from '../signature/view.js';
+
+const IMAGE_OVERLAY_STROKE_OPTIONS = { useDocumentColors: true } as const;
 
 const MIME: Record<string, string> = {
   png: 'image/png',
@@ -134,6 +137,8 @@ export class ImageBlockView implements NodeView {
 
   private readonly drawToggleVis: HTMLButtonElement;
 
+  private drawToolbarBtn!: HTMLButtonElement;
+
   private toolState: DrawingToolbarToolState = {
     tool: 'pen',
     color: DEFAULT_INK,
@@ -143,8 +148,6 @@ export class ImageBlockView implements NodeView {
   private strokeUnbind: (() => void) | null = null;
 
   private drawModeUnsub: (() => void) | null = null;
-
-  private themeObserver: MutationObserver | null = null;
 
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
@@ -246,6 +249,7 @@ export class ImageBlockView implements NodeView {
       onUndo: () => undo(this.view.state, this.view.dispatch.bind(this.view)),
       onRedo: () => redo(this.view.state, this.view.dispatch.bind(this.view)),
       enabled: () => this.dom.classList.contains('image-block--draw-mode'),
+      getRenderOptions: () => IMAGE_OVERLAY_STROKE_OPTIONS,
     });
 
     this.orient.append(this.figure);
@@ -253,8 +257,6 @@ export class ImageBlockView implements NodeView {
     this.dom.append(this.frame);
     this.dom.addEventListener('mousedown', this.onSelectMouseDown);
     this.drawModeUnsub = subscribeImageDrawMode(() => this.syncDrawMode());
-    this.themeObserver = new MutationObserver(() => this.renderDrawingLayer());
-    this.themeObserver.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     void this.render(node);
     this.syncDrawMode();
   }
@@ -361,7 +363,7 @@ export class ImageBlockView implements NodeView {
       }
       return;
     }
-    paintStrokeLayer(this.view.dom.ownerDocument, this.drawSvg, layer, this.liveLayer);
+    paintStrokeLayer(this.view.dom.ownerDocument, this.drawSvg, layer, this.liveLayer, IMAGE_OVERLAY_STROKE_OPTIONS);
     this.drawSurface.dataset.tool = this.toolState.tool;
   }
 
@@ -374,6 +376,7 @@ export class ImageBlockView implements NodeView {
     this.dom.classList.toggle('image-block--draw-mode', active);
     this.drawingToolbar.root.hidden = !active;
     this.toolbar.hidden = active;
+    this.drawToolbarBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
     for (const handle of this.handles.values()) {
       handle.style.display = active ? 'none' : '';
     }
@@ -409,6 +412,16 @@ export class ImageBlockView implements NodeView {
     divider.className = 'image-toolbar-divider';
     divider.setAttribute('aria-hidden', 'true');
 
+    const draw = document.createElement('button');
+    draw.type = 'button';
+    draw.className = 'image-toolbar-icon';
+    draw.setAttribute('aria-label', 'Draw on image');
+    draw.title = 'Draw on image';
+    draw.setAttribute('aria-pressed', 'false');
+    draw.append(cloneToolIcon('pen'));
+    draw.addEventListener('click', () => this.runImageCommand('image-draw'));
+    this.drawToolbarBtn = draw;
+
     const alt = toolbarIconButton('Alt', 'Alt text…');
     alt.addEventListener('click', () => {
       requestShellCommand('image-alt-text', this.view.dom.ownerDocument.defaultView);
@@ -417,7 +430,7 @@ export class ImageBlockView implements NodeView {
     const reset = toolbarIconButton('⟲', 'Reset size');
     reset.addEventListener('click', () => this.runImageCommand('image-reset-size'));
 
-    bar.append(rotateLeft, rotateRight, flipH, flipV, divider, alt, reset);
+    bar.append(rotateLeft, rotateRight, flipH, flipV, divider, draw, alt, reset);
     return bar;
   }
 
@@ -623,7 +636,6 @@ export class ImageBlockView implements NodeView {
     this.strokeUnbind?.();
     this.drawModeUnsub?.();
     this.drawingToolbar.destroy();
-    this.themeObserver?.disconnect();
     this.revokeUrls();
   }
 

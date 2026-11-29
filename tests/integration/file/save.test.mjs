@@ -37,9 +37,19 @@ function saveBody(handle, doc, fileStat, replaceConfirmed = false) {
   return {
     handle,
     document: doc,
+    images: [],
     revision: 4,
     expectedStat: fileStat,
     replaceConfirmed,
+  };
+}
+
+function saveAsBody(handle, doc, revision) {
+  return {
+    handle,
+    document: doc,
+    images: [],
+    revision,
   };
 }
 
@@ -211,11 +221,9 @@ test('the first Save asks for a folder and a name', async () => {
         return { canceled: false, filePath: target };
       },
     });
-    const saved = await dispatch(files, directory, 'file:saveAs', [{
-      handle: null,
-      document: document('first save'),
-      revision: 2,
-    }]);
+    const saved = await dispatch(files, directory, 'file:saveAs', [
+      saveAsBody(null, document('first save'), 2),
+    ]);
     assert.equal(dialogs, 1);
     assert.equal(calls.save.length, 1);
     assert.equal(calls.save[0].title, 'Save as');
@@ -244,11 +252,9 @@ test('Save as to a new name leaves the old file untouched', async () => {
       saveDialog: () => ({ canceled: false, filePath: copy }),
     });
     const opened = await openFile(files, original);
-    const saved = await dispatch(files, directory, 'file:saveAs', [{
-      handle: opened.handle,
-      document: document('the copy'),
-      revision: 4,
-    }]);
+    const saved = await dispatch(files, directory, 'file:saveAs', [
+      saveAsBody(opened.handle, document('the copy'), 4),
+    ]);
     assert.equal(saved.status, 'ok');
     assert.equal(saved.name, 'Lab notes copy.obk');
     assert.notEqual(saved.handle, opened.handle);
@@ -276,11 +282,9 @@ test('Cancel at the replace prompt leaves the existing file unchanged', async ()
     const cancelled = service(directory, {
       saveDialog: () => ({ canceled: true, filePath: '' }),
     });
-    const fromDialog = await dispatch(cancelled.files, directory, 'file:saveAs', [{
-      handle: null,
-      document: document('should not land'),
-      revision: 1,
-    }]);
+    const fromDialog = await dispatch(cancelled.files, directory, 'file:saveAs', [
+      saveAsBody(null, document('should not land'), 1),
+    ]);
     assert.deepEqual(fromDialog, { status: 'cancelled' });
     assert.equal(cancelled.calls.replace.length, 0);
     assertUnchanged(before, await snapshot(existing), 'dialog cancel');
@@ -291,11 +295,9 @@ test('Cancel at the replace prompt leaves the existing file unchanged', async ()
       saveDialog: () => ({ canceled: false, filePath: existing }),
       replace: () => false,
     });
-    const fromPrompt = await dispatch(prompted.files, directory, 'file:saveAs', [{
-      handle: null,
-      document: document('should not land'),
-      revision: 1,
-    }]);
+    const fromPrompt = await dispatch(prompted.files, directory, 'file:saveAs', [
+      saveAsBody(null, document('should not land'), 1),
+    ]);
     assert.deepEqual(fromPrompt, { status: 'cancelled' });
     assert.equal(prompted.calls.replace.length, 1);
     assert.equal(prompted.calls.replace[0].message, 'A file with that name exists.');
@@ -316,11 +318,9 @@ test('Windows uses the Save dialog as the replace prompt and does not ask again'
         throw new Error('Windows asked a second time.');
       },
     });
-    const saved = await dispatch(files, directory, 'file:saveAs', [{
-      handle: null,
-      document: document('replaced'),
-      revision: 3,
-    }]);
+    const saved = await dispatch(files, directory, 'file:saveAs', [
+      saveAsBody(null, document('replaced'), 3),
+    ]);
     assert.equal(saved.status, 'ok');
     assert.equal(calls.replace.length, 0);
     files.retainOpenHandles([]);
@@ -416,11 +416,9 @@ test('an unknown handle returns PATH_NOT_ALLOWED and touches nothing', async () 
     const saved = await dispatch(files, directory, 'file:save', [saveBody('not-issued-by-main', document('no'), null)]);
     assert.equal(saved.code, 'PATH_NOT_ALLOWED');
     assert.equal(saved.message, PATH_NOT_ALLOWED_MESSAGE);
-    const saveAs = await dispatch(files, directory, 'file:saveAs', [{
-      handle: 'not-issued-by-main',
-      document: document('no'),
-      revision: 1,
-    }]);
+    const saveAs = await dispatch(files, directory, 'file:saveAs', [
+      saveAsBody('not-issued-by-main', document('no'), 1),
+    ]);
     assert.equal(saveAs.code, 'PATH_NOT_ALLOWED');
     assert.equal(dialogs, 0);
     assertUnchanged(before, await snapshot(sentinel), 'sentinel');
@@ -434,11 +432,9 @@ test('a name without .obk is saved as .obk, and a relative path is refused', asy
     const { files } = service(directory, {
       saveDialog: () => ({ canceled: false, filePath: stem }),
     });
-    const saved = await dispatch(files, directory, 'file:saveAs', [{
-      handle: null,
-      document: document('named'),
-      revision: 1,
-    }]);
+    const saved = await dispatch(files, directory, 'file:saveAs', [
+      saveAsBody(null, document('named'), 1),
+    ]);
     assert.equal(saved.status, 'ok');
     assert.equal(saved.name, 'Lesson.obk');
     const bytes = await readFile(`${stem}.obk`);
@@ -448,11 +444,9 @@ test('a name without .obk is saved as .obk, and a relative path is refused', asy
     const relative = service(directory, {
       saveDialog: () => ({ canceled: false, filePath: 'notes.obk' }),
     });
-    const refused = await dispatch(relative.files, directory, 'file:saveAs', [{
-      handle: null,
-      document: document('no'),
-      revision: 1,
-    }]);
+    const refused = await dispatch(relative.files, directory, 'file:saveAs', [
+      saveAsBody(null, document('no'), 1),
+    ]);
     assert.equal(refused.code, 'PATH_NOT_ALLOWED');
     assert.deepEqual(await readdir(directory), ['Lesson.obk']);
   });
