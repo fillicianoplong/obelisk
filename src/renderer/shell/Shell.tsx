@@ -1073,7 +1073,6 @@ export function Shell() {
           preview={fontDialogDraft.preview}
           onCancel={() => {
             setFontDialogDraft(null);
-            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
           }}
           onSetDefault={(value) => {
             void window.obelisk['prefs:set']({ key: 'defaultFont', value: value.family } as never);
@@ -1082,7 +1081,6 @@ export function Shell() {
           onApply={(value) => {
             editorPageCommands()?.applyFontDialog?.(value, fontDialogDraft.selectionRange);
             setFontDialogDraft(null);
-            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
           }}
         />
       ) : null}
@@ -1092,7 +1090,6 @@ export function Shell() {
           initial={pageSetupFromUnknown(activeTab.baseDocument.page)}
           onCancel={() => {
             setPageSetupOpen(false);
-            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
           }}
           onApply={(page: PageSetupValue) => {
             setPageSetupOpen(false);
@@ -1110,7 +1107,6 @@ export function Shell() {
               tabsRef.current = next;
               return next;
             });
-            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
           }}
         />
       ) : null}
@@ -1119,7 +1115,6 @@ export function Shell() {
         <ExportDialog
           onCancel={() => {
             setExportDialogOpen(false);
-            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
           }}
           onChoose={(format) => {
             void runExport(format);

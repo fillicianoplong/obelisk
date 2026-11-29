@@ -183,7 +183,8 @@ export function stepMargin(text: string, delta: number): string {
   if (next > MARGIN_MAX_IN) {
     next = MARGIN_MAX_IN;
   }
-  return formatMargin(next);
+  const stepped = formatMargin(next);
+  return stepped.endsWith('.00') ? String(roundLength(next)) : stepped;
 }
 
 export function pageSetupSummary(orientation: Orientation, preset: MarginPreset): string {

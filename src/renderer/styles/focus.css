@@ -22,7 +22,6 @@
 .dir-underline-tab:focus-visible,
 .dir-swatch-choice:focus-visible,
 .dir-input:focus-visible,
-.link-dialog .dir-input--boxed:focus-visible,
 .status-zoom-host[data-input='keyboard'] .menu-item[data-focused='true'],
 .menu-bar[data-input='keyboard'] .menu-item[data-focused='true'] {
   outline: var(--size-focus-ring) solid var(--color-focus-outer);
@@ -34,6 +33,13 @@
 
 .menu-item:focus-visible {
   outline: none;
+}
+
+/* Link fields keep the accent border from dialog.css; an inset outline doubles the edge. */
+.link-dialog .dir-input--boxed:focus,
+.link-dialog .dir-input--boxed:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 /* The status bar's top border is the divider. A ring drawn on the border edge
@@ -82,7 +88,6 @@
   .dir-underline-tab:focus-visible,
   .dir-swatch-choice:focus-visible,
   .dir-input:focus-visible,
-.link-dialog .dir-input--boxed:focus-visible,
   .status-zoom-host[data-input='keyboard'] .menu-item[data-focused='true'],
   .menu-bar[data-input='keyboard'] .menu-item[data-focused='true'] {
     outline-color: Highlight;
@@ -119,7 +124,6 @@
   .dir-underline-tab:focus-visible,
   .dir-swatch-choice:focus-visible,
   .dir-input:focus-visible,
-.link-dialog .dir-input--boxed:focus-visible,
   .status-zoom-host[data-input='keyboard'] .menu-item[data-focused='true'],
   .menu-bar[data-input='keyboard'] .menu-item[data-focused='true'] {
     position: relative;

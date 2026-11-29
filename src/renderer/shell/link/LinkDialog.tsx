@@ -3,6 +3,7 @@ import {
   classifyLinkAddress,
   linkRefusalMessage,
 } from '../../../shared/links/address.js';
+import { DirModal } from '../dialog/DirModal.js';
 import type { LinkDraft } from '../../editor/link/commands.js';
 
 interface LinkDialogProps {
@@ -46,7 +47,7 @@ export function LinkDialog({ draft, onCancel, onSubmit }: LinkDialogProps) {
   }
 
   return (
-    <div className="dir-backdrop">
+    <DirModal onEscape={onCancel}>
       <form
         className="dir-dialog dir-dialog--alert dir-form-stack link-dialog"
         role="dialog"
@@ -57,13 +58,6 @@ export function LinkDialog({ draft, onCancel, onSubmit }: LinkDialogProps) {
         onSubmit={(event) => {
           event.preventDefault();
           submit();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            onCancel();
-          }
         }}
       >
         <h2 id={titleId} className="dir-title">{title}</h2>
@@ -106,6 +100,6 @@ export function LinkDialog({ draft, onCancel, onSubmit }: LinkDialogProps) {
           </div>
         </div>
       </form>
-    </div>
+    </DirModal>
   );
 }

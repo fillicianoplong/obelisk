@@ -1,6 +1,19 @@
-.dir-dialog--page {
+.dir-dialog--page.page-setup-dialog {
   max-height: none;
-  overflow: visible;
+  overflow-x: clip;
+  overflow-y: auto;
+}
+
+.page-setup-paper-row {
+  align-items: baseline;
+  display: flex;
+  flex-flow: row nowrap;
+  gap: var(--space-s);
+  margin: 0;
+}
+
+.page-setup-paper {
+  margin: 0;
 }
 
 .dir-dialog--page .dir-footer {

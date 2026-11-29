@@ -1,6 +1,6 @@
 .dir-dialog--font .dir-list {
   --dir-font-list-row: var(--size-control-small);
-  height: calc(var(--dir-font-list-row) * 5 + var(--space-2xs) * 2 + 2px);
+  height: calc(var(--dir-font-list-row) * 5 + var(--space-2xs) * 2 + var(--size-focus-inner));
   padding: var(--space-2xs) 0;
 }
 
@@ -33,7 +33,7 @@
 .dir-swatch-popover,
 .dir-mini-list {
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-subtle);
+  border: var(--size-focus-inner) solid var(--color-border-subtle);
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-dialog);
   box-sizing: border-box;
@@ -56,11 +56,11 @@
 
 .dir-swatch-choice {
   background: var(--font-swatch-color, var(--color-control-fill));
-  border: 1px solid var(--color-border-subtle);
+  border: var(--size-focus-inner) solid var(--color-border-subtle);
   border-radius: var(--radius-control);
   box-sizing: border-box;
   cursor: pointer;
-  height: 22px;
+  height: calc(var(--size-control-small) - var(--space-2xs));
   padding: 0;
   width: 100%;
 }
@@ -78,5 +78,5 @@
 
 .dir-swatch-choice[data-checked='true'] {
   outline: var(--size-focus-ring) solid var(--color-focus-outer);
-  outline-offset: 1px;
+  outline-offset: var(--size-focus-inner);
 }

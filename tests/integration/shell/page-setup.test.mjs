@@ -162,11 +162,11 @@ async function readLayout(client) {
         })(),
         actionsAtEnd: (() => {
           const dialog = document.querySelector('[data-page-setup]');
-          const cancel = document.querySelector('[data-page-cancel]');
-          if (!dialog || !cancel) return false;
+          const ok = document.querySelector('[data-page-ok]');
+          if (!dialog || !ok) return false;
           const dialogRect = dialog.getBoundingClientRect();
-          const cancelRect = cancel.getBoundingClientRect();
-          return dialogRect.right - cancelRect.right < 24 && cancelRect.left > dialogRect.left + dialogRect.width / 2;
+          const okRect = ok.getBoundingClientRect();
+          return dialogRect.right - okRect.right < 24 && okRect.left > dialogRect.left + dialogRect.width / 2;
         })(),
       };
     })()`,
