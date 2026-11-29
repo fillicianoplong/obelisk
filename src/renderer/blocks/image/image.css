@@ -21,8 +21,9 @@
   vertical-align: top;
 }
 
-.image-block.ProseMirror-selectednode .image-block-frame {
-  outline: var(--size-focus-ring) solid var(--color-accent);
+.image-block.ProseMirror-selectednode .image-block-frame,
+.image-block.image-block--draw-mode .image-block-frame {
+  outline: var(--size-focus-ring) solid var(--color-text-primary);
   outline-offset: 1px;
 }
 
@@ -45,7 +46,7 @@
 }
 
 .image-resize-handle {
-  background: var(--color-accent);
+  background: var(--color-text-primary);
   border: calc(var(--space-2xs) / 2) solid var(--color-surface-raised);
   border-radius: 50%;
   box-sizing: border-box;
@@ -64,7 +65,7 @@
 }
 
 .image-resize-handle:focus-visible {
-  outline: var(--size-focus-ring) solid var(--color-accent);
+  outline: var(--size-focus-ring) solid var(--color-text-primary);
   outline-offset: 2px;
 }
 
