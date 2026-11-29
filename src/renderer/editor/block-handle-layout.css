@@ -67,21 +67,23 @@
 .block-gutter-tooltip {
   background: var(--color-surface-raised);
   border-radius: var(--radius-control);
-  bottom: calc(100% + var(--space-xs));
   box-shadow: var(--shadow-tooltip);
   box-sizing: border-box;
   color: var(--color-text-primary);
   font-family: var(--font-ui);
   font-size: var(--font-size-caption);
-  left: 0;
   line-height: var(--line-height-caption);
-  max-width: var(--size-tab-max);
+  margin: 0;
+  max-width: min(var(--size-tab-max), 18rem);
   padding: var(--space-s) var(--space-m);
   pointer-events: none;
-  position: absolute;
   white-space: normal;
   width: max-content;
-  z-index: 1;
+  z-index: var(--z-index-block-handle-layer);
+}
+
+.block-gutter-tooltip[data-open='true'] {
+  position: fixed;
 }
 
 .block-gutter-tooltip[data-open='false'] {
