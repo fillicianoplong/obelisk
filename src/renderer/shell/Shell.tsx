@@ -831,10 +831,6 @@ export function Shell() {
         }
         return;
       }
-      if (command === 'format-paragraph') {
-        runActiveEditorMenuCommand(command);
-        return;
-      }
       if (command === 'print') {
         void runPrint();
         return;
