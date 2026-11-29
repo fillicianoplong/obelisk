@@ -120,6 +120,14 @@ test('the table view styles the first row when headerRow is true', async () => {
   assert.match(css, /font-weight:\s*700/);
 });
 
+test('header row cells render as th with column scope', async () => {
+  const view = await readFile(path.join(root, 'src/renderer/blocks/table/view.ts'), 'utf8');
+  assert.match(view, /headerRow \? 'th' : 'td'/);
+  assert.match(view, /setAttribute\('scope', 'col'\)/);
+  const css = await readFile(path.join(root, 'src/renderer/blocks/table/table.css'), 'utf8');
+  assert.match(css, /\.table-header-row th/);
+});
+
 test('sort descending keeps row 1 and orders body rows', () => {
   const rows = [
     { cells: [textCell('Name'), textCell('Score')] },

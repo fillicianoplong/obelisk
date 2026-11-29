@@ -26,6 +26,7 @@ import { suppressPageFocusRing } from './page-focus.js';
 import { LinkDialog } from './link/LinkDialog.js';
 import { PageSetupDialog } from './page-setup/PageSetupDialog.js';
 import { ExportDialog } from './export/ExportDialog.js';
+import { ShortcutsDialog } from './shortcuts/ShortcutsDialog.js';
 import { emptyExportAssets } from './export/assets.js';
 import { exportFormatFromCommand } from './export/model.js';
 import { EDITOR_SHELL_COMMAND, type EditorShellCommandDetail } from '../editor/editor-command-event.js';
@@ -91,6 +92,7 @@ import './find/find-bar.css';
 import './page-setup/page-setup.css';
 import './preferences/preferences.css';
 import './export/export-dialog.css';
+import './shortcuts/shortcuts-dialog.css';
 
 type SaveWaitResult = 'saved' | 'cancelled' | 'failed' | 'conflict';
 
@@ -128,6 +130,7 @@ export function Shell() {
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const exportDialogOpenRef = useRef(exportDialogOpen);
   exportDialogOpenRef.current = exportDialogOpen;
+  const [shortcutsDialogOpen, setShortcutsDialogOpen] = useState(false);
   const [bandEdit, setBandEdit] = useState<BandEdit | null>(null);
   const bandEditRef = useRef(bandEdit);
   bandEditRef.current = bandEdit;
@@ -676,6 +679,10 @@ export function Shell() {
         openAbout();
         return;
       }
+      if (command === 'shortcuts') {
+        setShortcutsDialogOpen(true);
+        return;
+      }
       if (command === 'save') {
         runSave('save');
         return;
@@ -1060,6 +1067,14 @@ export function Shell() {
           }}
           onChoose={(format) => {
             void runExport(format);
+          }}
+        />
+      ) : null}
+      {shortcutsDialogOpen ? (
+        <ShortcutsDialog
+          onClose={() => {
+            setShortcutsDialogOpen(false);
+            document.querySelector<HTMLElement>('[data-region="menu-bar"] button')?.focus();
           }}
         />
       ) : null}

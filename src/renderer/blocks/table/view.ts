@@ -106,8 +106,12 @@ export class TableBlockView implements NodeView {
         tr.className = 'table-header-row';
       }
       const rowCells = grid[row] ?? [];
+      const headerRow = table.headerRow && row === 0;
       for (let col = 0; col < rowCells.length; col += 1) {
-        const td = document.createElement('td');
+        const td = document.createElement(headerRow ? 'th' : 'td');
+        if (headerRow) {
+          td.setAttribute('scope', 'col');
+        }
         td.dataset.tableCell = 'true';
         td.dataset.row = String(row);
         td.dataset.col = String(col);

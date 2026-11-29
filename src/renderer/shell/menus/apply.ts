@@ -72,7 +72,6 @@ export const UNWIRED_MENU_IDS: ReadonlySet<string> = new Set([
   'insert-signature',
   'insert-date-time',
   'format-paragraph',
-  'help-shortcuts',
 ]);
 
 const SHELL_ALWAYS = new Set([
@@ -86,6 +85,7 @@ const SHELL_ALWAYS = new Set([
   'tools-settings',
   'tools-spelling',
   'help-about',
+  'help-shortcuts',
 ]);
 
 const SHELL_DOCUMENT = new Set([

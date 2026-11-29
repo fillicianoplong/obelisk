@@ -9,13 +9,14 @@
   table-layout: fixed;
 }
 
-.obelisk-table td {
+.obelisk-table td,
+.obelisk-table th {
   border: 1px solid var(--color-border-strong);
   padding: 0;
   vertical-align: top;
 }
 
-.table-header-row td {
+.table-header-row th {
   background: var(--color-surface-table-header);
   font-weight: 700;
 }
