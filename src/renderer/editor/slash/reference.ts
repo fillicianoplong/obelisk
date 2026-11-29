@@ -15,7 +15,8 @@ export type SlashMenuBlockRef =
   | { kind: 'image' }
   | { kind: 'diagram' }
   | { kind: 'columns'; count?: number }
-  | { kind: 'drawing' };
+  | { kind: 'drawing' }
+  | { kind: 'signature' };
 
 export interface SlashMenuItem {
   id: string;
@@ -53,7 +54,7 @@ const EXISTING: SlashMenuItem[] = [
   { id: 'equation', label: 'Equation', block: { kind: 'equation' } },
   { id: 'diagram', label: 'Diagram', block: { kind: 'diagram' } },
   { id: 'drawing', label: 'Drawing', block: { kind: 'drawing' } },
-  { id: 'signature', label: 'Signature', block: null },
+  { id: 'signature', label: 'Signature', block: { kind: 'signature' } },
   { id: 'date', label: 'Date', block: null, command: 'insert-date-time' },
   { id: 'link', label: 'Link', block: null, command: 'insert-link' },
   { id: 'horizontal-line', label: 'Horizontal line', block: { kind: 'divider' } },

@@ -82,8 +82,16 @@ import { findCommands } from './find/find-plugin.js';
 import { markCloseHistoryGroup } from './history/groups.js';
 import { updateEquationLatexCommand } from '../blocks/equation/commands.js';
 import '../blocks/image/image.css';
-import { setActiveImageTabId } from '../blocks/image/assets.js';
+import '../blocks/signature/signature.css';
+import { activeImageStore, assetFromRawBytes, setActiveImageTabId } from '../blocks/image/assets.js';
 import { applyImageAltCommand, imageAltDraftFromState } from '../blocks/image/commands.js';
+import {
+  insertSignatureAssetCommand,
+  replaceSignatureImage,
+  signatureBlockIndex,
+  updateSignatureBlock,
+} from '../blocks/signature/commands.js';
+import { parseSignaturePayload } from '../blocks/signature/document.js';
 import { structuredNodeViews } from '../blocks/image/view.js';
 
 interface EditorCoreProps {
@@ -469,6 +477,57 @@ function installEditorCommands(
       let applied = false;
       runWithSynchronousEditorUpdate(() => {
         applied = applyDateTimeChipCommand(dateTime, format, mode)(view.state, dispatch);
+      });
+      return applied;
+    },
+    async insertSignaturePng(bytes: Uint8Array, replace = false) {
+      const asset = await assetFromRawBytes(bytes);
+      if (asset === null) {
+        return false;
+      }
+      activeImageStore().put(asset);
+      let applied = false;
+      runWithSynchronousEditorUpdate(() => {
+        if (replace) {
+          const blockIndex = signatureBlockIndex(view.state);
+          if (blockIndex === null) {
+            return;
+          }
+          const tr = replaceSignatureImage(view.state, blockIndex, asset);
+          if (tr !== null) {
+            dispatch(tr);
+            applied = true;
+          }
+          return;
+        }
+        applied = insertSignatureAssetCommand(asset)(view.state, dispatch, view);
+      });
+      return applied;
+    },
+    signatureLabelsDraft() {
+      const blockIndex = signatureBlockIndex(view.state);
+      if (blockIndex === null) {
+        return null;
+      }
+      const node = view.state.doc.child(blockIndex);
+      const block = parseSignaturePayload(node.attrs as Record<string, unknown>);
+      if (block === null) {
+        return null;
+      }
+      return { labels: block.labels, line: block.line };
+    },
+    applySignatureLabels(labels: string[], line: boolean) {
+      let applied = false;
+      runWithSynchronousEditorUpdate(() => {
+        const blockIndex = signatureBlockIndex(view.state);
+        if (blockIndex === null) {
+          return;
+        }
+        const tr = updateSignatureBlock(view.state, blockIndex, { labels, line });
+        if (tr !== null) {
+          dispatch(tr);
+          applied = true;
+        }
       });
       return applied;
     },

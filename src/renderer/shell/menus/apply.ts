@@ -39,17 +39,12 @@ export const CONTEXT_ONLY_UNWIRED: ReadonlySet<string> = new Set([
   'equation-copy-latex',
   'diagram-edit-source',
   'diagram-copy-source',
-  'signature-change',
-  'signature-edit-labels',
-  'signature-blank-mode',
-  'signature-reset-size',
   'inline-equation-edit',
   'inline-equation-copy',
 ]);
 
 export const UNWIRED_MENU_IDS: ReadonlySet<string> = new Set([
   'file-print',
-  'insert-signature',
   'help-shortcuts',
 ]);
 

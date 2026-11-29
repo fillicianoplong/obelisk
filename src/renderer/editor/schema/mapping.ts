@@ -22,6 +22,7 @@ import { createDiagramNode, diagramBlockJsonFromAttrs, diagramPayloadEqual } fro
 import { diagramPayloadFromBlock } from '../../blocks/diagram/document.js';
 import { createDrawingNode, drawingBlockJsonFromAttrs } from '../../blocks/drawing/commands.js';
 import { drawingPayloadFromBlock } from '../../blocks/drawing/document.js';
+import { createSignatureNode, signatureBlockJsonFromAttrs } from '../../blocks/signature/commands.js';
 import { createTableNode, tableBlockJsonFromAttrs } from '../../blocks/table/commands.js';
 import { columnsBlockJsonFromAttrs, createColumnsNode } from '../../blocks/columns/commands.js';
 import { columnsPayloadFromBlock } from '../../blocks/columns/document.js';
@@ -177,6 +178,9 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
   }
   if (type === 'drawing') {
     return createDrawingNode(schema, block, blockId);
+  }
+  if (type === 'signature') {
+    return createSignatureNode(schema, block, blockId);
   }
   if (typeof type === 'string') {
     return schema.nodes.foreign_block.create({ blockId, blockType: type });
@@ -431,6 +435,13 @@ export function blockJsonFromNode(
         const basePayload = base && base.type === 'drawing' ? drawingPayloadFromBlock(base) : null;
         const nextPayload = drawingPayloadFromBlock(next);
         if (base && base.type === 'drawing' && base.id === blockId && payloadEqual(basePayload, nextPayload)) {
+          return base;
+        }
+        return next;
+      }
+      if (node.attrs.blockType === 'signature') {
+        const next = signatureBlockJsonFromAttrs(blockId, node.attrs);
+        if (base && base.type === 'signature' && base.id === blockId && JSON.stringify(base) === JSON.stringify(next)) {
           return base;
         }
         return next;
