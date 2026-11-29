@@ -80,9 +80,9 @@ test('margins are stored to 3 decimal places and arrow keys step by 0.25 in', as
   assert.equal(up.margins.left, 1.235);
   assert.equal(setup.stepMargin('1', 0.25), '1.25');
   assert.equal(setup.stepMargin('1', -0.25), '0.75');
-  assert.equal(setup.stepMargin('3', 0.25), '3');
+  assert.equal(setup.stepMargin('3', 0.25), '3.00');
   assert.equal(setup.stepMargin('0.25', -0.25), '0.25');
-  assert.equal(setup.stepMargin('3.5', -0.25), '3');
+  assert.equal(setup.stepMargin('3.5', -0.25), '3.00');
   assert.equal(setup.stepMargin('3.1', -0.25), '2.85');
   assert.equal(setup.stepMargin('nope', 0.25), '1.25');
   assert.equal(setup.formatMargin(1), '1.00');
