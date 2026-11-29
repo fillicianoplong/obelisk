@@ -1,7 +1,5 @@
 .image-block {
-  display: inline-grid;
-  gap: var(--space-s);
-  justify-items: center;
+  display: block;
   line-height: 0;
   margin: 0.25in 0;
   max-width: 100%;
@@ -15,17 +13,12 @@
   align-items: center;
   box-sizing: border-box;
   display: inline-flex;
-  grid-row: 2;
   justify-content: center;
   line-height: 0;
   max-width: 100%;
   overflow: visible;
   position: relative;
   vertical-align: top;
-}
-
-.image-block--toolbar-below .image-block-frame {
-  grid-row: 1;
 }
 
 .image-block.ProseMirror-selectednode .image-block-frame {
@@ -104,22 +97,27 @@
   background: var(--color-surface-raised);
   border: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
   border-radius: var(--radius-control);
+  bottom: calc(100% + var(--space-s));
   box-shadow: var(--shadow-tooltip);
   box-sizing: border-box;
   display: none;
   flex-wrap: nowrap;
   gap: var(--space-2xs);
-  grid-row: 1;
   justify-content: center;
+  left: 50%;
+  overflow: visible;
   padding: var(--space-2xs) var(--space-xs);
-  position: relative;
+  position: absolute;
+  top: auto;
+  transform: translateX(-50%);
   white-space: nowrap;
   width: max-content;
   z-index: var(--z-index-block-menu);
 }
 
-.image-block--toolbar-below .image-toolbar {
-  grid-row: 2;
+.image-block-frame--toolbar-below .image-toolbar {
+  bottom: auto;
+  top: calc(100% + var(--space-s));
 }
 
 .image-block.ProseMirror-selectednode .image-toolbar {

@@ -145,8 +145,8 @@ export class ImageBlockView implements NodeView {
     }
     this.figure.append(this.img);
     this.orient.append(this.figure);
-    this.frame.append(this.orient);
-    this.dom.append(this.toolbar, this.frame);
+    this.frame.append(this.orient, this.toolbar);
+    this.dom.append(this.frame);
     this.dom.addEventListener('mousedown', this.onSelectMouseDown);
     void this.render(node);
   }
@@ -325,6 +325,8 @@ export class ImageBlockView implements NodeView {
   }
 
   private syncToolbarPlacement(): void {
+    this.toolbar.style.left = '50%';
+    this.toolbar.style.transform = 'translateX(-50%)';
     if (!this.dom.classList.contains('ProseMirror-selectednode')) {
       return;
     }
@@ -334,10 +336,19 @@ export class ImageBlockView implements NodeView {
     const roomAbove = frameRect.top - hostRect.top;
     const toolbarHeight = this.toolbar.offsetHeight || this.toolbar.getBoundingClientRect().height;
     const needed = toolbarHeight + this.toolbarGapPx();
-    if (roomAbove >= needed) {
-      this.dom.classList.remove('image-block--toolbar-below');
-    } else {
-      this.dom.classList.add('image-block--toolbar-below');
+    this.frame.classList.toggle('image-block-frame--toolbar-below', roomAbove < needed);
+
+    const column = this.view.dom.closest('.page-sheet') ?? this.view.dom;
+    const columnRect = column.getBoundingClientRect();
+    const toolbarRect = this.toolbar.getBoundingClientRect();
+    let shift = 0;
+    if (toolbarRect.left < columnRect.left) {
+      shift = columnRect.left - toolbarRect.left;
+    } else if (toolbarRect.right > columnRect.right) {
+      shift = columnRect.right - toolbarRect.right;
+    }
+    if (shift !== 0) {
+      this.toolbar.style.transform = `translateX(calc(-50% + ${shift}px))`;
     }
   }
 
@@ -437,7 +448,7 @@ export class ImageBlockView implements NodeView {
 
   deselectNode(): void {
     this.dom.classList.remove('ProseMirror-selectednode');
-    this.dom.classList.remove('image-block--toolbar-below');
+    this.frame.classList.remove('image-block-frame--toolbar-below');
   }
 }
 

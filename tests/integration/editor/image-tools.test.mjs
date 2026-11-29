@@ -264,7 +264,6 @@ const TOOLBAR_LAYOUT = `(() => {
   const above = pillRect.bottom <= frameRect.top + tolerance;
   const below = pillRect.top >= frameRect.bottom - tolerance;
   const clearOfImage = above || below;
-  const blockStyle = document.querySelector('.image-block');
   return {
     ok: insidePill && clearOfImage && caretHidden,
     insidePill,
@@ -274,9 +273,35 @@ const TOOLBAR_LAYOUT = `(() => {
     frameWidth: frameRect.width,
     pillBottom: pillRect.bottom,
     frameTop: frameRect.top,
-    blockDisplay: blockStyle ? getComputedStyle(blockStyle).display : null,
   };
 })()`;
+
+const FRAME_LEFT_ALIGN = `(() => {
+  const frame = document.querySelector('.image-block-frame');
+  const paragraph = document.querySelector('.ProseMirror p');
+  if (!frame || !paragraph) {
+    return { ok: false, reason: 'frame or paragraph missing' };
+  }
+  const frameLeft = frame.getBoundingClientRect().left;
+  const paragraphLeft = paragraph.getBoundingClientRect().left;
+  return {
+    ok: Math.abs(frameLeft - paragraphLeft) <= 1,
+    frameLeft,
+    paragraphLeft,
+    delta: frameLeft - paragraphLeft,
+  };
+})()`;
+
+async function deselectImage(client) {
+  await evaluate(client, `(() => {
+    const editor = document.querySelector('[data-region="page-editor"]');
+    const index = editor.editorCommands.blockSnapshot().findIndex((block) => block.type !== 'image');
+    if (index >= 0) {
+      editor.editorCommands.focusBlock(index, 0);
+    }
+  })()`);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+}
 
 async function dragImageWidth(client, targetWidthIn) {
   await evaluate(client, `(() => {
@@ -325,18 +350,32 @@ test('toolbar pill contains controls and stays off the image at half and minimum
   try {
     const client = await launchEditor(session, port, { OBELISK_IMAGE_PICK_PATH: pngPath });
     await insertImage(client);
+    const fullUnselected = await evaluate(client, FRAME_LEFT_ALIGN);
+    assert.equal(fullUnselected.ok, true, JSON.stringify(fullUnselected));
     await selectImageBlock(client);
+    const fullSelected = await evaluate(client, FRAME_LEFT_ALIGN);
+    assert.equal(fullSelected.ok, true, JSON.stringify(fullSelected));
     const imageBefore = await evaluate(client, IMAGE_PAYLOAD);
     await dragImageWidth(client, Math.max(0.25, imageBefore.width * 0.5));
     await selectImageBlock(client);
     await new Promise((resolve) => setTimeout(resolve, 150));
     const halfLayout = await evaluate(client, TOOLBAR_LAYOUT);
     assert.equal(halfLayout.ok, true, JSON.stringify(halfLayout));
+    const halfSelected = await evaluate(client, FRAME_LEFT_ALIGN);
+    assert.equal(halfSelected.ok, true, JSON.stringify(halfSelected));
+    await deselectImage(client);
+    const halfUnselected = await evaluate(client, FRAME_LEFT_ALIGN);
+    assert.equal(halfUnselected.ok, true, JSON.stringify(halfUnselected));
     await dragImageWidth(client, 0.25);
     await selectImageBlock(client);
     const minLayout = await evaluate(client, TOOLBAR_LAYOUT);
     assert.equal(minLayout.ok, true, JSON.stringify(minLayout));
     assert.ok(minLayout.pillWidth > minLayout.frameWidth);
+    const minSelected = await evaluate(client, FRAME_LEFT_ALIGN);
+    assert.equal(minSelected.ok, true, JSON.stringify(minSelected));
+    await deselectImage(client);
+    const minUnselected = await evaluate(client, FRAME_LEFT_ALIGN);
+    assert.equal(minUnselected.ok, true, JSON.stringify(minUnselected));
   } finally {
     await finish();
     await rm(work, { recursive: true, force: true });
