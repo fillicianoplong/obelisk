@@ -54,11 +54,14 @@ test('bug 11: empty table cells prune text formatting menu entries', async () =>
   assert.ok(!trimmed.includes('Clear formatting'));
 });
 
-test('bug 14: turn into signature converts through turnBlockIntoRef and opens the dialog', async () => {
+test('bug 14: turn into signature converts through turnBlockIntoRef without auto-opening the dialog', async () => {
   const source = await readSrc('src/renderer/editor/block-gutter.ts');
   assert.match(source, /turnBlockIntoRef\(state, blockIndex, turn\.ref\)/);
-  assert.match(source, /turn\.ref\.kind === 'signature'/);
-  assert.match(source, /insert-signature/);
+  const slash = await readSrc('src/renderer/editor/slash/slash-menu-plugin.ts');
+  assert.doesNotMatch(slash, /item\.id === 'signature'/);
+  const equation = await readSrc('src/renderer/blocks/equation/view.ts');
+  const mousedown = equation.slice(equation.indexOf("'mousedown'"), equation.indexOf("'dblclick'"));
+  assert.doesNotMatch(mousedown, /openDialog\(\)/);
 });
 
 test('bug 15: date chip double-click and bubble toolbar are wired', async () => {

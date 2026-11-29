@@ -97,7 +97,7 @@ function placeSignatureNode(
 }
 
 export function insertSignaturePlaceholderCommand(): Command {
-  return (state, dispatch) => {
+  return (state, dispatch, view) => {
     const blockId = newBlockId();
     const node = signatureStructuredNode(state.schema, blockId, pendingSignatureBlock(blockId));
     const index = caretBlockIndex(state);
@@ -106,6 +106,7 @@ export function insertSignaturePlaceholderCommand(): Command {
     const tr = finishStructuredBlockInsert(placed.tr, structuredPos, newBlockId).scrollIntoView();
     if (dispatch) {
       dispatch(tr);
+      view?.focus();
     }
     return true;
   };
@@ -228,7 +229,7 @@ export function signatureMenuCommand(menuId: string): Command | null {
     return (state, dispatch, view) => {
       const applied = insertSignaturePlaceholderCommand()(state, dispatch, view);
       if (applied && view) {
-        requestShellCommand('insert-signature', view.dom.ownerDocument.defaultView);
+        view.focus();
       }
       return applied;
     };
