@@ -1,11 +1,5 @@
 /* Gutter Ledger — shared modal frame, gutter fields, and actions. */
 
-:root {
-  --dir-width-compact: 240px;
-  --dir-width-form: 520px;
-  --dir-width-wide: 640px;
-}
-
 .dir-backdrop {
   align-items: center;
   background: var(--color-surface-overlay);
@@ -109,7 +103,7 @@
   align-items: start;
   display: grid;
   gap: var(--space-l);
-  grid-template-columns: minmax(0, 1fr) 140px;
+  grid-template-columns: minmax(0, 1fr) var(--size-dir-label-column);
 }
 
 .dir-stack,
@@ -283,7 +277,7 @@
 .dir-triplet {
   display: grid;
   gap: var(--space-s);
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.9fr) minmax(64px, 64px);
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.9fr) minmax(var(--size-paragraph-spin), var(--size-paragraph-spin));
 }
 
 .dir-list {
@@ -350,8 +344,8 @@
   border: 1px solid var(--color-border-control);
   box-sizing: border-box;
   flex-shrink: 0;
-  height: 18px;
-  width: 18px;
+  height: var(--size-dir-check);
+  width: var(--size-dir-check);
 }
 
 .dir-swatch[data-empty='true'] {
@@ -424,7 +418,7 @@
   flex-direction: column;
   gap: var(--space-2xs);
   justify-content: center;
-  min-height: 88px;
+  min-height: var(--size-dir-textarea-min);
   padding: var(--space-m);
   text-align: center;
 }
@@ -457,7 +451,7 @@
 .dir-orient {
   display: grid;
   gap: var(--space-s);
-  grid-template-columns: repeat(2, minmax(120px, 140px));
+  grid-template-columns: repeat(2, minmax(var(--size-dir-choice-min), var(--size-dir-choice-max)));
   justify-content: start;
   width: fit-content;
 }
@@ -621,7 +615,7 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: calc(var(--space-xs) + 1px);
   inset: 0;
   overflow: hidden;
   padding: var(--space-2xs);
@@ -659,7 +653,7 @@
 
 .dir-format-list .dir-btn {
   justify-content: flex-start;
-  min-width: min(100%, 200px);
+  min-width: min(100%, var(--size-dir-field-min));
   text-align: left;
   width: fit-content;
 }

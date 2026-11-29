@@ -118,7 +118,8 @@ const SHELL_STYLE_FILES = [
   'src/renderer/editor/layout/page.css',
 ];
 
-const RAW_VALUE = /#[0-9a-fA-F]{3,8}\b|\d+(?:\.\d+)?(?:px|ms)\b|rgba?\(|hsla?\(/;
+// A single-pixel hairline (border or outline offset) is not a themeable size.
+const RAW_VALUE = /#[0-9a-fA-F]{3,8}\b|(?<![\d.])(?!1px\b)\d+(?:\.\d+)?(?:px|ms)\b|rgba?\(|hsla?\(/;
 
 test('every theme token is defined for light and both dark blocks, and the dark blocks match', async () => {
   const source = stripComments(await readFile(path.join(root, 'src/renderer/styles/tokens.css'), 'utf8'));

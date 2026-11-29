@@ -60,6 +60,16 @@
   --size-find-padding: 6px;
   --size-control: 32px;
   --size-control-small: 24px;
+  --size-swatch-choice: 22px;
+  --dir-width-compact: 240px;
+  --dir-width-form: 520px;
+  --dir-width-wide: 640px;
+  --size-dir-label-column: 140px;
+  --size-dir-check: 18px;
+  --size-dir-textarea-min: 88px;
+  --size-dir-choice-min: 120px;
+  --size-dir-choice-max: 140px;
+  --size-dir-field-min: 200px;
   --size-page-setup: 560px;
   --size-paragraph-dialog: 520px;
   --size-paragraph-dialog-max-height: 560px;
