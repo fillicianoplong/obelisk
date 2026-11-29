@@ -11,6 +11,8 @@ import {
 import { paragraphFieldsFromNode } from '../paragraph-format-commands.js';
 import { createDrawingNode, drawingBlockJsonFromAttrs } from '../../blocks/drawing/commands.js';
 import { drawingPayloadFromBlock } from '../../blocks/drawing/document.js';
+import { createImageNode, imageBlockJsonFromAttrs } from '../../blocks/image/commands.js';
+import { imagePayloadFromBlock } from '../../blocks/image/document.js';
 import { createTableNode, tableBlockJsonFromAttrs } from '../../blocks/table/commands.js';
 import { payloadEqual } from '../../blocks/structured/payload.js';
 import { tablePayloadFromBlock } from '../../blocks/table/document.js';
@@ -155,6 +157,9 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
   }
   if (type === 'drawing') {
     return createDrawingNode(schema, block, blockId);
+  }
+  if (type === 'image') {
+    return createImageNode(schema, block, blockId);
   }
   if (typeof type === 'string') {
     return schema.nodes.foreign_block.create({ blockId, blockType: type });
@@ -373,6 +378,15 @@ function blockJsonFromNode(
         const basePayload = base && base.type === 'drawing' ? drawingPayloadFromBlock(base) : null;
         const nextPayload = drawingPayloadFromBlock(next);
         if (base && base.type === 'drawing' && base.id === blockId && payloadEqual(basePayload, nextPayload)) {
+          return base;
+        }
+        return next;
+      }
+      if (node.attrs.blockType === 'image') {
+        const next = imageBlockJsonFromAttrs(blockId, node.attrs);
+        const basePayload = base && base.type === 'image' ? imagePayloadFromBlock(base) : null;
+        const nextPayload = imagePayloadFromBlock(next);
+        if (base && base.type === 'image' && base.id === blockId && payloadEqual(basePayload, nextPayload)) {
           return base;
         }
         return next;
