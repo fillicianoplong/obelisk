@@ -8,7 +8,7 @@ import {
   type DrawingTool,
   type PenWidthKey,
 } from '../../../shared/drawing/strokes.js';
-import { renderStrokeElement, strokeSvgAttributes } from '../../../shared/drawing/render.js';
+import { renderStrokeElement, strokeSvgAttributes, type StrokeRenderOptions } from '../../../shared/drawing/render.js';
 import { pageThemeIsDark } from '../../../shared/drawing/colors.js';
 
 function pointerPressure(event: PointerEvent): number | undefined {
@@ -58,10 +58,13 @@ export interface StrokeSurfaceOptions {
   onUndo?: () => void;
   onRedo?: () => void;
   enabled?: () => boolean;
+  getRenderOptions?: () => StrokeRenderOptions;
 }
 
 export function bindStrokeSurface(options: StrokeSurfaceOptions): () => void {
-  const { surface, svg, liveLayer, getLayer, onCommit, getToolState, onPopoverClose, onUndo, onRedo } = options;
+  const {
+    surface, svg, liveLayer, getLayer, onCommit, getToolState, onPopoverClose, onUndo, onRedo, getRenderOptions,
+  } = options;
   let pointerId: number | null = null;
   let activeStroke: Stroke | null = null;
   let lineStart: Point | null = null;
@@ -72,7 +75,8 @@ export function bindStrokeSurface(options: StrokeSurfaceOptions): () => void {
     liveLayer.replaceChildren();
     if (activeStroke !== null && activeStroke.points.length > 0) {
       const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-      const attrs = strokeSvgAttributes(activeStroke, { darkTheme: isDark() });
+      const renderOptions = getRenderOptions?.() ?? { darkTheme: isDark() };
+      const attrs = strokeSvgAttributes(activeStroke, renderOptions);
       for (const [key, value] of Object.entries(attrs)) {
         poly.setAttribute(key, value);
       }
@@ -198,14 +202,15 @@ export function paintStrokeLayer(
   svg: SVGSVGElement,
   layer: StrokeSurfaceModel,
   liveLayer: SVGGElement,
+  renderOptions?: StrokeRenderOptions,
 ): void {
-  const dark = pageThemeIsDark(doc);
+  const options = renderOptions ?? { darkTheme: pageThemeIsDark(doc) };
   while (svg.childNodes.length > 0 && svg.firstChild !== liveLayer) {
     svg.removeChild(svg.firstChild!);
   }
   const strokeLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   layer.strokes.forEach((stroke, index) => {
-    strokeLayer.append(renderStrokeElement(doc, stroke, index, { darkTheme: dark }));
+    strokeLayer.append(renderStrokeElement(doc, stroke, index, options));
   });
   svg.insertBefore(strokeLayer, liveLayer);
   svg.setAttribute('viewBox', `0 0 ${layer.width} ${layer.height}`);

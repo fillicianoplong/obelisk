@@ -162,6 +162,17 @@
   background: var(--color-subtle-fill-pressed);
 }
 
+.image-toolbar-icon svg {
+  display: block;
+  height: 16px;
+  width: 16px;
+}
+
+.image-toolbar-icon[aria-pressed='true'] {
+  background: var(--color-subtle-fill-pressed);
+  color: var(--color-text-primary);
+}
+
 .ProseMirror[data-hide-caret='image'] {
   caret-color: transparent;
 }
