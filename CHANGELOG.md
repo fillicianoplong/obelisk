@@ -2,6 +2,14 @@
 
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
+## [0.1.79.0] - 2026-11-29
+
+### Added
+
+- Word export writes equation blocks and inline equations as editable OMML through mathml2omml when conversion succeeds, with PNG or LaTeX text fallback when it does not (FR-57, FR-56, OBL-85).
+- Insert > Equation and `/equation` insert a display math block with LaTeX source and a live KaTeX preview (FR-53 to FR-55).
+- KaTeX 0.19.1 ships with trust off, size limits, strict mode, and fresh macros on each render (NFR-06).
+
 ## [0.1.78.0] - 2026-11-28
 
 ### Added
