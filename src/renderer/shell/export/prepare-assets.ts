@@ -1,6 +1,16 @@
 import type { DocumentMessage, ExportAssets, JsonObject } from '../../../shared/ipc/types.js';
 import { diagramExportPng } from './diagram-png.js';
 import { formulaPngFromLatex } from './formula-png.js';
+import type { ImageBlock } from '../../../shared/schema/types.js';
+import { flattenImageWithDrawing } from '../../../shared/drawing/flatten.js';
+import { activeImageStore } from '../../blocks/image/assets.js';
+
+const MIME: Record<string, string> = {
+  png: 'image/png',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+};
 
 const IMAGE_TYPES = new Set(['image', 'diagram', 'drawing', 'signature']);
 const FORMULA_TYPES = new Set(['formula', 'equation']);
@@ -100,11 +110,31 @@ async function formulaMathml(latex: string): Promise<string | null> {
   }
 }
 
+/** PNG of an image with its drawing layer burned in, or null when it has no strokes. */
+async function flattenedImagePng(block: JsonObject): Promise<string | null> {
+  const image = block as unknown as ImageBlock;
+  if (image.drawing === undefined || image.drawing.strokes.length === 0) {
+    return null;
+  }
+  const stored = activeImageStore().get(image.sha256);
+  if (stored === undefined) {
+    return null;
+  }
+  const mime = MIME[stored.type] ?? 'image/png';
+  try {
+    const flattened = await flattenImageWithDrawing(document, stored.bytes, mime, image.drawing);
+    return flattened === null ? null : bytesToBase64(flattened);
+  } catch {
+    return null;
+  }
+}
+
 // OBL-66: gather export and print assets in block order at run time.
 export async function prepareExportAssets(document: DocumentMessage): Promise<ExportAssets> {
   const mathml: string[] = [];
   const formulaPngs: string[] = [];
   const firstFramePngs: string[] = [];
+  const images: string[] = [];
   for (const block of document.blocks) {
     if (!isRecord(block) || typeof block.type !== 'string') {
       continue;
@@ -127,9 +157,11 @@ export async function prepareExportAssets(document: DocumentMessage): Promise<Ex
       continue;
     }
     if (IMAGE_TYPES.has(block.type)) {
-      const png = typeof block.id === 'string' ? await pngFromEditor(block.id) : null;
+      const drawn = block.type === 'image' ? await flattenedImagePng(block) : null;
+      const png = drawn ?? (typeof block.id === 'string' ? await pngFromEditor(block.id) : null);
       firstFramePngs.push(png ?? '');
+      images.push(drawn ?? '');
     }
   }
-  return { mathml, formulaPngs, firstFramePngs, images: [] };
+  return { mathml, formulaPngs, firstFramePngs, images };
 }

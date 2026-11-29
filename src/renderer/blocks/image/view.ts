@@ -1,14 +1,20 @@
 import type { Node as ProseNode } from 'prosemirror-model';
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
-import type { ImageBlock } from '../../../shared/schema/types.js';
+import type { DrawingLayer, ImageBlock, Stroke } from '../../../shared/schema/types.js';
+import { DEFAULT_INK } from '../../../shared/drawing/strokes.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
+import { redo, undo } from 'prosemirror-history';
 import { activeImageStore, type StoredImageAsset } from './assets.js';
 import { imageMenuCommand, updateImageAt } from './commands.js';
-import { parseImagePayload } from './document.js';
+import { defaultImageDrawingLayer, parseImagePayload } from './document.js';
 import { clampImageWidthInches, pixelsPerInch } from './layout.js';
 import { tableNodeViews } from '../table/view.js';
+import { DrawingToolbar, type DrawingToolbarToolState } from '../drawing/toolbar.js';
+import { bindStrokeSurface, paintStrokeLayer } from '../drawing/stroke-surface.js';
+import { imageDrawModeBlockId, setImageDrawMode, subscribeImageDrawMode } from './draw-mode.js';
+import '../drawing/drawing.css';
 import './image.css';
 import { SignatureBlockView } from '../signature/view.js';
 
@@ -116,6 +122,30 @@ export class ImageBlockView implements NodeView {
 
   private resizeLiveWidthIn = 1;
 
+  private readonly drawSurface: HTMLElement;
+
+  private readonly drawSvg: SVGSVGElement;
+
+  private readonly liveLayer: SVGGElement;
+
+  private readonly drawingToolbar: DrawingToolbar;
+
+  private readonly drawModeDone: HTMLButtonElement;
+
+  private readonly drawToggleVis: HTMLButtonElement;
+
+  private toolState: DrawingToolbarToolState = {
+    tool: 'pen',
+    color: DEFAULT_INK,
+    widthKey: 'medium',
+  };
+
+  private strokeUnbind: (() => void) | null = null;
+
+  private drawModeUnsub: (() => void) | null = null;
+
+  private themeObserver: MutationObserver | null = null;
+
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
     this.view = view;
@@ -144,12 +174,89 @@ export class ImageBlockView implements NodeView {
       this.handles.set(corner, handle);
       this.frame.append(handle);
     }
-    this.figure.append(this.img);
+    this.drawSurface = document.createElement('div');
+    this.drawSurface.className = 'drawing-surface image-draw-surface';
+    this.drawSurface.tabIndex = 0;
+    this.drawSurface.setAttribute('role', 'img');
+    this.drawSurface.setAttribute('aria-label', 'Drawing on image');
+    this.drawSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.liveLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    this.liveLayer.setAttribute('class', 'drawing-live-stroke');
+    this.drawSvg.append(this.liveLayer);
+    this.drawSurface.append(this.drawSvg);
+    this.figure.style.position = 'relative';
+    this.figure.append(this.img, this.drawSurface);
+
+    const doc = view.dom.ownerDocument;
+    this.drawingToolbar = new DrawingToolbar({
+      ownerDocument: doc,
+      getState: () => this.toolState,
+      setState: (patch) => {
+        this.toolState = { ...this.toolState, ...patch };
+        this.drawSurface.dataset.tool = this.toolState.tool;
+        this.drawingToolbar.sync();
+      },
+      onUndo: () => {
+        undo(this.view.state, this.view.dispatch.bind(this.view));
+      },
+      onRedo: () => {
+        redo(this.view.state, this.view.dispatch.bind(this.view));
+      },
+      onClear: () => {
+        const image = parseImagePayload(this.node.attrs);
+        if (image?.drawing !== undefined && image.drawing.strokes.length > 0) {
+          const ok = doc.defaultView?.confirm('Clear all strokes on this image?') ?? true;
+          if (!ok) {
+            return;
+          }
+        }
+        this.runImageCommand('image-drawing-clear');
+      },
+    });
+    this.drawingToolbar.root.classList.add('image-drawing-toolbar');
+    this.drawingToolbar.root.hidden = true;
+
+    this.drawToggleVis = document.createElement('button');
+    this.drawToggleVis.type = 'button';
+    this.drawToggleVis.className = 'drawing-toolbar-icon';
+    this.drawToggleVis.setAttribute('aria-label', 'Show or hide drawing');
+    this.drawToggleVis.title = 'Show or hide drawing';
+    this.drawToggleVis.textContent = '◐';
+    this.drawToggleVis.addEventListener('click', () => this.runImageCommand('image-drawing-toggle'));
+
+    this.drawModeDone = document.createElement('button');
+    this.drawModeDone.type = 'button';
+    this.drawModeDone.className = 'drawing-toolbar-icon';
+    this.drawModeDone.setAttribute('aria-label', 'Done drawing');
+    this.drawModeDone.title = 'Done drawing';
+    this.drawModeDone.textContent = 'Done';
+    this.drawModeDone.addEventListener('click', () => {
+      setImageDrawMode(null);
+    });
+    this.drawingToolbar.root.append(this.drawToggleVis, this.drawModeDone);
+
+    this.strokeUnbind = bindStrokeSurface({
+      surface: this.drawSurface,
+      svg: this.drawSvg,
+      liveLayer: this.liveLayer,
+      getLayer: () => this.activeDrawingLayer(),
+      onCommit: (strokes) => this.commitDrawingStrokes(strokes),
+      getToolState: () => this.toolState,
+      onPopoverClose: () => this.drawingToolbar.closePopover(),
+      onUndo: () => undo(this.view.state, this.view.dispatch.bind(this.view)),
+      onRedo: () => redo(this.view.state, this.view.dispatch.bind(this.view)),
+      enabled: () => this.dom.classList.contains('image-block--draw-mode'),
+    });
+
     this.orient.append(this.figure);
-    this.frame.append(this.orient, this.toolbar);
+    this.frame.append(this.orient, this.toolbar, this.drawingToolbar.root);
     this.dom.append(this.frame);
     this.dom.addEventListener('mousedown', this.onSelectMouseDown);
+    this.drawModeUnsub = subscribeImageDrawMode(() => this.syncDrawMode());
+    this.themeObserver = new MutationObserver(() => this.renderDrawingLayer());
+    this.themeObserver.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     void this.render(node);
+    this.syncDrawMode();
   }
 
   private onSelectMouseDown = (event: MouseEvent): void => {
@@ -163,6 +270,8 @@ export class ImageBlockView implements NodeView {
     if (
       target.closest('.image-toolbar-icon') !== null
       || target.closest('.image-resize-handle') !== null
+      || target.closest('.drawing-toolbar') !== null
+      || target.closest('.image-draw-surface') !== null
     ) {
       return;
     }
@@ -192,6 +301,89 @@ export class ImageBlockView implements NodeView {
     const command = imageMenuCommand(commandId);
     if (command !== null) {
       command(this.view.state, this.view.dispatch.bind(this.view), this.view);
+    }
+  }
+
+  private imageData(): ImageBlock | null {
+    return parseImagePayload(this.node.attrs);
+  }
+
+  private activeDrawingLayer(): DrawingLayer | null {
+    const image = this.imageData();
+    if (image === null) {
+      return null;
+    }
+    if (image.drawing !== undefined) {
+      return image.drawing;
+    }
+    const asset = activeImageStore().get(image.sha256);
+    if (asset === undefined) {
+      return null;
+    }
+    return defaultImageDrawingLayer(asset.pixelWidth, asset.pixelHeight);
+  }
+
+  private commitDrawingStrokes(strokes: Stroke[]): void {
+    const index = this.blockIndex();
+    const image = this.imageData();
+    if (index === null || image === null) {
+      return;
+    }
+    const asset = activeImageStore().get(image.sha256);
+    const base = image.drawing ?? (asset !== undefined
+      ? defaultImageDrawingLayer(asset.pixelWidth, asset.pixelHeight)
+      : null);
+    if (base === null) {
+      return;
+    }
+    const tr = updateImageAt(this.view.state, index, {
+      drawing: { ...base, strokes },
+      drawingHidden: false,
+    });
+    if (tr !== null) {
+      this.view.dispatch(markCloseHistoryGroup(tr));
+    }
+  }
+
+  private renderDrawingLayer(): void {
+    const image = this.imageData();
+    if (image === null) {
+      return;
+    }
+    const layer = image.drawing;
+    const hidden = image.drawingHidden === true;
+    this.drawSurface.hidden = hidden || layer === undefined;
+    this.drawToggleVis.setAttribute('aria-pressed', hidden ? 'false' : 'true');
+    if (layer === undefined || hidden) {
+      this.liveLayer.replaceChildren();
+      while (this.drawSvg.childNodes.length > 1) {
+        this.drawSvg.removeChild(this.drawSvg.firstChild!);
+      }
+      return;
+    }
+    paintStrokeLayer(this.view.dom.ownerDocument, this.drawSvg, layer, this.liveLayer);
+    this.drawSurface.dataset.tool = this.toolState.tool;
+  }
+
+  private syncDrawMode(): void {
+    const blockId = typeof this.node.attrs.blockId === 'string' ? this.node.attrs.blockId : '';
+    const modeId = imageDrawModeBlockId()
+      ?? this.view.dom.ownerDocument.documentElement.dataset.obeliskImageDrawBlock
+      ?? null;
+    const active = blockId.length > 0 && modeId === blockId;
+    this.dom.classList.toggle('image-block--draw-mode', active);
+    this.drawingToolbar.root.hidden = !active;
+    this.toolbar.hidden = active;
+    for (const handle of this.handles.values()) {
+      handle.style.display = active ? 'none' : '';
+    }
+    if (active) {
+      this.drawSurface.focus({ preventScroll: true });
+      requestAnimationFrame(() => {
+        this.syncToolbarPlacement();
+      });
+    } else {
+      this.drawingToolbar.closePopover();
     }
   }
 
@@ -414,6 +606,8 @@ export class ImageBlockView implements NodeView {
     } else {
       this.img.src = this.objectUrl;
     }
+    this.renderDrawingLayer();
+    this.syncDrawMode();
   }
 
   update(node: ProseNode): boolean {
@@ -426,6 +620,10 @@ export class ImageBlockView implements NodeView {
 
   destroy(): void {
     this.dom.removeEventListener('mousedown', this.onSelectMouseDown);
+    this.strokeUnbind?.();
+    this.drawModeUnsub?.();
+    this.drawingToolbar.destroy();
+    this.themeObserver?.disconnect();
     this.revokeUrls();
   }
 
@@ -437,7 +635,13 @@ export class ImageBlockView implements NodeView {
     if (!(event.target instanceof HTMLElement)) {
       return false;
     }
-    return event.target.closest('.image-toolbar, .image-resize-handle') !== null;
+    if (this.dom.classList.contains('image-block--draw-mode')) {
+      const target = event.target;
+      if (target instanceof Node && this.dom.contains(target)) {
+        return true;
+      }
+    }
+    return event.target.closest('.image-toolbar, .image-resize-handle, .image-drawing-toolbar') !== null;
   }
 
   selectNode(): void {
@@ -450,6 +654,10 @@ export class ImageBlockView implements NodeView {
   deselectNode(): void {
     this.dom.classList.remove('ProseMirror-selectednode');
     this.frame.classList.remove('image-block-frame--toolbar-below');
+    const blockId = typeof this.node.attrs.blockId === 'string' ? this.node.attrs.blockId : '';
+    if (blockId.length > 0 && imageDrawModeBlockId() === blockId) {
+      setImageDrawMode(null);
+    }
   }
 }
 
@@ -462,6 +670,9 @@ export function structuredNodeViews(): Record<string, (node: ProseNode, view: Ed
         || node.attrs.blockType === 'diagram'
         || node.attrs.blockType === 'columns'
         || node.attrs.blockType === 'drawing') {
+        return tableViews.structured_block(node, view, getPos);
+      }
+      if (node.attrs.blockType === 'drawing') {
         return tableViews.structured_block(node, view, getPos);
       }
       if (node.attrs.blockType === 'image') {

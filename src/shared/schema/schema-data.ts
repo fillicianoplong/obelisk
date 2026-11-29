@@ -970,6 +970,9 @@ export const documentSchema: JsonSchema = {
         },
         "drawing": {
           "$ref": "#/$defs/drawingLayer"
+        },
+        "drawingHidden": {
+          "type": "boolean"
         }
       }
     },

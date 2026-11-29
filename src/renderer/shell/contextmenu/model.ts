@@ -155,7 +155,7 @@ const IMAGE_OWN: readonly MenuEntry[] = [
   item({ id: 'image-rotate-right', label: 'Rotate right', accessKey: 'r', command: 'image-rotate-right' }),
   item({ id: 'image-flip-horizontal', label: 'Flip horizontal', accessKey: 'h', command: 'image-flip-horizontal' }),
   item({ id: 'image-flip-vertical', label: 'Flip vertical', accessKey: 'v', command: 'image-flip-vertical' }),
-  item({ id: 'image-draw', label: 'Draw on image', accessKey: 'w' }),
+  item({ id: 'image-draw', label: 'Draw on image', accessKey: 'w', command: 'image-draw' }),
   item({ id: 'image-reset-size', label: 'Reset size', accessKey: 's', command: 'image-reset-size' }),
   item({ id: 'image-replace', label: 'Replace', accessKey: 'p', ellipsis: true }),
 ];

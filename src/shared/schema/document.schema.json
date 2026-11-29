@@ -468,7 +468,8 @@
         "flipHorizontal": { "type": "boolean" },
         "flipVertical": { "type": "boolean" },
         "alt": { "type": "string", "maxLength": 500 },
-        "drawing": { "$ref": "#/$defs/drawingLayer" }
+        "drawing": { "$ref": "#/$defs/drawingLayer" },
+        "drawingHidden": { "type": "boolean" }
       }
     },
     "formulaBlock": {
