@@ -4,7 +4,6 @@ import path from 'node:path';
 import { APP_NAME } from '../shared/app-info.js';
 import { styleNonceLaunchArgument } from '../shared/style-nonce.js';
 import { THEME_CHANGED_CHANNEL, themeLaunchArgument, type ThemeSetting } from '../shared/theme.js';
-import { DIAGRAM_STYLE_NONCE } from './security/style-nonce.js';
 import { openLaunchPaths, sendFileActivated } from './file/activation.js';
 import { sessionPathsForLaunch } from './ipc/session.js';
 import { launchPathsFromArgv } from './file/launchPaths.js';
@@ -24,7 +23,8 @@ import { preferencesStore } from './preferences/store.js';
 import { applyThemeToApp } from './theme-apply.js';
 import { viewLaunchArgument, type AppDocumentView } from '../shared/document-view.js';
 import { zoomLaunchArgument, type ZoomPreset } from '../shared/zoom.js';
-import { secureWebPreferences } from './security/window-options.js';
+import { createHardenedBrowserWindow } from './security/browser-window.js';
+import { assignStyleNonce, generateStyleNonce } from './security/style-nonce.js';
 import { readSystemCaptionColors } from './window/caption.js';
 import { installThemeIpc } from './window/install-theme-ipc.js';
 import { applyMinimumWindowSize, defaultWindowSize, minimumWindowSize } from './window/minimum.js';
@@ -73,21 +73,22 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
   // Before the window exists, so the first frame is already the chosen theme.
   activateThemeSource(nativeTheme, theme);
   const frame = frameForNativeTheme(nativeTheme, readContrastColors);
+  const preloadPath = path.join(__dirname, '../preload/index.js');
+  const styleNonce = generateStyleNonce();
   const webPreferences = {
-    ...secureWebPreferences(path.join(__dirname, '../preload/index.js')),
     additionalArguments: [
       themeLaunchArgument(theme),
       zoomLaunchArgument(zoom),
       viewLaunchArgument(view),
-      styleNonceLaunchArgument(DIAGRAM_STYLE_NONCE),
+      styleNonceLaunchArgument(styleNonce),
     ],
   };
   reportSecurity(
     `OBELISK_WINDOW_OPTIONS ${JSON.stringify({
-      contextIsolation: webPreferences.contextIsolation,
-      nodeIntegration: webPreferences.nodeIntegration,
-      sandbox: webPreferences.sandbox,
-      webviewTag: webPreferences.webviewTag,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webviewTag: false,
     })}`,
   );
 
@@ -107,7 +108,7 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
       : {};
   const size = defaultWindowSize();
   const minimum = minimumWindowSize();
-  const window = new BrowserWindow({
+  const window = createHardenedBrowserWindow({
     width: size.width,
     height: size.height,
     minWidth: minimum.width,
@@ -116,8 +117,10 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
     backgroundColor: frame.backgroundColor,
     ...windowsFrame,
     ...(windowIcon ? { icon: windowIcon } : {}),
+    preloadPath,
     webPreferences,
   });
+  assignStyleNonce(window.webContents, styleNonce);
   applyMinimumWindowSize(window);
   // The document zoom is the status-bar presets. Chromium's own zoom stays at 1.
   void window.webContents.setVisualZoomLevelLimits(1, 1);

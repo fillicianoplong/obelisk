@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { CONTENT_SECURITY_POLICY } from '../../../dist/main/security/csp.js';
 import {
   bindLaunchedApp,
   debuggerTargets,
@@ -85,6 +84,8 @@ test('the secured window blocks fetch, navigation, popups, webviews, and permiss
     assert.ok(page?.webSocketDebuggerUrl, 'the page has no DevTools socket');
     session.client = openCdp(page.webSocketDebuggerUrl, 20_000);
     const probe = await evaluate(session.client, `${probeScript[1]}\n__runObeliskProbe()`);
+    const styleNonce = await evaluate(session.client, 'window.obeliskStyleNonce');
+    assert.match(styleNonce, /^[a-f0-9]{32}$/, JSON.stringify(styleNonce));
     assert.equal(probe.heading, 'Obelisk', JSON.stringify(probe));
     assert.equal(probe.origin, 'app://obelisk');
     assert.equal(probe.secureContext, true);
@@ -114,8 +115,9 @@ test('the secured window blocks fetch, navigation, popups, webviews, and permiss
     assert.equal(policy.includes("connect-src 'none'"), true, policy);
     assert.equal(policy.includes("frame-src 'none'"), true, policy);
     assert.equal(policy.includes("object-src 'none'"), true, policy);
-    assert.equal(stripStyleNonce(policy), stripStyleNonce(CONTENT_SECURITY_POLICY), policy);
     assert.match(policy, /style-src-elem app: 'nonce-[a-f0-9]{32}'/);
+    assert.match(policy, /style-src-attr 'none'/);
+    assert.equal(stripStyleNonce(policy).includes('style-src app:'), true);
     assert.equal(
       probe.violations.some((violation) => String(violation.directive).includes('script-src')),
       true,

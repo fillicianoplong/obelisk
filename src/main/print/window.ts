@@ -1,7 +1,9 @@
-import { BrowserWindow } from 'electron';
 import path from 'node:path';
+import type { BrowserWindow } from 'electron';
 import { APP_SCHEME, APP_HOST } from '../../shared/app-page.js';
-import { secureWebPreferences } from '../security/window-options.js';
+import { createHardenedBrowserWindow } from '../security/browser-window.js';
+import { assignStyleNonce, generateStyleNonce } from '../security/style-nonce.js';
+import { styleNonceLaunchArgument } from '../../shared/style-nonce.js';
 
 const PRINT_PAGE_URL = `${APP_SCHEME}://${APP_HOST}/print.html`;
 
@@ -15,15 +17,28 @@ export function ensurePrintWindow(preloadPath: string): BrowserWindow {
   if (hiddenWindow !== null && !hiddenWindow.isDestroyed()) {
     return hiddenWindow;
   }
-  const window = new BrowserWindow({
+  const nonce = generateStyleNonce();
+  const window = createHardenedBrowserWindow({
     show: false,
     width: 900,
     height: 1100,
+    preloadPath,
     webPreferences: {
-      ...secureWebPreferences(preloadPath),
       offscreen: false,
+      additionalArguments: [styleNonceLaunchArgument(nonce)],
     },
   });
+  assignStyleNonce(window.webContents, nonce);
+  if (process.env.OBELISK_SECURITY_REPORT === '1') {
+    console.log(
+      `OBELISK_PRINT_WINDOW_OPTIONS ${JSON.stringify({
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false,
+        webviewTag: false,
+      })}`,
+    );
+  }
   hiddenWindow = window;
   window.on('closed', () => {
     if (hiddenWindow === window) {

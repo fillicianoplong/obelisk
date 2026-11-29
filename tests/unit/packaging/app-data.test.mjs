@@ -61,7 +61,7 @@ test('writable paths are configured before the window starts', async () => {
   assert.match(startBody, /createWindow\(/);
   assert.match(startBody, /app\.whenReady\(/);
   const windowBody = entry.slice(entry.indexOf('function createWindow'), entry.indexOf('function startApp'));
-  assert.match(windowBody, /new BrowserWindow\(/);
+  assert.match(windowBody, /createHardenedBrowserWindow\(/);
   assert.match(entry, /OBELISK_PACKAGED_SMOKE === '1'/);
   assert.match(entry, /SMOKE_MARKER_FILE/);
   const writable = await readFile(path.join(root, 'src/main/security/writable-paths.ts'), 'utf8');

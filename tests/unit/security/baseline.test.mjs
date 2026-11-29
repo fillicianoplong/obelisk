@@ -6,18 +6,20 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { readAppFile } from '../../../dist/main/security/app-files.js';
 import { resolveAppFile } from '../../../dist/main/security/app-path.js';
-import { CONTENT_SECURITY_POLICY } from '../../../dist/main/security/csp.js';
-import { DIAGRAM_STYLE_NONCE } from '../../../dist/main/security/style-nonce.js';
+import { contentSecurityPolicy } from '../../../dist/main/security/csp.js';
+import { sessionDefaultNonce } from '../../../dist/main/security/session.js';
 import { isAllowedRequestUrl } from '../../../dist/main/security/request-policy.js';
 import { secureWebPreferences } from '../../../dist/main/security/window-options.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
+const NONCE = 'abc123def4567890abcdef1234567890';
+
 const ARCHITECTURE_POLICY = [
   "default-src 'none'",
   "script-src app:",
   "style-src app:",
-  `style-src-elem app: 'nonce-${DIAGRAM_STYLE_NONCE}'`,
+  `style-src-elem app: 'nonce-${NONCE}'`,
   "style-src-attr 'none'",
   "font-src app:",
   "img-src app: data: blob:",
@@ -30,11 +32,13 @@ const ARCHITECTURE_POLICY = [
 ].join('; ');
 
 test('CSP string matches the architecture policy', () => {
-  assert.equal(CONTENT_SECURITY_POLICY, ARCHITECTURE_POLICY);
-  assert.equal(CONTENT_SECURITY_POLICY.includes('unsafe-inline'), false);
-  assert.equal(CONTENT_SECURITY_POLICY.includes('unsafe-eval'), false);
-  assert.equal(CONTENT_SECURITY_POLICY.includes('http:'), false);
-  assert.equal(CONTENT_SECURITY_POLICY.includes('https:'), false);
+  const policy = contentSecurityPolicy(NONCE);
+  assert.equal(policy, ARCHITECTURE_POLICY);
+  assert.equal(policy.includes('unsafe-inline'), false);
+  assert.equal(policy.includes('unsafe-eval'), false);
+  assert.equal(policy.includes('http:'), false);
+  assert.equal(policy.includes('https:'), false);
+  assert.match(sessionDefaultNonce(), /^[a-f0-9]{32}$/);
 });
 
 test('request filter allows only app, data, and blob URLs', () => {
@@ -161,7 +165,7 @@ test('main does not load file:// or start a crash reporter or updater', async ()
   assert.match(entry, /registerAppScheme\(/);
   assert.match(entry, /installAppProtocol\(/);
   assert.match(entry, /installSessionSecurity\(/);
-  assert.match(entry, /secureWebPreferences\(/);
+  assert.match(entry, /createHardenedBrowserWindow\(/);
   assert.match(entry, /installContentsGuards\(/);
 });
 

@@ -1,6 +1,7 @@
 import { isInvokeChannel, type InvokeChannel } from '../../shared/ipc/channels.js';
 import { invalidArgument, senderNotAllowed, unknownChannel } from '../../shared/ipc/errors.js';
 import type { IpcDispatchResult } from '../../shared/ipc/types.js';
+import { ipcDocumentOversize } from './document-size.js';
 import { parseInvokeRequest } from '../../shared/ipc/validate.js';
 import { createStubHandlers, type IpcHandler, type IpcHandlerMap } from './handlers.js';
 import { isAppPageSender } from './sender.js';
@@ -41,6 +42,10 @@ export function createIpcRegistry(handlers: IpcHandlerMap = createStubHandlers()
       const parsed = parseInvokeRequest(call.channel, call.args);
       if (!parsed.ok) {
         return invalidArgument(call.channel);
+      }
+      const oversize = ipcDocumentOversize(call.channel, parsed.request);
+      if (oversize !== null) {
+        return oversize;
       }
       return (await stored[call.channel](parsed.request)) as IpcDispatchResult;
     },
