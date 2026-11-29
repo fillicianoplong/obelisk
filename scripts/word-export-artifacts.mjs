@@ -129,6 +129,8 @@ const equationAssets = {
   firstFramePngs: [],
   imagePngs: [],
 };
-const equationResult = await exportDocument('docx', equationDoc, equationAssets);
+const equationResult = await exportDocument('docx', equationDoc, equationAssets, {
+  filePath: '/tmp/equations-reference.docx',
+});
 await writeFile(path.join(artifacts, 'obelisk-equations-reference.docx'), equationResult.bytes);
 console.log('equation reference bytes', equationResult.bytes.byteLength, 'formulasAsImages', equationResult.formulasAsImages);
