@@ -6,6 +6,9 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
+- Selected images show accent corner handles and an overlay toolbar to rotate, flip, reset size, and open alt text.
+- Format > Picture and the image context menu store alt text on the image block and expose it on the `<img>` element.
+- Image width, rotation, and flip settings round-trip through `.obk` save and open.
 - Insert > Drawing and /drawing add a drawing pad block with an icon toolbar (pen, highlighter, line, eraser, colour and width popovers, undo, redo, clear), height resize, and vector strokes in the `.obk` file.
 - On screen in dark mode, palette inks map to lighter readable variants; export and print keep the stored document colours.
 - Insert > Image and /image open an image file through `image:pick`, check PNG, JPEG, GIF, and WebP headers, and insert a structured image block in the editor.

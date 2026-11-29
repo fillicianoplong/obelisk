@@ -52,12 +52,13 @@ import { requestShellCommand } from './editor-command-event.js';
 import { editorMenuCommand } from './menu-commands.js';
 import { replaceSpellingSuggestion } from './spell-replace.js';
 import { splitParagraphKeepingFormat } from './paragraph-format-commands.js';
-import { AllSelection } from 'prosemirror-state';
+import { AllSelection, NodeSelection } from 'prosemirror-state';
 import { contextMenuEditorPlugin } from '../shell/contextmenu/editor-plugin.js';
 import { findCommands } from './find/find-plugin.js';
 import { markCloseHistoryGroup } from './history/groups.js';
 import '../blocks/image/image.css';
 import { setActiveImageTabId } from '../blocks/image/assets.js';
+import { applyImageAltCommand, imageAltDraftFromState } from '../blocks/image/commands.js';
 import { structuredNodeViews } from '../blocks/image/view.js';
 
 interface EditorCoreProps {
@@ -279,6 +280,20 @@ function installEditorCommands(
       });
       placeSelection(view);
     },
+    selectNodeBlock(blockIndex: number) {
+      runWithSynchronousEditorUpdate(() => {
+        if (blockIndex < 0 || blockIndex >= view.state.doc.childCount) {
+          return;
+        }
+        let pos = 0;
+        for (let index = 0; index < blockIndex; index += 1) {
+          pos += view.state.doc.child(index).nodeSize;
+        }
+        view.dispatch(
+          view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)).setMeta('pointer', true),
+        );
+      });
+    },
     findOpen(options: { showReplace?: boolean; query?: string } = {}) {
       runWithSynchronousEditorUpdate(() => {
         findCommands.open(view, options);
@@ -333,6 +348,16 @@ function installEditorCommands(
       let applied = false;
       runWithSynchronousEditorUpdate(() => {
         applied = applyLinkCommand(text, address)(view.state, dispatch);
+      });
+      return applied;
+    },
+    imageAltDraft() {
+      return imageAltDraftFromState(view.state);
+    },
+    applyImageAlt(alt: string) {
+      let applied = false;
+      runWithSynchronousEditorUpdate(() => {
+        applied = applyImageAltCommand(alt)(view.state, dispatch);
       });
       return applied;
     },

@@ -24,6 +24,7 @@ import { PageArea } from './PageArea.js';
 import { runActiveEditorMenuCommand } from './run-editor-menu.js';
 import { suppressPageFocusRing } from './page-focus.js';
 import { LinkDialog } from './link/LinkDialog.js';
+import { ImageAltDialog, type ImageAltDraft } from './image-alt/ImageAltDialog.js';
 import { PageSetupDialog } from './page-setup/PageSetupDialog.js';
 import { ExportDialog } from './export/ExportDialog.js';
 import { emptyExportAssets } from './export/assets.js';
@@ -91,6 +92,7 @@ import './find/find-bar.css';
 import './page-setup/page-setup.css';
 import './preferences/preferences.css';
 import './export/export-dialog.css';
+import './image-alt/picture-dialog.css';
 
 type SaveWaitResult = 'saved' | 'cancelled' | 'failed' | 'conflict';
 
@@ -98,6 +100,8 @@ function editorPageCommands(): {
   linkDraft?: () => LinkDraft | null;
   linkAddress?: () => string | null;
   applyLink?: (text: string, address: string) => boolean;
+  imageAltDraft?: () => ImageAltDraft | null;
+  applyImageAlt?: (alt: string) => boolean;
 } | null {
   const page = document.querySelector<HTMLElement>('[data-region="page-editor"]');
   if (page === null) {
@@ -108,6 +112,8 @@ function editorPageCommands(): {
       linkDraft?: () => LinkDraft | null;
       linkAddress?: () => string | null;
       applyLink?: (text: string, address: string) => boolean;
+      imageAltDraft?: () => ImageAltDraft | null;
+      applyImageAlt?: (alt: string) => boolean;
     };
   }).editorCommands;
   return commands ?? null;
@@ -124,6 +130,9 @@ export function Shell() {
   const [linkDialog, setLinkDialog] = useState<LinkDraft | null>(null);
   const linkDialogRef = useRef(linkDialog);
   linkDialogRef.current = linkDialog;
+  const [imageAltDialog, setImageAltDialog] = useState<ImageAltDraft | null>(null);
+  const imageAltDialogRef = useRef(imageAltDialog);
+  imageAltDialogRef.current = imageAltDialog;
   const [pageSetupOpen, setPageSetupOpen] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const exportDialogOpenRef = useRef(exportDialogOpen);
@@ -707,11 +716,21 @@ export function Shell() {
         return;
       }
       if (command === 'insert-link' || command === 'link-edit') {
-        if (pageSetupOpenRef.current) {
+        if (pageSetupOpenRef.current || imageAltDialogRef.current !== null) {
           return;
         }
         const draft = editorPageCommands()?.linkDraft?.() ?? null;
         setLinkDialog(draft);
+        return;
+      }
+      if (command === 'format-picture' || command === 'image-alt-text') {
+        if (linkDialogRef.current !== null || pageSetupOpenRef.current) {
+          return;
+        }
+        const draft = editorPageCommands()?.imageAltDraft?.() ?? null;
+        if (draft !== null) {
+          setImageAltDialog(draft);
+        }
         return;
       }
       if (command === 'format-header') {
@@ -1004,7 +1023,18 @@ export function Shell() {
         setOpenMessage(detail.address);
         return;
       }
-      if ((command === 'insert-link' || command === 'link-edit') && linkDialogRef.current === null) {
+      if (
+        (command === 'insert-link' || command === 'link-edit')
+        && linkDialogRef.current === null
+        && imageAltDialogRef.current === null
+      ) {
+        onMenuCommand(command);
+      }
+      if (
+        (command === 'format-picture' || command === 'image-alt-text')
+        && imageAltDialogRef.current === null
+        && linkDialogRef.current === null
+      ) {
         onMenuCommand(command);
       }
     }
@@ -1027,8 +1057,8 @@ export function Shell() {
       {!isShellTab(activeTab) ? (
         <ContextMenu tabId={activeTab.id} menuContext={menuContext} onCommand={onMenuCommand} />
       ) : null}
-      {pageSetupOpen && linkDialog === null && conflict === null && closePromptTab === undefined
-        && !isShellTab(activeTab) ? (
+      {pageSetupOpen && linkDialog === null && imageAltDialog === null && conflict === null
+        && closePromptTab === undefined && !isShellTab(activeTab) ? (
         <PageSetupDialog
           initial={pageSetupFromUnknown(activeTab.baseDocument.page)}
           onCancel={() => {
@@ -1055,8 +1085,8 @@ export function Shell() {
           }}
         />
       ) : null}
-      {exportDialogOpen && linkDialog === null && conflict === null && closePromptTab === undefined
-        && !isShellTab(activeTab) ? (
+      {exportDialogOpen && linkDialog === null && imageAltDialog === null && conflict === null
+        && closePromptTab === undefined && !isShellTab(activeTab) ? (
         <ExportDialog
           onCancel={() => {
             setExportDialogOpen(false);
@@ -1067,7 +1097,7 @@ export function Shell() {
           }}
         />
       ) : null}
-      {linkDialog !== null && conflict === null && closePromptTab === undefined ? (
+      {linkDialog !== null && imageAltDialog === null && conflict === null && closePromptTab === undefined ? (
         <LinkDialog
           draft={linkDialog}
           onCancel={() => setLinkDialog(null)}
@@ -1078,6 +1108,20 @@ export function Shell() {
             }
             setLinkDialog(null);
             return null;
+          }}
+        />
+      ) : null}
+      {imageAltDialog !== null && linkDialog === null && conflict === null && closePromptTab === undefined ? (
+        <ImageAltDialog
+          draft={imageAltDialog}
+          onCancel={() => {
+            setImageAltDialog(null);
+            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+          }}
+          onSubmit={(alt) => {
+            editorPageCommands()?.applyImageAlt?.(alt);
+            setImageAltDialog(null);
+            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
           }}
         />
       ) : null}
