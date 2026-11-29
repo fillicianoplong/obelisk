@@ -65,6 +65,41 @@ export function gridToRows(grid: TableCell[][]): TableRow[] {
   )) }));
 }
 
+function inlineTextFromContent(content: unknown): string {
+  if (!Array.isArray(content)) {
+    return '';
+  }
+  let text = '';
+  for (const part of content) {
+    if (
+      typeof part === 'object'
+      && part !== null
+      && !Array.isArray(part)
+      && (part as { type?: string }).type === 'text'
+      && typeof (part as { text?: string }).text === 'string'
+    ) {
+      text += (part as { text: string }).text;
+    }
+  }
+  return text;
+}
+
+/** Plain text in table cells for status counts; formula sources are omitted. */
+export function tableCountableText(table: TableBlock): string {
+  const lines: string[] = [];
+  for (const row of table.rows) {
+    for (const cell of row.cells) {
+      if (cell.kind === 'text') {
+        const line = inlineTextFromContent(cell.content);
+        if (line.length > 0) {
+          lines.push(line);
+        }
+      }
+    }
+  }
+  return lines.join('\n');
+}
+
 export function parseTablePayload(attrs: { payload?: unknown }): TableBlock | null {
   const payload = parsePayload(attrs.payload);
   if (payload === null) {
