@@ -3,13 +3,10 @@ import test from 'node:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { decodeObk } from '../../../dist/main/codec/decode.js';
 import { encodeObk } from '../../../dist/main/codec/encode/index.js';
 import { emptyManifest } from '../../../scripts/make-hostile-fixtures/documents.mjs';
 import { loadRenderer } from '../editor/load-renderer.mjs';
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 const documentUrl = new URL('../../../src/renderer/blocks/drawing/document.ts', import.meta.url);
 const commandsUrl = new URL('../../../src/renderer/blocks/drawing/commands.ts', import.meta.url);

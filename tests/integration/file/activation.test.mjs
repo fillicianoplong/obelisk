@@ -3,7 +3,6 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { archiveMessage } from '../../../dist/main/codec/archive/index.js';
 import { decodeObk } from '../../../dist/main/codec/decode.js';
 import { encodeObk } from '../../../dist/main/codec/encode/index.js';
 import { openLaunchPaths } from '../../../dist/main/file/activation.js';

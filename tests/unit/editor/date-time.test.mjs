@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { NodeSelection, TextSelection } from 'prosemirror-state';
+import { TextSelection } from 'prosemirror-state';
 import { loadRenderer } from './load-renderer.mjs';
 
 const commandsUrl = new URL('../../../src/renderer/editor/date-time/commands.ts', import.meta.url);
 const mappingUrl = new URL('../../../src/renderer/editor/schema/mapping.ts', import.meta.url);
-const schemaUrl = new URL('../../../src/renderer/editor/schema.ts', import.meta.url);
 const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.url);
 const menuUrl = new URL('../../../src/renderer/editor/menu-commands.ts', import.meta.url);
 const slashUrl = new URL('../../../src/renderer/editor/slash/reference.ts', import.meta.url);

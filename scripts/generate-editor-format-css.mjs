@@ -14,11 +14,6 @@ const INDENT_LEFT_MAX_IN = 3;
 const INDENT_RIGHT_MAX_IN = 3;
 const INDENT_FIRST_MAX_IN = 1;
 const INDENT_HANGING_MAX_IN = 1;
-const LINE_SPACING_PT_MIN = 6;
-const LINE_SPACING_PT_MAX = 72;
-const LINE_SPACING_MULTIPLE_MIN = 0.25;
-const LINE_SPACING_MULTIPLE_MAX = 3;
-const LINE_SPACING_MULTIPLE_STEP = 0.05;
 const FONT_SIZES_PT = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72];
 
 const manifestSource = readFileSync(

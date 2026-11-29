@@ -7,7 +7,6 @@ const pagingUrl = new URL('../../../src/renderer/blocks/columns/column-paging.ts
 test('column chrome mask keeps to page text bands only', async () => {
   const {
     linearMaskForBands,
-    shouldApplyShellChromeMask,
     visibleMaskIntervalsFromLinearGradient,
   } = await loadRenderer(pagingUrl);
   const bands = [

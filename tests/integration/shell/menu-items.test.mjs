@@ -160,7 +160,7 @@ test('the menu bar enables formatting only with a selection and runs Insert', { 
   await pressKey(client, 'b', 'KeyB', 66);
   await sleep(40);
   await pressKey(client, 'Enter', 'Enter', 13);
-  let boldState = null;
+  let boldState;
   try {
     boldState = await waitForState(client, (state) => state.hasBold === true, 'Format > Bold applies bold');
   } catch {

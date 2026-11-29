@@ -37,7 +37,7 @@ export function installRequestFilter(ses: Session, handlers: SessionSecurityHand
   });
 }
 
-let sessionDefaultStyleNonce = generateStyleNonce();
+const sessionDefaultStyleNonce = generateStyleNonce();
 
 export function sessionDefaultNonce(): string {
   return sessionDefaultStyleNonce;

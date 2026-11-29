@@ -40,7 +40,7 @@ function bodyBandWords(words, bodyBottom, bodyTop) {
   return words.filter((word) => word.yMax > bodyBottom && word.yMin < bodyTop);
 }
 
-function firstBodyLineMinX(bodyWords, bodyTop) {
+function firstBodyLineMinX(bodyWords) {
   const topY = Math.max(...bodyWords.map((word) => word.yMax));
   const lineTol = 20;
   const firstLine = bodyWords.filter((word) => word.yMax >= topY - lineTol);
