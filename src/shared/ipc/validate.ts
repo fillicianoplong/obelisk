@@ -69,6 +69,8 @@ export function parseInvokeRequest(channel: InvokeChannel, args: readonly unknow
       return parsed(parseFileSave(args));
     case 'file:saveAs':
       return parsed(parseFileSaveAs(args));
+    case 'file:image':
+      return parsed(parseFileImage(args));
     case 'session:set':
       return parsed(parseSessionSet(args));
     case 'export:run':
@@ -509,6 +511,21 @@ function parseFileSave(args: readonly unknown[]): FileSaveRequest | null {
     return null;
   }
   return { handle, document, images, revision, expectedStat, replaceConfirmed: value.replaceConfirmed };
+}
+
+const SHA256_PATTERN = /^[0-9a-f]{64}$/;
+
+function parseFileImage(args: readonly unknown[]): import('./types.js').FileImageRequest | null {
+  const value = oneObject(args);
+  if (value === null || !hasExactKeys(value, ['handle', 'sha256'])) {
+    return null;
+  }
+  const handle = parseToken(value.handle);
+  const sha256 = typeof value.sha256 === 'string' && SHA256_PATTERN.test(value.sha256) ? value.sha256 : null;
+  if (handle === null || sha256 === null) {
+    return null;
+  }
+  return { handle, sha256 };
 }
 
 function parseFileSaveAs(args: readonly unknown[]): FileSaveAsRequest | null {

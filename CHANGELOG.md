@@ -6,6 +6,12 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
+- PDF export and File > Print use paginated Pages layout with headers, footers, tables, and prepared image assets through a Chromium print view.
+
+## [0.1.86.0] - 2026-11-28
+
+### Added
+
 - Format > Paragraph opens a compact Word-style dialog: alignment, left/right/special indents, spacing (including At least, Exactly, and Multiple with an At value), optional collapsed spacing between same-style paragraphs, and a live multi-line preview. Set as default stores the full paragraph default on the document. Apply to the whole document or to selected paragraph blocks.
 - Documents store an optional `defaultLineSpacing` (like the Normal style). Paragraph blocks inherit it unless they set their own line spacing.
 

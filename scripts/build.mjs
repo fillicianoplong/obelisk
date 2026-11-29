@@ -10,4 +10,5 @@ runNode(`${root}/scripts/generate-license-notices.mjs`, []);
 runNode(`${root}/scripts/generate-about-notices.mjs`, []);
 runNode(viteBin, ['build']);
 runNode(viteBin, ['build', '--config', 'vite.preload.config.mts']);
+runNode(viteBin, ['build', '--config', 'vite.print-preload.config.mts']);
 runNode(`${root}/scripts/copy-license-resources.mjs`, []);

@@ -30,6 +30,8 @@ interface PageAreaProps {
   onBandMove?: (direction: 1 | -1) => void;
   defaultLineSpacing?: string;
   defaultParagraph?: JsonObject;
+  fileHandle?: string | null;
+  documentPageCount?: number;
   find?: ReactNode;
   onShowPageEdgesChange?: (enabled: boolean) => void;
   onSpellingPrefChange?: (enabled: boolean) => void;
@@ -55,6 +57,8 @@ export function PageArea({
   onBandMove,
   defaultLineSpacing,
   defaultParagraph,
+  fileHandle = null,
+  documentPageCount,
   find = null,
   onShowPageEdgesChange,
   onSpellingPrefChange,
@@ -127,6 +131,8 @@ export function PageArea({
           onBandMove={onBandMove}
           defaultLineSpacing={defaultLineSpacing}
           defaultParagraph={defaultParagraph}
+          fileHandle={fileHandle}
+          documentPageCount={documentPageCount}
         />
       </div>
     </section>

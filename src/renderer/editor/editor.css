@@ -242,9 +242,26 @@
 
 .page-sheet .foreign-block {
   margin: 0.5em 0;
-  padding: var(--space-2xs) var(--space-xs);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-body-small);
+  padding: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-body);
+}
+
+.page-sheet .foreign-block-image img {
+  display: block;
+  height: auto;
+  max-width: 100%;
+}
+
+.page-sheet .foreign-block-formula {
+  overflow-x: auto;
+  text-align: center;
+}
+
+.page-sheet .foreign-block-diagram canvas {
+  display: block;
+  height: auto;
+  max-width: 100%;
 }
 
 .page-sheet a.editor-link {

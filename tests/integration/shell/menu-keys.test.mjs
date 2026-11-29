@@ -285,10 +285,19 @@ test('the menu bar opens File and Settings from the keyboard', { timeout: 60_000
   assert.equal(saveAsItem.saveAsItem.label, 'Save as… Ctrl+Shift+S');
 
   await pressKey(client, 'ArrowDown', 'ArrowDown', 40);
+  const printItem = await waitForMenu(
+    client,
+    (state) => state.focused?.id === 'menu-item-file-print',
+    'Down lands on Print',
+  );
+  assert.equal(printItem.focused.label, 'Print… Ctrl+P');
+  assert.equal(printItem.focused.disabled, null);
+
+  await pressKey(client, 'ArrowDown', 'ArrowDown', 40);
   const exportItem = await waitForMenu(
     client,
     (state) => state.focused?.id === 'menu-item-file-export',
-    'Down skips Print and lands on Export',
+    'Down lands on Export',
   );
   assert.equal(exportItem.exportItem.expanded, 'false');
 
