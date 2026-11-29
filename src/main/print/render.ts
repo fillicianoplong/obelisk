@@ -4,13 +4,12 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BrowserWindow, nativeTheme } from 'electron';
 import type { WebContents } from 'electron';
-import { ATOMIC_BLOCK_TYPES } from '../../shared/print/constants.js';
-import { simulateMeasuredUnits } from '../../shared/print/layout-measured.js';
 import type { DocumentMessage, ExportAssets } from '../../shared/ipc/types.js';
 import {
   buildPrintHtmlFromMeasured,
   buildPrintMeasureHtml,
 } from '../../shared/print/html-document.js';
+import { simulateMeasuredUnits } from '../../shared/print/layout-measured.js';
 import { printMeasurePageScript, type MeasuredPrintUnit } from '../../shared/print/measure-script.js';
 import { enrichExportAssets } from '../export/enrich-assets.js';
 import { documentUsesFormula } from '../../shared/print/formula-detect.js';
@@ -59,46 +58,29 @@ async function measureUnits(webContents: WebContents): Promise<MeasuredPrintUnit
   return result.units as MeasuredPrintUnit[];
 }
 
+function mergeMeasuredUnits(dom: MeasuredPrintUnit[], fallback: MeasuredPrintUnit[]): MeasuredPrintUnit[] {
+  if (dom.length === 0) {
+    return fallback;
+  }
+  return dom.map((unit) => ({
+    ...unit,
+    atomic: Boolean(unit.atomic),
+    startsBlock: Boolean(unit.startsBlock),
+  }));
+}
+
 export async function renderPrintHtml(
   webContents: WebContents,
   document: DocumentMessage,
   assets: ExportAssets,
 ): Promise<PrintToPdfOptions & { html: string; pageCount: number; htmlDirectory?: string }> {
   const filledAssets = enrichExportAssets(document, assets);
-  let measured = simulateMeasuredUnits(document);
-  const measureHtml = buildPrintMeasureHtml(document, filledAssets);
+  const formulaCss = documentUsesFormula(document) ? katexPrintCss() : '';
+  const measureHtml = buildPrintMeasureHtml(document, filledAssets, formulaCss);
   await loadHtml(webContents, measureHtml);
   const domMeasured = await measureUnits(webContents);
-  if (domMeasured.length > 0) {
-    const domHeights = new Map<number, number>();
-    for (const unit of domMeasured) {
-      if (unit.height > 0) {
-        domHeights.set(
-          unit.blockIndex,
-          Math.max(domHeights.get(unit.blockIndex) ?? 0, unit.height),
-        );
-      }
-    }
-    measured = measured.map((unit) => {
-      const domHeight = domHeights.get(unit.blockIndex);
-      if (typeof domHeight !== 'number') {
-        return unit;
-      }
-      const block = document.blocks[unit.blockIndex];
-      const type = block && typeof block === 'object' && block !== null && 'type' in block
-        ? block.type
-        : '';
-      if (typeof type === 'string' && ATOMIC_BLOCK_TYPES.has(type)) {
-        return { ...unit, height: domHeight, atomic: true };
-      }
-      if (unit.startsBlock && unit.lineIndex === 0 && domHeight > unit.height) {
-        return { ...unit, height: domHeight };
-      }
-      return unit;
-    });
-  }
-  const extraCss = documentUsesFormula(document) ? katexPrintCss() : '';
-  const built = buildPrintHtmlFromMeasured(document, filledAssets, measured, extraCss);
+  const measured = mergeMeasuredUnits(domMeasured, simulateMeasuredUnits(document));
+  const built = buildPrintHtmlFromMeasured(document, filledAssets, measured, formulaCss);
   const htmlDirectory = await loadHtml(webContents, built.html, true);
   const widthIn = built.pageBox.pageWidth / 96;
   const heightIn = built.pageBox.pageHeight / 96;
@@ -115,13 +97,12 @@ export async function printToPdfBytes(
   webContents: WebContents,
   document: DocumentMessage,
   assets: ExportAssets,
-  options?: { theme?: 'light' | 'dark' },
+  _options?: { theme?: 'light' | 'dark' },
 ): Promise<Uint8Array> {
   const priorTheme = nativeTheme.themeSource;
-  const exportTheme = options?.theme === 'dark' ? 'dark' : 'light';
-  nativeTheme.themeSource = exportTheme;
+  nativeTheme.themeSource = 'light';
   const hostWindow = BrowserWindow.fromWebContents(webContents);
-  hostWindow?.setBackgroundColor(exportTheme === 'dark' ? '#ff16191e' : '#ffffffff');
+  hostWindow?.setBackgroundColor('#ffffffff');
   let htmlDirectory: string | undefined;
   try {
     const rendered = await renderPrintHtml(webContents, document, assets);

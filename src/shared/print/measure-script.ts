@@ -20,16 +20,23 @@ export function printMeasurePageScript(): string {
         units.push({ blockIndex, lineIndex: 0, height, startsBlock: true, atomic: true });
         return;
       }
-      const lines = Math.max(1, Math.round(height / ${lineHeight}));
-      const lineH = height / lines;
-      for (let lineIndex = 0; lineIndex < lines; lineIndex += 1) {
+      const rects = [...el.getClientRects()].filter((r) => r.width > 1 && r.height > 0.5);
+      const tops = [...new Set(rects.map((r) => Math.round(r.top)))].sort((a, b) => a - b);
+      const lineTops = tops.length > 0 ? tops : [Math.round(rect.top)];
+      const lineCount = lineTops.length;
+      for (let lineIndex = 0; lineIndex < lineCount; lineIndex += 1) {
+        const top = lineTops[lineIndex];
+        const rowRects = rects.filter((r) => Math.round(r.top) === top);
+        const lineH = rowRects.length > 0
+          ? Math.max(...rowRects.map((r) => r.height))
+          : (height / lineCount);
         units.push({
           blockIndex,
           lineIndex,
           height: lineH,
           startsBlock: lineIndex === 0,
           atomic: false,
-          lineCount: lines,
+          lineCount,
         });
       }
     });

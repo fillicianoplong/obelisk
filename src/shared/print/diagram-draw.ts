@@ -1,5 +1,14 @@
 import { PRINT_COLORS } from './colors.js';
 
+const BOX_W = 100;
+const BOX_H = 80;
+const BOX_A_X = 24;
+const BOX_B_X = 196;
+const BOX_Y = 20;
+const CENTER_Y = BOX_Y + BOX_H / 2;
+const ARROW_TAIL = BOX_A_X + BOX_W;
+const ARROW_HEAD = BOX_B_X;
+
 /** Same diagram as the editor foreign block and export raster. */
 export function drawDemoFlowchart(ctx: CanvasRenderingContext2D, width: number, height: number): void {
   ctx.fillStyle = PRINT_COLORS.paper;
@@ -7,26 +16,30 @@ export function drawDemoFlowchart(ctx: CanvasRenderingContext2D, width: number, 
   ctx.strokeStyle = PRINT_COLORS.text;
   ctx.fillStyle = PRINT_COLORS.text;
   ctx.lineWidth = 2;
-  ctx.strokeRect(24, 20, 120, 80);
-  ctx.strokeRect(180, 40, 100, 50);
+  ctx.strokeRect(BOX_A_X, BOX_Y, BOX_W, BOX_H);
+  ctx.strokeRect(BOX_B_X, BOX_Y, BOX_W, BOX_H);
   ctx.beginPath();
-  ctx.moveTo(148, 60);
-  ctx.lineTo(172, 60);
+  ctx.moveTo(ARROW_TAIL, CENTER_Y);
+  ctx.lineTo(ARROW_HEAD, CENTER_Y);
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(172, 60);
-  ctx.lineTo(164, 54);
-  ctx.lineTo(164, 66);
+  ctx.moveTo(ARROW_HEAD, CENTER_Y);
+  ctx.lineTo(ARROW_HEAD - 8, CENTER_Y - 6);
+  ctx.lineTo(ARROW_HEAD - 8, CENTER_Y + 6);
   ctx.closePath();
   ctx.fill();
   ctx.font = '14px sans-serif';
-  ctx.fillText('Step A', 52, 66);
-  ctx.fillText('Step B', 204, 72);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Step A', BOX_A_X + BOX_W / 2, CENTER_Y);
+  ctx.fillText('Step B', BOX_B_X + BOX_W / 2, CENTER_Y);
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
 }
 
 /** Vector fallback when export did not rasterize the diagram (matches {@link drawDemoFlowchart}). */
 export function demoFlowchartSvg(): string {
   const paper = PRINT_COLORS.paper;
   const ink = PRINT_COLORS.text;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" width="320" height="120" role="img" aria-label="Diagram"><rect width="320" height="120" fill="${paper}"/><rect x="24" y="20" width="120" height="80" fill="none" stroke="${ink}" stroke-width="2"/><rect x="180" y="40" width="100" height="50" fill="none" stroke="${ink}" stroke-width="2"/><line x1="148" y1="60" x2="172" y2="60" stroke="${ink}" stroke-width="2"/><path d="M172 60 L164 54 L164 66 Z" fill="${ink}"/><text x="52" y="66" font-family="sans-serif" font-size="14" fill="${ink}">Step A</text><text x="204" y="72" font-family="sans-serif" font-size="14" fill="${ink}">Step B</text></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" width="320" height="120" role="img" aria-label="Diagram"><rect width="320" height="120" fill="${paper}"/><rect x="${BOX_A_X}" y="${BOX_Y}" width="${BOX_W}" height="${BOX_H}" fill="none" stroke="${ink}" stroke-width="2"/><rect x="${BOX_B_X}" y="${BOX_Y}" width="${BOX_W}" height="${BOX_H}" fill="none" stroke="${ink}" stroke-width="2"/><line x1="${ARROW_TAIL}" y1="${CENTER_Y}" x2="${ARROW_HEAD}" y2="${CENTER_Y}" stroke="${ink}" stroke-width="2"/><path d="M${ARROW_HEAD} ${CENTER_Y} L${ARROW_HEAD - 8} ${CENTER_Y - 6} L${ARROW_HEAD - 8} ${CENTER_Y + 6} Z" fill="${ink}"/><text x="${BOX_A_X + BOX_W / 2}" y="${CENTER_Y}" font-family="sans-serif" font-size="14" fill="${ink}" text-anchor="middle" dominant-baseline="middle">Step A</text><text x="${BOX_B_X + BOX_W / 2}" y="${CENTER_Y}" font-family="sans-serif" font-size="14" fill="${ink}" text-anchor="middle" dominant-baseline="middle">Step B</text></svg>`;
 }

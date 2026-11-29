@@ -38,7 +38,7 @@ function wrapMeasureBlock(html: string, blockIndex: number, blockType: string, a
   return `<div class="print-measure-block" data-block-index="${blockIndex}" data-block-type="${blockType}" data-atomic="${atomic ? 'true' : 'false'}">${html}</div>`;
 }
 
-export function buildPrintMeasureHtml(document: DocumentMessage, assets: ExportAssets): string {
+export function buildPrintMeasureHtml(document: DocumentMessage, assets: ExportAssets, extraCss = ''): string {
   ensureBuiltins();
   const pageBox = printPageBox(document);
   const width = Math.round(pageBox.pageWidth - pageBox.marginLeft - pageBox.marginRight);
@@ -58,7 +58,7 @@ export function buildPrintMeasureHtml(document: DocumentMessage, assets: ExportA
     const atomic = ATOMIC_BLOCK_TYPES.has(type) || type === 'list';
     parts.push(wrapMeasureBlock(html, blockIndex, type, atomic));
   }
-  const css = printStyles(pageBox);
+  const css = printStyles(pageBox, extraCss);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>

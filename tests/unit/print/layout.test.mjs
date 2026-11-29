@@ -100,6 +100,9 @@ test('print CSS @page uses Letter size and margins from page setup', () => {
   const built = buildPrintHtmlForTest(document, demoExportAssets());
   assert.match(built.html, /@page\s*\{\s*size:\s*8\.5in\s*11in/);
   assert.match(built.html, /margin:\s*1in\s*1in\s*1in\s*1in/);
+  assert.match(built.html, /top:\s*48px/);
+  assert.match(built.html, /bottom:\s*48px/);
+  assert.match(built.html, /height:\s*1056px/);
   assert.equal(box.marginLeft, Math.round(1 * CSS_PX_PER_INCH));
   assert.equal(box.pageWidth, Math.round(LETTER_WIDTH_IN * 96));
   assert.equal(box.pageHeight, Math.round(LETTER_HEIGHT_IN * 96));
@@ -123,7 +126,10 @@ test('each print-page section keeps headers on the correct page', () => {
   assert.doesNotMatch(page1, /Page 2 of 2/);
   assert.match(page2, /Page 2 of 2/);
   const page1Body = page1.match(/<main class="print-page-body"[^>]*>([\s\S]*?)<\/main>/)?.[1] ?? '';
-  assert.doesNotMatch(page1Body, /Next review is scheduled after midterms/);
+  const page2Body = page2.match(/<main class="print-page-body"[^>]*>([\s\S]*?)<\/main>/)?.[1] ?? '';
+  assert.match(page1, /1 · Supply report/);
+  assert.match(page2, /2 · Supply report/);
+  assert.match(page2Body, /Next review is scheduled after midterms/);
   assert.doesNotMatch(page1, /1 · Supply report[\s\S]*Page 2 of 2/);
 });
 

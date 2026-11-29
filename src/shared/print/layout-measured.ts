@@ -173,10 +173,9 @@ export function buildMeasuredPrintLayout(
       handledBlocks.add(fragment.blockIndex);
       const type = typeof block.type === 'string' ? block.type : '';
       const group = fragmentsByBlock.get(fragment.blockIndex) ?? [fragment];
-      const lineCount = group[0]?.lineCount ?? fragment.lineCount;
-      const coversWholeBlock = typeof lineCount === 'number'
-        && lineCount > 0
-        && group.length === lineCount
+      const totalLinesForBlock = measured.filter((entry) => entry.blockIndex === fragment.blockIndex).length;
+      const coversWholeBlock = totalLinesForBlock > 0
+        && group.length === totalLinesForBlock
         && group.every((entry, index) => entry.lineIndex === index);
       if ((type === 'paragraph' || type === 'heading') && coversWholeBlock) {
         parts.push(renderPrintBlock(block, context, defaultPrintBlock));

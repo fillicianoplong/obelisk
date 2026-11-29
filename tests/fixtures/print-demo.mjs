@@ -155,6 +155,23 @@ export function buildPrintDemoDocument() {
   return document;
 }
 
+export function demoParagraphSnippets() {
+  const doc = buildPrintDemoDocument();
+  const snippets = [];
+  for (const block of doc.blocks) {
+    if (block && typeof block === 'object' && block.type === 'paragraph' && Array.isArray(block.content)) {
+      const text = block.content
+        .filter((part) => part && typeof part === 'object' && part.type === 'text' && typeof part.text === 'string')
+        .map((part) => part.text)
+        .join('');
+      if (text.length > 0) {
+        snippets.push(text);
+      }
+    }
+  }
+  return snippets;
+}
+
 export function demoExportAssets() {
   return {
     mathml: [demoFormulaKatexHtml()],

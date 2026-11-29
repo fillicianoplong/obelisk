@@ -1,12 +1,16 @@
 import { PRINT_COLORS, PRINT_CSS } from './colors.js';
 import type { PageBox } from './pagination.js';
 import { CSS_PX_PER_INCH } from './pagination.js';
-import { PRINT_FOOTER_BAND_PX, PRINT_HEADER_BAND_PX } from './constants.js';
+import { PRINT_HEADER_BAND_PX } from './constants.js';
 
 function cssIn(pixels: number): string {
   const inches = pixels / CSS_PX_PER_INCH;
   const rounded = Math.round(inches * 1000) / 1000;
   return `${rounded}in`;
+}
+
+function cssPx(pixels: number): string {
+  return `${pixels}px`;
 }
 
 export function printPageAtRule(pageBox: PageBox): string {
@@ -19,62 +23,78 @@ export function printPageAtRule(pageBox: PageBox): string {
   return `@page { size: ${widthIn}in ${heightIn}in; margin: ${top} ${right} ${bottom} ${left}; }`;
 }
 
+/** One physical Letter page per section: header/footer in margin bands, body clipped between margins. */
 export function printStyles(pageBox: PageBox, extraCss = ''): string {
-  const contentHeight = pageBox.pageHeight - pageBox.marginTop - pageBox.marginBottom;
+  const pageWidth = cssPx(pageBox.pageWidth);
+  const pageHeight = cssPx(pageBox.pageHeight);
+  const marginTop = cssPx(pageBox.marginTop);
+  const marginRight = cssPx(pageBox.marginRight);
+  const marginBottom = cssPx(pageBox.marginBottom);
+  const marginLeft = cssPx(pageBox.marginLeft);
+  const headerTop = cssPx(PRINT_HEADER_BAND_PX);
+  const footerBottom = cssPx(PRINT_HEADER_BAND_PX);
   return `${PRINT_CSS}
 ${printPageAtRule(pageBox)}
 ${extraCss}
+html, body, .print-sheet {
+  background: ${PRINT_COLORS.paper} !important;
+  margin: 0;
+  padding: 0;
+}
 .print-sheet {
-  background: var(--print-paper);
   color: var(--print-text);
   font-family: "Liberation Serif", "Times New Roman", serif;
   font-size: 12pt;
   line-height: 1.5;
-  margin: 0;
-  padding: 0;
 }
 .print-page {
-  background: var(--print-paper);
+  background: ${PRINT_COLORS.paper};
   box-sizing: border-box;
   break-after: page;
-  display: flex;
-  flex-direction: column;
+  height: ${pageHeight};
   margin: 0;
-  min-height: ${cssIn(contentHeight)};
   overflow: hidden;
   page-break-after: always;
-  width: 100%;
+  position: relative;
+  width: ${pageWidth};
 }
 .print-page-header {
   box-sizing: border-box;
   color: ${PRINT_COLORS.muted};
-  flex: 0 0 auto;
   font-size: 10pt;
+  left: ${marginLeft};
   line-height: 1.35;
-  min-height: ${cssIn(PRINT_HEADER_BAND_PX)};
   overflow: hidden;
-  padding: 0;
+  position: absolute;
+  right: ${marginRight};
+  top: ${headerTop};
+  width: auto;
+  z-index: 2;
 }
 .print-page-footer {
+  bottom: ${footerBottom};
   box-sizing: border-box;
   color: ${PRINT_COLORS.muted};
-  flex: 0 0 auto;
   font-size: 10pt;
+  left: ${marginLeft};
   line-height: 1.35;
-  margin-top: auto;
-  min-height: ${cssIn(PRINT_FOOTER_BAND_PX)};
   overflow: hidden;
-  padding: 0;
+  position: absolute;
+  right: ${marginRight};
   text-align: center;
+  width: auto;
+  z-index: 2;
 }
 .print-page-body {
+  bottom: ${marginBottom};
   box-sizing: border-box;
-  flex: 1 1 auto;
-  margin: 0;
-  min-height: 0;
+  left: ${marginLeft};
   overflow: hidden;
-  padding: 0;
-  width: 100%;
+  position: absolute;
+  right: ${marginRight};
+  top: ${marginTop};
+  width: auto;
+  z-index: 1;
 }
 .print-line-clip { margin: 0 0 0; }
 .print-band { margin: 0; }
@@ -92,7 +112,7 @@ ${extraCss}
 .print-table {
   border-collapse: collapse;
   border-spacing: 0;
-  margin: 0 0 6pt;
+  margin: 0 0 8pt;
   table-layout: fixed;
   width: 100%;
 }
@@ -107,6 +127,11 @@ ${extraCss}
   background: #EEF1F5 !important;
   font-weight: 700;
 }
+.print-table + .print-figure,
+.print-table + .print-formula,
+.print-table + .print-diagram {
+  margin-top: 8pt;
+}
 .print-code {
   background: ${PRINT_COLORS.codeBackground};
   font-family: Consolas, "Courier New", monospace;
@@ -120,10 +145,15 @@ ${extraCss}
   font-size: 10pt;
 }
 .print-divider { border: 0; border-top: 1px solid ${PRINT_COLORS.border}; margin: 8pt 0; }
-.print-figure { margin: 8pt 0; text-align: center; }
+.print-figure,
+.print-formula,
+.print-diagram {
+  margin: 6pt 0;
+}
+.print-figure { text-align: center; }
 .print-figure img { display: block; height: auto; margin: 0 auto; max-width: 100%; }
 .print-formula-katex {
-  margin: 12pt 0;
+  margin: 6pt 0;
   text-align: center;
   width: 100%;
 }
@@ -136,14 +166,18 @@ ${extraCss}
   color: ${PRINT_COLORS.text};
   font-size: 1.21em;
 }
-.print-formula img { display: block; margin: 6pt auto; }
+.print-formula img { display: block; margin: 0 auto; }
 .print-diagram img,
 .print-diagram svg { display: block; height: auto; margin: 0 auto; max-width: 100%; }
 .print-list { margin: 0 0 6pt 1.25rem; padding: 0; }
 .print-list li { margin: 2pt 0; }
 .print-underline { text-decoration: underline; }
 @media print {
-  html, body { background: ${PRINT_COLORS.paper} !important; color: ${PRINT_COLORS.text} !important; }
+  @page { margin: 0 !important; size: ${cssIn(pageBox.pageWidth)} ${cssIn(pageBox.pageHeight)}; }
+  html, body, .print-page, .print-sheet {
+    background: ${PRINT_COLORS.paper} !important;
+    color: ${PRINT_COLORS.text} !important;
+  }
   .print-page { break-after: page; page-break-after: always; }
 }
 `;
