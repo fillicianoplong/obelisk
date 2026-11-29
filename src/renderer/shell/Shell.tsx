@@ -56,6 +56,7 @@ import { ClosePrompt } from './tabs/ClosePrompt.js';
 import { closeTab, firstUnsavedTabId } from './tabs/close.js';
 import type { ClosePromptChoice } from './tabs/close.js';
 import { PAGE_LABEL, statusViewLabel } from './statusbar/model.js';
+import { useDebouncedStatusText } from './statusbar/use-debounced-text.js';
 import {
   ABOUT_TAB_ID,
   SETTINGS_TAB_ID,
@@ -243,6 +244,11 @@ export function Shell() {
       images: [],
     }).pageCount;
   }, [activeTab]);
+  const statusDocumentText = useDebouncedStatusText(
+    activeTab?.id ?? '',
+    activeTab !== undefined && !isShellTab(activeTab) ? activeTab.editor : null,
+    editorText,
+  );
   const closePromptTab = closePromptId === null ? undefined : tabs.find((tab) => tab.id === closePromptId);
 
   const addTab = useCallback(() => {
@@ -1682,7 +1688,7 @@ export function Shell() {
         />
       ) : (
         <StatusBar
-          text={editorText(activeTab.editor)}
+          text={statusDocumentText}
           saveState={tabSaveState(activeTab)}
           pageLabel={pageLabel}
           viewName={statusViewLabel(documentView(activeTab))}
