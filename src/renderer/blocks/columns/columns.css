@@ -138,15 +138,15 @@
 }
 
 .columns-nested-quote {
-  border-left: 3px solid var(--color-border, #999);
+  border-left: 3px solid var(--color-border-subtle, #999);
   padding-left: 0.65rem;
-  color: var(--color-text-muted, #555);
+  color: var(--color-text-secondary, #555);
 }
 
 .columns-nested-code {
-  font-family: var(--font-mono, ui-monospace, monospace);
+  font-family: var(--font-code, ui-monospace, monospace);
   font-size: 0.92rem;
-  background: var(--color-surface-muted, #f3f3f3);
+  background: var(--color-surface-subtle, #f3f3f3);
   padding: 0.35rem 0.5rem;
   border-radius: 4px;
   white-space: pre-wrap;
@@ -154,20 +154,20 @@
 
 .columns-nested-divider {
   border: none;
-  border-top: 1px solid var(--color-border, #bbb);
+  border-top: 1px solid var(--color-border-subtle, #bbb);
   margin: 0.25rem 0;
 }
 
 .columns-nested-chip {
   font-size: 0.85rem;
-  color: var(--color-text-muted, #666);
+  color: var(--color-text-secondary, #666);
   padding: 0.35rem 0.5rem;
   border: 1px dashed var(--color-border-subtle, #ccc);
   border-radius: 4px;
 }
 
 .columns-block.ProseMirror-selectednode {
-  outline: 2px solid var(--color-focus-ring, #4a90d9);
+  outline: 2px solid var(--color-focus-outer, #4a90d9);
   outline-offset: 2px;
   border-radius: 2px;
 }
