@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { documentFromEditorDoc, editorDocFromDocument } from '../../../dist/renderer/editor/schema/mapping.js';
-import { editorSchema } from '../../../dist/renderer/editor/schema/index.js';
+import { loadRenderer } from './load-renderer.mjs';
+
+const mappingUrl = new URL('../../../src/renderer/editor/schema/mapping.ts', import.meta.url);
+const schemaUrl = new URL('../../../src/renderer/editor/schema/index.ts', import.meta.url);
 
 function id(n) {
   return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 }
 
-test('diagram blocks round-trip through the editor document mapping', () => {
+test('diagram blocks round-trip through the editor document mapping', async () => {
+  const { documentFromEditorDoc, editorDocFromDocument } = await loadRenderer(mappingUrl);
+  const { editorSchema } = await loadRenderer(schemaUrl);
   const doc = {
     view: 'pages',
     page: { orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
