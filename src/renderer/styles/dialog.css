@@ -12,7 +12,7 @@
 
 .dir-dialog {
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-subtle);
+  border: var(--size-focus-inner) solid var(--color-border-subtle);
   border-radius: var(--radius-overlay);
   box-shadow: var(--shadow-dialog);
   box-sizing: border-box;
@@ -137,14 +137,14 @@
 
 .dir-rule {
   border: 0;
-  border-top: 1px solid var(--color-border-subtle);
+  border-top: var(--size-focus-inner) solid var(--color-border-subtle);
   margin: 0;
 }
 
 .dir-input {
   background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--color-border-control);
+  border-bottom: var(--size-focus-inner) solid var(--color-border-control);
   border-radius: 0;
   box-sizing: border-box;
   color: var(--color-text-primary);
@@ -156,7 +156,7 @@
 
 .dir-input--boxed {
   background: var(--color-surface-input);
-  border: 1px solid var(--color-border-control);
+  border: var(--size-focus-inner) solid var(--color-border-control);
   border-radius: var(--radius-control);
   padding: var(--space-xs);
 }
@@ -203,7 +203,7 @@
 
 .dir-btn {
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-subtle);
+  border: var(--size-focus-inner) solid var(--color-border-subtle);
   border-radius: var(--radius-control);
   color: var(--color-text-primary);
   cursor: pointer;
@@ -282,7 +282,7 @@
 
 .dir-list {
   background: transparent;
-  border: 1px solid var(--color-border-subtle);
+  border: var(--size-focus-inner) solid var(--color-border-subtle);
   border-radius: var(--radius-control);
   box-sizing: border-box;
   list-style: none;
@@ -326,7 +326,7 @@
 .dir-picker-btn {
   align-items: center;
   background: var(--color-control-fill);
-  border: 1px solid var(--color-border-subtle);
+  border: var(--size-focus-inner) solid var(--color-border-subtle);
   border-radius: var(--radius-control);
   box-sizing: border-box;
   color: var(--color-text-primary);
@@ -341,7 +341,7 @@
 }
 
 .dir-swatch {
-  border: 1px solid var(--color-border-control);
+  border: var(--size-focus-inner) solid var(--color-border-control);
   box-sizing: border-box;
   flex-shrink: 0;
   height: var(--size-dir-check);
@@ -371,7 +371,7 @@
 
 .dir-underline-tab {
   background: var(--color-control-fill);
-  border: 1px solid var(--color-border-subtle);
+  border: var(--size-focus-inner) solid var(--color-border-subtle);
   border-radius: var(--radius-control);
   color: var(--color-text-secondary);
   cursor: pointer;
@@ -411,7 +411,7 @@
 
 .dir-preview-band {
   background: var(--color-surface-canvas);
-  border: 1px solid var(--color-border-subtle);
+  border: var(--size-focus-inner) solid var(--color-border-subtle);
   border-radius: var(--radius-control);
   border-left: var(--size-menu-accent) solid var(--color-accent);
   display: flex;
@@ -459,7 +459,7 @@
 .dir-orient-card {
   align-items: center;
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-subtle);
+  border: var(--size-focus-inner) solid var(--color-border-subtle);
   border-radius: var(--radius-control);
   box-sizing: border-box;
   cursor: pointer;
@@ -491,7 +491,7 @@
 }
 
 .dir-thumb {
-  border: 1px solid var(--color-border-control);
+  border: var(--size-focus-inner) solid var(--color-border-control);
   box-sizing: border-box;
   display: block;
   height: var(--size-page-setup-thumb-height);
@@ -517,7 +517,7 @@
 .dir-preset {
   align-items: center;
   background: transparent;
-  border: 1px solid var(--color-border-subtle);
+  border: var(--size-focus-inner) solid var(--color-border-subtle);
   border-radius: var(--radius-control);
   box-sizing: border-box;
   cursor: pointer;
@@ -604,7 +604,7 @@
 }
 
 .dir-sheet-inner {
-  border: 1px dashed var(--color-accent);
+  border: var(--size-focus-inner) dashed var(--color-accent);
   box-sizing: border-box;
   opacity: 0.7;
   pointer-events: none;
@@ -627,7 +627,7 @@
   background: color-mix(in srgb, var(--color-text-secondary) 35%, transparent);
   display: block;
   flex-shrink: 0;
-  height: 1px;
+  height: var(--size-focus-inner);
 }
 
 .dir-sheet-cap {

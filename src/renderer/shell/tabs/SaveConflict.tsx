@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { DirModal } from '../dialog/DirModal.js';
 import { CONFLICT_CHOICES, CONFLICT_MESSAGE, CONFLICT_TITLE } from './save.js';
 import type { ConflictChoice } from './save.js';
 
@@ -12,7 +13,7 @@ export function SaveConflict({ onChoose }: SaveConflictProps) {
     cancelRef.current?.focus();
   }, []);
   return (
-    <div className="dir-backdrop">
+    <DirModal onEscape={() => onChoose('cancel')}>
       <div
         className="dir-dialog dir-dialog--alert"
         role="alertdialog"
@@ -20,13 +21,6 @@ export function SaveConflict({ onChoose }: SaveConflictProps) {
         aria-labelledby="save-conflict-title"
         aria-describedby="save-conflict-text"
         data-save-conflict=""
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            onChoose('cancel');
-          }
-        }}
       >
         <h2 id="save-conflict-title" className="dir-title">{CONFLICT_TITLE}</h2>
         <p id="save-conflict-text" className="dir-body-text">{CONFLICT_MESSAGE}</p>
@@ -47,6 +41,6 @@ export function SaveConflict({ onChoose }: SaveConflictProps) {
           </div>
         </div>
       </div>
-    </div>
+    </DirModal>
   );
 }

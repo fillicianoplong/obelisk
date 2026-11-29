@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ExportFormat } from '../../../shared/ipc/types.js';
+import { DirModal } from '../dialog/DirModal.js';
 
 const EXPORT_CHOICES: readonly { format: ExportFormat; label: string }[] = [
   { format: 'pdf', label: 'PDF' },
@@ -22,7 +23,7 @@ export function ExportDialog({ onCancel, onChoose }: ExportDialogProps) {
   }, []);
 
   return (
-    <div className="dir-backdrop">
+    <DirModal onEscape={onCancel}>
       <div
         className="dir-dialog dir-dialog--compact"
         role="dialog"
@@ -30,13 +31,6 @@ export function ExportDialog({ onCancel, onChoose }: ExportDialogProps) {
         aria-labelledby={titleId}
         aria-describedby={hintId}
         data-export-dialog=""
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            onCancel();
-          }
-        }}
       >
         <div className="dir-header">
           <div className="dir-header-main">
@@ -64,6 +58,6 @@ export function ExportDialog({ onCancel, onChoose }: ExportDialogProps) {
           </div>
         </div>
       </div>
-    </div>
+    </DirModal>
   );
 }
