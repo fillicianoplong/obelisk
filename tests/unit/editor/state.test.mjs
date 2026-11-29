@@ -7,6 +7,7 @@ import { loadRenderer } from './load-renderer.mjs';
 
 const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.url);
 const statusUrl = new URL('../../../src/renderer/shell/statusbar/model.ts', import.meta.url);
+const mappingUrl = new URL('../../../src/renderer/editor/schema/mapping.ts', import.meta.url);
 
 async function editorModule() {
   return loadRenderer(stateUrl);
@@ -31,6 +32,42 @@ test('undo and redo on an untouched tab leave it empty', async () => {
   assert.equal(undoLastChange(state), null);
   assert.equal(redoLastChange(state), null);
   assert.equal(editorText(state), '');
+});
+
+test('editor text includes table cell text for word and character counts', async () => {
+  const { editorDocFromDocument } = await loadRenderer(mappingUrl);
+  const { createTabEditorState, editorText } = await editorModule();
+  const { wordCount, characterCount } = await loadRenderer(statusUrl);
+  const doc = {
+    view: 'pageless',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: { id: '00000000-0000-4000-8000-000000000001', align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    footer: { id: '00000000-0000-4000-8000-000000000002', align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    blocks: [
+      {
+        type: 'paragraph',
+        id: '00000000-0000-4000-8000-000000000003',
+        align: 'left',
+        lineSpacing: 'single',
+        spaceBefore: 0,
+        spaceAfter: 0,
+        indents: { left: 0, first: 0, hanging: 0 },
+        content: [],
+      },
+      {
+        type: 'table',
+        id: '00000000-0000-4000-8000-000000000021',
+        headerRow: false,
+        columnWidths: [2],
+        rows: [{ cells: [{ kind: 'text', content: [{ type: 'text', text: 'Alpha table cell' }] }] }],
+      },
+    ],
+  };
+  const state = createTabEditorState(editorDocFromDocument(doc));
+  const text = editorText(state);
+  assert.equal(text, '\nAlpha table cell');
+  assert.equal(wordCount(text), 3);
+  assert.equal(characterCount(text), 17);
 });
 
 test('editor text feeds the status word and character counts', async () => {

@@ -21,6 +21,7 @@ import { backspaceUnindentAtStartCommand, splitParagraphKeepingFormat } from './
 import { closeFindOnEscape, findPlugin } from './find/find-plugin.js';
 import { editorPastePlugin } from '../clipboard/editor-paste.js';
 import { linkBubbleKeymap, linkBubblePlugin } from './link/link-bubble-plugin.js';
+import { parseTablePayload, tableCountableText } from '../blocks/table/document.js';
 import { tableSelectionPlugin } from '../blocks/table/selection.js';
 
 function applyCommand(state: EditorState, command: Command): EditorState | null {
@@ -91,6 +92,15 @@ export function editorText(state: EditorState): string {
       case 'code_block':
         parts.push(node.textContent);
         break;
+      case 'structured_block': {
+        if (node.attrs.blockType === 'table') {
+          const table = parseTablePayload(node.attrs as { payload?: unknown; blockId?: string });
+          if (table !== null) {
+            parts.push(tableCountableText(table));
+          }
+        }
+        break;
+      }
       default:
         break;
     }
