@@ -6,7 +6,7 @@ export function contentSecurityPolicy(styleNonce: string): string {
     "script-src app:",
     "style-src app:",
     `style-src-elem app: 'nonce-${styleNonce}'`,
-    "style-src-attr 'none'",
+    "style-src-attr 'unsafe-inline'",
     "font-src app:",
     "img-src app: data: blob:",
     "connect-src 'none'",

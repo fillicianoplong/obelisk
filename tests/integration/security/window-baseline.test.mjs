@@ -116,7 +116,7 @@ test('the secured window blocks fetch, navigation, popups, webviews, and permiss
     assert.equal(policy.includes("frame-src 'none'"), true, policy);
     assert.equal(policy.includes("object-src 'none'"), true, policy);
     assert.match(policy, /style-src-elem app: 'nonce-[a-f0-9]{32}'/);
-    assert.match(policy, /style-src-attr 'none'/);
+    assert.match(policy, /style-src-attr 'unsafe-inline'/);
     assert.equal(stripStyleNonce(policy).includes('style-src app:'), true);
     assert.equal(
       probe.violations.some((violation) => String(violation.directive).includes('script-src')),

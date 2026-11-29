@@ -20,7 +20,7 @@ const ARCHITECTURE_POLICY = [
   "script-src app:",
   "style-src app:",
   `style-src-elem app: 'nonce-${NONCE}'`,
-  "style-src-attr 'none'",
+  "style-src-attr 'unsafe-inline'",
   "font-src app:",
   "img-src app: data: blob:",
   "connect-src 'none'",
