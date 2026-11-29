@@ -3,6 +3,7 @@ import type { EditorView, NodeView } from 'prosemirror-view';
 import { activeImageStore } from './assets.js';
 import { parseImagePayload } from './document.js';
 import { tableNodeViews } from '../table/view.js';
+import { SignatureBlockView } from '../signature/view.js';
 
 const MIME: Record<string, string> = {
   png: 'image/png',
@@ -159,6 +160,9 @@ export function structuredNodeViews(): Record<string, (node: ProseNode, view: Ed
       }
       if (node.attrs.blockType === 'image') {
         return new ImageBlockView(node, view);
+      }
+      if (node.attrs.blockType === 'signature') {
+        return new SignatureBlockView(node, view);
       }
       return new (class implements NodeView {
         dom = document.createElement('div');

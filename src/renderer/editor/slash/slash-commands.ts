@@ -3,6 +3,7 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import { TextSelection } from 'prosemirror-state';
 import { blockIndexAtPos } from '../block-handle-plugin.js';
 import { runImagePick } from '../../blocks/image/pick.js';
+import { requestShellCommand } from '../editor-command-event.js';
 import { createTableNode } from '../../blocks/table/commands.js';
 import { defaultTableBody } from '../../blocks/table/document.js';
 import { caretInsideBlock, createTextBlockNode } from '../block-commands.js';
@@ -169,6 +170,7 @@ function blockRefToKind(ref: SlashMenuBlockRef): { kind: TextBlockKind; level?: 
     case 'table':
       return { kind: 'paragraph' };
     case 'image':
+    case 'signature':
       return { kind: 'paragraph' };
     default:
       return { kind: 'paragraph' };
@@ -217,6 +219,14 @@ export function applySlashMenuItem(
     if (view) {
       queueMicrotask(() => {
         runImagePick(view);
+      });
+    }
+    return tr;
+  }
+  if (item.block.kind === 'signature') {
+    if (view) {
+      queueMicrotask(() => {
+        requestShellCommand('insert-signature', view.dom.ownerDocument.defaultView);
       });
     }
     return tr;
