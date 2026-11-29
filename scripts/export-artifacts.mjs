@@ -19,16 +19,13 @@ async function main() {
   await writeFile('/opt/cursor/artifacts/print-demo-light.pdf', light);
   const dark = await printToPdfBytes(window.webContents, document, assets, { theme: 'dark' });
   await writeFile('/opt/cursor/artifacts/print-demo-dark.pdf', dark);
-  spawnSync(
-    'pdftoppm',
-    ['-png', '-r', '110', '/opt/cursor/artifacts/print-demo-light.pdf', '/opt/cursor/artifacts/pdf-page-light'],
-    { stdio: 'inherit' },
-  );
-  spawnSync(
-    'pdftoppm',
-    ['-png', '-r', '110', '/opt/cursor/artifacts/print-demo-dark.pdf', '/opt/cursor/artifacts/pdf-page-dark'],
-    { stdio: 'inherit' },
-  );
+  for (const base of ['pdf-page-light', 'pdf-page-dark']) {
+    spawnSync(
+      'pdftoppm',
+      ['-png', '-r', '110', `/opt/cursor/artifacts/print-demo-${base.includes('light') ? 'light' : 'dark'}.pdf`, `/opt/cursor/artifacts/${base}`],
+      { stdio: 'inherit' },
+    );
+  }
   if (!window.isDestroyed()) {
     window.destroy();
   }

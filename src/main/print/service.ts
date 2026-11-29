@@ -2,7 +2,7 @@ import { BrowserWindow, dialog } from 'electron';
 import type { PrintRunRequest, PrintRunResult } from '../../shared/ipc/types.js';
 import { ipcError } from '../../shared/ipc/errors.js';
 import { ensurePrintWindow, printPreloadPath } from './window.js';
-import { printToPdfBytes, renderPrintHtml } from './render.js';
+import { pdfPrintOptions, printToPdfBytes, renderPrintHtml } from './render.js';
 
 export interface PrintServiceDeps {
   owner(): BrowserWindow | null;
@@ -33,15 +33,19 @@ export function createPrintService(deps: PrintServiceDeps): PrintService {
       printWindow.hide();
       deps.showPrintWindow?.(printWindow, owner);
       try {
-        await renderPrintHtml(printWindow.webContents, request.document, request.assets);
+        const rendered = await renderPrintHtml(printWindow.webContents, request.document, request.assets);
+        const printOpts = pdfPrintOptions(rendered);
         const cancelled = await new Promise<boolean>((resolve) => {
-          printWindow.webContents.print({
+          const chromiumChrome = {
             silent: false,
             printBackground: true,
             deviceName: '',
-            margins: { top: 0, bottom: 0, left: 0, right: 0 },
-            pageSize: 'Letter',
-          }, (success, failureReason) => {
+            pageSize: 'Letter' as const,
+            ...printOpts,
+          };
+          printWindow.webContents.print(
+            chromiumChrome as Parameters<typeof printWindow.webContents.print>[0],
+            (success, failureReason) => {
             if (!success && failureReason === 'cancelled') {
               resolve(true);
               return;

@@ -15,6 +15,8 @@ import { renderFlowLineHtml } from './flow-line.js';
 import { bodyColumnWidthPx, lineHeightPxForBlock, simulatedLineCount } from './wrap.js';
 import { estimateBlockHeight } from './measure.js';
 
+export { estimatePrintPageCount, buildFlowBodyHtml } from './flow-body.js';
+
 export interface PrintPageContent {
   page: number;
   fragments: { blockIndex: number; lineIndex: number; lineCount: number }[];

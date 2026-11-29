@@ -1,16 +1,11 @@
 import { PRINT_COLORS, PRINT_CSS } from './colors.js';
 import type { PageBox } from './pagination.js';
 import { CSS_PX_PER_INCH } from './pagination.js';
-import { PRINT_HEADER_BAND_PX } from './constants.js';
 
 function cssIn(pixels: number): string {
   const inches = pixels / CSS_PX_PER_INCH;
   const rounded = Math.round(inches * 1000) / 1000;
   return `${rounded}in`;
-}
-
-function cssPx(pixels: number): string {
-  return `${pixels}px`;
 }
 
 export function printPageAtRule(pageBox: PageBox): string {
@@ -23,16 +18,8 @@ export function printPageAtRule(pageBox: PageBox): string {
   return `@page { size: ${widthIn}in ${heightIn}in; margin: ${top} ${right} ${bottom} ${left}; }`;
 }
 
-/** One physical Letter page per section: header/footer in margin bands, body clipped between margins. */
+/** Flowing print body; margins and headers/footers come from @page and Chromium templates. */
 export function printStyles(pageBox: PageBox, extraCss = ''): string {
-  const pageWidth = cssPx(pageBox.pageWidth);
-  const pageHeight = cssPx(pageBox.pageHeight);
-  const marginTop = cssPx(pageBox.marginTop);
-  const marginRight = cssPx(pageBox.marginRight);
-  const marginBottom = cssPx(pageBox.marginBottom);
-  const marginLeft = cssPx(pageBox.marginLeft);
-  const headerTop = cssPx(PRINT_HEADER_BAND_PX);
-  const footerBottom = cssPx(PRINT_HEADER_BAND_PX);
   return `${PRINT_CSS}
 ${printPageAtRule(pageBox)}
 ${extraCss}
@@ -41,72 +28,31 @@ html, body, .print-sheet {
   margin: 0;
   padding: 0;
 }
-.print-sheet {
+.print-sheet, .print-flow-body {
   color: var(--print-text);
   font-family: "Liberation Serif", "Times New Roman", serif;
   font-size: 12pt;
   line-height: 1.5;
 }
-.print-page {
-  background: ${PRINT_COLORS.paper};
-  box-sizing: border-box;
+.print-flow-body { margin: 0; padding: 0; }
+.print-page-break {
   break-after: page;
-  height: ${pageHeight};
+  height: 0;
   margin: 0;
-  overflow: hidden;
   page-break-after: always;
-  position: relative;
-  width: ${pageWidth};
 }
-.print-page-header {
-  box-sizing: border-box;
-  color: ${PRINT_COLORS.muted};
-  font-size: 10pt;
-  left: ${marginLeft};
-  line-height: 1.35;
-  overflow: hidden;
-  position: absolute;
-  right: ${marginRight};
-  top: ${headerTop};
-  width: auto;
-  z-index: 2;
-}
-.print-page-footer {
-  bottom: ${footerBottom};
-  box-sizing: border-box;
-  color: ${PRINT_COLORS.muted};
-  font-size: 10pt;
-  left: ${marginLeft};
-  line-height: 1.35;
-  overflow: hidden;
-  position: absolute;
-  right: ${marginRight};
-  text-align: center;
-  width: auto;
-  z-index: 2;
-}
-.print-page-body {
-  bottom: ${marginBottom};
-  box-sizing: border-box;
-  left: ${marginLeft};
-  overflow: hidden;
-  position: absolute;
-  right: ${marginRight};
-  top: ${marginTop};
-  width: auto;
-  z-index: 1;
-}
-.print-line-clip { margin: 0 0 0; }
 .print-band { margin: 0; }
 .print-band[data-align="center"] { text-align: center; }
 .print-band[data-align="right"] { text-align: right; }
 .print-band[data-align="justify"] { text-align: justify; }
 .print-block { margin: 0 0 6pt; }
-.print-flow-line, .print-flow-first { margin: 0; line-height: 1.5; }
-.print-flow-end { margin: 0 0 6pt; }
 .print-block[data-align="center"] { text-align: center; }
 .print-block[data-align="right"] { text-align: right; }
 .print-block[data-align="justify"] { text-align: justify; }
+p.print-block, blockquote.print-block {
+  orphans: 2;
+  widows: 2;
+}
 .print-heading { font-weight: 700; }
 .print-heading.print-block { margin: 0 0 8pt; }
 .print-table {
@@ -123,14 +69,13 @@ html, body, .print-sheet {
   vertical-align: top;
   word-break: break-word;
 }
+.print-table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
 .print-table th {
   background: #EEF1F5 !important;
   font-weight: 700;
-}
-.print-table + .print-figure,
-.print-table + .print-formula,
-.print-table + .print-diagram {
-  margin-top: 8pt;
 }
 .print-code {
   background: ${PRINT_COLORS.codeBackground};
@@ -148,7 +93,9 @@ html, body, .print-sheet {
 .print-figure,
 .print-formula,
 .print-diagram {
+  break-inside: avoid;
   margin: 6pt 0;
+  page-break-inside: avoid;
 }
 .print-figure { text-align: center; }
 .print-figure img { display: block; height: auto; margin: 0 auto; max-width: 100%; }
@@ -173,12 +120,10 @@ html, body, .print-sheet {
 .print-list li { margin: 2pt 0; }
 .print-underline { text-decoration: underline; }
 @media print {
-  @page { margin: 0 !important; size: ${cssIn(pageBox.pageWidth)} ${cssIn(pageBox.pageHeight)}; }
-  html, body, .print-page, .print-sheet {
+  html, body, .print-sheet, .print-flow-body {
     background: ${PRINT_COLORS.paper} !important;
     color: ${PRINT_COLORS.text} !important;
   }
-  .print-page { break-after: page; page-break-after: always; }
 }
 `;
 }

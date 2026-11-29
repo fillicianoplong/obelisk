@@ -5,12 +5,11 @@ import { pathToFileURL } from 'node:url';
 import { BrowserWindow, nativeTheme } from 'electron';
 import type { WebContents } from 'electron';
 import type { DocumentMessage, ExportAssets } from '../../shared/ipc/types.js';
+import { buildPrintHtmlDocument } from '../../shared/print/html-document.js';
 import {
-  buildPrintHtmlFromMeasured,
-  buildPrintMeasureHtml,
-} from '../../shared/print/html-document.js';
-import { simulateMeasuredUnits } from '../../shared/print/layout-measured.js';
-import { printMeasurePageScript, type MeasuredPrintUnit } from '../../shared/print/measure-script.js';
+  buildPrintChromeTemplates,
+  printMarginOptions,
+} from '../../shared/print/chrome-templates.js';
 import { enrichExportAssets } from '../export/enrich-assets.js';
 import { documentUsesFormula } from '../../shared/print/formula-detect.js';
 import { katexPrintCss } from './katex-css.js';
@@ -20,6 +19,14 @@ const PRINT_READY_TIMEOUT_MS = 30_000;
 export interface PrintToPdfOptions {
   pageWidthIn: number;
   pageHeightIn: number;
+}
+
+export interface RenderedPrintHtml extends PrintToPdfOptions {
+  html: string;
+  pageCount: number;
+  pageBox: import('../../shared/print/pagination.js').PageBox;
+  htmlDirectory?: string;
+  chromeTemplates: ReturnType<typeof buildPrintChromeTemplates>;
 }
 
 async function loadHtml(
@@ -50,46 +57,38 @@ async function loadHtml(
   return undefined;
 }
 
-async function measureUnits(webContents: WebContents): Promise<MeasuredPrintUnit[]> {
-  const result = await webContents.executeJavaScript(printMeasurePageScript(), true);
-  if (!result || !Array.isArray(result.units)) {
-    return [];
-  }
-  return result.units as MeasuredPrintUnit[];
-}
-
-function mergeMeasuredUnits(dom: MeasuredPrintUnit[], fallback: MeasuredPrintUnit[]): MeasuredPrintUnit[] {
-  if (dom.length === 0) {
-    return fallback;
-  }
-  return dom.map((unit) => ({
-    ...unit,
-    atomic: Boolean(unit.atomic),
-    startsBlock: Boolean(unit.startsBlock),
-  }));
+export function pdfPrintOptions(rendered: RenderedPrintHtml): Parameters<WebContents['printToPDF']>[0] {
+  return {
+    printBackground: true,
+    preferCSSPageSize: true,
+    displayHeaderFooter: true,
+    headerTemplate: rendered.chromeTemplates.headerTemplate,
+    footerTemplate: rendered.chromeTemplates.footerTemplate,
+    margins: printMarginOptions(rendered.pageBox),
+    pageSize: 'Letter',
+  };
 }
 
 export async function renderPrintHtml(
   webContents: WebContents,
   document: DocumentMessage,
   assets: ExportAssets,
-): Promise<PrintToPdfOptions & { html: string; pageCount: number; htmlDirectory?: string }> {
+): Promise<RenderedPrintHtml> {
   const filledAssets = enrichExportAssets(document, assets);
   const formulaCss = documentUsesFormula(document) ? katexPrintCss() : '';
-  const measureHtml = buildPrintMeasureHtml(document, filledAssets, formulaCss);
-  await loadHtml(webContents, measureHtml);
-  const domMeasured = await measureUnits(webContents);
-  const measured = mergeMeasuredUnits(domMeasured, simulateMeasuredUnits(document));
-  const built = buildPrintHtmlFromMeasured(document, filledAssets, measured, formulaCss);
+  const built = buildPrintHtmlDocument(document, filledAssets, formulaCss);
+  const chromeTemplates = buildPrintChromeTemplates(document, built.pageBox);
   const htmlDirectory = await loadHtml(webContents, built.html, true);
   const widthIn = built.pageBox.pageWidth / 96;
   const heightIn = built.pageBox.pageHeight / 96;
   return {
     html: built.html,
     pageCount: built.pageCount,
+    pageBox: built.pageBox,
     pageWidthIn: widthIn,
     pageHeightIn: heightIn,
     htmlDirectory,
+    chromeTemplates,
   };
 }
 
@@ -107,12 +106,7 @@ export async function printToPdfBytes(
   try {
     const rendered = await renderPrintHtml(webContents, document, assets);
     htmlDirectory = rendered.htmlDirectory;
-    const buffer = await webContents.printToPDF({
-      printBackground: true,
-      preferCSSPageSize: true,
-      margins: { top: 0, bottom: 0, left: 0, right: 0 },
-      pageSize: 'Letter',
-    });
+    const buffer = await webContents.printToPDF(pdfPrintOptions(rendered));
     return new Uint8Array(buffer);
   } finally {
     if (htmlDirectory) {
