@@ -208,6 +208,7 @@ export interface ImageBlock {
   flipVertical: boolean;
   alt: string;
   drawing?: DrawingLayer;
+  drawingHidden?: boolean;
 }
 
 export interface FormulaBlock {

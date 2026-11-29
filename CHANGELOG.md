@@ -2,6 +2,13 @@
 
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
+## [0.1.75.0] - 2026-11-29
+
+### Added
+
+- Draw on image reuses the drawing pad pen, highlighter, line, and eraser toolbar; strokes live in the image block, follow resize and rotate, support clear and hide, and flatten into PDF, Word, and Markdown export assets.
+- Context menu Draw on image and Done exit draw mode while keeping strokes on the picture.
+
 ## [0.1.74.0] - 2026-11-28
 
 ### Added

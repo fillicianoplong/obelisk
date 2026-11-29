@@ -27,7 +27,7 @@ import { LinkDialog } from './link/LinkDialog.js';
 import { ImageAltDialog, type ImageAltDraft } from './image-alt/ImageAltDialog.js';
 import { PageSetupDialog } from './page-setup/PageSetupDialog.js';
 import { ExportDialog } from './export/ExportDialog.js';
-import { emptyExportAssets } from './export/assets.js';
+import { buildExportAssets } from './export/assets.js';
 import { exportFormatFromCommand } from './export/model.js';
 import { EDITOR_SHELL_COMMAND, type EditorShellCommandDetail } from '../editor/editor-command-event.js';
 import type { LinkDraft } from '../editor/link/commands.js';
@@ -626,11 +626,12 @@ export function Shell() {
     setExportDialogOpen(false);
     const built = documentForTab(tab);
     try {
+      const assets = await buildExportAssets(built.document, document);
       const result = await window.obelisk['export:run']({
         format,
         handle: tab.handle ?? null,
         document: built.document,
-        assets: emptyExportAssets(),
+        assets,
       });
       if (result.status === 'error' || result.status === 'timeout') {
         setOpenMessage(result.message);

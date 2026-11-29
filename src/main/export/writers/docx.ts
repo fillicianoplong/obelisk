@@ -5,9 +5,13 @@ import type { ExportWriter, ExportWriterResult } from './types.js';
 const PLACEHOLDER = 'Obelisk Word export placeholder';
 
 export const docxExportWriter: ExportWriter = {
-  write(_document: DocumentMessage, _assets: ExportAssets): ExportWriterResult {
+  write(_document: DocumentMessage, assets: ExportAssets): ExportWriterResult {
+    let body = PLACEHOLDER;
+    if (assets.flattenedImagePngs.length > 0) {
+      body += `\nflattened-images:${assets.flattenedImagePngs.length}`;
+    }
     return {
-      bytes: new TextEncoder().encode(PLACEHOLDER),
+      bytes: new TextEncoder().encode(body),
       formulasAsImages: false,
     };
   },

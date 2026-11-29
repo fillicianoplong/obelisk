@@ -377,16 +377,17 @@ function parseStringArray(value: unknown, maxChars: number | null): string[] | n
 }
 
 function parseAssets(value: unknown): ExportAssets | null {
-  if (!isPlainRecord(value) || !hasExactKeys(value, ['mathml', 'formulaPngs', 'firstFramePngs'])) {
+  if (!isPlainRecord(value) || !hasExactKeys(value, ['mathml', 'formulaPngs', 'firstFramePngs', 'flattenedImagePngs'])) {
     return null;
   }
   const mathml = parseStringArray(value.mathml, null);
   const formulaPngs = parseStringArray(value.formulaPngs, PNG_BASE64_MAX_CHARS);
   const firstFramePngs = parseStringArray(value.firstFramePngs, PNG_BASE64_MAX_CHARS);
-  if (mathml === null || formulaPngs === null || firstFramePngs === null) {
+  const flattenedImagePngs = parseStringArray(value.flattenedImagePngs, PNG_BASE64_MAX_CHARS);
+  if (mathml === null || formulaPngs === null || firstFramePngs === null || flattenedImagePngs === null) {
     return null;
   }
-  return { mathml, formulaPngs, firstFramePngs };
+  return { mathml, formulaPngs, firstFramePngs, flattenedImagePngs };
 }
 
 function parseSha256Hex(value: unknown): string | null {
