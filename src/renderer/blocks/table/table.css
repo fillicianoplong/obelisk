@@ -37,9 +37,10 @@
   vertical-align: top;
 }
 
-.table-header-row th {
-  background: var(--color-surface-table-header);
-  font-weight: 700;
+/* Header cells are th for assistive tech but look like body cells. */
+.obelisk-table th {
+  font-weight: inherit;
+  text-align: inherit;
 }
 
 .table-cell-input {
