@@ -145,8 +145,8 @@ export class ImageBlockView implements NodeView {
     }
     this.figure.append(this.img);
     this.orient.append(this.figure);
-    this.frame.append(this.orient, this.toolbar);
-    this.dom.append(this.frame);
+    this.frame.append(this.orient);
+    this.dom.append(this.toolbar, this.frame);
     this.dom.addEventListener('mousedown', this.onSelectMouseDown);
     void this.render(node);
   }
@@ -275,6 +275,7 @@ export class ImageBlockView implements NodeView {
       if (image !== null) {
         const asset = activeImageStore().get(image.sha256);
         this.applyLayout(image, asset, next);
+        this.syncToolbarPlacement();
       }
     });
     handle.addEventListener('pointerup', (event) => {
@@ -317,6 +318,29 @@ export class ImageBlockView implements NodeView {
     });
   }
 
+  private toolbarGapPx(): number {
+    const value = getComputedStyle(this.dom).getPropertyValue('--space-s').trim();
+    const parsed = Number.parseFloat(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 8;
+  }
+
+  private syncToolbarPlacement(): void {
+    if (!this.dom.classList.contains('ProseMirror-selectednode')) {
+      return;
+    }
+    const frameRect = this.frame.getBoundingClientRect();
+    const scrollHost = this.view.dom.closest('[data-region="page"]') ?? this.view.dom;
+    const hostRect = scrollHost.getBoundingClientRect();
+    const roomAbove = frameRect.top - hostRect.top;
+    const toolbarHeight = this.toolbar.offsetHeight || this.toolbar.getBoundingClientRect().height;
+    const needed = toolbarHeight + this.toolbarGapPx();
+    if (roomAbove >= needed) {
+      this.dom.classList.remove('image-block--toolbar-below');
+    } else {
+      this.dom.classList.add('image-block--toolbar-below');
+    }
+  }
+
   private commitWidth(widthIn: number): void {
     const index = this.blockIndex();
     if (index === null) {
@@ -333,6 +357,9 @@ export class ImageBlockView implements NodeView {
     }
     tr = markCloseHistoryGroup(tr.setSelection(NodeSelection.create(tr.doc, pos)).setMeta('pointer', true));
     this.view.dispatch(tr);
+    requestAnimationFrame(() => {
+      this.syncToolbarPlacement();
+    });
   }
 
   private revokeUrls(): void {
@@ -354,6 +381,7 @@ export class ImageBlockView implements NodeView {
     }
     const asset = activeImageStore().get(image.sha256);
     this.applyLayout(image, asset);
+    this.syncToolbarPlacement();
     this.img.alt = image.alt;
     if (asset === undefined) {
       this.img.removeAttribute('src');
@@ -402,10 +430,14 @@ export class ImageBlockView implements NodeView {
 
   selectNode(): void {
     this.dom.classList.add('ProseMirror-selectednode');
+    requestAnimationFrame(() => {
+      this.syncToolbarPlacement();
+    });
   }
 
   deselectNode(): void {
     this.dom.classList.remove('ProseMirror-selectednode');
+    this.dom.classList.remove('image-block--toolbar-below');
   }
 }
 

@@ -1,21 +1,31 @@
 .image-block {
-  display: inline-block;
+  display: inline-grid;
+  gap: var(--space-s);
+  justify-items: center;
   line-height: 0;
   margin: 0.25in 0;
   max-width: 100%;
+  overflow: visible;
+  position: relative;
   user-select: none;
-  vertical-align: top;
+  width: fit-content;
 }
 
 .image-block-frame {
   align-items: center;
   box-sizing: border-box;
   display: inline-flex;
+  grid-row: 2;
   justify-content: center;
   line-height: 0;
   max-width: 100%;
+  overflow: visible;
   position: relative;
   vertical-align: top;
+}
+
+.image-block--toolbar-below .image-block-frame {
+  grid-row: 1;
 }
 
 .image-block.ProseMirror-selectednode .image-block-frame {
@@ -99,18 +109,21 @@
   display: none;
   flex-wrap: nowrap;
   gap: var(--space-2xs);
-  left: var(--space-2xs);
-  min-width: max-content;
+  grid-row: 1;
+  justify-content: center;
   padding: var(--space-2xs) var(--space-xs);
-  position: absolute;
-  top: var(--space-2xs);
+  position: relative;
   white-space: nowrap;
   width: max-content;
   z-index: var(--z-index-block-menu);
 }
 
+.image-block--toolbar-below .image-toolbar {
+  grid-row: 2;
+}
+
 .image-block.ProseMirror-selectednode .image-toolbar {
-  display: inline-flex;
+  display: flex;
 }
 
 .image-toolbar-divider {
@@ -149,6 +162,18 @@
 
 .image-toolbar-icon:active:not(:disabled) {
   background: var(--color-subtle-fill-pressed);
+}
+
+.ProseMirror[data-hide-caret='image'] {
+  caret-color: transparent;
+}
+
+.ProseMirror[data-hide-caret='image'] .page-sheet {
+  caret-color: transparent;
+}
+
+.ProseMirror[data-hide-caret='image'] .ProseMirror-cursor {
+  display: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

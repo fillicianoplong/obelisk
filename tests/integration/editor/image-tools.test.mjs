@@ -239,3 +239,106 @@ test('FR-51 and FR-52: rotate, flip, and alt text update the image block', { tim
     await rm(work, { recursive: true, force: true });
   }
 });
+
+const TOOLBAR_LAYOUT = `(() => {
+  const pill = document.querySelector('.image-toolbar');
+  const frame = document.querySelector('.image-block-frame');
+  const caretHidden = document.querySelector('[data-hide-caret="image"]') !== null;
+  if (!pill || !frame) {
+    return { ok: false, reason: 'toolbar or frame missing' };
+  }
+  const pillRect = pill.getBoundingClientRect();
+  const frameRect = frame.getBoundingClientRect();
+  const pad = 1;
+  const controls = [...pill.querySelectorAll('.image-toolbar-icon')];
+  const insidePill = controls.every((el) => {
+    const r = el.getBoundingClientRect();
+    return (
+      r.left >= pillRect.left - pad
+      && r.right <= pillRect.right + pad
+      && r.top >= pillRect.top - pad
+      && r.bottom <= pillRect.bottom + pad
+    );
+  });
+  const tolerance = 2;
+  const above = pillRect.bottom <= frameRect.top + tolerance;
+  const below = pillRect.top >= frameRect.bottom - tolerance;
+  const clearOfImage = above || below;
+  const blockStyle = document.querySelector('.image-block');
+  return {
+    ok: insidePill && clearOfImage && caretHidden,
+    insidePill,
+    clearOfImage,
+    caretHidden,
+    pillWidth: pillRect.width,
+    frameWidth: frameRect.width,
+    pillBottom: pillRect.bottom,
+    frameTop: frameRect.top,
+    blockDisplay: blockStyle ? getComputedStyle(blockStyle).display : null,
+  };
+})()`;
+
+async function dragImageWidth(client, targetWidthIn) {
+  await evaluate(client, `(() => {
+    const targetWidth = ${JSON.stringify(targetWidthIn)};
+    const view = document.querySelector('[data-region="page-editor"]').editorView;
+    let width = targetWidth;
+    view.state.doc.forEach((node) => {
+      if (node.type.name === 'structured_block' && node.attrs.blockType === 'image') {
+        try {
+          width = JSON.parse(node.attrs.payload).width;
+        } catch (error) {
+          width = targetWidth;
+        }
+      }
+    });
+    const handle = document.querySelector('.image-resize-se');
+    if (!handle) {
+      throw new Error('resize handle missing');
+    }
+    const rect = handle.getBoundingClientRect();
+    const startX = rect.left + rect.width / 2;
+    const startY = rect.top + rect.height / 2;
+    const deltaPx = (width - targetWidth) * 96;
+    handle.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, button: 0, clientX: startX, clientY: startY, pointerId: 8, pointerType: 'mouse',
+    }));
+    handle.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, clientX: startX - deltaPx, clientY: startY, pointerId: 8, pointerType: 'mouse',
+    }));
+    handle.dispatchEvent(new PointerEvent('pointerup', {
+      bubbles: true, clientX: startX - deltaPx, clientY: startY, pointerId: 8, pointerType: 'mouse',
+    }));
+    return { from: width, to: targetWidth, deltaPx };
+  })()`);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+}
+
+test('toolbar pill contains controls and stays off the image at half and minimum width', { timeout: 60_000 }, async (t) => {
+  const work = await mkdtemp(path.join(tmpdir(), 'obelisk-image-toolbar-'));
+  const pngPath = path.join(work, 'landscape.png');
+  await writeFile(pngPath, landscapeSamplePng(320, 200));
+  const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-image-toolbar-app-'));
+  const port = await freePort();
+  const session = { child: undefined, client: undefined, userDataDir };
+  const finish = bindLaunchedApp(t, session);
+  try {
+    const client = await launchEditor(session, port, { OBELISK_IMAGE_PICK_PATH: pngPath });
+    await insertImage(client);
+    await selectImageBlock(client);
+    const imageBefore = await evaluate(client, IMAGE_PAYLOAD);
+    await dragImageWidth(client, Math.max(0.25, imageBefore.width * 0.5));
+    await selectImageBlock(client);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const halfLayout = await evaluate(client, TOOLBAR_LAYOUT);
+    assert.equal(halfLayout.ok, true, JSON.stringify(halfLayout));
+    await dragImageWidth(client, 0.25);
+    await selectImageBlock(client);
+    const minLayout = await evaluate(client, TOOLBAR_LAYOUT);
+    assert.equal(minLayout.ok, true, JSON.stringify(minLayout));
+    assert.ok(minLayout.pillWidth > minLayout.frameWidth);
+  } finally {
+    await finish();
+    await rm(work, { recursive: true, force: true });
+  }
+});
