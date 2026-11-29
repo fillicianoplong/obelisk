@@ -5,6 +5,16 @@ import type { EditorView } from 'prosemirror-view';
 import { caretLineVisible } from '../../../shared/zoom.js';
 import type { FlowUnit, PageBox, PageLayout } from './paginate.js';
 import {
+  type BlockSegment,
+  caretBlockIndex,
+  concatFlowUnits,
+  cursorBeforeBlock,
+  firstChangedBlockIndex,
+  measureThroughStableBlock,
+  prefixSegments,
+  tailBlocksUnchanged,
+} from './paginate-incremental.js';
+import {
   letterPageBox,
   pageCountLabel,
   pageIndexAt,
@@ -38,6 +48,15 @@ interface MeasureCache {
   width: number;
   boxKey: string;
   units: FlowUnit[];
+  segments: BlockSegment[];
+  endCursor: number;
+  layout: ReturnType<typeof paginateFlow>;
+}
+
+interface MeasureFlowResult {
+  units: FlowUnit[];
+  segments: BlockSegment[];
+  endCursor: number;
 }
 
 const paginationKey = new PluginKey<PaginationState>('pagination');
@@ -181,6 +200,7 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
   const boxKey = `${box.pageWidth}:${box.pageHeight}:${box.marginTop}:${box.marginRight}:${box.marginBottom}:${box.marginLeft}:${box.gap}`;
   const cached = caches.get(view);
   let units: FlowUnit[];
+  let layout: ReturnType<typeof paginateFlow>;
   if (
     cached !== undefined
     && cached.doc.eq(view.state.doc)
@@ -188,11 +208,21 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
     && cached.boxKey === boxKey
   ) {
     units = cached.units;
+    layout = cached.layout;
   } else {
-    units = measureFlow(view);
-    caches.set(view, { doc: view.state.doc, width, boxKey, units });
+    const measured = measureFlow(view, box, cached, view.state.selection.head);
+    units = measured.units;
+    layout = paginateFlow(units, box);
+    caches.set(view, {
+      doc: view.state.doc,
+      width,
+      boxKey,
+      units,
+      segments: measured.segments,
+      endCursor: measured.endCursor,
+      layout,
+    });
   }
-  const layout = paginateFlow(units, box);
   const page = pageIndexAt(units, layout.unitPage, view.state.selection.head) + 1;
   const label = pageCountLabel(page, layout.pageCount);
   const signature = decorationSignature(mode, layout);
@@ -302,21 +332,102 @@ interface RawUnit {
   startsBlock: boolean;
 }
 
-function measureFlow(view: EditorView): FlowUnit[] {
+function measureFlow(
+  view: EditorView,
+  box: PageBox,
+  cached: MeasureCache | undefined,
+  caretHead: number,
+): MeasureFlowResult {
   const sheet = view.dom;
   sheet.classList.add('page-measuring');
   // Spacers and page-break gaps are hidden so line heights stay the unpaginated flow.
   void sheet.offsetHeight;
-  let raw: RawUnit[];
   try {
-    raw = collectRaw(view);
+    const style = view.dom.ownerDocument.defaultView?.getComputedStyle(sheet);
+    const padTop = style === undefined ? 0 : Number.parseFloat(style.paddingTop) || 0;
+    const contentTop = sheet.getBoundingClientRect().top + padTop;
+    const blockCount = view.state.doc.childCount;
+    const fromBlockIndex = cached !== undefined && !cached.doc.eq(view.state.doc)
+      ? firstChangedBlockIndex(cached.doc, view.state.doc)
+      : 0;
+    const reuse = fromBlockIndex > 0
+      && cached !== undefined
+      && cached.segments.length >= fromBlockIndex
+      && cached.width === Math.round(view.dom.clientWidth);
+    const prefix = reuse ? prefixSegments(cached.segments, fromBlockIndex) : [];
+    const initialCursor = reuse
+      ? cursorBeforeBlock(prefix, fromBlockIndex, contentTop)
+      : contentTop;
+
+    let segments: BlockSegment[];
+    let endCursor: number;
+    const incremental = fromBlockIndex > 0
+      && cached !== undefined
+      && !cached.doc.eq(view.state.doc)
+      && reuse;
+    if (incremental) {
+      let runningCursor = initialCursor;
+      const measureBlock = (blockIndex: number): BlockSegment => {
+        const segment = measureBlockAt(view, blockIndex, runningCursor);
+        runningCursor = segment.cursorAfter;
+        return segment;
+      };
+      const caretIndex = caretBlockIndex(view.state.doc, caretHead);
+      const tailReusable = tailBlocksUnchanged(cached.doc, view.state.doc, fromBlockIndex);
+      const stable = measureThroughStableBlock(
+        box,
+        blockCount,
+        fromBlockIndex,
+        caretIndex,
+        cached.layout,
+        cached.units,
+        cached.segments,
+        tailReusable,
+        measureBlock,
+        contentTop,
+        prefix,
+      );
+      segments = stable.segments;
+      endCursor = stable.endCursor;
+    } else {
+      segments = [];
+      endCursor = contentTop;
+      for (let blockIndex = 0; blockIndex < blockCount; blockIndex += 1) {
+        const segment = measureBlockAt(view, blockIndex, endCursor);
+        segments.push(segment);
+        endCursor = segment.cursorAfter;
+      }
+    }
+
+    return {
+      units: concatFlowUnits(segments),
+      segments,
+      endCursor,
+    };
   } finally {
     sheet.classList.remove('page-measuring');
   }
-  const style = view.dom.ownerDocument.defaultView?.getComputedStyle(sheet);
-  const padTop = style === undefined ? 0 : Number.parseFloat(style.paddingTop) || 0;
-  const contentTop = sheet.getBoundingClientRect().top + padTop;
-  let cursor = contentTop;
+}
+
+function measureBlockAt(
+  view: EditorView,
+  blockIndex: number,
+  startCursor: number,
+): BlockSegment {
+  const node = view.state.doc.child(blockIndex);
+  let blockPos = 0;
+  view.state.doc.forEach((child, offset) => {
+    if (child === node) {
+      blockPos = offset;
+    }
+  });
+  const raw = collectRawForNode(view, node, blockPos);
+  const { units, cursorAfter } = rawToUnits(raw, startCursor);
+  return { blockIndex, blockPos, units, cursorAfter };
+}
+
+function rawToUnits(raw: RawUnit[], startCursor: number): { units: FlowUnit[]; cursorAfter: number } {
+  let cursor = startCursor;
   const units: FlowUnit[] = [];
   for (const item of raw) {
     if (item.kind === 'page-break') {
@@ -342,34 +453,32 @@ function measureFlow(view: EditorView): FlowUnit[] {
       cursor = bottom;
     }
   }
-  return units;
+  return { units, cursorAfter: cursor };
 }
 
-function collectRaw(view: EditorView): RawUnit[] {
+function collectRawForNode(view: EditorView, node: ProseNode, pos: number): RawUnit[] {
   const raw: RawUnit[] = [];
-  const walk = (node: ProseNode, pos: number) => {
-    if (node.type.name === 'page_break') {
+  const walk = (inner: ProseNode, innerPos: number) => {
+    if (inner.type.name === 'page_break') {
       raw.push({
         kind: 'page-break',
-        pos,
-        blockPos: pos,
+        pos: innerPos,
+        blockPos: innerPos,
         top: 0,
         bottom: 0,
         startsBlock: true,
       });
       return;
     }
-    if (node.isTextblock || node.isLeaf) {
-      measureBlock(view, node, pos, raw);
+    if (inner.isTextblock || inner.isLeaf) {
+      measureBlock(view, inner, innerPos, raw);
       return;
     }
-    node.forEach((child, offset) => {
-      walk(child, pos + 1 + offset);
+    inner.forEach((child, offset) => {
+      walk(child, innerPos + 1 + offset);
     });
   };
-  view.state.doc.forEach((node, offset) => {
-    walk(node, offset);
-  });
+  walk(node, pos);
   return raw;
 }
 
