@@ -43,7 +43,7 @@ test('openLaunchPaths opens each path and reports results in order', async () =>
   assert.equal(seen[1].name, 'second.obk');
 });
 
-test('openLaunchPaths uses the unreadable archive message for a missing file', async () => {
+test('openLaunchPaths uses the missing-file message for a missing file', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'obelisk-activation-miss-'));
   const missing = path.join(directory, 'gone.obk');
   const files = createFileService({ readObk: (filePath) => decodeObk(filePath) });
@@ -53,8 +53,8 @@ test('openLaunchPaths uses the unreadable archive message for a missing file', a
   });
   assert.equal(seen.length, 1);
   assert.equal(seen[0].status, 'refused');
-  assert.equal(seen[0].reason, 'unreadable');
-  assert.equal(seen[0].message, archiveMessage('unreadable'));
+  assert.equal(seen[0].reason, 'missing');
+  assert.equal(seen[0].message, 'gone.obk could not be found, so it was not opened.');
 });
 
 test('launchPathsFromArgv matches the H-25 Explorer argv fixture', async () => {

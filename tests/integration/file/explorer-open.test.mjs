@@ -110,7 +110,7 @@ test('a cold start with an .obk path opens the file in one tab', { timeout: 90_0
   }
 });
 
-test('a cold start with a missing .obk path shows the unreadable message', { timeout: 90_000 }, async (t) => {
+test('a cold start with a missing .obk path shows the not-found message', { timeout: 90_000 }, async (t) => {
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-explorer-miss-'));
   const session = { child: undefined, client: undefined, userDataDir };
   const finish = bindLaunchedApp(t, session);
@@ -121,7 +121,7 @@ test('a cold start with a missing .obk path shows the unreadable message', { tim
     const state = await readShell(client, session.child);
     assert.equal(state.tabs.length, 1);
     assert.equal(state.tabs[0].title, 'Untitled 1');
-    assert.equal(state.notice, 'This file could not be read, so it was not opened.');
+    assert.equal(state.notice, 'missing.obk could not be found, so it was not opened.');
   } finally {
     await finish();
   }
