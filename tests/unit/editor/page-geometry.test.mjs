@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { mimeTypeFor, resolveAppFile } from '../../../dist/main/security/app-path.js';
-import { CONTENT_SECURITY_POLICY } from '../../../dist/main/security/csp.js';
+import { contentSecurityPolicy } from '../../../dist/main/security/csp.js';
 import { loadRenderer } from './load-renderer.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -109,7 +109,7 @@ test('typed text uses the bundled Liberation Serif, served from the app', async 
   assert.match(license, /SIL Open Font License/);
 
   assert.match(fontCss, /font-family:\s*"Liberation Serif"/);
-  assert.match(CONTENT_SECURITY_POLICY, /font-src app:/);
+  assert.match(contentSecurityPolicy('0123456789abcdef0123456789abcdef'), /font-src app:/);
   assert.equal(mimeTypeFor('LiberationSerif-Regular.ttf'), 'font/ttf');
   const rendererRoot = path.join(root, 'dist', 'renderer');
   assert.equal(

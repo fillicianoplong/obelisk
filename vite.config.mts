@@ -23,5 +23,11 @@ export default defineConfig({
   build: {
     outDir: path.join(rootDir, 'dist/renderer'),
     emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        main: path.join(rootDir, 'src/renderer/index.html'),
+        print: path.join(rootDir, 'src/renderer/print.html'),
+      },
+    },
   },
 });

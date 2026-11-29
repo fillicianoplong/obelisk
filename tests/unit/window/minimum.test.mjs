@@ -40,7 +40,7 @@ test('the window stops at 640 by 400 effective pixels', async () => {
   assert.match(entry, /width: size\.width/);
   assert.match(entry, /height: size\.height/);
   const sizeAt = entry.indexOf('const size = defaultWindowSize()');
-  const windowAt = entry.indexOf('new BrowserWindow(');
+  const windowAt = entry.indexOf('createHardenedBrowserWindow(');
   const applyAt = entry.indexOf('applyMinimumWindowSize(window)');
   assert.ok(sizeAt !== -1 && windowAt !== -1 && applyAt !== -1);
   assert.ok(sizeAt < windowAt && windowAt < applyAt);
