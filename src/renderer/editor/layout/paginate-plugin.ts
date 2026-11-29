@@ -373,6 +373,23 @@ interface RawUnit {
   columnsInternal?: boolean;
 }
 
+/** Space below the block before a page break, which the break's gap cannot reclaim. */
+function marginBeforeBreak(view: EditorView, pos: number): number {
+  const dom = view.nodeDOM(pos);
+  if (!(dom instanceof HTMLElement)) {
+    return 0;
+  }
+  let previous = dom.previousElementSibling;
+  while (previous instanceof HTMLElement && previous.classList.contains('page-flow-spacer')) {
+    previous = previous.previousElementSibling;
+  }
+  if (!(previous instanceof HTMLElement)) {
+    return 0;
+  }
+  const style = view.dom.ownerDocument.defaultView?.getComputedStyle(previous);
+  return style === undefined ? 0 : Number.parseFloat(style.marginBottom) || 0;
+}
+
 function measureFlow(view: EditorView, box: PageBox): FlowUnit[] {
   const sheet = view.dom;
   sheet.classList.add('page-measuring');
@@ -391,13 +408,16 @@ function measureFlow(view: EditorView, box: PageBox): FlowUnit[] {
   const units: FlowUnit[] = [];
   for (const item of raw) {
     if (item.kind === 'page-break') {
+      const leadingMargin = marginBeforeBreak(view, item.pos);
       units.push({
         kind: 'page-break',
         pos: item.pos,
         blockPos: item.blockPos,
         height: 0,
         startsBlock: true,
+        leadingMargin,
       });
+      cursor += leadingMargin;
       continue;
     }
     const bottom = item.bottom;

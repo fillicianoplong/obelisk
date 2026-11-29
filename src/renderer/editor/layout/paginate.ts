@@ -40,6 +40,8 @@ export interface FlowUnit {
   startsBlock: boolean;
   /** Column row segments paginate inside the block; the sheet does not insert a spacer. */
   columnsInternal?: boolean;
+  /** A page break sits after the space below the block before it; that space fills the page first. */
+  leadingMargin?: number;
 }
 
 export interface LayoutSpacer {
@@ -174,6 +176,7 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
 
   for (const unit of units) {
     if (unit.kind === 'page-break') {
+      used += unit.leadingMargin ?? 0;
       advance(unit.pos, 'break');
       unitPage.push(page);
       continue;
