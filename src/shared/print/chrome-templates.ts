@@ -119,18 +119,23 @@ function wrapChromeTemplate(
   align: string,
   typography: { fontFamily: string; fontSizePt: number },
   band: 'header' | 'footer',
+  pageBox: PageBox,
 ): string {
   const textAlign = align === 'right' || align === 'center' || align === 'justify' ? align : 'left';
-  const padPx = Math.round(HEADER_OFFSET_IN * 72);
+  const padTopBottom = Math.round(HEADER_OFFSET_IN * 72);
+  const padLeft = Math.round(pageBox.marginLeft);
+  const padRight = Math.round(pageBox.marginRight);
   const vertical = band === 'header'
-    ? `padding-top:${padPx}px !important;padding-bottom:0`
-    : `padding-bottom:${padPx}px !important;padding-top:0`;
+    ? `padding-top:${padTopBottom}px !important;padding-bottom:0`
+    : `padding-bottom:${padTopBottom}px !important;padding-top:0`;
+  const horizontal = `padding-left:${padLeft}px !important;padding-right:${padRight}px !important`;
   const rootStyle = [
     'width:100%',
     'margin:0',
     'box-sizing:border-box',
     `text-align:${textAlign}`,
     vertical,
+    horizontal,
     chromeBaseStyle(typography, undefined, true),
   ].join(';');
   return `<div style="${rootStyle}">${inner}</div>`;
@@ -141,7 +146,7 @@ export interface PrintChromeTemplates {
   footerTemplate: string;
 }
 
-export function buildPrintChromeTemplates(document: DocumentMessage, _pageBox: PageBox): PrintChromeTemplates {
+export function buildPrintChromeTemplates(document: DocumentMessage, pageBox: PageBox): PrintChromeTemplates {
   const headerAlign = typeof document.header?.align === 'string' ? document.header.align : 'left';
   const footerAlign = typeof document.footer?.align === 'string' ? document.footer.align : 'center';
   const headerTypography = resolveBandTypography(document.header);
@@ -149,8 +154,8 @@ export function buildPrintChromeTemplates(document: DocumentMessage, _pageBox: P
   const headerInner = chromeRunsHtml(document.header, headerTypography);
   const footerInner = chromeRunsHtml(document.footer, footerTypography);
   return {
-    headerTemplate: wrapChromeTemplate(headerInner, headerAlign, headerTypography, 'header'),
-    footerTemplate: wrapChromeTemplate(footerInner, footerAlign, footerTypography, 'footer'),
+    headerTemplate: wrapChromeTemplate(headerInner, headerAlign, headerTypography, 'header', pageBox),
+    footerTemplate: wrapChromeTemplate(footerInner, footerAlign, footerTypography, 'footer', pageBox),
   };
 }
 

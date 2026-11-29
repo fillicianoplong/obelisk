@@ -23,6 +23,56 @@ function pdfMarginPt(document) {
   return (box.marginTop / 96) * 72;
 }
 
+function pdfPageWidthPt(document) {
+  const box = printPageBox(document);
+  return (box.pageWidth / 96) * 72;
+}
+
+function headerBandWords(words, bodyTop) {
+  return words.filter((word) => word.yMin >= bodyTop - 0.5);
+}
+
+function footerBandWords(words, bodyBottom) {
+  return words.filter((word) => word.yMax <= bodyBottom + 0.5);
+}
+
+function bodyBandWords(words, bodyBottom, bodyTop) {
+  return words.filter((word) => word.yMax > bodyBottom && word.yMin < bodyTop);
+}
+
+function firstBodyLineMinX(bodyWords, bodyTop) {
+  const topY = Math.max(...bodyWords.map((word) => word.yMax));
+  const lineTol = 20;
+  const firstLine = bodyWords.filter((word) => word.yMax >= topY - lineTol);
+  if (firstLine.length === 0) {
+    return null;
+  }
+  return Math.min(...firstLine.map((word) => word.xMin));
+}
+
+function assertHeaderAlignsWithBody(slice, bodyBottom, bodyTop, pageLabel) {
+  const header = headerBandWords(slice.words, bodyTop);
+  const body = bodyBandWords(slice.words, bodyBottom, bodyTop);
+  assert.ok(header.length > 0, `${pageLabel}: header words missing from bbox`);
+  assert.ok(body.length > 0, `${pageLabel}: body words missing from bbox`);
+  const headerX = Math.min(...header.map((word) => word.xMin));
+  const bodyX = firstBodyLineMinX(body, bodyTop);
+  assert.ok(bodyX !== null, `${pageLabel}: no first body line x`);
+  const delta = Math.abs(headerX - bodyX);
+  assert.ok(delta <= 2, `${pageLabel}: header x ${headerX} vs body x ${bodyX} (delta ${delta}pt)`);
+}
+
+function assertFooterCentered(slice, bodyBottom, pageWidthPt, pageLabel) {
+  const footer = footerBandWords(slice.words, bodyBottom);
+  assert.ok(footer.length > 0, `${pageLabel}: footer words missing from bbox`);
+  const xMin = Math.min(...footer.map((word) => word.xMin));
+  const xMax = Math.max(...footer.map((word) => word.xMax));
+  const mid = (xMin + xMax) / 2;
+  const pageCenter = pageWidthPt / 2;
+  const delta = Math.abs(mid - pageCenter);
+  assert.ok(delta <= 2, `${pageLabel}: footer mid ${mid} vs center ${pageCenter} (delta ${delta}pt)`);
+}
+
 function parseBboxPages(raw) {
   const pages = [];
   let current = null;
@@ -90,6 +140,7 @@ async function main() {
       window.destroy();
     }
     const pageHeightPt = pdfPageHeightPt(document);
+    const pageWidthPt = pdfPageWidthPt(document);
     const marginPt = pdfMarginPt(document);
     const bodyBottom = marginPt;
     const bodyTop = pageHeightPt - marginPt;
@@ -130,7 +181,10 @@ async function main() {
     const pages = parseBboxPages(bboxRaw);
     assert.ok(pages.length >= 2, `expected at least 2 bbox pages, got ${pages.length}`);
     for (const slice of pages) {
-      assertWordsInsideBodyBand(slice.words, bodyBottom, bodyTop, `page ${slice.page}`);
+      const label = `page ${slice.page}`;
+      assertWordsInsideBodyBand(slice.words, bodyBottom, bodyTop, label);
+      assertHeaderAlignsWithBody(slice, bodyBottom, bodyTop, label);
+      assertFooterCentered(slice, bodyBottom, pageWidthPt, label);
     }
   } finally {
     await rm(directory, { recursive: true, force: true });
