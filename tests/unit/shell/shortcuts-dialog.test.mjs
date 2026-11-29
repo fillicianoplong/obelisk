@@ -26,19 +26,30 @@ test('keyboard shortcut reference lists menu accelerators', async () => {
   assert.ok(KEYBOARD_SHORTCUTS.length > 10);
   const save = KEYBOARD_SHORTCUTS.find((row) => row.action === 'Save');
   assert.equal(save?.keys, 'Ctrl+S');
+  assert.equal(save?.group, 'File');
   const find = KEYBOARD_SHORTCUTS.find((row) => row.action === 'Find');
   assert.equal(find?.keys, 'Ctrl+F');
   const regions = KEYBOARD_SHORTCUTS.filter((row) => row.group === 'Navigation');
   assert.equal(regions.length, 2);
 });
 
-test('shortcuts dialog is an accessible modal with actions aligned to the right', async () => {
+test('shortcuts dialog uses shared Gutter Ledger dialog markup', async () => {
   const source = await readFile(path.join(root, 'src/renderer/shell/shortcuts/ShortcutsDialog.tsx'), 'utf8');
   const css = await readFile(path.join(root, 'src/renderer/shell/shortcuts/shortcuts-dialog.css'), 'utf8');
+  assert.match(source, /dir-backdrop/);
+  assert.match(source, /dir-dialog--shortcuts/);
+  assert.match(source, /dir-footer--end/);
   assert.match(source, /role="dialog"/);
   assert.match(source, /aria-modal="true"/);
   assert.match(source, /aria-labelledby=\{titleId\}/);
-  assert.match(css, /\.shortcuts-dialog-actions\s*\{[^}]*justify-content:\s*flex-end/);
+  const keys = await readFile(path.join(root, 'src/renderer/shell/shortcuts/ShortcutKeys.tsx'), 'utf8');
+  assert.match(keys, /dir-keycap/);
+  assert.match(source, /Shortcuts for menu commands and moving around the window/);
+  assert.match(css, /dir-backdrop--shortcuts/);
+  assert.match(css, /\.dir-dialog\.dir-dialog--shortcuts[^}]*max-height:\s*min\(80vh/);
+  assert.match(css, /\.dir-shortcuts-body[^}]*padding-bottom:/);
+  assert.match(css, /\.dir-shortcuts-body[^}]*overflow-y:\s*auto/);
+  assert.match(css, /\.dir-shortcuts-colhead-keys[^}]*text-align:\s*right/);
 });
 
 test('Shell opens the shortcuts dialog from the menu command', async () => {
