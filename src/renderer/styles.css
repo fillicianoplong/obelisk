@@ -1,6 +1,7 @@
 @import './styles/tokens.css';
 @import './styles/focus.css';
 @import './styles/scrollbar.css';
+@import './styles/dialog.css';
 
 html {
   scroll-behavior: var(--scroll-behavior);

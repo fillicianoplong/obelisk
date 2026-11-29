@@ -201,7 +201,7 @@ test('Page setup applies orientation and margins, and refuses a margin over 3 in
     layout = await openPageSetup(client);
     assert.equal(layout.paper, 'Letter (8.5 × 11 in)');
     assert.equal(layout.valid, 'true');
-    assert.equal(layout.message, '0.25 to 3 in');
+    assert.equal(layout.message, 'Each margin stays between 0.25 and 3 inches.');
     assert.equal(layout.caption, 'Letter · Portrait · Normal');
     assert.equal(layout.paperRow, true);
     assert.equal(layout.actionsAtEnd, true);

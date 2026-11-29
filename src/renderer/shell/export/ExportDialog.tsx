@@ -1,26 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { ExportFormat } from '../../../shared/ipc/types.js';
 
-const EXPORT_CHOICES: readonly {
-  format: ExportFormat;
-  label: string;
-  description: string;
-}[] = [
-  {
-    format: 'pdf',
-    label: 'PDF',
-    description: 'A fixed-layout file for sharing and printing.',
-  },
-  {
-    format: 'docx',
-    label: 'Word',
-    description: 'A Microsoft Word document you can edit in Word.',
-  },
-  {
-    format: 'markdown',
-    label: 'Markdown',
-    description: 'A plain-text file with lightweight markup.',
-  },
+const EXPORT_CHOICES: readonly { format: ExportFormat; label: string }[] = [
+  { format: 'pdf', label: 'PDF' },
+  { format: 'docx', label: 'Word' },
+  { format: 'markdown', label: 'Markdown' },
 ];
 
 interface ExportDialogProps {
@@ -31,17 +15,16 @@ interface ExportDialogProps {
 export function ExportDialog({ onCancel, onChoose }: ExportDialogProps) {
   const titleId = useId();
   const hintId = useId();
-  const [format, setFormat] = useState<ExportFormat>('pdf');
-  const firstRef = useRef<HTMLInputElement>(null);
+  const firstRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     firstRef.current?.focus();
   }, []);
 
   return (
-    <div className="export-dialog-backdrop">
+    <div className="dir-backdrop">
       <div
-        className="export-dialog"
+        className="dir-dialog dir-dialog--compact"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -55,43 +38,31 @@ export function ExportDialog({ onCancel, onChoose }: ExportDialogProps) {
           }
         }}
       >
-        <h2 id={titleId} className="export-dialog-title">Export</h2>
-        <div className="export-dialog-body">
-          <p id={hintId} className="export-dialog-hint">
-            Choose a format. Your Obelisk document file is not changed.
-          </p>
-          <div className="export-dialog-options" role="radiogroup" aria-labelledby={titleId}>
-            {EXPORT_CHOICES.map((choice, index) => (
-              <label key={choice.format} className="export-dialog-option">
-                <input
-                  ref={index === 0 ? firstRef : undefined}
-                  type="radio"
-                  name="export-format"
-                  value={choice.format}
-                  checked={format === choice.format}
-                  data-export-format={choice.format}
-                  onChange={() => setFormat(choice.format)}
-                />
-                <span className="export-dialog-option-text">
-                  <span className="export-dialog-option-title">{choice.label}</span>
-                  <span className="export-dialog-option-description">{choice.description}</span>
-                </span>
-              </label>
-            ))}
+        <div className="dir-header">
+          <div className="dir-header-main">
+            <h2 id={titleId} className="dir-title">Export</h2>
           </div>
         </div>
-        <footer className="export-dialog-footer">
-          <button type="button" className="export-dialog-button" onClick={onCancel}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="export-dialog-button export-dialog-button-ok"
-            onClick={() => onChoose(format)}
-          >
-            Export…
-          </button>
-        </footer>
+        <p id={hintId} className="dir-hint">Choose a format. Your Obelisk document file is not changed.</p>
+        <div className="dir-format-list" role="group" aria-label="Export format">
+          {EXPORT_CHOICES.map((choice, index) => (
+            <button
+              key={choice.format}
+              ref={index === 0 ? firstRef : undefined}
+              type="button"
+              className="dir-btn"
+              data-export-format={choice.format}
+              onClick={() => onChoose(choice.format)}
+            >
+              {choice.label}…
+            </button>
+          ))}
+        </div>
+        <div className="dir-footer dir-footer--end">
+          <div className="dir-actions">
+            <button type="button" className="dir-btn" onClick={onCancel}>Cancel</button>
+          </div>
+        </div>
       </div>
     </div>
   );
