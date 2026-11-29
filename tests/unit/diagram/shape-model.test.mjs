@@ -73,9 +73,9 @@ test('shape diagrams create, move, resize, connect, and follow a moved shape', a
   assert.notEqual(followed.y2, geometry.y2);
   assert.ok(followed.y2 > geometry.y2);
 
-  const resized = model.resizeShape(moved, 's1', { x: 20, y: 40, width: 120, height: 50 });
+  const resized = model.resizeShape(moved, 's1', { x: 16, y: 40, width: 120, height: 48 });
   assert.equal(resized.shapes[0].width, 120);
-  assert.equal(resized.shapes[0].height, 50);
+  assert.equal(resized.shapes[0].height, 48);
 
   const colored = model.setShapeColors(resized, 's1', { fill: '#dbeafe', textColor: '#112233' });
   assert.equal(colored.shapes[0].fill, '#DBEAFE');

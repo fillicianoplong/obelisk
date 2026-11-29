@@ -44,6 +44,8 @@ export class SignatureBlockView implements NodeView {
 
   private objectUrl: string | null = null;
 
+  private displayedSha256: string | null = null;
+
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
     this.view = view;
@@ -175,18 +177,25 @@ export class SignatureBlockView implements NodeView {
     if (signature.blank || pending) {
       this.img.removeAttribute('src');
       this.revokeUrl();
+      this.displayedSha256 = null;
       return;
     }
     const asset = activeImageStore().get(signature.sha256);
     if (!asset) {
       this.img.removeAttribute('src');
       this.revokeUrl();
+      this.displayedSha256 = null;
+      return;
+    }
+    if (this.displayedSha256 === signature.sha256 && this.objectUrl !== null && this.img.getAttribute('src') === this.objectUrl) {
+      this.img.alt = 'Signature';
       return;
     }
     this.revokeUrl();
     const copy = new Uint8Array(asset.bytes.byteLength);
     copy.set(asset.bytes);
     this.objectUrl = URL.createObjectURL(new Blob([copy], { type: MIME }));
+    this.displayedSha256 = signature.sha256;
     this.img.src = this.objectUrl;
     this.img.alt = 'Signature';
   }
