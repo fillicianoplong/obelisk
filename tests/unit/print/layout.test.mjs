@@ -112,10 +112,13 @@ test('Chromium chrome templates use pageNumber and totalPages spans', () => {
   const box = printPageBox(document);
   const chrome = buildPrintChromeTemplates(document, box);
   assert.match(chrome.headerTemplate, /Obelisk Studio/);
-  assert.match(chrome.headerTemplate, /class="pageNumber"/);
-  assert.match(chrome.headerTemplate, /class="totalPages"/);
-  assert.match(chrome.footerTemplate, /class="pageNumber"/);
+  assert.match(chrome.headerTemplate, /class="pageNumber"[^>]*style="[^"]*font-family:/);
+  assert.match(chrome.headerTemplate, /class="totalPages"[^>]*style="[^"]*font-family:/);
+  assert.match(chrome.footerTemplate, /class="pageNumber"[^>]*style="[^"]*font-family:/);
+  assert.match(chrome.footerTemplate, /text-align:center/);
   assert.match(chrome.footerTemplate, /Supply report/);
+  assert.match(chrome.headerTemplate, /padding-top:36px !important/);
+  assert.match(chrome.footerTemplate, /padding-bottom:36px !important/);
 });
 
 test('print HTML is one flowing body without manual page sections', () => {

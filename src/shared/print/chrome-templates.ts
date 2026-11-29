@@ -1,19 +1,56 @@
 import type { DocumentMessage, JsonObject } from '../ipc/types.js';
 import { escapeHtml } from './escape.js';
 import { PRINT_COLORS } from './colors.js';
+import { HEADER_OFFSET_IN } from '../schema/limits.js';
 import type { PageBox } from './pagination.js';
 import type { PageFieldFormat, PageFieldKind } from './page-field.js';
+
+const DEFAULT_BAND_FONT = "'Liberation Serif', 'Times New Roman', serif";
+const DEFAULT_BAND_SIZE_PT = 10;
+const LINE_HEIGHT_RATIO = 1.35;
 
 function isRecord(value: unknown): value is JsonObject {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function templateRunStyle(marks: JsonObject | undefined): string {
+function cssFontFamily(name: string): string {
+  if (name.includes(',')) {
+    return name.replace(/"/g, "'");
+  }
+  return name.includes(' ') ? `'${name}'` : name;
+}
+
+export function resolveBandTypography(paragraph: JsonObject | undefined): { fontFamily: string; fontSizePt: number } {
+  let fontFamily = DEFAULT_BAND_FONT;
+  let fontSizePt = DEFAULT_BAND_SIZE_PT;
+  if (!isRecord(paragraph) || !Array.isArray(paragraph.content)) {
+    return { fontFamily, fontSizePt };
+  }
+  for (const raw of paragraph.content) {
+    if (!isRecord(raw) || !isRecord(raw.marks)) {
+      continue;
+    }
+    if (typeof raw.marks.font === 'string' && raw.marks.font.length > 0) {
+      fontFamily = cssFontFamily(raw.marks.font);
+    }
+    if (typeof raw.marks.size === 'number' && raw.marks.size > 0) {
+      fontSizePt = raw.marks.size;
+    }
+  }
+  return { fontFamily, fontSizePt };
+}
+
+function chromeBaseStyle(
+  typography: { fontFamily: string; fontSizePt: number },
+  marks?: JsonObject,
+  important = false,
+): string {
+  const suffix = important ? ' !important' : '';
   const parts = [
-    `color:${PRINT_COLORS.muted}`,
-    'font-family: Liberation Serif, Times New Roman, serif',
-    'font-size:10pt',
-    'line-height:1.35',
+    `font-family:${typography.fontFamily}${suffix}`,
+    `font-size:${typography.fontSizePt}pt${suffix}`,
+    `line-height:${LINE_HEIGHT_RATIO}${suffix}`,
+    `color:${PRINT_COLORS.muted}${suffix}`,
   ];
   if (marks && typeof marks.bold === 'boolean' && marks.bold) {
     parts.push('font-weight:700');
@@ -24,17 +61,33 @@ function templateRunStyle(marks: JsonObject | undefined): string {
   return parts.join(';');
 }
 
-function pageFieldTemplate(kind: PageFieldKind, format: PageFieldFormat): string {
-  if (kind === 'pages') {
-    return '<span class="totalPages"></span>';
-  }
-  if (format === 'page-of-n') {
-    return 'Page <span class="pageNumber"></span> of <span class="totalPages"></span>';
-  }
-  return '<span class="pageNumber"></span>';
+function pageFieldSpan(
+  className: 'pageNumber' | 'totalPages',
+  typography: { fontFamily: string; fontSizePt: number },
+  marks?: JsonObject,
+): string {
+  const baseStyle = chromeBaseStyle(typography, marks, true);
+  return `<span class="${className}" style="${baseStyle}"></span>`;
 }
 
-function chromeRunsHtml(paragraph: JsonObject | undefined): string {
+function pageFieldTemplate(
+  kind: PageFieldKind,
+  format: PageFieldFormat,
+  typography: { fontFamily: string; fontSizePt: number },
+  marks?: JsonObject,
+): string {
+  const baseStyle = chromeBaseStyle(typography, marks);
+  if (kind === 'pages') {
+    return pageFieldSpan('totalPages', typography, marks);
+  }
+  if (format === 'page-of-n') {
+    return `<span style="${baseStyle}">Page </span>${pageFieldSpan('pageNumber', typography, marks)}`
+      + `<span style="${baseStyle}"> of </span>${pageFieldSpan('totalPages', typography, marks)}`;
+  }
+  return pageFieldSpan('pageNumber', typography, marks);
+}
+
+function chromeRunsHtml(paragraph: JsonObject | undefined, typography: { fontFamily: string; fontSizePt: number }): string {
   if (!isRecord(paragraph)) {
     return '';
   }
@@ -44,27 +97,43 @@ function chromeRunsHtml(paragraph: JsonObject | undefined): string {
     if (!isRecord(raw)) {
       continue;
     }
+    const marks = isRecord(raw.marks) ? raw.marks : undefined;
+    const baseStyle = chromeBaseStyle(typography, marks);
     if (raw.type === 'pageField') {
       const kind: PageFieldKind = raw.kind === 'pages' ? 'pages' : 'page';
       const format: PageFieldFormat = raw.format === 'roman' || raw.format === 'page-of-n'
         ? raw.format
         : 'decimal';
-      html += pageFieldTemplate(kind, format);
+      html += pageFieldTemplate(kind, format, typography, marks);
       continue;
     }
     if (raw.type === 'text' && typeof raw.text === 'string') {
-      const marks = isRecord(raw.marks) ? raw.marks : undefined;
-      html += `<span style="${templateRunStyle(marks)}">${escapeHtml(raw.text)}</span>`;
+      html += `<span style="${baseStyle}">${escapeHtml(raw.text)}</span>`;
     }
   }
   return html;
 }
 
-function wrapChromeTemplate(inner: string, align: string, pageBox: PageBox): string {
-  const sidePadPx = Math.round(Math.max(pageBox.marginLeft, pageBox.marginRight));
+function wrapChromeTemplate(
+  inner: string,
+  align: string,
+  typography: { fontFamily: string; fontSizePt: number },
+  band: 'header' | 'footer',
+): string {
   const textAlign = align === 'right' || align === 'center' || align === 'justify' ? align : 'left';
-  return `<div style="width:100%;margin:0;padding:0 ${sidePadPx}px;box-sizing:border-box;text-align:${textAlign};font-size:10pt;line-height:1.35;color:${PRINT_COLORS.muted}">`
-    + `${inner}</div>`;
+  const padPx = Math.round(HEADER_OFFSET_IN * 72);
+  const vertical = band === 'header'
+    ? `padding-top:${padPx}px !important;padding-bottom:0`
+    : `padding-bottom:${padPx}px !important;padding-top:0`;
+  const rootStyle = [
+    'width:100%',
+    'margin:0',
+    'box-sizing:border-box',
+    `text-align:${textAlign}`,
+    vertical,
+    chromeBaseStyle(typography, undefined, true),
+  ].join(';');
+  return `<div style="${rootStyle}">${inner}</div>`;
 }
 
 export interface PrintChromeTemplates {
@@ -72,14 +141,16 @@ export interface PrintChromeTemplates {
   footerTemplate: string;
 }
 
-export function buildPrintChromeTemplates(document: DocumentMessage, pageBox: PageBox): PrintChromeTemplates {
+export function buildPrintChromeTemplates(document: DocumentMessage, _pageBox: PageBox): PrintChromeTemplates {
   const headerAlign = typeof document.header?.align === 'string' ? document.header.align : 'left';
   const footerAlign = typeof document.footer?.align === 'string' ? document.footer.align : 'center';
-  const headerInner = chromeRunsHtml(document.header);
-  const footerInner = chromeRunsHtml(document.footer);
+  const headerTypography = resolveBandTypography(document.header);
+  const footerTypography = resolveBandTypography(document.footer);
+  const headerInner = chromeRunsHtml(document.header, headerTypography);
+  const footerInner = chromeRunsHtml(document.footer, footerTypography);
   return {
-    headerTemplate: wrapChromeTemplate(headerInner, headerAlign, pageBox),
-    footerTemplate: wrapChromeTemplate(footerInner, footerAlign, pageBox),
+    headerTemplate: wrapChromeTemplate(headerInner, headerAlign, headerTypography, 'header'),
+    footerTemplate: wrapChromeTemplate(footerInner, footerAlign, footerTypography, 'footer'),
   };
 }
 

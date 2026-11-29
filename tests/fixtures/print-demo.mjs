@@ -147,10 +147,13 @@ export function buildPrintDemoDocument() {
     { type: 'text', text: 'Obelisk Studio — ' },
     { type: 'pageField', kind: 'page', format: 'page-of-n' },
   ]);
-  document.footer = headerParagraph(2, [
-    { type: 'pageField', kind: 'page', format: 'decimal' },
-    { type: 'text', text: ' · Supply report' },
-  ]);
+  document.footer = {
+    ...headerParagraph(2, [
+      { type: 'pageField', kind: 'page', format: 'decimal' },
+      { type: 'text', text: ' · Supply report' },
+    ]),
+    align: 'center',
+  };
   document.view = 'pages';
   return document;
 }
