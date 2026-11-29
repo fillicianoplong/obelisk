@@ -26,6 +26,7 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 - Small accessibility audit items, including table header cells, find bar labels, and the page area.
 - A selected image shows one thin outline in the text colour instead of orange rings.
 - The grip tooltip stays in the margin, away from text.
+- The installed app ships the Word export and formula libraries its main process loads, so it starts instead of showing a missing module error.
 
 ## [0.1.86.0] - 2026-11-28
 
