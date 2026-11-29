@@ -64,6 +64,10 @@ function inlineParagraphTextReplace(transaction: Transaction): boolean {
 
 const paragraphSpacingKey = new PluginKey<boolean>('paragraph-spacing');
 
+export function paragraphSpacingPluginKey(): PluginKey<boolean> {
+  return paragraphSpacingKey;
+}
+
 export function paragraphSpacingPlugin(document: () => DocumentMessage): Plugin {
   return new Plugin({
     key: paragraphSpacingKey,
