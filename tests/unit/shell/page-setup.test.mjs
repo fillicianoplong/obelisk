@@ -30,7 +30,7 @@ test('presets are Normal, Narrow, and Wide, and a mismatch is Custom', async () 
   assert.equal(setup.presetForMargins(setup.WIDE_MARGINS), 'wide');
   assert.equal(setup.presetForMargins({ top: 1, right: 1, bottom: 1, left: 0.75 }), 'custom');
   assert.equal(setup.PAPER_LABEL, 'Letter (8.5 × 11 in)');
-  assert.equal(setup.PAGE_SETUP_HINT, '0.25 to 3 in');
+  assert.equal(setup.PAGE_SETUP_HINT, 'Each margin stays between 0.25 and 3 inches.');
   assert.equal(setup.pageSetupSummary('portrait', 'normal'), 'Letter · Portrait · Normal');
   assert.equal(setup.pageSetupSummary('landscape', 'wide'), 'Letter · Landscape · Wide');
   assert.equal(setup.pageSetupSummary('portrait', 'custom'), 'Letter · Portrait · Custom');
@@ -85,8 +85,8 @@ test('margins are stored to 3 decimal places and arrow keys step by 0.25 in', as
   assert.equal(setup.stepMargin('3.5', -0.25), '3');
   assert.equal(setup.stepMargin('3.1', -0.25), '2.85');
   assert.equal(setup.stepMargin('nope', 0.25), '1.25');
-  assert.equal(setup.formatMargin(1), '1');
-  assert.equal(setup.formatMargin(0.5), '0.5');
+  assert.equal(setup.formatMargin(1), '1.00');
+  assert.equal(setup.formatMargin(0.5), '0.50');
 });
 
 test('OK stores the setup and marks the tab changed; the same setup does not', async () => {
