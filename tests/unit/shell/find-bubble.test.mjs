@@ -430,3 +430,11 @@ test('find highlight tokens stay distinct in light, dark, and high contrast', as
   assert.match(findBar, /M3\.75 4 L9 8 L3\.75 12/);
   assert.match(findBar, /M3\.75 3\.75 L12\.25 12\.25 M12\.25 3\.75 L3\.75 12\.25/);
 });
+
+test('find match count is announced through a polite live region', async () => {
+  const findBar = await readFile(findBarUrl, 'utf8');
+  assert.match(findBar, /aria-live="polite"/);
+  assert.match(findBar, /role="status"/);
+  assert.match(findBar, /className="status-live"/);
+  assert.match(findBar, /setTimeout/);
+});

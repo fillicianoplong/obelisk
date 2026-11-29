@@ -386,7 +386,7 @@ export const APP_MENUS: readonly AppMenu[] = [
     label: 'Help',
     accessKey: 'h',
     entries: [
-      item({ id: 'help-shortcuts', label: 'Keyboard shortcuts', accessKey: 'k' }),
+      item({ id: 'help-shortcuts', label: 'Keyboard shortcuts', accessKey: 'k', command: 'shortcuts' }),
       item({ id: 'help-about', label: 'About Obelisk', accessKey: 'a', command: 'about' }),
     ],
   },

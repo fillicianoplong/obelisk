@@ -32,6 +32,7 @@ import { paragraphDialogInitial, paragraphDialogValueToFormat } from './paragrap
 import { ExportDialog } from './export/ExportDialog.js';
 import { prepareExportAssets } from './export/assets.js';
 import { buildPrintHtmlDocument } from '../../shared/print/html-document.js';
+import { ShortcutsDialog } from './shortcuts/ShortcutsDialog.js';
 import { exportFormatFromCommand } from './export/model.js';
 import { EDITOR_SHELL_COMMAND, type EditorShellCommandDetail } from '../editor/editor-command-event.js';
 import type { LinkDraft } from '../editor/link/commands.js';
@@ -113,6 +114,7 @@ import './font/font-dialog.css';
 import './date-time/date-time-dialog.css';
 import '../blocks/signature/signature-dialog.css';
 import { SignatureDialog, type SignatureDialogMode } from '../blocks/signature/SignatureDialog.js';
+import './shortcuts/shortcuts-dialog.css';
 
 type SaveWaitResult = 'saved' | 'cancelled' | 'failed' | 'conflict';
 
@@ -183,6 +185,7 @@ export function Shell() {
   const [fontDialogDraft, setFontDialogDraft] = useState<FontDialogSession | null>(null);
   const fontDialogOpenRef = useRef(fontDialogDraft);
   fontDialogOpenRef.current = fontDialogDraft;
+  const [shortcutsDialogOpen, setShortcutsDialogOpen] = useState(false);
   const [bandEdit, setBandEdit] = useState<BandEdit | null>(null);
   const bandEditRef = useRef(bandEdit);
   bandEditRef.current = bandEdit;
@@ -801,6 +804,10 @@ export function Shell() {
       }
       if (command === 'about') {
         openAbout();
+        return;
+      }
+      if (command === 'shortcuts') {
+        setShortcutsDialogOpen(true);
         return;
       }
       if (command === 'save') {
@@ -1523,6 +1530,14 @@ export function Shell() {
             editorPageCommands()?.applySignatureLabels?.(labels, line);
             setSignatureDialog(null);
             document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+          }}
+        />
+      ) : null}
+      {shortcutsDialogOpen ? (
+        <ShortcutsDialog
+          onClose={() => {
+            setShortcutsDialogOpen(false);
+            document.querySelector<HTMLElement>('[data-region="menu-bar"] button')?.focus();
           }}
         />
       ) : null}

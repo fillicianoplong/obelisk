@@ -30,10 +30,16 @@
   table-layout: fixed;
 }
 
-.obelisk-table td {
+.obelisk-table td,
+.obelisk-table th {
   border: 1px solid var(--color-table-grid);
   padding: 0;
   vertical-align: top;
+}
+
+.table-header-row th {
+  background: var(--color-surface-table-header);
+  font-weight: 700;
 }
 
 .table-cell-input {
