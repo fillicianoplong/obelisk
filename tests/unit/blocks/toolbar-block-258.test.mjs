@@ -64,8 +64,8 @@ test('shape diagram bubble keeps diagram tools after shared text tools without l
   assert.match(source, /registerSharedTextFormatTools/);
   assert.doesNotMatch(source, /line-spacing/);
   assert.match(source, /div-diagram/);
-  assert.doesNotMatch(source, /tool-rectangle/);
-  assert.match(source, /shape-menu/);
+  assert.match(source, /id: `tool-\$\{shape\.id\}`/);
+  assert.doesNotMatch(source, /shape-menu/);
   assert.match(source, /bubble-dropdown-section-label/);
 });
 

@@ -4,10 +4,8 @@ import {
   normalizeDiagramColor,
   type DiagramColors,
   type ShapeKind,
-  isShapeKind,
 } from '../../../shared/diagram/shape-model.js';
 import type { DiagramConnectorArrow } from '../../../shared/diagram/shape-model.js';
-import { BubbleDropdown } from '../bubble/bubble-dropdown.js';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
 import { trackNativeColorPicker } from '../bubble/color-swatch-menu.js';
 import { placeMenuInFront, restoreParkedMenu } from '../bubble/place-floating-menu.js';
@@ -118,8 +116,6 @@ export class DiagramBubble {
   private openChannel: DiagramColorChannel | null = null;
 
   private outsideColor: ((event: PointerEvent) => void) | null = null;
-
-  private shapeDropdown: BubbleDropdown | null = null;
 
   private outsideArrow: ((event: PointerEvent) => void) | null = null;
 
@@ -272,29 +268,9 @@ export class DiagramBubble {
 
   syncTool(tool: DiagramTool): void {
     for (const [id, button] of this.toolButtons) {
-      if (isShapeKind(id)) {
-        continue;
-      }
       const on = id === tool;
       button.classList.toggle('is-on', on);
       button.setAttribute('aria-pressed', on ? 'true' : 'false');
-    }
-    const shapeTrigger = this.shapeDropdown?.root.querySelector('.bubble-dropdown-btn');
-    if (shapeTrigger !== null && shapeTrigger !== undefined) {
-      const on = isShapeKind(tool);
-      shapeTrigger.classList.toggle('is-on', on);
-      shapeTrigger.setAttribute('aria-pressed', on ? 'true' : 'false');
-    }
-    if (isShapeKind(tool)) {
-      const entry = SHAPE_DROPDOWN.find((shape) => shape.id === tool);
-      if (entry !== undefined && this.shapeDropdown !== null) {
-        if (entry.customIcon !== undefined) {
-          this.shapeDropdown.setTriggerContent(entry.customIcon(this.doc));
-        } else if (entry.icon !== undefined) {
-          this.shapeDropdown.setTriggerIcon(entry.icon);
-        }
-        this.shapeDropdown.root.querySelector('.bubble-dropdown-btn')?.setAttribute('title', entry.label);
-      }
     }
     if (tool === 'connector') {
       this.arrowMenuButton?.classList.add('is-on');
@@ -441,32 +417,28 @@ export class DiagramBubble {
     this.toolButtons.set('select', select);
     this.toolbar.register({ id: 'tool-select', node: select });
 
-    this.shapeDropdown = new BubbleDropdown({
-      label: 'Rectangle',
-      triggerIcon: 'Square',
-      ownerDocument: this.doc,
-      pinned: true,
-      items: SHAPE_DROPDOWN.map((shape) => ({
-        id: `shape-${shape.id}`,
-        label: shape.label,
-        icon: shape.icon,
-        onChoose: () => {
-          callbacks.setTool(shape.id);
-          this.syncTool(shape.id);
-          this.closeColor();
-        },
-      })),
-    });
     for (const shape of SHAPE_DROPDOWN) {
-      if (shape.customIcon === undefined) {
-        continue;
+      const button = bubbleButton(this.doc, {
+        label: shape.label,
+        title: shape.label,
+        icon: shape.icon,
+      });
+      button.classList.add('bubble-btn--icon-only');
+      if (shape.customIcon !== undefined) {
+        button.replaceChildren(shape.customIcon(this.doc));
       }
-      const item = this.shapeDropdown.root.querySelector(`[data-item-id="shape-${shape.id}"]`);
-      if (item instanceof HTMLElement) {
-        item.replaceChildren(shape.customIcon(this.doc), this.doc.createTextNode(shape.label));
-      }
+      button.addEventListener('mousedown', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      button.addEventListener('click', () => {
+        callbacks.setTool(shape.id);
+        this.syncTool(shape.id);
+        this.closeColor();
+      });
+      this.toolButtons.set(shape.id, button);
+      this.toolbar.register({ id: `tool-${shape.id}`, node: button, pinned: true });
     }
-    this.toolbar.register({ id: 'shape-menu', node: this.shapeDropdown.root, pinned: true });
 
     const arrowHost = this.doc.createElement('span');
     arrowHost.className = 'overflow-host bubble-dropdown-host';

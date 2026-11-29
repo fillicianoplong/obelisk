@@ -61,6 +61,19 @@ html[data-theme='dark'] .signature-block-img {
   border-color: var(--color-accent);
 }
 
+.signature-block-placeholder[hidden] {
+  display: none;
+}
+
+.signature-block.ProseMirror-selectednode .signature-block-wrap {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  border-radius: var(--radius-control);
+}
+
+.signature-block.ProseMirror-selectednode .signature-block-img {
+  opacity: 0.88;
+}
+
 .signature-composer {
   display: flex;
   flex-direction: column;
