@@ -142,6 +142,7 @@
   --color-text-link: #2B5797;
 
   --color-border-subtle: #C9D0DA;           /* region dividers, tab edges, cards */
+  --color-table-grid: #D6DCE4;            /* table cells on page; 1.38:1 on #FFFFFF, 1.22:1 on #EEF1F5 */
   --color-border-control: #737D8D;          /* input, checkbox, radio, toggle outlines (3:1) */
   --color-border-control-hover: #5F6977;
   --color-border-disabled: #B4BBC6;
@@ -219,6 +220,7 @@
     --color-text-on-accent: #1B1F25;
     --color-text-link: #9CC0F0;
     --color-border-subtle: #3A424D;
+    --color-table-grid: #343B45;            /* table cells on page; 1.26:1 on #252B33, 1.16:1 on #2B313A */
     --color-border-control: #7D8796;
     --color-border-control-hover: #9AA4B2;
     --color-border-disabled: #4A5361;
@@ -288,6 +290,7 @@
   --color-text-on-accent: #1B1F25;
   --color-text-link: #9CC0F0;
   --color-border-subtle: #3A424D;
+  --color-table-grid: #343B45;            /* table cells on page; 1.26:1 on #252B33, 1.16:1 on #2B313A */
   --color-border-control: #7D8796;
   --color-border-control-hover: #9AA4B2;
   --color-border-disabled: #4A5361;
@@ -370,6 +373,7 @@
     --color-text-on-accent: HighlightText;
     --color-text-link: LinkText;
     --color-border-subtle: CanvasText;
+    --color-table-grid: CanvasText;
     --color-border-control: ButtonText;
     --color-border-control-hover: Highlight;
     --color-border-disabled: GrayText;
