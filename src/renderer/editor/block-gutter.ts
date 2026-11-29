@@ -16,7 +16,6 @@ import { openSlashMenuWithoutSlash, slashMenuPluginKey } from './slash/slash-men
 
 export const ADD_BLOCK_LABEL = 'Add block below';
 export const GRIP_LABEL = 'Block menu';
-export const GRIP_ACCESSIBLE_NAME = `Block menu, ${BLOCK_HANDLE_FOCUS_SHORTCUT} to reach`;
 export const GRIP_TOOLTIP = 'Drag to move this block. Click to open the menu.';
 export const EMPTY_BLOCK_HINT = 'Press / to insert blocks';
 export const BLOCK_MENU_SEARCH_LABEL = 'Search actions';
@@ -289,7 +288,10 @@ export function createGutterButton(doc: Document, kind: 'add' | 'grip'): HTMLBut
   button.type = 'button';
   button.className = kind === 'add' ? 'block-gutter-button block-gutter-add' : 'block-gutter-button block-gutter-grip';
   button.tabIndex = -1;
-  button.setAttribute('aria-label', kind === 'add' ? ADD_BLOCK_LABEL : GRIP_ACCESSIBLE_NAME);
+  button.setAttribute('aria-label', kind === 'add' ? ADD_BLOCK_LABEL : GRIP_LABEL);
+  if (kind === 'grip') {
+    button.setAttribute('aria-keyshortcuts', BLOCK_HANDLE_FOCUS_SHORTCUT);
+  }
   button.append(iconSvg(doc, kind));
   return button;
 }

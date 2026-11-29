@@ -1,87 +1,127 @@
 #!/usr/bin/env node
-/** Captures Light and Dark screenshots of a keyboard-focused block handle grip. */
+/** Captures Light and Dark screenshots in the real Obelisk window (1280x800). */
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { ensureElectronBinary } from './electron-binary.mjs';
+import {
+  closeElectron,
+  debuggerTargets,
+  evaluate,
+  freePort,
+  launchWithSandboxFallback,
+  openCdp,
+  sleep,
+  waitFor,
+} from '../tests/integration/electron-launch.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = process.env.CURSOR_ARTIFACTS ?? '/opt/cursor/artifacts';
+const MOD_CTRL_SHIFT = 2 | 8;
 
-async function readStyles() {
-  const tokens = await readFile(path.join(root, 'src/renderer/styles/tokens.css'), 'utf8');
-  const focus = await readFile(path.join(root, 'src/renderer/styles/focus.css'), 'utf8');
-  const layout = await readFile(path.join(root, 'src/renderer/editor/block-handle-layout.css'), 'utf8');
-  const editor = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
-  return `${tokens}\n${focus}\n${layout}\n${editor}`;
+const READY = `(() => {
+  const editor = document.querySelector('[data-region="page-editor"]');
+  if (!editor || editor.getAttribute('contenteditable') !== 'true') {
+    return null;
+  }
+  return document.documentElement.dataset.shellCommands === 'ready' ? true : null;
+})()`;
+
+const LINES = 'First paragraph text.\\nSecond paragraph with the caret.\\nThird paragraph text.\\nFourth paragraph text.';
+
+async function openPage(port, session) {
+  const page = (await debuggerTargets(port)).find((target) => target.type === 'page' && target.webSocketDebuggerUrl);
+  if (!page) {
+    return null;
+  }
+  if (!session.client || session.client.url !== page.webSocketDebuggerUrl) {
+    session.client?.close();
+    session.client = openCdp(page.webSocketDebuggerUrl);
+  }
+  return session.client;
 }
 
-function fixtureHtml(styles, theme) {
-  const themeAttr = theme === 'dark' ? ' data-theme="dark"' : '';
-  return `<!DOCTYPE html>
-<html lang="en"${themeAttr}>
-<head>
-<meta charset="utf-8" />
-<style>${styles}</style>
-<style>
-  body { margin: 0; background: var(--color-surface-pageless); font-family: var(--font-ui); }
-  .demo { position: relative; width: 360px; height: 120px; margin: 48px; }
-  .demo-block {
-    margin-left: 72px;
-    padding: 12px 16px;
-    border-radius: 6px;
-    background: var(--color-surface-raised);
-    border: 1px solid var(--color-border-subtle);
-    color: var(--color-text-primary);
-  }
-  .block-handle-layer { position: absolute; inset: 0; pointer-events: auto; }
-  .block-handle-layer .block-handle {
-    position: absolute;
-    top: 28px;
-    left: 8px;
-    width: var(--size-block-gutter);
-    height: 48px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-</style>
-</head>
-<body>
-<div class="demo">
-  <div class="block-handle-layer" data-region="block-handle-layer">
-    <div class="block-handle" data-input="keyboard" data-hover-active="true" data-block-index="0" data-block-kind="paragraph">
-      <button type="button" class="block-gutter-button block-gutter-add" aria-label="Add block below" id="add"></button>
-      <button type="button" class="block-gutter-button block-gutter-grip" aria-label="Block menu, Ctrl+Shift+. to reach" id="grip"></button>
-    </div>
-  </div>
-  <div class="demo-block">Sample paragraph block</div>
-</div>
-<script>
-  document.getElementById('grip').focus();
-</script>
-</body>
-</html>`;
+async function pressKey(client, key, code, virtualKey, modifiers = 0) {
+  const event = { key, code, windowsVirtualKeyCode: virtualKey, nativeVirtualKeyCode: virtualKey, modifiers };
+  await client.send('Input.dispatchKeyEvent', { type: 'keyDown', ...event });
+  await client.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
+  await sleep(150);
 }
 
-async function capture(theme) {
-  const styles = await readStyles();
-  const html = fixtureHtml(styles, theme);
-  const tmp = path.join(outDir, `_block-handle-${theme}.html`);
-  await writeFile(tmp, html);
-  const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 520, height: 220 } });
-  await page.goto(`file://${tmp}`);
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
-  const shotPath = path.join(outDir, `block-handle-keyboard-focus-${theme}.png`);
-  await page.screenshot({ path: shotPath, fullPage: true });
-  await browser.close();
-  return shotPath;
+async function capturePng(client, file) {
+  await client.send('Page.enable').catch(() => {});
+  const shot = await client.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+  await writeFile(file, Buffer.from(shot.data, 'base64'));
+}
+
+async function prepareEditor(client) {
+  await evaluate(client, 'window.resizeTo(1280, 800)');
+  await sleep(100);
+  await evaluate(client, `(() => {
+    const editor = document.querySelector('[data-region="page-editor"]');
+    editor.focus();
+    editor.editorCommands.replaceText('${LINES}');
+  })()`);
+  await sleep(150);
+  const point = await evaluate(client, `(() => {
+    const block = document.querySelectorAll('[data-region="page-editor"] > p')[1];
+    const rect = block.getBoundingClientRect();
+    return { x: Math.round(rect.left + 40), y: Math.round(rect.top + rect.height / 2) };
+  })()`);
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y });
+  await client.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+  await sleep(100);
+  await evaluate(client, `document.querySelector('[data-region="page-editor"]').focus()`);
+}
+
+async function runTheme(theme) {
+  const userDataDir = await mkdtemp(path.join(tmpdir(), `obelisk-handle-shot-${theme}-`));
+  await writeFile(path.join(userDataDir, 'settings.json'), `${JSON.stringify({ theme })}\n`);
+  const port = await freePort();
+  const session = { child: undefined, client: undefined, userDataDir };
+  const binary = ensureElectronBinary(root);
+  try {
+    session.child = await launchWithSandboxFallback({
+      binary,
+      args: ['.', `--remote-debugging-port=${port}`, `--user-data-dir=${userDataDir}`, '--force-device-scale-factor=1'],
+      ready(running) {
+        return waitFor(
+          running,
+          async () => {
+            const pages = (await debuggerTargets(port)).filter((target) => target.type === 'page');
+            if (pages.length !== 1 || pages[0].title !== 'Obelisk') {
+              return null;
+            }
+            const client = await openPage(port, session);
+            return client ? evaluate(client, READY) : null;
+          },
+          20_000,
+        );
+      },
+    });
+    const client = await openPage(port, session);
+    await prepareEditor(client);
+    await pressKey(client, '.', 'Period', 190, MOD_CTRL_SHIFT);
+    await sleep(200);
+    const focusPath = path.join(outDir, `block-handle-keyboard-focus-${theme}.png`);
+    await capturePng(client, focusPath);
+
+    await pressKey(client, 'Enter', 'Enter', 13);
+    await sleep(200);
+    const menuPath = path.join(outDir, `block-handle-keyboard-menu-${theme}.png`);
+    await capturePng(client, menuPath);
+    return { focus: focusPath, menu: menuPath };
+  } finally {
+    session.client?.close();
+    await closeElectron(session.child, userDataDir);
+  }
 }
 
 await mkdir(outDir, { recursive: true });
-const light = await capture('light');
-const dark = await capture('dark');
+ensureElectronBinary(root);
+const light = await runTheme('light');
+const dark = await runTheme('dark');
 console.log(JSON.stringify({ light, dark }));
