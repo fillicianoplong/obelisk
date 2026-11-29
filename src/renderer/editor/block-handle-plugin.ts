@@ -5,7 +5,13 @@ import { NodeSelection, Selection, TextSelection } from 'prosemirror-state';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { blockMoveKeymap, moveBlockRangeToDropCommand } from './block-move-commands.js';
-import { resetPageFocusToPointer } from '../shell/page-focus.js';
+import {
+  BLOCK_HANDLE_FOCUS_BINDING,
+  blockHandleKeyboardApi,
+  registerBlockHandleKeyboard,
+  unregisterBlockHandleKeyboard,
+} from './keymap/block-handle-keyboard.js';
+import { resetPageFocusToPointer, commitPageKeyboardFocus } from '../shell/page-focus.js';
 import { watchOutsidePress } from '../shell/outside-press.js';
 import {
   applyBlockMenuAction,
@@ -19,6 +25,7 @@ import {
   paintBlockMenu,
   slashMenuOpenWithoutSlash,
 } from './block-gutter.js';
+import { slashMenuState } from './slash/slash-menu-plugin.js';
 
 export interface BlockDragState {
   sourceFrom: number;
@@ -340,6 +347,35 @@ export function selectCaretBlockCommand(): Command {
       return tr !== null;
     }
     dispatch(tr);
+    return true;
+  };
+}
+
+export function focusBlockHandleCommand(): Command {
+  return (state, _dispatch, view) => {
+    if (view === undefined) {
+      return false;
+    }
+    if (slashMenuOpenWithoutSlash(state) || slashMenuState(state).open) {
+      return false;
+    }
+    const { selection } = state;
+    if (!(selection instanceof TextSelection) || !selection.empty) {
+      return false;
+    }
+    if (!selection.$from.parent.isTextblock) {
+      return false;
+    }
+    const active = view.dom.ownerDocument.activeElement;
+    if (active instanceof HTMLElement && active.closest('.block-handle') !== null) {
+      return false;
+    }
+    const api = blockHandleKeyboardApi(view);
+    if (api === undefined) {
+      return false;
+    }
+    const index = caretBlockIndex(state);
+    api.focusFromCommand(index, selection.from);
     return true;
   };
 }
@@ -866,6 +902,7 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
   let menuOpen = false;
   let focusedAction: string | null = null;
   let tooltipTimer: number | null = null;
+  let keyboardReturnCaret: number | null = null;
 
   const clearGutterLayout = (): void => {
     gutter.hidden = true;
@@ -1006,15 +1043,33 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     );
   };
 
-  const openMenu = (blockIndex: number): void => {
+  const returnFocusToCaret = (): void => {
+    const pos = keyboardReturnCaret;
+    keyboardReturnCaret = null;
+    dispatchHover(view, null, false);
+    if (pos === null || view.isDestroyed) {
+      return;
+    }
+    const { doc } = view.state;
+    const clamped = Math.max(0, Math.min(pos, doc.content.size));
+    let tr = view.state.tr.setSelection(TextSelection.create(doc, clamped));
+    tr = setBlockHandleState(tr, { ...blockHandleState(view.state), anchor: null, from: null, to: null });
+    view.dispatch(tr);
+    view.focus();
+    if (view.dom instanceof HTMLElement) {
+      commitPageKeyboardFocus(view.dom);
+    }
+  };
+
+  const openMenu = (blockIndex: number, inputMode: 'pointer' | 'keyboard' = 'pointer'): void => {
     if (blockIndex < 0 || blockIndex >= view.state.doc.childCount) {
       return;
     }
     menuOpen = true;
     focusedAction = null;
     menu.search.value = '';
-    menu.root.dataset.input = 'pointer';
-    paintBlockMenu(menu, view.state, blockIndex, '', 'pointer', null);
+    menu.root.dataset.input = inputMode;
+    paintBlockMenu(menu, view.state, blockIndex, '', inputMode, null);
     if (!menu.root.isConnected) {
       layer.append(menu.root);
     }
@@ -1136,9 +1191,106 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       view,
       event,
       blockIndex,
-      openOnClick ? () => openMenu(blockIndex) : null,
+      openOnClick ? () => openMenu(blockIndex, 'pointer') : null,
     );
   });
+
+  const gutterBlockIndex = (): number => {
+    const raw = Number(gutter.getAttribute('data-block-index'));
+    return Number.isInteger(raw) ? raw : -1;
+  };
+
+  const openAddBelowFromKeyboard = (blockIndex: number): void => {
+    if (blockIndex < 0 || blockIndex >= view.state.doc.childCount) {
+      return;
+    }
+    gutter.dataset.input = 'keyboard';
+    closeMenu(false);
+    const tr = insertEmptyBlockWithSlashMenu(view.state, blockIndex, 'below');
+    if (tr === null) {
+      return;
+    }
+    view.dispatch(tr);
+    view.focus();
+    keyboardReturnCaret = null;
+    if (slashMenuOpenWithoutSlash(view.state)) {
+      lockBlockMenuGutter(view, blockIndex + 1, 'slash', 'add');
+    }
+  };
+
+  const handleGutterButtonKeydown = (event: KeyboardEvent, control: HTMLButtonElement): void => {
+    if (menuOpen && control === grip) {
+      return;
+    }
+    const blockIndex = gutterBlockIndex();
+    if (blockIndex < 0) {
+      return;
+    }
+    gutter.dataset.input = 'keyboard';
+    if (event.key === 'Escape' && !menuOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      returnFocusToCaret();
+      return;
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (control === grip) {
+        openMenu(blockIndex, 'keyboard');
+      } else {
+        openAddBelowFromKeyboard(blockIndex);
+      }
+      return;
+    }
+    if (!menuOpen) {
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+        if (control === grip) {
+          event.preventDefault();
+          add.focus();
+        }
+      }
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+        if (control === add) {
+          event.preventDefault();
+          grip.focus();
+        }
+      }
+    }
+  };
+
+  add.addEventListener('keydown', (event) => {
+    if (event.currentTarget === add) {
+      handleGutterButtonKeydown(event, add);
+    }
+  });
+  grip.addEventListener('keydown', (event) => {
+    if (event.currentTarget === grip) {
+      handleGutterButtonKeydown(event, grip);
+    }
+  });
+
+  const focusFromCommand = (blockIndex: number, caretPos: number): void => {
+    keyboardReturnCaret = caretPos;
+    dispatchHover(view, blockIndex, true);
+    const focusGrip = (): void => {
+      gutter.dataset.input = 'keyboard';
+      grip.focus();
+    };
+    if (layoutFrame !== null && win !== null && win !== undefined) {
+      win.cancelAnimationFrame(layoutFrame);
+      layoutFrame = null;
+    }
+    relayout();
+    const frameWindow = view.dom.ownerDocument.defaultView;
+    if (frameWindow !== null && typeof frameWindow.requestAnimationFrame === 'function') {
+      frameWindow.requestAnimationFrame(focusGrip);
+    } else {
+      queueMicrotask(focusGrip);
+    }
+  };
+
+  registerBlockHandleKeyboard(view, { focusFromCommand });
+
   for (const control of [add, grip]) {
     control.addEventListener('focus', () => {
       gutter.dataset.input = 'keyboard';
@@ -1320,6 +1472,7 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     destroy(): void {
       destroyed = true;
       hideTooltip();
+      unregisterBlockHandleKeyboard(view);
       blockMenuSyncs.delete(view);
       clearBlockMenuLock(view);
       stopOutsidePress();
@@ -1338,9 +1491,12 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
 export function blockHandleKeymap(): Record<string, Command> {
   return {
     Escape: selectCaretBlockCommand(),
+    [BLOCK_HANDLE_FOCUS_BINDING]: focusBlockHandleCommand(),
     ...blockMoveKeymap(),
   };
 }
+
+export { BLOCK_HANDLE_FOCUS_BINDING } from './keymap/block-handle-keyboard.js';
 
 export function blockHandlePlugin(): Plugin {
   let overlay: BlockHandleOverlay | null = null;

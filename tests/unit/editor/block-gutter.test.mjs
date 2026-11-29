@@ -251,7 +251,8 @@ test('clicking the grip opens a searchable menu headed by the block type', async
     const gutter = gutterElement(view, 0);
     const grip = gutter.querySelector('.block-gutter-grip');
     const tooltip = grip.querySelector('.block-gutter-tooltip');
-    assert.equal(grip.getAttribute('aria-label'), 'Block menu');
+    const { GRIP_ACCESSIBLE_NAME } = await loadRenderer(gutterUrl);
+    assert.equal(grip.getAttribute('aria-label'), GRIP_ACCESSIBLE_NAME);
     assert.equal(tooltip.textContent, 'Drag to move this block. Click to open the menu.');
     assert.equal(tooltip.dataset.open, 'false');
     assert.equal(grip.getAttribute('aria-describedby'), tooltip.id);
