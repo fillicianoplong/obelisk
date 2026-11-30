@@ -1,5 +1,11 @@
 import { Plugin, PluginKey } from 'prosemirror-state';
 import type { EditorState, Transaction } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
+import {
+  bindBubblePortalListeners,
+  syncPortaledBubbles,
+  unbindBubblePortalListeners,
+} from '../bubble/bubble-portal.js';
 
 export interface TableCellAddress {
   blockIndex: number;
@@ -143,8 +149,10 @@ export function tableSelectionPlugin(): Plugin {
         return value;
       },
     },
-    view(view) {
+    view(view: EditorView) {
       paintTableSelectionInDom(view.dom, view.state);
+      bindBubblePortalListeners(view);
+      syncPortaledBubbles(view);
       return {
         update(nextView, prevState) {
           const prev = tableSelectionState(prevState);
@@ -160,6 +168,10 @@ export function tableSelectionPlugin(): Plugin {
           ) {
             paintTableSelectionInDom(nextView.dom, nextView.state);
           }
+          syncPortaledBubbles(nextView);
+        },
+        destroy() {
+          unbindBubblePortalListeners(view);
         },
       };
     },
