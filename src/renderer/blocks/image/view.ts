@@ -209,7 +209,7 @@ export class ImageBlockView implements NodeView {
         this.runImageCommand('image-drawing-clear');
       },
     });
-    this.drawingToolbar.root.classList.add('bubble', 'image-drawing-toolbar');
+    this.drawingToolbar.root.classList.add('image-drawing-toolbar');
     this.drawingToolbar.root.hidden = true;
 
     this.drawToggleVis = document.createElement('button');
@@ -229,7 +229,9 @@ export class ImageBlockView implements NodeView {
     this.drawModeDone.addEventListener('click', () => {
       setImageDrawMode(null);
     });
-    this.drawingToolbar.root.append(this.drawToggleVis, this.drawModeDone);
+    this.drawingToolbar.bubble.divider('motion-div');
+    this.drawingToolbar.bubble.register({ id: 'toggle-vis', node: this.drawToggleVis });
+    this.drawingToolbar.bubble.register({ id: 'draw-done', node: this.drawModeDone, pinned: true });
 
     this.strokeUnbind = bindStrokeSurface({
       surface: this.drawSurface,
@@ -249,6 +251,7 @@ export class ImageBlockView implements NodeView {
     this.frame.append(this.orient);
     this.dom.append(this.imageBubble.root, this.frame, this.drawingToolbar.root);
     this.imageBubble.bindHost(this.dom);
+    this.drawingToolbar.bindHost(this.dom);
     this.dom.addEventListener('mousedown', this.onSelectMouseDown);
     this.drawModeUnsub = subscribeImageDrawMode(() => this.syncDrawMode());
     void this.render(node);
@@ -368,7 +371,6 @@ export class ImageBlockView implements NodeView {
     const active = blockId.length > 0 && modeId === blockId;
     this.dom.classList.toggle('image-block--draw-mode', active);
     this.drawingToolbar.root.hidden = !active;
-    this.imageBubble.root.hidden = active;
     this.drawToolbarBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
     for (const handle of this.handles.values()) {
       handle.style.display = active ? 'none' : '';
@@ -538,7 +540,15 @@ export class ImageBlockView implements NodeView {
     this.imageBubble.syncHorizontalClamp(column instanceof HTMLElement ? column : null);
     this.imageBubble.layout();
     if (this.dom.classList.contains('image-block--draw-mode')) {
+      const stackGap = this.toolbarGapPx();
+      const mainToolbarHeight = this.imageBubble.root.offsetHeight || toolbarHeight;
+      this.drawingToolbar.root.style.setProperty(
+        '--image-draw-toolbar-stack',
+        `${mainToolbarHeight + stackGap}px`,
+      );
       this.drawingToolbar.root.classList.toggle('bubble--below', roomAbove < needed);
+      this.drawingToolbar.layout();
+      this.drawingToolbar.bubble.syncHorizontalClamp(column instanceof HTMLElement ? column : null);
     }
   }
 

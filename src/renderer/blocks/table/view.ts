@@ -67,6 +67,27 @@ export class TableBlockView implements NodeView {
       dom: this.dom,
       blockIndex: () => this.blockIndex(),
     });
+    this.dom.addEventListener('focusout', () => {
+      queueMicrotask(() => {
+        const active = this.view.dom.ownerDocument.activeElement;
+        if (active instanceof Node && this.dom.contains(active)) {
+          return;
+        }
+        if (active instanceof Node && bubbleInteractionTarget(active)) {
+          return;
+        }
+        const blockIndex = this.blockIndex();
+        const tableSel = tableSelectionState(this.view.state);
+        if (
+          blockIndex !== null
+          && tableSel.active !== null
+          && tableSel.active.blockIndex === blockIndex
+        ) {
+          this.view.dispatch(setTableSelection(this.view.state.tr, null));
+          syncPortaledBubbles(this.view);
+        }
+      });
+    });
     const onDocumentMouseMove = (event: MouseEvent) => {
       if (this.dragAnchor === null) {
         return;
@@ -114,11 +135,19 @@ export class TableBlockView implements NodeView {
       this.dragAnchor = null;
       this.dragSelecting = false;
     };
+    const finishRangeMouseUp = (event: MouseEvent) => {
+      if (event.button !== 0) {
+        return;
+      }
+      onDocumentMouseUp();
+    };
     document.addEventListener('mousemove', onDocumentMouseMove);
-    document.addEventListener('mouseup', onDocumentMouseUp);
+    document.addEventListener('mouseup', finishRangeMouseUp);
+    this.table.addEventListener('mouseup', finishRangeMouseUp);
     this.endRangeDrag = () => {
       document.removeEventListener('mousemove', onDocumentMouseMove);
-      document.removeEventListener('mouseup', onDocumentMouseUp);
+      document.removeEventListener('mouseup', finishRangeMouseUp);
+      this.table.removeEventListener('mouseup', finishRangeMouseUp);
     };
     this.table.addEventListener('mousedown', (event) => {
       if (!(event.target instanceof HTMLElement)) {
@@ -150,6 +179,14 @@ export class TableBlockView implements NodeView {
       }
       this.dragAnchor = { row, col };
       this.dragSelecting = false;
+      if (!this.dragSelecting) {
+        const head = { blockIndex, row, col };
+        this.view.dispatch(setTableSelection(this.view.state.tr, {
+          active: head,
+          anchor: head,
+          head,
+        }));
+      }
     });
     this.render(node);
   }

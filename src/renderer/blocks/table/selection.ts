@@ -1,4 +1,4 @@
-import { Plugin, PluginKey } from 'prosemirror-state';
+import { NodeSelection, Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
@@ -6,6 +6,7 @@ import {
   syncPortaledBubbles,
   unbindBubblePortalListeners,
 } from '../bubble/bubble-portal.js';
+import { bubbleInteractionTarget } from '../bubble/block-focus.js';
 
 export interface TableCellAddress {
   blockIndex: number;
@@ -133,6 +134,32 @@ function paintTableSelectionInDom(root: ParentNode, state: EditorState): void {
   }
 }
 
+function shouldClearTableSelectionOnEditorChange(
+  state: EditorState,
+  transactions: readonly Transaction[],
+): boolean {
+  const tableSel = tableSelectionState(state);
+  if (tableSel.active === null) {
+    return false;
+  }
+  if (transactions.some((tr) => tr.getMeta(tableSelectionKey) !== undefined)) {
+    return false;
+  }
+  if (!transactions.some((tr) => tr.selectionSet || tr.docChanged)) {
+    return false;
+  }
+  const selection = state.selection;
+  if (selection instanceof NodeSelection) {
+    const blockIndex = state.doc.resolve(selection.from).index(0);
+    return blockIndex !== tableSel.active.blockIndex;
+  }
+  if (selection instanceof TextSelection) {
+    const blockIndex = selection.$from.index(0);
+    return blockIndex !== tableSel.active.blockIndex;
+  }
+  return false;
+}
+
 export function tableSelectionPlugin(): Plugin {
   return new Plugin({
     key: tableSelectionKey,
@@ -149,7 +176,46 @@ export function tableSelectionPlugin(): Plugin {
         return value;
       },
     },
+    appendTransaction(transactions, _oldState, newState) {
+      if (!shouldClearTableSelectionOnEditorChange(newState, transactions)) {
+        return null;
+      }
+      return setTableSelection(newState.tr, null);
+    },
     view(view: EditorView) {
+      const clearIfOutsideTable = (event: Event) => {
+        const tableSel = tableSelectionState(view.state);
+        if (tableSel.active === null) {
+          return;
+        }
+        const target = event.target;
+        if (target instanceof Element) {
+          if (target.closest('.table-block') !== null) {
+            return;
+          }
+          if (bubbleInteractionTarget(target)) {
+            return;
+          }
+        }
+        let tr = setTableSelection(view.state.tr, null);
+        if (target instanceof Element) {
+          const pos = view.posAtDOM(target, 0);
+          if (pos >= 0) {
+            const $pos = view.state.doc.resolve(pos);
+            if ($pos.parent.isTextblock) {
+              tr = tr.setSelection(TextSelection.near($pos));
+            }
+          }
+        }
+        view.dispatch(tr);
+        const active = view.dom.ownerDocument.activeElement;
+        if (active instanceof HTMLElement && active.closest('.table-block') !== null) {
+          active.blur();
+        }
+        syncPortaledBubbles(view);
+      };
+      const doc = view.dom.ownerDocument;
+      doc.addEventListener('mousedown', clearIfOutsideTable, true);
       paintTableSelectionInDom(view.dom, view.state);
       bindBubblePortalListeners(view);
       syncPortaledBubbles(view);
@@ -171,6 +237,7 @@ export function tableSelectionPlugin(): Plugin {
           syncPortaledBubbles(nextView);
         },
         destroy() {
+          doc.removeEventListener('mousedown', clearIfOutsideTable, true);
           unbindBubblePortalListeners(view);
         },
       };

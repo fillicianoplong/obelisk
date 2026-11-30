@@ -125,6 +125,7 @@ export class BubbleToolbar {
       return;
     }
     this.root.style.maxWidth = `${maxW}px`;
+    this.root.style.width = `${maxW}px`;
     const ids = [...this.ordered];
     const widths = new Map<string, number>();
     for (const id of ids) {
@@ -136,25 +137,53 @@ export class BubbleToolbar {
       row.slot.style.removeProperty('display');
       widths.set(id, row.slot.offsetWidth || row.slot.getBoundingClientRect().width);
     }
-    this.overflowHost.hidden = true;
     const moreWidth = Math.ceil(this.moreButton.getBoundingClientRect().width) || 36;
-    let budget = maxW - 16 - moreWidth;
-    const overflowed: string[] = [];
+    const padding = 16;
     for (const id of ids) {
       const row = this.slots.get(id);
       if (row === undefined) {
         continue;
       }
-      const w = widths.get(id) ?? 0;
-      if (row.pinned || budget - w >= 0) {
-        budget -= w;
-        row.slot.classList.remove('bubble-slot--hidden');
-        row.slot.style.removeProperty('display');
-      } else if (!row.pinned) {
-        overflowed.push(id);
-        row.slot.classList.add('bubble-slot--hidden');
-        row.slot.style.display = 'none';
+      row.slot.classList.remove('bubble-slot--hidden');
+      row.slot.style.removeProperty('display');
+    }
+    this.overflowHost.hidden = true;
+    const overflowed: string[] = [];
+    const visibleWidth = (): number => {
+      let total = padding;
+      for (const id of ids) {
+        const row = this.slots.get(id);
+        if (row === undefined || row.slot.classList.contains('bubble-slot--hidden')) {
+          continue;
+        }
+        total += widths.get(id) ?? 0;
       }
+      if (overflowed.length > 0) {
+        total += moreWidth;
+      }
+      return total;
+    };
+    while (visibleWidth() > maxW) {
+      let victim: string | null = null;
+      for (let index = ids.length - 1; index >= 0; index -= 1) {
+        const id = ids[index];
+        const row = this.slots.get(id);
+        if (row !== undefined && !row.slot.classList.contains('bubble-slot--hidden')) {
+          victim = id;
+          break;
+        }
+      }
+      if (victim === null) {
+        break;
+      }
+      const row = this.slots.get(victim);
+      if (row === undefined) {
+        break;
+      }
+      overflowed.unshift(victim);
+      row.slot.classList.add('bubble-slot--hidden');
+      row.slot.style.display = 'none';
+      this.overflowHost.hidden = false;
     }
     this.overflowMenu.replaceChildren();
     if (overflowed.length === 0) {

@@ -60,6 +60,7 @@ const electronTestFiles = [
   path.join('tests', 'integration', 'editor', 'empty-block-hint.test.mjs'),
   path.join('tests', 'integration', 'editor', 'word-count-table.test.mjs'),
   path.join('tests', 'integration', 'editor', 'table-bubble.test.mjs'),
+  path.join('tests', 'integration', 'editor', 'toolbars-v2.test.mjs'),
   path.join('tests', 'integration', 'editor', 'link-bubble.test.mjs'),
   path.join('tests', 'integration', 'editor', 'link-selection.test.mjs'),
   path.join('tests', 'integration', 'editor', 'double-click-word.test.mjs'),
