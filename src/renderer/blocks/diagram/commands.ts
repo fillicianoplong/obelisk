@@ -42,7 +42,7 @@ export function insertDiagramCommand(): Command {
     const node = state.schema.nodes.structured_block.create({
       blockId,
       blockType: 'diagram',
-      payload: stringifyPayload({ source: defaultDiagramSource() }),
+      payload: stringifyPayload({ source: ' ' }),
     });
     const index = caretBlockIndex(state);
     const current = state.doc.child(index);
@@ -65,8 +65,7 @@ export function diagramBlockJsonFromAttrs(
   attrs: Record<string, unknown>,
 ): JsonObject {
   const payload = parsePayload(attrs.payload);
-  const raw = payload && typeof payload.source === 'string' ? payload.source : defaultDiagramSource();
-  const source = raw.trim().length > 0 ? raw : defaultDiagramSource();
+  const source = payload && typeof payload.source === 'string' ? payload.source : defaultDiagramSource();
   return {
     type: 'diagram',
     id: blockId,

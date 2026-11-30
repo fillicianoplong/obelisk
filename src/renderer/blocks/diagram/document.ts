@@ -21,9 +21,10 @@ export function parseDiagramPayload(attrs: Record<string, unknown>): DiagramBloc
   if (payload === null) {
     return { source: defaultDiagramSource() };
   }
-  const raw = typeof payload.source === 'string' ? payload.source : defaultDiagramSource();
-  const source = raw.trim().length > 0 ? raw : defaultDiagramSource();
-  return { source };
+  if (typeof payload.source !== 'string') {
+    return { source: defaultDiagramSource() };
+  }
+  return { source: payload.source };
 }
 
 export function diagramPayloadString(block: JsonObject): string {
