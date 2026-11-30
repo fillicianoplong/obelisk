@@ -2,9 +2,9 @@ import type { JsonObject } from '../../../shared/ipc/types.js';
 import type { DrawingBlock, Stroke } from '../../../shared/schema/types.js';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
 
-/** Default pad size in block pixel space (fits the letter text column at 96 dpi). */
-export const DEFAULT_DRAWING_WIDTH = 624;
-export const DEFAULT_DRAWING_HEIGHT = 280;
+import { DEFAULT_DRAWING_HEIGHT, DEFAULT_DRAWING_WIDTH } from '../../../shared/drawing/pad-size.js';
+
+export { DEFAULT_DRAWING_HEIGHT, DEFAULT_DRAWING_WIDTH };
 
 export function defaultDrawingBody(): Omit<DrawingBlock, 'id' | 'type'> {
   return {
