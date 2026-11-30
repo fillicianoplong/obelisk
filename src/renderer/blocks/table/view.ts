@@ -108,7 +108,9 @@ export class TableBlockView implements NodeView {
           active: head,
           anchor,
           head,
-        }));
+        }).setMeta('tablePointer', true));
+        paintTableSelectionInDom(this.view.dom, this.view.state);
+        syncPortaledBubbles(this.view);
       }
     };
     const onDocumentMouseUp = () => {
@@ -129,6 +131,8 @@ export class TableBlockView implements NodeView {
       }
       if (this.dragSelecting) {
         this.view.dom.ownerDocument.getSelection()?.removeAllRanges();
+        paintTableSelectionInDom(this.view.dom, this.view.state);
+        syncPortaledBubbles(this.view);
       }
       onDocumentMouseUp();
     };
@@ -175,11 +179,14 @@ export class TableBlockView implements NodeView {
         const current = tableSelectionState(this.view.state);
         const anchor = current.anchor ?? { blockIndex, row, col };
         const head = { blockIndex, row, col };
+        clearTableBubbleOutsideSuppression(this.view);
         this.view.dispatch(setTableSelection(this.view.state.tr, {
           active: head,
           anchor,
           head,
-        }));
+        }).setMeta('tablePointer', true));
+        paintTableSelectionInDom(this.view.dom, this.view.state);
+        syncPortaledBubbles(this.view);
         return;
       }
       this.dragAnchor = { row, col };
@@ -470,10 +477,9 @@ export class TableBlockView implements NodeView {
   }
 
   selectNode(): void {
-    if (!blockGripSelectionActive(this.view.state)) {
-      return;
+    if (blockGripSelectionActive(this.view.state)) {
+      syncBlockFocusRing(this.dom, { selected: true });
     }
-    syncBlockFocusRing(this.dom, { selected: true });
     requestAnimationFrame(() => {
       this.bubble.relayout();
       syncPortaledBubbles(this.view);

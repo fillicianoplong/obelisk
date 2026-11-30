@@ -44,6 +44,12 @@ import {
   takeScrollAnchor,
 } from './layout/paginate-plugin.js';
 import { posAtCoordsForEditor } from './layout/page-pointer.js';
+import {
+  paintTableSelectionInDom,
+  setTableSelection,
+  setTableBubbleOutsideSuppressed,
+} from '../blocks/table/selection.js';
+import { syncPortaledBubbles } from '../blocks/bubble/bubble-portal.js';
 import { bindPageOriginScroll } from './layout/page-scroll.js';
 import {
   createWordClickSession,
@@ -286,6 +292,35 @@ function installEditorCommands(
       runWithSynchronousEditorUpdate(() => {
         const tr = pasteBlockJson(view.state.tr, block, newBlockId, after);
         view.dispatch(tr);
+      });
+    },
+    clearTableSelection() {
+      runWithSynchronousEditorUpdate(() => {
+        view.dispatch(setTableSelection(view.state.tr, null));
+        setTableBubbleOutsideSuppressed(view, true);
+        paintTableSelectionInDom(view.dom, view.state);
+        syncPortaledBubbles(view);
+        const doc = view.dom.ownerDocument;
+        for (const portaled of doc.querySelectorAll<HTMLElement>('.bubble-layer .bubble[aria-label="Table"]')) {
+          portaled.classList.remove('bubble--shown');
+        }
+      });
+    },
+    selectTableCellRange(
+      blockIndex: number,
+      fromRow: number,
+      fromCol: number,
+      toRow: number,
+      toCol: number,
+    ) {
+      runWithSynchronousEditorUpdate(() => {
+        const anchor = { blockIndex, row: fromRow, col: fromCol };
+        const head = { blockIndex, row: toRow, col: toCol };
+        view.dispatch(
+          setTableSelection(view.state.tr, { active: head, anchor, head }).setMeta('tablePointer', true),
+        );
+        paintTableSelectionInDom(view.dom, view.state);
+        syncPortaledBubbles(view);
       });
     },
     setChecklistChecked(blockIndex: number, itemIndex: number, checked: boolean) {

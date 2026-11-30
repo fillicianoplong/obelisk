@@ -81,7 +81,13 @@ function tableBubbleShouldShow(registration: PortaledBubbleRegistration, view: E
   if (blockIndex === null) {
     return false;
   }
+  if (tableBubbleSuppressedByOutsideClick(view)) {
+    return false;
+  }
   const { active } = tableSelectionState(view.state);
+  if (active !== null && active.blockIndex === blockIndex) {
+    return true;
+  }
   const selection = view.state.selection;
   const editorBlockIndex = (() => {
     const selection = view.state.selection;

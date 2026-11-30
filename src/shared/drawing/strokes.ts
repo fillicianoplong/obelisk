@@ -6,13 +6,13 @@ export const DEFAULT_INK = '#000000';
 /** Pen palette (Drawing tools reference: 8 colors). */
 export const PEN_COLORS = [
   '#000000',
-  '#B3261E',
-  '#2B5797',
-  '#0E6B0E',
-  '#8A5100',
-  '#5C2D91',
-  '#6E4B2A',
-  '#4A5361',
+  '#FF0000',
+  '#00FF00',
+  '#0000FF',
+  '#FFFF00',
+  '#FF00FF',
+  '#00FFFF',
+  '#FF8000',
 ] as const;
 
 /** Highlighter palette (4 colors). */

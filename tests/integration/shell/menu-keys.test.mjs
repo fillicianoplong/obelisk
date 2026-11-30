@@ -66,7 +66,7 @@ const SNAPSHOT = `(() => {
     saveItem: item('[data-item="file-save"]'),
     saveAsItem: item('[data-item="file-save-as"]'),
     exportItem: item('[data-item="file-export"]'),
-    pdf: item('[data-item="file-export-pdf"]'),
+    exportDialog: document.querySelector('[data-region="export-dialog"]') !== null,
     spelling: item('[data-item="tools-spelling"]'),
     settings: item('[data-item="tools-settings"]'),
     tabs: [...document.querySelectorAll('[role="tab"]')].map((node) => ({
@@ -300,24 +300,7 @@ test('the menu bar opens File and Settings from the keyboard', { timeout: 60_000
     'Down lands on Export',
   );
   assert.equal(exportItem.exportItem.expanded, 'false');
-
-  await pressKey(client, 'ArrowRight', 'ArrowRight', 39);
-  const submenu = await waitForMenu(
-    client,
-    (state) =>
-      state.panels.some((panel) => panel.id === 'menu-panel-file-export') &&
-      state.exportItem.expanded === 'true',
-    'Right opens the Export submenu',
-  );
-  assert.equal(submenu.pdf.disabled, null);
-  assert.equal(submenu.pdf.label, 'PDF…');
-
-  await pressKey(client, 'ArrowLeft', 'ArrowLeft', 37);
-  await waitForMenu(
-    client,
-    (state) => state.focused?.id === 'menu-item-file-export' && state.panels.length === 1,
-    'Left closes the Export submenu',
-  );
+  assert.equal(exportItem.exportItem.label, 'Export… Ctrl+Shift+E');
 
   await pressKey(client, 'Home', 'Home', 36);
   await waitForMenu(client, (state) => state.focused?.id === 'menu-item-file-new', 'Home returns to New');
@@ -533,7 +516,7 @@ test('clicking outside closes a pointer-open menu, and hover does not open with 
   );
 });
 
-test('a pointer-open submenu still closes from a page click', { timeout: 60_000 }, async (t) => {
+test('a pointer-open Export command still closes from a page click', { timeout: 60_000 }, async (t) => {
   const client = await launchMenu(t);
   await clickPage(client);
   await evaluate(client, `document.querySelector('[data-menu="file"]').click()`);
@@ -545,11 +528,11 @@ test('a pointer-open submenu still closes from a page click', { timeout: 60_000 
   await hoverSelector(client, '[data-item="file-export"]');
   await waitForMenu(
     client,
-    (state) => state.panels.some((panel) => panel.id === 'menu-panel-file-export'),
-    'Export submenu is open',
+    (state) => state.focused?.id === 'menu-item-file-export',
+    'Export is highlighted',
   );
   await clickPage(client);
-  await waitForMenu(client, (state) => state.panels.length === 0, 'page click closes the submenu');
+  await waitForMenu(client, (state) => state.panels.length === 0, 'page click closes File');
 });
 
 test('pointer hover does not show the focus ring, and only one item stays highlighted', { timeout: 60_000 }, async (t) => {

@@ -2,6 +2,16 @@ import type { ContextMenuTarget } from './target.js';
 
 export const CONTEXT_MENU_REQUEST = 'obelisk:context-menu-request';
 export const CONTEXT_MENU_RESTORE_FOCUS = 'obelisk:context-menu-restore-focus';
+export const OPEN_GRIP_CONTEXT_MENU = 'obelisk:open-grip-context-menu';
+
+export interface OpenGripContextMenuDetail {
+  blockIndex: number;
+  clientX: number;
+  clientY: number;
+  keyboard: boolean;
+  selectionAnchor?: number;
+  selectionHead?: number;
+}
 
 export interface ContextMenuRequestDetail extends ContextMenuTarget {
   tabId: string;

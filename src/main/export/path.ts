@@ -60,11 +60,15 @@ export function defaultExportPath(
   documentsDirectory: string,
   privateRoots: readonly string[],
   pathApi: PlatformPath = path,
+  rememberedDirectory?: string,
 ): string | undefined {
   if (sourcePath !== null && sourcePath.length > 0) {
     const base = pathApi.basename(sourcePath, pathApi.extname(sourcePath));
     const directory = pathApi.dirname(sourcePath);
     return pathApi.join(directory, exportFileName(base, format));
+  }
+  if (typeof rememberedDirectory === 'string' && rememberedDirectory.length > 0) {
+    return pathApi.join(rememberedDirectory, exportFileName(UNTITLED_EXPORT_BASE, format));
   }
   const directory = defaultDocumentDirectory({
     documents: documentsDirectory,

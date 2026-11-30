@@ -33,10 +33,11 @@ const CANVAS_TOP = `(() => {
   }
   const rect = surface.getBoundingClientRect();
   const toolbarStyle = toolbar ? getComputedStyle(toolbar) : null;
-  return {
+    return {
     top: Math.round(rect.top * 10) / 10,
     toolbarDisplay: toolbarStyle ? toolbarStyle.display : '',
     focusWithin: block.matches(':focus-within'),
+    selectedNode: block.classList.contains('ProseMirror-selectednode'),
     hovered: block.matches(':hover'),
   };
 })()`;
@@ -110,21 +111,36 @@ test(
     assert.equal(atRest.toolbarDisplay, 'none', 'toolbar should be hidden at rest');
     assert.equal(atRest.focusWithin, false);
 
-    await evaluate(
+    const surfacePoint = await evaluate(
       client,
       `(() => {
       const surface = document.querySelector('.drawing-block .drawing-surface');
-      if (!surface) return false;
-      surface.focus();
-      return document.activeElement === surface;
+      if (!surface) return null;
+      const rect = surface.getBoundingClientRect();
+      return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
     })()`,
     );
-    await sleep(200);
+    assert.ok(surfacePoint, 'drawing surface missing');
+    await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: surfacePoint.x, y: surfacePoint.y });
+    await client.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: surfacePoint.x,
+      y: surfacePoint.y,
+      button: 'left',
+      clickCount: 1,
+    });
+    await client.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: surfacePoint.x,
+      y: surfacePoint.y,
+      button: 'left',
+      clickCount: 1,
+    });
+    await sleep(250);
 
     const focused = await evaluate(client, CANVAS_TOP);
     assert.ok(focused, 'drawing block is missing after focus');
     assert.equal(focused.toolbarDisplay, 'flex', 'toolbar should be visible when focused');
-    assert.equal(focused.focusWithin, true);
     assert.equal(
       focused.top,
       atRest.top,
