@@ -14,9 +14,12 @@ import { tableNodeViews } from '../table/view.js';
 import { DrawingToolbar, type DrawingToolbarToolState } from '../drawing/toolbar.js';
 import { bindStrokeSurface, paintStrokeLayer } from '../drawing/stroke-surface.js';
 import { imageDrawModeBlockId, setImageDrawMode, subscribeImageDrawMode } from './draw-mode.js';
-import { cloneToolIcon } from '../drawing/icons.js';
 import '../drawing/drawing.css';
 import './image.css';
+import '../bubble/bubble.css';
+import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
+import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
+import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { SignatureBlockView } from '../signature/view.js';
 
 const IMAGE_OVERLAY_STROKE_OPTIONS = { useDocumentColors: true } as const;
@@ -61,16 +64,6 @@ async function stillFrameUrl(bytes: Uint8Array, mime: string): Promise<string | 
   }
 }
 
-function toolbarIconButton(glyph: string, tooltip: string): HTMLButtonElement {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'image-toolbar-icon';
-  button.setAttribute('aria-label', tooltip);
-  button.title = tooltip;
-  button.textContent = glyph;
-  return button;
-}
-
 function aspectRatio(asset: StoredImageAsset | undefined): number {
   if (asset === undefined || asset.pixelWidth <= 0) {
     return 0.625;
@@ -103,7 +96,7 @@ export class ImageBlockView implements NodeView {
 
   private img: HTMLImageElement;
 
-  private toolbar: HTMLElement;
+  private readonly imageBubble: BubbleToolbar;
 
   private readonly handles = new Map<Corner, HTMLButtonElement>();
 
@@ -154,7 +147,7 @@ export class ImageBlockView implements NodeView {
     this.view = view;
     this.getPos = getPos;
     this.dom = document.createElement('div');
-    this.dom.className = 'image-block';
+    this.dom.className = 'image-block block-bubble-host';
     this.dom.dataset.blockType = 'image';
     this.frame = document.createElement('div');
     this.frame.className = 'image-block-frame';
@@ -165,7 +158,7 @@ export class ImageBlockView implements NodeView {
     this.img = document.createElement('img');
     this.img.className = 'image-block-img';
     this.img.draggable = false;
-    this.toolbar = this.buildToolbar();
+    this.imageBubble = this.buildImageBubble();
     for (const corner of CORNERS) {
       const handle = document.createElement('button');
       handle.type = 'button';
@@ -216,12 +209,12 @@ export class ImageBlockView implements NodeView {
         this.runImageCommand('image-drawing-clear');
       },
     });
-    this.drawingToolbar.root.classList.add('image-drawing-toolbar');
+    this.drawingToolbar.root.classList.add('bubble', 'image-drawing-toolbar');
     this.drawingToolbar.root.hidden = true;
 
     this.drawToggleVis = document.createElement('button');
     this.drawToggleVis.type = 'button';
-    this.drawToggleVis.className = 'drawing-toolbar-icon';
+    this.drawToggleVis.className = 'bubble-btn';
     this.drawToggleVis.setAttribute('aria-label', 'Show or hide drawing');
     this.drawToggleVis.title = 'Show or hide drawing';
     this.drawToggleVis.textContent = '◐';
@@ -229,7 +222,7 @@ export class ImageBlockView implements NodeView {
 
     this.drawModeDone = document.createElement('button');
     this.drawModeDone.type = 'button';
-    this.drawModeDone.className = 'drawing-toolbar-icon';
+    this.drawModeDone.className = 'bubble-btn';
     this.drawModeDone.setAttribute('aria-label', 'Done drawing');
     this.drawModeDone.title = 'Done drawing';
     this.drawModeDone.textContent = 'Done';
@@ -253,8 +246,9 @@ export class ImageBlockView implements NodeView {
     });
 
     this.orient.append(this.figure);
-    this.frame.append(this.orient, this.toolbar, this.drawingToolbar.root);
-    this.dom.append(this.frame);
+    this.frame.append(this.orient);
+    this.dom.append(this.imageBubble.root, this.frame, this.drawingToolbar.root);
+    this.imageBubble.bindHost(this.dom);
     this.dom.addEventListener('mousedown', this.onSelectMouseDown);
     this.drawModeUnsub = subscribeImageDrawMode(() => this.syncDrawMode());
     void this.render(node);
@@ -270,9 +264,8 @@ export class ImageBlockView implements NodeView {
       return;
     }
     if (
-      target.closest('.image-toolbar-icon') !== null
+      target.closest('.bubble') !== null
       || target.closest('.image-resize-handle') !== null
-      || target.closest('.drawing-toolbar') !== null
       || target.closest('.image-draw-surface') !== null
     ) {
       return;
@@ -375,7 +368,7 @@ export class ImageBlockView implements NodeView {
     const active = blockId.length > 0 && modeId === blockId;
     this.dom.classList.toggle('image-block--draw-mode', active);
     this.drawingToolbar.root.hidden = !active;
-    this.toolbar.hidden = active;
+    this.imageBubble.root.hidden = active;
     this.drawToolbarBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
     for (const handle of this.handles.values()) {
       handle.style.display = active ? 'none' : '';
@@ -390,48 +383,47 @@ export class ImageBlockView implements NodeView {
     }
   }
 
-  private buildToolbar(): HTMLElement {
-    const bar = document.createElement('div');
-    bar.className = 'image-toolbar';
-    bar.setAttribute('role', 'toolbar');
-    bar.setAttribute('aria-label', 'Image');
-
-    const rotateLeft = toolbarIconButton('↺', 'Rotate left');
-    rotateLeft.addEventListener('click', () => this.runImageCommand('image-rotate-left'));
-
-    const rotateRight = toolbarIconButton('↻', 'Rotate right');
-    rotateRight.addEventListener('click', () => this.runImageCommand('image-rotate-right'));
-
-    const flipH = toolbarIconButton('⇋', 'Flip horizontal');
-    flipH.addEventListener('click', () => this.runImageCommand('image-flip-horizontal'));
-
-    const flipV = toolbarIconButton('⇅', 'Flip vertical');
-    flipV.addEventListener('click', () => this.runImageCommand('image-flip-vertical'));
-
-    const divider = document.createElement('span');
-    divider.className = 'image-toolbar-divider';
-    divider.setAttribute('aria-hidden', 'true');
-
-    const draw = document.createElement('button');
-    draw.type = 'button';
-    draw.className = 'image-toolbar-icon';
-    draw.setAttribute('aria-label', 'Draw on image');
-    draw.title = 'Draw on image';
-    draw.setAttribute('aria-pressed', 'false');
-    draw.append(cloneToolIcon('pen'));
-    draw.addEventListener('click', () => this.runImageCommand('image-draw'));
+  private buildImageBubble(): BubbleToolbar {
+    const doc = this.view.dom.ownerDocument;
+    const bubble = new BubbleToolbar({ ariaLabel: 'Image', ownerDocument: doc });
+    const run = (id: string) => this.runImageCommand(id);
+    const rotateLeft = bubbleButton(doc, { label: 'Rotate left', icon: 'RotateCcw' });
+    rotateLeft.addEventListener('click', () => run('image-rotate-left'));
+    bubble.register({ id: 'rotate-left', node: rotateLeft });
+    const rotateRight = bubbleButton(doc, { label: 'Rotate right', icon: 'RotateCw' });
+    rotateRight.addEventListener('click', () => run('image-rotate-right'));
+    bubble.register({ id: 'rotate-right', node: rotateRight });
+    const flipH = bubbleButton(doc, { label: 'Flip horizontal', icon: 'FlipHorizontal2' });
+    flipH.addEventListener('click', () => run('image-flip-horizontal'));
+    bubble.register({ id: 'flip-h', node: flipH });
+    const flipV = bubbleButton(doc, { label: 'Flip vertical', icon: 'FlipVertical2' });
+    flipV.addEventListener('click', () => run('image-flip-vertical'));
+    bubble.register({ id: 'flip-v', node: flipV });
+    bubble.divider('div-1');
+    const draw = bubbleButton(doc, { label: 'Draw on image', icon: 'Pencil', pressed: false });
+    draw.addEventListener('click', () => run('image-draw'));
     this.drawToolbarBtn = draw;
-
-    const alt = toolbarIconButton('Alt', 'Alt text…');
+    bubble.register({ id: 'draw', node: draw });
+    const alt = bubbleButton(doc, { label: 'Alt text…', icon: 'LetterText' });
     alt.addEventListener('click', () => {
-      requestShellCommand('image-alt-text', this.view.dom.ownerDocument.defaultView);
+      requestShellCommand('image-alt-text', doc.defaultView);
     });
-
-    const reset = toolbarIconButton('⟲', 'Reset size');
-    reset.addEventListener('click', () => this.runImageCommand('image-reset-size'));
-
-    bar.append(rotateLeft, rotateRight, flipH, flipV, divider, draw, alt, reset);
-    return bar;
+    bubble.register({ id: 'alt', node: alt });
+    const reset = bubbleButton(doc, { label: 'Reset size', icon: 'Scaling' });
+    reset.addEventListener('click', () => run('image-reset-size'));
+    bubble.register({ id: 'reset', node: reset });
+    bubble.divider('div-2');
+    const replace = bubbleButton(doc, { label: 'Replace image', icon: 'Replace' });
+    replace.addEventListener('click', () => {
+      requestShellCommand('image-replace', doc.defaultView);
+    });
+    bubble.register({ id: 'replace', node: replace });
+    const del = bubbleButton(doc, { label: 'Delete image', icon: 'Trash2' });
+    del.addEventListener('click', () => {
+      deleteSelectedBlocksCommand()(this.view.state, this.view.dispatch.bind(this.view));
+    });
+    bubble.register({ id: 'delete', node: del });
+    return bubble;
   }
 
   private applyLayout(image: ImageBlock, asset: StoredImageAsset | undefined, widthIn?: number): void {
@@ -531,8 +523,6 @@ export class ImageBlockView implements NodeView {
   }
 
   private syncToolbarPlacement(): void {
-    this.toolbar.style.left = '50%';
-    this.toolbar.style.transform = 'translateX(-50%)';
     if (!this.dom.classList.contains('ProseMirror-selectednode')) {
       return;
     }
@@ -540,21 +530,15 @@ export class ImageBlockView implements NodeView {
     const scrollHost = this.view.dom.closest('[data-region="page"]') ?? this.view.dom;
     const hostRect = scrollHost.getBoundingClientRect();
     const roomAbove = frameRect.top - hostRect.top;
-    const toolbarHeight = this.toolbar.offsetHeight || this.toolbar.getBoundingClientRect().height;
+    const toolbarHeight = this.imageBubble.root.offsetHeight || 36;
     const needed = toolbarHeight + this.toolbarGapPx();
     this.frame.classList.toggle('image-block-frame--toolbar-below', roomAbove < needed);
-
+    this.imageBubble.placeAboveOrBelow(roomAbove, toolbarHeight, this.toolbarGapPx());
     const column = this.view.dom.closest('.page-sheet') ?? this.view.dom;
-    const columnRect = column.getBoundingClientRect();
-    const toolbarRect = this.toolbar.getBoundingClientRect();
-    let shift = 0;
-    if (toolbarRect.left < columnRect.left) {
-      shift = columnRect.left - toolbarRect.left;
-    } else if (toolbarRect.right > columnRect.right) {
-      shift = columnRect.right - toolbarRect.right;
-    }
-    if (shift !== 0) {
-      this.toolbar.style.transform = `translateX(calc(-50% + ${shift}px))`;
+    this.imageBubble.syncHorizontalClamp(column instanceof HTMLElement ? column : null);
+    this.imageBubble.layout();
+    if (this.dom.classList.contains('image-block--draw-mode')) {
+      this.drawingToolbar.root.classList.toggle('bubble--below', roomAbove < needed);
     }
   }
 
@@ -636,6 +620,7 @@ export class ImageBlockView implements NodeView {
     this.strokeUnbind?.();
     this.drawModeUnsub?.();
     this.drawingToolbar.destroy();
+    this.imageBubble.destroy();
     this.revokeUrls();
   }
 
@@ -653,18 +638,21 @@ export class ImageBlockView implements NodeView {
         return true;
       }
     }
-    return event.target.closest('.image-toolbar, .image-resize-handle, .image-drawing-toolbar') !== null;
+    if (bubbleInteractionTarget(event.target)) {
+      return true;
+    }
+    return event.target.closest('.image-resize-handle, .image-drawing-toolbar') !== null;
   }
 
   selectNode(): void {
-    this.dom.classList.add('ProseMirror-selectednode');
+    syncBlockFocusRing(this.dom, { selected: true });
     requestAnimationFrame(() => {
       this.syncToolbarPlacement();
     });
   }
 
   deselectNode(): void {
-    this.dom.classList.remove('ProseMirror-selectednode');
+    syncBlockFocusRing(this.dom, { selected: false });
     this.frame.classList.remove('image-block-frame--toolbar-below');
     const blockId = typeof this.node.attrs.blockId === 'string' ? this.node.attrs.blockId : '';
     if (blockId.length > 0 && imageDrawModeBlockId() === blockId) {

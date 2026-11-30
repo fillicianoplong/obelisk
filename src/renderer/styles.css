@@ -2,6 +2,7 @@
 @import './styles/focus.css';
 @import './styles/scrollbar.css';
 @import './styles/dialog.css';
+@import './blocks/bubble/bubble.css';
 
 html {
   scroll-behavior: var(--scroll-behavior);
