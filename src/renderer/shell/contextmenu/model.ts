@@ -117,14 +117,6 @@ export function blockContextEntries(options: { omitTurnInto?: boolean } = {}): M
     submenu('ctx-block', 'Block', 'b', blockItems),
     separator('ctx-block-sep-1'),
     item({
-      id: 'format-font-dialog',
-      label: 'Font',
-      accessKey: 'f',
-      ellipsis: true,
-      shortcut: 'Ctrl+D',
-      command: 'format-font-dialog',
-    }),
-    item({
       id: 'format-paragraph',
       label: 'Paragraph',
       accessKey: 'p',

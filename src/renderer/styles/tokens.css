@@ -36,6 +36,7 @@
   /* Spacing scale (4 px grid) */
   --space-2xs: 2px;
   --space-xs: 4px;
+  --space-sheet-line-gap: calc(var(--space-xs) + 1px);
   --space-s: 8px;
   --space-m: 12px;
   --space-l: 16px;

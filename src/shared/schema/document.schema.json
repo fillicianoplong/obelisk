@@ -394,6 +394,7 @@
       "required": ["kind", "content"],
       "properties": {
         "kind": { "const": "text" },
+        "align": { "enum": ["left", "center", "right", "justify"] },
         "content": {
           "type": "array",
           "items": { "$ref": "#/$defs/bodyInline" }
