@@ -23,6 +23,8 @@ import { drawingPayloadFromBlock } from './document.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { cloneToolIcon } from './icons.js';
 import './drawing.css';
+import '../bubble/bubble.css';
+import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 
 const MIN_DRAWING_HEIGHT = 120;
 const MAX_DRAWING_HEIGHT = 8000;
@@ -70,7 +72,7 @@ function lineStroke(start: Point, end: Point, color: string, width: number): Str
 function iconButton(label: string, tooltip: string): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'drawing-toolbar-icon';
+  button.className = 'bubble-btn';
   button.setAttribute('aria-label', tooltip);
   button.title = tooltip;
   button.dataset.label = label;
@@ -137,7 +139,7 @@ export class DrawingBlockView implements NodeView {
     this.view = view;
     this.getPos = getPos;
     this.dom = document.createElement('div');
-    this.dom.className = 'drawing-block structured-block';
+    this.dom.className = 'drawing-block structured-block block-bubble-host';
     this.dom.dataset.blockType = 'drawing';
     this.surface = document.createElement('div');
     this.surface.className = 'drawing-surface';
@@ -157,8 +159,8 @@ export class DrawingBlockView implements NodeView {
     this.resizeHandle.setAttribute('aria-label', 'Resize drawing pad height');
     const frame = document.createElement('div');
     frame.className = 'drawing-pad-frame';
-    frame.append(this.toolbar, this.surface, this.resizeHandle);
-    this.dom.append(frame);
+    frame.append(this.surface, this.resizeHandle);
+    this.dom.append(this.toolbar, frame);
     this.bindSurface();
     this.bindResize();
     this.bindThemeRefresh();
@@ -252,7 +254,7 @@ export class DrawingBlockView implements NodeView {
 
   private buildToolbar(): HTMLElement {
     const bar = document.createElement('div');
-    bar.className = 'drawing-toolbar';
+    bar.className = 'bubble';
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Drawing tools');
 
@@ -725,6 +727,9 @@ export class DrawingBlockView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
+    if (bubbleInteractionTarget(event.target)) {
+      return true;
+    }
     const target = event.target;
     if (!(target instanceof Node)) {
       return false;
@@ -733,11 +738,11 @@ export class DrawingBlockView implements NodeView {
   }
 
   selectNode(): void {
-    this.dom.classList.add('ProseMirror-selectednode');
+    syncBlockFocusRing(this.dom, { selected: true });
   }
 
   deselectNode(): void {
-    this.dom.classList.remove('ProseMirror-selectednode');
+    syncBlockFocusRing(this.dom, { selected: false });
   }
 
   destroy(): void {

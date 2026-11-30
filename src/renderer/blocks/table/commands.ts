@@ -1,6 +1,8 @@
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
+import { TextSelection } from 'prosemirror-state';
 import type { JsonObject } from '../../../shared/ipc/types.js';
 import type { TableBlock } from '../../../shared/schema/types.js';
+import { deleteBlockRange } from '../../editor/block-move-commands.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
@@ -276,6 +278,28 @@ export function tableHeaderRowCommand(): Command {
   };
 }
 
+export function tableDeleteTableCommand(): Command {
+  return (state, dispatch) => {
+    const active = activeTableAddress(state);
+    if (active === null || state.doc.childCount <= 1) {
+      return false;
+    }
+    if (dispatch === undefined) {
+      return true;
+    }
+    let tr = deleteBlockRange(state.tr, active.blockIndex, active.blockIndex);
+    const nextIndex = Math.min(active.blockIndex, tr.doc.childCount - 1);
+    const pos = blockStartPos(tr.doc, nextIndex);
+    try {
+      tr = tr.setSelection(TextSelection.create(tr.doc, pos + 1));
+    } catch {
+      tr = tr.setSelection(TextSelection.near(tr.doc.resolve(Math.max(1, pos + 1)), -1));
+    }
+    dispatch(markCloseHistoryGroup(tr));
+    return true;
+  };
+}
+
 export function tableMenuCommand(menuId: string): Command | null {
   switch (menuId) {
     case 'insert-table':
@@ -298,6 +322,8 @@ export function tableMenuCommand(menuId: string): Command | null {
       return tableSortDescendingCommand();
     case 'table-header-row':
       return tableHeaderRowCommand();
+    case 'table-delete-table':
+      return tableDeleteTableCommand();
     default:
       return null;
   }

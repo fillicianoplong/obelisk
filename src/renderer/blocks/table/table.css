@@ -78,11 +78,6 @@
   color: var(--color-error);
 }
 
-.table-block.ProseMirror-selectednode {
-  outline: 2px solid var(--color-focus-outer);
-  outline-offset: 2px;
-}
-
 @media (forced-colors: active) {
   .obelisk-table td {
     border-color: CanvasText;

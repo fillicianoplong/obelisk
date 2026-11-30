@@ -1,0 +1,276 @@
+import { createLucideIcon } from './lucide.js';
+
+export interface BubbleToolRegistration {
+  id: string;
+  node: HTMLElement;
+  pinned?: boolean;
+}
+
+export interface BubbleToolbarOptions {
+  ariaLabel: string;
+  ownerDocument?: Document;
+}
+
+interface Slot {
+  id: string;
+  node: HTMLElement;
+  pinned: boolean;
+  slot: HTMLElement;
+}
+
+export class BubbleToolbar {
+  readonly root: HTMLElement;
+
+  private readonly doc: Document;
+
+  private readonly slots = new Map<string, Slot>();
+
+  private readonly ordered: string[] = [];
+
+  private overflowHost: HTMLElement;
+
+  private overflowMenu: HTMLElement;
+
+  private moreButton: HTMLButtonElement;
+
+  private moreOpen = false;
+
+  private outsideClose: ((event: PointerEvent) => void) | null = null;
+
+  private hostElement: HTMLElement | null = null;
+
+  private resizeObserver: ResizeObserver | null = null;
+
+  constructor(options: BubbleToolbarOptions) {
+    this.doc = options.ownerDocument ?? document;
+    this.root = this.doc.createElement('div');
+    this.root.className = 'bubble';
+    this.root.setAttribute('role', 'toolbar');
+    this.root.setAttribute('aria-label', options.ariaLabel);
+    this.overflowHost = this.doc.createElement('span');
+    this.overflowHost.className = 'overflow-host';
+    this.overflowHost.hidden = true;
+    this.moreButton = this.doc.createElement('button');
+    this.moreButton.type = 'button';
+    this.moreButton.className = 'bubble-btn bubble-more';
+    this.moreButton.title = 'More';
+    this.moreButton.setAttribute('aria-label', 'More');
+    this.moreButton.setAttribute('aria-expanded', 'false');
+    this.moreButton.setAttribute('aria-haspopup', 'menu');
+    this.moreButton.append(createLucideIcon('ellipsis', this.doc));
+    this.moreButton.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.setMoreOpen(!this.moreOpen);
+    });
+    this.overflowMenu = this.doc.createElement('div');
+    this.overflowMenu.className = 'overflow-menu';
+    this.overflowMenu.setAttribute('role', 'menu');
+    this.overflowMenu.setAttribute('aria-label', `${options.ariaLabel} overflow`);
+    this.overflowMenu.hidden = true;
+    this.overflowHost.append(this.moreButton, this.overflowMenu);
+    this.root.append(this.overflowHost);
+  }
+
+  bindHost(host: HTMLElement): void {
+    this.hostElement = host;
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = new ResizeObserver(() => this.layout());
+      this.resizeObserver.observe(host);
+    }
+    const schedule = typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame
+      : (fn: () => void) => setTimeout(fn, 0);
+    schedule(() => this.layout());
+  }
+
+  register(tool: BubbleToolRegistration): void {
+    if (this.slots.has(tool.id)) {
+      return;
+    }
+    const slot = this.doc.createElement('div');
+    slot.className = 'bubble-slot';
+    slot.dataset.toolId = tool.id;
+    if (tool.pinned) {
+      slot.dataset.bubblePinned = 'true';
+    }
+    slot.append(tool.node);
+    this.root.insertBefore(slot, this.overflowHost);
+    this.slots.set(tool.id, { id: tool.id, node: tool.node, pinned: tool.pinned === true, slot });
+    this.ordered.push(tool.id);
+    const schedule = typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame
+      : (fn: () => void) => setTimeout(fn, 0);
+    schedule(() => this.layout());
+  }
+
+  divider(id: string, pinned = false): void {
+    const el = this.doc.createElement('span');
+    el.className = 'bubble-divider';
+    el.setAttribute('aria-hidden', 'true');
+    this.register({ id, node: el, pinned });
+  }
+
+  layout(): void {
+    const host = this.hostElement;
+    const maxW = host !== null
+      ? Math.min(host.clientWidth, host.getBoundingClientRect().width)
+      : this.root.parentElement?.clientWidth ?? 0;
+    if (maxW <= 0) {
+      return;
+    }
+    const ids = [...this.ordered];
+    const widths = new Map<string, number>();
+    for (const id of ids) {
+      const row = this.slots.get(id);
+      if (row === undefined) {
+        continue;
+      }
+      row.slot.classList.remove('bubble-slot--hidden');
+      row.slot.style.removeProperty('display');
+      widths.set(id, row.slot.offsetWidth || row.slot.getBoundingClientRect().width);
+    }
+    let budget = maxW - 16 - 40;
+    const overflowed: string[] = [];
+    for (const id of ids) {
+      const row = this.slots.get(id);
+      if (row === undefined) {
+        continue;
+      }
+      const w = widths.get(id) ?? 0;
+      if (row.pinned || budget - w >= 0) {
+        budget -= w;
+        row.slot.classList.remove('bubble-slot--hidden');
+        row.slot.style.removeProperty('display');
+      } else if (!row.pinned) {
+        overflowed.push(id);
+        row.slot.classList.add('bubble-slot--hidden');
+        row.slot.style.display = 'none';
+      }
+    }
+    this.overflowMenu.replaceChildren();
+    if (overflowed.length === 0) {
+      this.overflowHost.hidden = true;
+      this.setMoreOpen(false);
+      return;
+    }
+    this.overflowHost.hidden = false;
+    for (const id of overflowed) {
+      const row = this.slots.get(id);
+      if (row !== undefined) {
+        this.overflowMenu.append(this.cloneOverflowItem(row));
+      }
+    }
+  }
+
+  private cloneOverflowItem(row: Slot): HTMLElement {
+    const interactive = row.node.querySelector<HTMLButtonElement | HTMLSelectElement>('button, select');
+    const item = this.doc.createElement('button');
+    item.type = 'button';
+    item.className = 'overflow-item';
+    item.setAttribute('role', 'menuitem');
+    const label = interactive?.getAttribute('aria-label')
+      ?? interactive?.getAttribute('title')
+      ?? interactive?.textContent?.trim()
+      ?? row.id;
+    const icon = row.node.querySelector('svg');
+    if (icon !== null) {
+      item.append(icon.cloneNode(true));
+    }
+    item.append(this.doc.createTextNode(label));
+    item.addEventListener('click', (event) => {
+      event.stopPropagation();
+      interactive?.click();
+      this.setMoreOpen(false);
+    });
+    return item;
+  }
+
+  setMoreOpen(open: boolean): void {
+    this.moreOpen = open;
+    this.overflowMenu.hidden = !open;
+    this.moreButton.setAttribute('aria-expanded', open ? 'true' : 'false');
+    this.moreButton.classList.toggle('is-on', open);
+    if (!open) {
+      this.unbindOutsideMore();
+    } else {
+      this.bindOutsideMore();
+    }
+  }
+
+  private bindOutsideMore(): void {
+    if (this.outsideClose !== null) {
+      return;
+    }
+    this.outsideClose = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Node && this.overflowHost.contains(target)) {
+        return;
+      }
+      this.setMoreOpen(false);
+    };
+    window.setTimeout(() => {
+      if (this.outsideClose !== null) {
+        this.doc.addEventListener('pointerdown', this.outsideClose, true);
+      }
+    }, 0);
+  }
+
+  private unbindOutsideMore(): void {
+    if (this.outsideClose === null) {
+      return;
+    }
+    this.doc.removeEventListener('pointerdown', this.outsideClose, true);
+    this.outsideClose = null;
+  }
+
+  syncHorizontalClamp(column: HTMLElement | null): void {
+    if (column === null) {
+      this.root.style.transform = 'translateX(-50%)';
+      return;
+    }
+    const columnRect = column.getBoundingClientRect();
+    const toolbarRect = this.root.getBoundingClientRect();
+    let shift = 0;
+    if (toolbarRect.left < columnRect.left) {
+      shift = columnRect.left - toolbarRect.left;
+    } else if (toolbarRect.right > columnRect.right) {
+      shift = columnRect.right - toolbarRect.right;
+    }
+    this.root.style.transform = shift !== 0 ? `translateX(calc(-50% + ${shift}px))` : 'translateX(-50%)';
+  }
+
+  placeAboveOrBelow(roomAbove: number, toolbarHeight: number, gap = 8): void {
+    this.root.classList.toggle('bubble--below', roomAbove < toolbarHeight + gap);
+  }
+
+  destroy(): void {
+    this.resizeObserver?.disconnect();
+    this.unbindOutsideMore();
+  }
+}
+
+export function bubbleButton(
+  doc: Document,
+  options: { label: string; title?: string; pressed?: boolean; icon?: string },
+): HTMLButtonElement {
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.className = 'bubble-btn';
+  button.setAttribute('aria-label', options.label);
+  if (options.title !== undefined) {
+    button.title = options.title;
+  }
+  if (options.pressed === true) {
+    button.setAttribute('aria-pressed', 'true');
+    button.classList.add('is-on');
+  } else if (options.pressed === false) {
+    button.setAttribute('aria-pressed', 'false');
+  }
+  if (options.icon !== undefined) {
+    button.append(createLucideIcon(options.icon, doc));
+  } else {
+    button.textContent = options.label;
+  }
+  return button;
+}

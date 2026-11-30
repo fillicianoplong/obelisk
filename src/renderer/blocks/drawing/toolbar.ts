@@ -28,7 +28,7 @@ export interface DrawingToolbarCallbacks {
 function iconButton(label: string, tooltip: string): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'drawing-toolbar-icon';
+  button.className = 'bubble-btn';
   button.setAttribute('aria-label', tooltip);
   button.title = tooltip;
   button.dataset.label = label;
@@ -37,7 +37,7 @@ function iconButton(label: string, tooltip: string): HTMLButtonElement {
 
 function makeDivider(): HTMLElement {
   const divider = document.createElement('div');
-  divider.className = 'drawing-toolbar-divider';
+  divider.className = 'bubble-divider';
   divider.setAttribute('aria-hidden', 'true');
   return divider;
 }
@@ -191,7 +191,7 @@ export class DrawingToolbar {
 
   private build(): HTMLElement {
     const bar = document.createElement('div');
-    bar.className = 'drawing-toolbar';
+    bar.className = 'bubble';
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Drawing tools');
 

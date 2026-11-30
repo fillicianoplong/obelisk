@@ -1,9 +1,27 @@
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
+import {
+  DEFAULT_HIGHLIGHT_COLOR,
+  DEFAULT_TEXT_COLOR,
+} from '../../editor/format/reference.js';
+import {
+  alignmentFromMenuId,
+  fontFamilyFromMenuId,
+  fontSizeFromMenuId,
+} from '../../editor/format/reference.js';
 import { stringifyPayload } from '../structured/payload.js';
 import { parseTablePayload, tablePayloadFromBlock } from './document.js';
 import { blockStartPos } from './position.js';
-import { clearFormattingOnRange, formatMarkFromMenuId, toggleMarkOnRange } from './format.js';
+import {
+  clearFormattingOnRange,
+  formatMarkFromMenuId,
+  setAlignOnRange,
+  setFontFamilyOnRange,
+  setFontSizeOnRange,
+  setHighlightOnRange,
+  setTextColorOnRange,
+  toggleMarkOnRange,
+} from './format.js';
 import { setTableSelection, tableSelectionRange, tableSelectionState } from './selection.js';
 import type { StructureChange } from '../../../shared/table/math/types.js';
 
@@ -32,6 +50,21 @@ function replaceTableFromRange(
   });
 }
 
+function withPreservedSelection(
+  state: EditorState,
+  tr: Transaction | null,
+  dispatch: ((tr: Transaction) => void) | undefined,
+): boolean {
+  if (tr === null) {
+    return false;
+  }
+  const { active, anchor, head } = tableSelectionState(state);
+  if (dispatch) {
+    dispatch(setTableSelection(markCloseHistoryGroup(tr), { active, anchor, head }));
+  }
+  return true;
+}
+
 export function tableFormatMenuCommand(menuId: string): Command | null {
   if (menuId === 'format-clear') {
     return (state, dispatch) => {
@@ -42,14 +75,70 @@ export function tableFormatMenuCommand(menuId: string): Command | null {
       const tr = replaceTableFromRange(state, range.blockIndex, (table) => (
         table === null ? null : clearFormattingOnRange(table, range)
       ));
-      if (tr === null) {
+      return withPreservedSelection(state, tr, dispatch);
+    };
+  }
+  const font = fontFamilyFromMenuId(menuId);
+  if (font !== null) {
+    return (state, dispatch) => {
+      const range = tableSelectionRange(state);
+      if (range === null) {
         return false;
       }
-      const { active, anchor, head } = tableSelectionState(state);
-      if (dispatch) {
-        dispatch(setTableSelection(markCloseHistoryGroup(tr), { active, anchor, head }));
+      const tr = replaceTableFromRange(state, range.blockIndex, (table) => (
+        table === null ? null : setFontFamilyOnRange(table, range, font)
+      ));
+      return withPreservedSelection(state, tr, dispatch);
+    };
+  }
+  const size = fontSizeFromMenuId(menuId);
+  if (size !== null) {
+    return (state, dispatch) => {
+      const range = tableSelectionRange(state);
+      if (range === null) {
+        return false;
       }
-      return true;
+      const tr = replaceTableFromRange(state, range.blockIndex, (table) => (
+        table === null ? null : setFontSizeOnRange(table, range, size as never)
+      ));
+      return withPreservedSelection(state, tr, dispatch);
+    };
+  }
+  const align = alignmentFromMenuId(menuId);
+  if (align !== null) {
+    return (state, dispatch) => {
+      const range = tableSelectionRange(state);
+      if (range === null) {
+        return false;
+      }
+      const tr = replaceTableFromRange(state, range.blockIndex, (table) => (
+        table === null ? null : setAlignOnRange(table, range, align)
+      ));
+      return withPreservedSelection(state, tr, dispatch);
+    };
+  }
+  if (menuId === 'format-text-color') {
+    return (state, dispatch) => {
+      const range = tableSelectionRange(state);
+      if (range === null) {
+        return false;
+      }
+      const tr = replaceTableFromRange(state, range.blockIndex, (table) => (
+        table === null ? null : setTextColorOnRange(table, range, DEFAULT_TEXT_COLOR)
+      ));
+      return withPreservedSelection(state, tr, dispatch);
+    };
+  }
+  if (menuId === 'format-highlight') {
+    return (state, dispatch) => {
+      const range = tableSelectionRange(state);
+      if (range === null) {
+        return false;
+      }
+      const tr = replaceTableFromRange(state, range.blockIndex, (table) => (
+        table === null ? null : setHighlightOnRange(table, range, DEFAULT_HIGHLIGHT_COLOR)
+      ));
+      return withPreservedSelection(state, tr, dispatch);
     };
   }
   const mark = formatMarkFromMenuId(menuId);
@@ -64,14 +153,7 @@ export function tableFormatMenuCommand(menuId: string): Command | null {
     const tr = replaceTableFromRange(state, range.blockIndex, (table) => (
       table === null ? null : toggleMarkOnRange(table, range, mark)
     ));
-    if (tr === null) {
-      return false;
-    }
-    const { active, anchor, head } = tableSelectionState(state);
-    if (dispatch) {
-      dispatch(setTableSelection(markCloseHistoryGroup(tr), { active, anchor, head }));
-    }
-    return true;
+    return withPreservedSelection(state, tr, dispatch);
   };
 }
 

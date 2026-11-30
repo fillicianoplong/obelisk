@@ -1,4 +1,5 @@
 import type { BodyInline, TableBlock, TableCell, TextCell, TextMarks } from '../../../shared/schema/types.js';
+import type { ParagraphAlign } from '../../../shared/schema/paragraph-defaults.js';
 import type { TableCellRange } from './selection.js';
 import { cellPlainText, mergeRuns, textCellFromInlines } from './cell-text.js';
 
@@ -151,6 +152,68 @@ export function formatMarkFromMenuId(menuId: string): keyof TextMarks | null {
     'format-code': 'code',
   };
   return map[menuId] ?? null;
+}
+
+function mapTextCellsInRange(
+  table: TableBlock,
+  range: TableCellRange,
+  fn: (cell: TextCell) => TextCell,
+): TableBlock {
+  const next = structuredClone(table) as TableBlock;
+  for (let row = range.top; row <= range.bottom; row += 1) {
+    for (let col = range.left; col <= range.right; col += 1) {
+      const cell = next.rows[row]?.cells[col];
+      if (cell !== undefined && isTextCell(cell)) {
+        next.rows[row]!.cells[col] = fn(cell);
+      }
+    }
+  }
+  return next;
+}
+
+function applyRunMarks(cell: TextCell, patch: (marks: TextMarks | undefined) => TextMarks | undefined): TextCell {
+  return {
+    ...cell,
+    content: cell.content.map((run) => {
+      if (run.type !== 'text') {
+        return run;
+      }
+      const marks = patch(run.marks);
+      return marks === undefined ? { type: 'text', text: run.text } : { type: 'text', text: run.text, marks };
+    }),
+  };
+}
+
+export function setFontFamilyOnRange(table: TableBlock, range: TableCellRange, family: string): TableBlock {
+  return mapTextCellsInRange(table, range, (cell) => applyRunMarks(cell, (marks) => {
+    const next: TextMarks = { ...(marks ?? {}), font: family };
+    return next;
+  }));
+}
+
+export function setFontSizeOnRange(table: TableBlock, range: TableCellRange, pt: TextMarks['size']): TableBlock {
+  return mapTextCellsInRange(table, range, (cell) => applyRunMarks(cell, (marks) => {
+    const next: TextMarks = { ...(marks ?? {}), size: pt };
+    return next;
+  }));
+}
+
+export function setTextColorOnRange(table: TableBlock, range: TableCellRange, color: string): TableBlock {
+  return mapTextCellsInRange(table, range, (cell) => applyRunMarks(cell, (marks) => {
+    const next: TextMarks = { ...(marks ?? {}), color };
+    return next;
+  }));
+}
+
+export function setHighlightOnRange(table: TableBlock, range: TableCellRange, color: string): TableBlock {
+  return mapTextCellsInRange(table, range, (cell) => applyRunMarks(cell, (marks) => {
+    const next: TextMarks = { ...(marks ?? {}), highlight: color };
+    return next;
+  }));
+}
+
+export function setAlignOnRange(table: TableBlock, range: TableCellRange, align: ParagraphAlign): TableBlock {
+  return mapTextCellsInRange(table, range, (cell) => ({ ...cell, align }));
 }
 
 export function setCellInlines(
