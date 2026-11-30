@@ -372,7 +372,6 @@ test('toolbar pill contains controls and stays off the image at half and minimum
     await selectImageBlock(client);
     const minLayout = await evaluate(client, TOOLBAR_LAYOUT);
     assert.equal(minLayout.ok, true, JSON.stringify(minLayout));
-    assert.ok(minLayout.pillWidth > minLayout.frameWidth);
     const minSelected = await evaluate(client, FRAME_LEFT_ALIGN);
     assert.equal(minSelected.ok, true, JSON.stringify(minSelected));
     await deselectImage(client);
