@@ -40,9 +40,9 @@ export function parseSignaturePayload(attrs: Record<string, unknown>): Signature
     sha256: typeof parsed.sha256 === 'string' ? parsed.sha256 : '',
     line: parsed.line === true,
     width: clampWidth(typeof parsed.width === 'number' ? parsed.width : DEFAULT_SIGNATURE_WIDTH),
-    height: typeof parsed.height === 'number' && parsed.height > 0
-      ? clampHeight(parsed.height)
-      : undefined,
+    ...(typeof parsed.height === 'number' && parsed.height > 0
+      ? { height: clampHeight(parsed.height) }
+      : {}),
     labels,
     align,
     blank: parsed.blank === true,

@@ -67,13 +67,9 @@ html[data-theme='dark'] .signature-block-img {
   display: none;
 }
 
-.signature-block.ProseMirror-selectednode .signature-block-wrap {
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-  border-radius: var(--radius-control);
-}
-
-.signature-block.ProseMirror-selectednode .signature-block-img {
-  opacity: 0.88;
+.signature-block.ProseMirror-selectednode .signature-block-figure {
+  outline: var(--size-focus-ring) solid var(--color-text-primary);
+  outline-offset: 1px;
 }
 
 .signature-composer {

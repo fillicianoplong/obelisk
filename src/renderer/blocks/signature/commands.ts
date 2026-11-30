@@ -107,6 +107,7 @@ export function insertSignaturePlaceholderCommand(): Command {
     if (dispatch) {
       dispatch(tr);
       view?.focus();
+      requestShellCommand('insert-signature', view?.dom.ownerDocument.defaultView);
     }
     return true;
   };

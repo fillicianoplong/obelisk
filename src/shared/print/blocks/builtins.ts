@@ -235,6 +235,56 @@ function renderDrawing(block: JsonObject, context: PrintBlockContext): string {
   return `<figure class="print-block print-drawing">${svg}</figure>`;
 }
 
+function renderCanvas(block: JsonObject, context: PrintBlockContext): string {
+  const parts: string[] = [];
+  const objects = Array.isArray(block.objects) ? block.objects : [];
+  for (const raw of objects) {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      continue;
+    }
+    const object = raw as JsonObject;
+    const kind = object.kind;
+    if (kind === 'ink') {
+      parts.push(renderDrawing({
+        type: 'drawing',
+        width: object.width,
+        height: object.height,
+        strokes: object.strokes,
+      }, context));
+      continue;
+    }
+    if (kind === 'diagram') {
+      parts.push(renderDiagram({
+        type: 'diagram',
+        source: typeof object.source === 'string' ? object.source : 'shape',
+        canvas: object.canvas,
+      }, context));
+      continue;
+    }
+    if (kind === 'image') {
+      parts.push(renderImage({
+        type: 'image',
+        sha256: object.sha256,
+        width: 4,
+        alt: typeof object.alt === 'string' ? object.alt : '',
+      }, context));
+      continue;
+    }
+    if (kind === 'signature') {
+      parts.push(renderImage({
+        type: 'image',
+        sha256: object.sha256,
+        width: 2,
+        alt: 'Signature',
+      }, context));
+    }
+  }
+  if (parts.length === 0) {
+    return '';
+  }
+  return `<figure class="print-block print-canvas">${parts.join('')}</figure>`;
+}
+
 function renderDiagram(block: JsonObject, context: PrintBlockContext): string {
   const png = firstFramePngForBlock(block, context.slots, context.assets);
   if (png !== null && png.length > 40) {
@@ -279,6 +329,8 @@ export function defaultPrintBlock(block: JsonObject, context: PrintBlockContext)
       return renderDiagram(block, context);
     case 'drawing':
       return renderDrawing(block, context);
+    case 'canvas':
+      return renderCanvas(block, context);
     case 'signature':
       return renderImage({
         type: 'image',
@@ -294,7 +346,7 @@ export function defaultPrintBlock(block: JsonObject, context: PrintBlockContext)
 export function registerBuiltinPrintBlockRenderers(): void {
   for (const type of [
     'paragraph', 'heading', 'list', 'quote', 'code', 'divider', 'pageBreak',
-    'table', 'image', 'formula', 'equation', 'diagram', 'drawing', 'signature',
+    'table', 'image', 'formula', 'equation', 'diagram', 'drawing', 'canvas', 'signature',
   ]) {
     registerPrintBlockRenderer(type, (block, context) => defaultPrintBlock(block, context));
   }

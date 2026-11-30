@@ -15,6 +15,7 @@ export const CARET_EXIT_BLOCK_TYPES = new Set([
   'diagram',
   'image',
   'signature',
+  'canvas',
   'columns',
   'formula',
 ]);

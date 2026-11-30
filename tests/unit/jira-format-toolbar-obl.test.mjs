@@ -140,8 +140,11 @@ test('Turn into Signature replaces the paragraph with a pending signature block'
   try {
     assert.equal(applyBlockMenuAction(view.state, 0, 'block-turn-into-signature', view.dispatch.bind(view), view), true);
     const block = view.state.doc.child(0);
-    assert.equal(block.attrs.blockType, 'signature');
-    assert.equal(JSON.parse(block.attrs.payload).sha256, '');
+    assert.equal(block.attrs.blockType, 'canvas');
+    const payload = JSON.parse(block.attrs.payload);
+    const signature = payload.objects?.find((object) => object.kind === 'signature');
+    assert.ok(signature !== undefined);
+    assert.equal(signature.sha256, '');
   } finally {
     view.destroy();
     restore();

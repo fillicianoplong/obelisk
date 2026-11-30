@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ImagePickResult, SignatureSummary } from '../../../shared/ipc/types.js';
 import { DrawCanvas } from './DrawCanvas.js';
-import { defaultSignatureInkState, SignatureInkToolbar } from './SignatureInkToolbar.js';
+import { SignatureInkToolbar } from './SignatureInkToolbar.js';
+import { readSignatureInkPreset } from './signature-ink-preset.js';
 import type { DrawingToolbarToolState } from '../drawing/toolbar.js';
 import type { SignaturePadSize, SignatureStroke } from './raster.js';
 import { pngFromStrokes, pngFromTypedText } from './raster.js';
@@ -84,7 +85,7 @@ export function SignatureDialog({
   const [saved, setSaved] = useState<SignatureSummary[]>([]);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [selectedSavedId, setSelectedSavedId] = useState<string | null>(null);
-  const inkStateRef = useRef<DrawingToolbarToolState>(defaultSignatureInkState());
+  const inkStateRef = useRef<DrawingToolbarToolState>(readSignatureInkPreset());
   const [, inkRevision] = useState(0);
   const bumpInk = () => inkRevision((value) => value + 1);
   const clearStrokes = () => {

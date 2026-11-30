@@ -24,6 +24,8 @@ import { isStoredSha256 } from '../../../shared/images/asset.js';
 import { createImageNode, imageBlockJsonFromAttrs } from '../../blocks/image/commands.js';
 import { createDiagramNode, diagramBlockJsonFromAttrs, diagramPayloadEqual } from '../../blocks/diagram/commands.js';
 import { diagramPayloadFromBlock } from '../../blocks/diagram/document.js';
+import { createCanvasNode, canvasBlockJsonFromAttrs } from '../../blocks/canvas/commands.js';
+import { canvasBlockFromDocument } from '../../blocks/canvas/document.js';
 import { createDrawingNode, drawingBlockJsonFromAttrs } from '../../blocks/drawing/commands.js';
 import { drawingPayloadFromBlock } from '../../blocks/drawing/document.js';
 import { createSignatureNode, signatureBlockJsonFromAttrs } from '../../blocks/signature/commands.js';
@@ -260,6 +262,9 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
   }
   if (type === 'drawing') {
     return createDrawingNode(schema, block, blockId);
+  }
+  if (type === 'canvas') {
+    return createCanvasNode(schema, canvasBlockFromDocument(block), blockId);
   }
   if (type === 'signature') {
     return createSignatureNode(schema, block, blockId);
@@ -616,6 +621,13 @@ export function blockJsonFromNode(
         const basePayload = base && base.type === 'columns' ? columnsPayloadFromBlock(base) : null;
         const nextPayload = columnsPayloadFromBlock(next);
         if (base && base.type === 'columns' && base.id === blockId && payloadEqual(basePayload, nextPayload)) {
+          return base;
+        }
+        return next;
+      }
+      if (node.attrs.blockType === 'canvas') {
+        const next = canvasBlockJsonFromAttrs(blockId, node.attrs);
+        if (base && base.type === 'canvas' && base.id === blockId && JSON.stringify(base) === JSON.stringify(next)) {
           return base;
         }
         return next;
