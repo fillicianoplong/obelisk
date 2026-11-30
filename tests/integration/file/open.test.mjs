@@ -23,14 +23,20 @@ import { craftZip, storedEntry } from '../../../scripts/make-hostile-fixtures/zi
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const STAMP = new Date('2020-05-01T12:00:00.000Z');
 
-function documentMessage() {
-  return minimalDocument([]);
+function invalidSaveDocument() {
+  return {
+    view: 'pageless',
+    page: {},
+    header: {},
+    footer: {},
+    blocks: [],
+  };
 }
 
 function saveArgs(handle, statValue = null) {
   return [{
     handle,
-    document: documentMessage(),
+    document: invalidSaveDocument(),
     images: [],
     revision: 1,
     expectedStat: statValue,
