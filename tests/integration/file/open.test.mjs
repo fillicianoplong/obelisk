@@ -24,13 +24,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const STAMP = new Date('2020-05-01T12:00:00.000Z');
 
 function documentMessage() {
-  return {
-    view: 'pageless',
-    page: {},
-    header: {},
-    footer: {},
-    blocks: [],
-  };
+  return minimalDocument([]);
 }
 
 function saveArgs(handle, statValue = null) {
