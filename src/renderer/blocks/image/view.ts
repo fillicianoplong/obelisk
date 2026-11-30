@@ -252,6 +252,22 @@ export class ImageBlockView implements NodeView {
     this.orient.append(this.figure);
     this.frame.append(this.orient);
     this.dom.append(this.imageBubble.root, this.frame, this.drawingToolbar.root);
+    this.dom.addEventListener(
+      'mousedown',
+      (event: MouseEvent) => {
+        if (event.button !== 0 || !(event.target instanceof HTMLElement)) {
+          return;
+        }
+        if (bubbleInteractionTarget(event.target)) {
+          return;
+        }
+        if (event.target.closest('.image-resize-handle') !== null) {
+          return;
+        }
+        this.selectImageBlock();
+      },
+      true,
+    );
     this.imageBubble.bindHost(this.frame);
     this.drawingToolbar.bindHost(this.frame);
     this.frame.addEventListener('mousedown', (event: MouseEvent) => {
@@ -436,9 +452,13 @@ export class ImageBlockView implements NodeView {
       handle.style.display = active ? 'none' : '';
     }
     if (active) {
+      this.dom.classList.add('ProseMirror-selectednode');
+      this.drawingToolbar.root.hidden = false;
       this.drawSurface.focus({ preventScroll: true });
       requestAnimationFrame(() => {
         this.syncToolbarPlacement();
+        this.imageBubble.layout();
+        this.drawingToolbar.layout();
       });
     } else {
       this.drawingToolbar.closePopover();
@@ -594,12 +614,14 @@ export class ImageBlockView implements NodeView {
     }
     const sel = this.view.state.selection;
     if (sel instanceof NodeSelection && sel.from === pos) {
+      this.selectNode();
       return;
     }
     const tr = this.view.state.tr
       .setSelection(NodeSelection.create(this.view.state.doc, pos))
       .setMeta('pointer', true);
     this.view.dispatch(tr);
+    this.selectNode();
   }
 
   private syncToolbarPlacement(): void {
@@ -746,8 +768,10 @@ export class ImageBlockView implements NodeView {
     if (blockGripSelectionActive(this.view.state)) {
       syncBlockFocusRing(this.dom, { selected: true });
     }
+    this.dom.classList.add('ProseMirror-selectednode');
     requestAnimationFrame(() => {
       this.syncToolbarPlacement();
+      this.imageBubble.layout();
     });
   }
 

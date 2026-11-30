@@ -124,15 +124,14 @@ export class DiagramBlockView implements NodeView {
       }
       const sel = this.view.state.selection;
       if (sel instanceof NodeSelection && sel.from === pos) {
+        this.selectNode();
         return;
       }
       const tr = this.view.state.tr
         .setSelection(NodeSelection.create(this.view.state.doc, pos))
         .setMeta('pointer', true);
       this.view.dispatch(tr);
-      queueMicrotask(() => {
-        this.selectNode();
-      });
+      this.selectNode();
     };
     this.preview.addEventListener('click', () => {
       selectDiagramBlock();
@@ -323,9 +322,13 @@ export class DiagramBlockView implements NodeView {
     if (blockGripSelectionActive(this.view.state)) {
       syncBlockFocusRing(this.dom, { selected: true });
     }
+    if (!this.dom.classList.contains('ProseMirror-selectednode')) {
+      this.dom.classList.add('ProseMirror-selectednode');
+    }
     this.maybeEnterDisplayMode();
     requestAnimationFrame(() => {
       this.bubble.syncPlacement(this.dom);
+      this.bubble.toolbar.layout();
     });
   }
 
