@@ -1,9 +1,8 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import path from 'path';
 import test from 'node:test';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+import { electronBinary, repoRoot } from '../electron-launch.mjs';
 const pdftotext = spawnSync('which', ['pdftotext']).status === 0;
 
 test('PDF export keeps paragraph text for table, drawing, and diagram blocks', {
@@ -11,8 +10,10 @@ test('PDF export keeps paragraph text for table, drawing, and diagram blocks', {
   timeout: 90_000,
 }, () => {
   const runner = path.join(repoRoot, 'tests', 'integration', 'print', 'pdf-mixed-blocks-runner.mjs');
-  const result = spawnSync(process.execPath, [runner], { stdio: 'inherit', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
-  if (result.status !== 0) {
-    throw new Error(`pdf-mixed-blocks-runner exited ${result.status}`);
-  }
+  const result = spawnSync(electronBinary(), [runner], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    env: { ...process.env, ELECTRON_DISABLE_SANDBOX: '1' },
+  });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
 });

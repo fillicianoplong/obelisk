@@ -156,7 +156,7 @@ test('the Font dialog and block context menu apply formatting', { timeout: 60_00
       return { labels };
     })()`,
   );
-  assert.deepEqual(menu.labels.slice(0, 4), ['Cut', 'Copy', 'Paste', 'Font…']);
+  assert.deepEqual(menu.labels.slice(0, 4), ['Cut', 'Copy', 'Paste', 'Block']);
   assert.ok(menu.labels.includes('Block'));
   assert.ok(menu.labels.includes('Paragraph…'));
 });

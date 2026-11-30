@@ -762,7 +762,7 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: calc(var(--space-xs) + 1px);
+  gap: var(--space-sheet-line-gap);
   inset: 0;
   overflow: hidden;
   padding: var(--space-2xs);
