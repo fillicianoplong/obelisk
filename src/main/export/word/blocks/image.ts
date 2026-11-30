@@ -14,17 +14,7 @@ export function imageRaster(context: WordExportContext, sha256: string): Buffer 
   return context.resolveImage(sha256);
 }
 
-export function mapImageBlock(block: JsonObject, context: WordExportContext): FileChild[] {
-  const alt = typeof block.alt === 'string' ? block.alt : '';
-  const description = sanitizeWordText(alt);
-  const sha256 = typeof block.sha256 === 'string' ? block.sha256 : '';
-  const widthIn = typeof block.width === 'number' && Number.isFinite(block.width) && block.width > 0
-    ? block.width
-    : 2;
-  const data = imageRaster(context, sha256);
-  if (data === null || data.length === 0) {
-    return [new Paragraph({ children: [new TextRun({ text: description || '[image]' })] })];
-  }
+export function mapPngParagraph(data: Buffer, widthIn: number, description: string): FileChild[] {
   const { width, height } = imagePixels(data, widthIn);
   return [new Paragraph({
     spacing: floatedBlockSpacing(),
@@ -41,4 +31,18 @@ export function mapImageBlock(block: JsonObject, context: WordExportContext): Fi
       }),
     ],
   })];
+}
+
+export function mapImageBlock(block: JsonObject, context: WordExportContext): FileChild[] {
+  const alt = typeof block.alt === 'string' ? block.alt : '';
+  const description = sanitizeWordText(alt);
+  const sha256 = typeof block.sha256 === 'string' ? block.sha256 : '';
+  const widthIn = typeof block.width === 'number' && Number.isFinite(block.width) && block.width > 0
+    ? block.width
+    : 2;
+  const data = imageRaster(context, sha256);
+  if (data === null || data.length === 0) {
+    return [new Paragraph({ children: [new TextRun({ text: description || '[image]' })] })];
+  }
+  return mapPngParagraph(data, widthIn, description);
 }
