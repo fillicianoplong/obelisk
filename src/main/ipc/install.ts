@@ -27,6 +27,10 @@ import { imageOpenDialogOptions, pickImageFile } from '../images/pick.js';
 import { createIpcRegistry } from './registry.js';
 import { recentsStore } from '../recents/store.js';
 import { preferencesStore } from '../preferences/store.js';
+import { handleSessionSetBlocking } from './session.js';
+import { flushAllSessionStores } from '../session/store.js';
+import { parseInvokeRequest } from '../../shared/ipc/validate.js';
+import { markProcessQuitting } from '../process-lifecycle.js';
 
 function dialogOwner(): { window: BrowserWindow } | null {
   return pickOpenDialogOwner(
@@ -282,10 +286,31 @@ export function installIpc(
   };
   registry.setHandler('prefs:get', (request) => handlePrefsGet(request, prefs));
   registry.setHandler('prefs:set', (request) => handlePrefsSet(request, prefs));
+  let sessionFlushedForQuit = false;
+  app.on('before-quit', (event) => {
+    if (sessionFlushedForQuit) {
+      return;
+    }
+    event.preventDefault();
+    void flushAllSessionStores().finally(() => {
+      sessionFlushedForQuit = true;
+      markProcessQuitting();
+      app.quit();
+    });
+  });
   app.on('will-quit', () => {
     spell.shutdown();
   });
   bindIpcHandlers(ipc, registry);
+  ipcMain.on('session:set-sync', (event, raw) => {
+    const parsed = parseInvokeRequest('session:set', [raw]);
+    if (!parsed.ok) {
+      event.returnValue = ipcError('INVALID_ARGUMENT', 'The session payload was invalid.');
+      return;
+    }
+    const request = parsed.request as import('../../shared/ipc/types.js').SessionSetRequest;
+    event.returnValue = handleSessionSetBlocking(request, sessionOptions);
+  });
   return files;
 }
 

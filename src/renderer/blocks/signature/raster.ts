@@ -1,3 +1,5 @@
+import { paintSignatureStrokes } from './signature-paint.js';
+
 const PX_PER_IN = 96;
 const STROKE_COLOR = '#000000';
 export const SIGNATURE_EXPORT_PADDING_CSS = 8;
@@ -11,6 +13,8 @@ export interface SignatureStrokePoint {
 export interface SignatureStroke {
   points: SignatureStrokePoint[];
   width: number;
+  color?: string;
+  highlighter?: boolean;
 }
 
 export interface SignaturePadSize {
@@ -72,29 +76,7 @@ function paintStrokes(
   padWidth: number,
   padHeight: number,
 ): void {
-  ctx.clearRect(0, 0, padWidth, padHeight);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = STROKE_COLOR;
-  for (const stroke of strokes) {
-    if (stroke.points.length < 2) {
-      continue;
-    }
-    ctx.lineWidth = stroke.width;
-    ctx.beginPath();
-    const first = stroke.points[0];
-    if (!first) {
-      continue;
-    }
-    ctx.moveTo(first.x, first.y);
-    for (let index = 1; index < stroke.points.length; index += 1) {
-      const point = stroke.points[index];
-      if (point) {
-        ctx.lineTo(point.x, point.y);
-      }
-    }
-    ctx.stroke();
-  }
+  paintSignatureStrokes(ctx, strokes, padWidth, padHeight);
 }
 
 async function cropCanvasToBlob(

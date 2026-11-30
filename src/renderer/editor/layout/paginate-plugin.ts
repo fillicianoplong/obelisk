@@ -8,11 +8,12 @@ import {
   pointerOverBlockContentBox,
   posAtCoordsForEditor,
 } from './page-pointer.js';
+import { pageBreakIndexAtClientPoint, pageZoomFactorForView } from '../page-break-pointer.js';
+import { blockIndexAtPos, selectBlockByIndex } from '../block-handle-plugin.js';
 import { selectDrawingBlockAtClientPoint } from '../../blocks/drawing/pointer-selection.js';
-import { blockIndexAtPos } from '../block-handle-plugin.js';
 import { pointerPosInListItem } from '../structured-block-caret.js';
 import { caretLineVisible } from '../../../shared/zoom.js';
-import type { FlowUnit, PageBox, PageLayout } from './paginate.js';
+import type { FlowUnit, LayoutSpacer, PageBox, PageLayout } from './paginate.js';
 import { applyColumnPageFlow, clearColumnPageFlow } from '../../blocks/columns/column-paging.js';
 import {
   type BlockSegment,
@@ -29,7 +30,9 @@ import {
   letterPageBox,
   pageCountLabel,
   pageIndexAt,
+  pageBoxAtZoom100,
   paginateFlow,
+  scaleFlowUnitsToLayout,
   sheetStackHeight,
   spacerRenderHeight,
   textAreaHeight,
@@ -130,6 +133,31 @@ function docStructureUnchanged(before: ProseNode, after: ProseNode): boolean {
   return true;
 }
 
+const pageBreakCaretScrollViews = new WeakSet<EditorView>();
+
+export function markPageBreakCaretScroll(view: EditorView): void {
+  pageBreakCaretScrollViews.add(view);
+}
+
+function scrollCaretIntoPageRegion(view: EditorView): void {
+  const region = view.dom.closest('.page-region');
+  if (!(region instanceof HTMLElement)) {
+    return;
+  }
+  try {
+    const coords = view.coordsAtPos(view.state.selection.head);
+    const bounds = region.getBoundingClientRect();
+    const padding = 56;
+    if (coords.top < bounds.top + padding) {
+      region.scrollTop += coords.top - bounds.top - padding;
+    } else if (coords.bottom > bounds.bottom - padding) {
+      region.scrollTop += coords.bottom - bounds.bottom + padding;
+    }
+  } catch {
+    // The caret is not mapped yet.
+  }
+}
+
 const EMPTY: PaginationState = {
   decorations: DecorationSet.empty,
   signature: '',
@@ -215,6 +243,16 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           if (!pagesViewActive(view)) {
             return false;
           }
+          const breakIndex = pageBreakIndexAtClientPoint(view, event.clientX, event.clientY);
+          if (breakIndex !== null) {
+            event.preventDefault();
+            const tr = selectBlockByIndex(view.state, breakIndex, false);
+            if (tr !== null) {
+              view.dispatch(tr.setMeta('pointer', true).setMeta('blockHandleKeep', true));
+              view.focus();
+            }
+            return true;
+          }
           const target = event.target;
           if (target instanceof HTMLElement && target.closest('.block-handle') !== null) {
             return false;
@@ -256,6 +294,10 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
       const runLayout = () => {
         if (!destroyed && !editorView.isDestroyed) {
           layoutPagination(editorView, host);
+          if (pageBreakCaretScrollViews.has(editorView)) {
+            pageBreakCaretScrollViews.delete(editorView);
+            scrollCaretIntoPageRegion(editorView);
+          }
         }
       };
       const schedule = (debounceTyping: boolean) => {
@@ -339,7 +381,9 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
   if (width < 1) {
     return currentReport(view);
   }
-  const boxKey = `${box.pageWidth}:${box.pageHeight}:${box.marginTop}:${box.marginRight}:${box.marginBottom}:${box.marginLeft}:${box.gap}`;
+  const zoomFactor = pageZoomFactorForView(view);
+  const layoutBox = pageBoxAtZoom100(box, zoomFactor);
+  const boxKey = `${layoutBox.pageWidth}:${layoutBox.pageHeight}:${layoutBox.marginTop}:${layoutBox.marginRight}:${layoutBox.marginBottom}:${layoutBox.marginLeft}:${layoutBox.gap}:${zoomFactor}`;
   const hasColumns = view.dom.querySelector('.columns-block') !== null;
   clearColumnPageFlow(view);
   let units: FlowUnit[];
@@ -360,14 +404,14 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
   } else {
     // Column rows reflow across pages, so a document with columns is always measured in full.
     const reusable = hasColumns || cached?.boxKey !== boxKey || breakCountChanged ? undefined : cached;
-    let measured = measureFlow(view, box, reusable, view.state.selection.head);
+    let measured = measureFlow(view, layoutBox, reusable, view.state.selection.head, zoomFactor);
     if (mode === 'pages' && hasColumns) {
-      const initial = paginateFlow(measured.units, box);
+      const initial = paginateFlow(measured.units, layoutBox);
       applyColumnPageFlow(view, box, initial.pageCount, mode);
-      measured = measureFlow(view, box, undefined, view.state.selection.head);
+      measured = measureFlow(view, layoutBox, undefined, view.state.selection.head, zoomFactor);
     }
     units = measured.units;
-    layout = paginateFlow(units, box);
+    layout = paginateFlow(units, layoutBox);
     caches.set(view, {
       doc: view.state.doc,
       width,
@@ -396,7 +440,7 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
       const decorations = previous.signature === signature && !breakCountChanged
         ? previous.decorations
         : mode === 'pages'
-          ? decorationsFor(view.state.doc, layout, box)
+          ? decorationsFor(view.state.doc, layout, layoutBox, zoomFactor)
           : DecorationSet.empty;
       const next: PaginationState = {
         decorations,
@@ -441,26 +485,49 @@ function decorationSignature(mode: 'pages' | 'pageless', layout: PageLayout): st
   return `pages:${layout.pageCount}:${parts.join('|')}`;
 }
 
-function paginationWidgetPos(doc: ProseNode, pos: number): number | null {
+export function paginationWidgetPos(doc: ProseNode, pos: number): number | null {
   if (pos < 0 || pos > doc.content.size) {
     return null;
   }
   const $pos = doc.resolve(pos);
+  const listParent = $pos.parent.type.name;
+  if (listParent === 'bullet_list' || listParent === 'ordered_list' || listParent === 'checklist') {
+    const after = $pos.nodeAfter;
+    if (after !== null && (after.type.name === 'list_item' || after.type.name === 'checklist_item')) {
+      return pos + 1;
+    }
+  }
   for (let depth = $pos.depth; depth > 0; depth -= 1) {
-    if ($pos.node(depth).type.name === 'code_block') {
+    const name = $pos.node(depth).type.name;
+    if (name === 'code_block') {
       return $pos.before(depth);
+    }
+    if (name === 'list_item' || name === 'checklist_item') {
+      // Gap widgets cannot be direct children of <ul>/<ol>; place them inside the item.
+      return $pos.before(depth) + 1;
     }
   }
   return pos;
 }
 
-function decorationsFor(doc: ProseNode, layout: PageLayout, box: PageBox): DecorationSet {
+function decorationsFor(
+  doc: ProseNode,
+  layout: PageLayout,
+  box: PageBox,
+  zoomFactor: number,
+): DecorationSet {
   const decorations = [];
+  const paint = (spacer: LayoutSpacer, layoutBox: PageBox) => {
+    const base = spacerRenderHeight(spacer, layoutBox);
+    return Number.isFinite(zoomFactor) && zoomFactor > 0 && zoomFactor !== 1
+      ? base * zoomFactor
+      : base;
+  };
   for (const spacer of layout.spacers) {
     if (spacer.height < 1 || spacer.pos < 0 || spacer.pos > doc.content.size) {
       continue;
     }
-    const height = spacerRenderHeight(spacer, box);
+    const height = paint(spacer, box);
     if (spacer.where === 'break') {
       const node = doc.nodeAt(spacer.pos);
       if (node === null || node.type.name !== 'page_break') {
@@ -566,6 +633,7 @@ function measureFlow(
   box: PageBox,
   cached: MeasureCache | undefined,
   caretHead: number,
+  zoomFactor: number,
 ): MeasureFlowResult {
   const sheet = view.dom;
   sheet.classList.add('page-measuring');
@@ -600,7 +668,7 @@ function measureFlow(
     if (incremental) {
       let runningCursor = initialCursor;
       const measureBlock = (blockIndex: number): BlockSegment => {
-        const segment = measureBlockAt(view, box, blockIndex, runningCursor);
+        const segment = measureBlockAt(view, box, blockIndex, runningCursor, zoomFactor);
         runningCursor = segment.cursorAfter;
         return segment;
       };
@@ -625,14 +693,14 @@ function measureFlow(
       segments = [];
       endCursor = contentTop;
       for (let blockIndex = 0; blockIndex < blockCount; blockIndex += 1) {
-        const segment = measureBlockAt(view, box, blockIndex, endCursor);
+        const segment = measureBlockAt(view, box, blockIndex, endCursor, zoomFactor);
         segments.push(segment);
         endCursor = segment.cursorAfter;
       }
     }
 
     return {
-      units: concatFlowUnits(segments),
+      units: scaleFlowUnitsToLayout(concatFlowUnits(segments), zoomFactor),
       segments,
       endCursor,
     };
@@ -657,6 +725,7 @@ function measureBlockAt(
   box: PageBox,
   blockIndex: number,
   startCursor: number,
+  zoomFactor: number,
 ): BlockSegment {
   const node = view.state.doc.child(blockIndex);
   let blockPos = 0;
@@ -665,7 +734,7 @@ function measureBlockAt(
       blockPos = offset;
     }
   });
-  const raw = collectRawForNode(view, box, node, blockPos, blockIndex);
+  const raw = collectRawForNode(view, box, node, blockPos, blockIndex, zoomFactor);
   const { units, cursorAfter } = flowUnitsFromRaw(view, raw, startCursor);
   return { blockIndex, blockPos, units, cursorAfter };
 }
@@ -719,6 +788,7 @@ function collectRawForNode(
   node: ProseNode,
   pos: number,
   blockIndex: number,
+  zoomFactor: number,
 ): RawUnit[] {
   const raw: RawUnit[] = [];
   const walk = (inner: ProseNode, innerPos: number) => {
@@ -734,7 +804,7 @@ function collectRawForNode(
       return;
     }
     if (inner.isTextblock || inner.isLeaf) {
-      measureBlock(view, inner, innerPos, raw, box, blockIndex);
+      measureBlock(view, inner, innerPos, raw, box, blockIndex, zoomFactor);
       return;
     }
     inner.forEach((child, offset) => {
@@ -775,7 +845,9 @@ function measureBlock(
   raw: RawUnit[],
   box: PageBox,
   blockIndex: number,
+  zoomFactor: number,
 ): void {
+  const heightScale = Number.isFinite(zoomFactor) && zoomFactor > 0 ? zoomFactor : 1;
   const dom = view.nodeDOM(pos);
   if (!(dom instanceof HTMLElement)) {
     return;
@@ -792,7 +864,7 @@ function measureBlock(
   if (structuredType !== null && isAtomicStructuredType(structuredType)) {
     const rect = dom.getBoundingClientRect();
     const limit = textAreaHeight(box);
-    const blockHeight = rect.height;
+    const blockHeight = rect.height / heightScale;
     const fitsOnePage = blockHeight > 0 && blockHeight <= limit + 1;
     raw.push({
       ...measureElementBand(dom, pos, pos, true, true),
@@ -814,23 +886,43 @@ function measureBlock(
   }
   const contentStart = pos + 1;
   const caretOnly = emptyParagraphBetweenStructured(view.state.doc, blockIndex, node);
+  const $block = view.state.doc.resolve(pos);
+  let listRootPos: number | null = null;
+  let listItemStartsBlock = true;
+  for (let depth = $block.depth; depth > 0; depth -= 1) {
+    const name = $block.node(depth).type.name;
+    if (name === 'list_item' || name === 'checklist_item') {
+      listItemStartsBlock = $block.index(depth) === 0;
+      for (let parent = depth - 1; parent > 0; parent -= 1) {
+        const parentName = $block.node(parent).type.name;
+        if (parentName === 'bullet_list' || parentName === 'ordered_list' || parentName === 'checklist') {
+          listRootPos = $block.before(parent);
+          break;
+        }
+      }
+      break;
+    }
+  }
+  const unitBlockPos = listRootPos !== null && listItemStartsBlock ? listRootPos : pos;
   const rects = caretOnly ? [] : lineRects(dom);
   const limit = textAreaHeight(box);
   const blockRect = dom.getBoundingClientRect();
-  const blockHeight = blockRect.height;
+  const blockHeight = blockRect.height / heightScale;
   const fitsOnePage = blockHeight > 0
     && blockHeight <= limit + 1
-    && (node.type.name === 'heading' || rects.length === 1);
+    && node.type.name !== 'list_item'
+    && node.type.name !== 'checklist_item'
+    && listRootPos === null;
   if (rects.length === 0) {
     const rect = dom.getBoundingClientRect();
     if (caretOnly || rect.height <= 0) {
       raw.push({
         kind: 'line',
         pos: node.isTextblock ? contentStart : pos,
-        blockPos: pos,
+        blockPos: unitBlockPos,
         top: rect.top,
         bottom: rect.top,
-        startsBlock: true,
+        startsBlock: listRootPos === null ? true : listItemStartsBlock,
         blockFitsOnePage: fitsOnePage,
         blockHeight: fitsOnePage ? blockHeight : undefined,
         spacerAtBlock: fitsOnePage ? true : undefined,
@@ -840,10 +932,10 @@ function measureBlock(
     raw.push({
       kind: 'line',
       pos: node.isTextblock ? contentStart : pos,
-      blockPos: pos,
+      blockPos: unitBlockPos,
       top: rect.top,
       bottom: rect.bottom,
-      startsBlock: true,
+      startsBlock: listRootPos === null ? true : listItemStartsBlock,
       blockFitsOnePage: fitsOnePage,
       blockHeight: fitsOnePage ? blockHeight : undefined,
       spacerAtBlock: fitsOnePage ? true : undefined,
@@ -857,11 +949,11 @@ function measureBlock(
     raw.push({
       kind: 'line',
       pos: at,
-      blockPos: pos,
+      blockPos: unitBlockPos,
       top: rect.top,
       bottom: rect.bottom,
-      startsBlock: index === 0,
-      blockFitsOnePage: fitsOnePage && index === 0 ? true : undefined,
+      startsBlock: listRootPos === null ? index === 0 : listItemStartsBlock && index === 0,
+      blockFitsOnePage: fitsOnePage ? true : undefined,
       blockHeight: fitsOnePage && index === 0 ? blockHeight : undefined,
       spacerAtBlock: fitsOnePage && index === 0 ? true : undefined,
     });

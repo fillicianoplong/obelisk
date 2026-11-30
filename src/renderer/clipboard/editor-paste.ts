@@ -7,6 +7,7 @@ import { blockNodeFromJson } from '../editor/schema/mapping.js';
 import { activeImageStore } from '../blocks/image/assets.js';
 import { OBELISK_BLOCKS_MIME, parseObeliskClipboard, remintObeliskBlocks } from './blocks-json.js';
 import { preferredClipboardImageIndex } from '../../shared/clipboard-image-types.js';
+import { clipboardImagePasteSuppressed } from '../blocks/image/paste-guard.js';
 import { sniffImage } from './image-walk.js';
 import { parseDetachedHtml, sanitizePaste } from './sanitize.js';
 import type { PasteInput } from './types.js';
@@ -214,8 +215,8 @@ export async function applySanitizedPaste(
 async function pasteFromEvent(view: EditorView, event: Event, plain: boolean): Promise<void> {
   const data = clipboardData(event);
   let html = data?.getData('text/html') ?? '';
-  let image = plain ? undefined : await imageBytes(data);
-  if (!plain) {
+  let image = plain || clipboardImagePasteSuppressed() ? undefined : await imageBytes(data);
+  if (!plain && !clipboardImagePasteSuppressed()) {
     const fromMain = await readMenuClipboard();
     if (fromMain !== null && fromMain.status === 'ok') {
       if (html.trim().length === 0 && fromMain.html.trim().length > 0) {

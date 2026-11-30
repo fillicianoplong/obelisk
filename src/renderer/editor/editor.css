@@ -129,24 +129,24 @@
 }
 
 .page-sheet h1 {
-  font-size: 1.5rem;
+  font-size: 1.5em;
   line-height: 1.2;
 }
 
 .page-sheet h2 {
-  font-size: 1.25rem;
+  font-size: 1.25em;
   line-height: 1.25;
 }
 
 .page-sheet h3 {
-  font-size: 1.1rem;
+  font-size: 1.1em;
   line-height: 1.3;
 }
 
 .page-sheet h4,
 .page-sheet h5,
 .page-sheet h6 {
-  font-size: 1rem;
+  font-size: 1em;
   line-height: 1.35;
 }
 
@@ -369,7 +369,7 @@
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-block-hover-fill);
   content: "";
-  height: 1.25rem;
+  height: var(--page-break-chrome-height, 1.25rem);
   left: 0;
   pointer-events: none;
   position: absolute;
@@ -390,7 +390,7 @@
 .page-sheet ol[data-list-style] {
   list-style-position: outside;
   margin-block: 0.5em;
-  padding-inline-start: 1.5em;
+  padding-inline-start: var(--indent-step);
 }
 
 .page-sheet li[data-list-item][data-level='0'] {
@@ -399,8 +399,8 @@
 }
 
 .page-sheet li[data-checklist-item][data-level='0'] {
-  padding-inline-start: 1.75em;
-  text-indent: -1.75em;
+  padding-inline-start: var(--indent-step);
+  text-indent: calc(-1 * var(--indent-step));
 }
 
 .page-sheet li[data-level='1'] {
@@ -452,7 +452,7 @@
 
 .page-sheet ul[data-list-style='checklist'] {
   list-style: none;
-  padding-inline-start: 1.5em;
+  padding-inline-start: var(--indent-step);
 }
 
 .page-sheet li[data-checklist-item]::before {

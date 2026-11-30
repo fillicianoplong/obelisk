@@ -2,10 +2,11 @@ import type { Node as ProseNode, ResolvedPos } from 'prosemirror-model';
 import type { Command, EditorState, Selection, Transaction } from 'prosemirror-state';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { resetPageFocusToPointer } from '../shell/page-focus.js';
 import { caretInsideBlock, insertTextBlock } from './block-commands.js';
 import { blockIndexAtPos, blockPosAtIndex } from './block-handle-plugin.js';
 import { newBlockId } from './block-id.js';
-import { isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
+import { insertParagraphAfterGapBlock, isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
 
 /** Structured blocks the caret must skip when moving vertically or clicking below. */
 export const CARET_EXIT_BLOCK_TYPES = new Set([
@@ -318,12 +319,37 @@ function enterAfterSelectedBlock(): Command {
     const index = state.selection.$anchor.index(0);
     const node = state.doc.child(index);
     if (node.type.name === 'structured_block' && node.attrs.blockType === 'columns') {
-      return landCaretBesideExitBlockCommand(index, 'after')(state, dispatch);
+      if (dispatch) {
+        dispatch(insertParagraphAfterGapBlock(state, index));
+        if (view !== undefined) {
+          resetPageFocusToPointer(view.dom);
+          view.focus();
+        }
+      }
+      return true;
     }
-    if (isGapCaretBlock(node) || isCaretExitBlock(node)) {
-      return landCaretBesideExitBlockCommand(index, 'after')(state, dispatch);
+    if (isComplexBlockGapCaret(node)) {
+      if (dispatch) {
+        dispatch(insertParagraphAfterGapBlock(state, index));
+        if (view !== undefined) {
+          resetPageFocusToPointer(view.dom);
+          view.focus();
+        }
+      }
+      return true;
     }
-    return false;
+    const eligible = isGapCaretBlock(node) || isCaretExitBlock(node);
+    if (!eligible) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(insertParagraphAfterExit(state, index));
+      if (view !== undefined) {
+        resetPageFocusToPointer(view.dom);
+        view.focus();
+      }
+    }
+    return true;
   };
 }
 

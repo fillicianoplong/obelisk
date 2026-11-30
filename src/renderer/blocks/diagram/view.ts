@@ -2,19 +2,28 @@ import type { Node as ProseNode } from 'prosemirror-model';
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import { formatDiagramRenderError } from '../../../shared/diagram/error-message.js';
+import {
+  DIAGRAM_CANVAS_MAX,
+  DIAGRAM_CANVAS_MIN,
+  DIAGRAM_CANVAS_WIDTH,
+} from '../../../shared/diagram/shape-model.js';
 import { screenDiagramRenderTarget } from '../../../shared/diagram/render-target.js';
 import { renderDiagramSource } from './render.js';
 import { registerDiagramRepaint } from './theme-sync.js';
 import { blockStartPos } from '../table/position.js';
 import { stringifyPayload } from '../structured/payload.js';
-import { parseDiagramPayload } from './document.js';
+import { diagramFrameHeightPx, diagramFrameWidthPx, parseDiagramPayload } from './document.js';
+import { updateDiagramFrameSizeCommand } from './commands.js';
 import { ShapeDiagramSession } from './canvas-editor.js';
 import { DiagramBubble } from './diagram-bubble.js';
+import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
+import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import '../bubble/bubble.css';
+import '../structured/structured-frame.css';
 
 const SAMPLE_FLOWCHART = `flowchart TD
   Start([Start]) --> Decide{Ready?}
@@ -56,6 +65,10 @@ class MermaidDiagramView implements NodeView {
   private readonly unsubscribeTheme: () => void;
 
   private readonly bubble: DiagramBubble;
+
+  private readonly contentFrame: HTMLElement;
+
+  private detachFrameResize: (() => void) | null = null;
 
   private zoomPct = 100;
 
@@ -115,8 +128,36 @@ class MermaidDiagramView implements NodeView {
         void this.commitSource();
       },
     });
-    this.dom.append(this.bubble.toolbar.root, this.source, this.preview, this.errorBox);
+    this.contentFrame = document.createElement('div');
+    this.contentFrame.className = 'structured-content-frame diagram-content-frame';
+    this.contentFrame.append(this.preview, this.errorBox);
+    this.dom.append(this.bubble.toolbar.root, this.source, this.contentFrame);
     this.bubble.bindHost(this.dom);
+    this.detachFrameResize = attachStructuredFrameResize({
+      host: this.contentFrame,
+      minWidth: DIAGRAM_CANVAS_MIN,
+      maxWidth: DIAGRAM_CANVAS_MAX,
+      minHeight: DIAGRAM_CANVAS_MIN,
+      maxHeight: DIAGRAM_CANVAS_MAX,
+      readSize: () => {
+        const diagram = parseDiagramPayload(this.node.attrs) ?? { source: '', canvas: null };
+        return {
+          width: diagramFrameWidthPx(diagram),
+          height: diagramFrameHeightPx(diagram),
+        };
+      },
+      onPreview: (size) => {
+        this.contentFrame.style.width = `min(${size.width}px, 100%)`;
+        this.contentFrame.style.height = `${size.height}px`;
+      },
+      onCommit: (size) => {
+        updateDiagramFrameSizeCommand(size.width, size.height)(
+          this.view.state,
+          this.view.dispatch.bind(this.view),
+        );
+      },
+      cornerLocksAspect: false,
+    });
     this.setMode('display');
     this.render(node);
     this.source.addEventListener('input', () => {
@@ -213,6 +254,8 @@ class MermaidDiagramView implements NodeView {
 
   destroy(): void {
     this.view.dom.ownerDocument.removeEventListener('pointerdown', this.onDocPointerDown, true);
+    this.detachFrameResize?.();
+    this.detachFrameResize = null;
     this.unsubscribeTheme();
     this.bubble.destroy();
   }
@@ -353,6 +396,14 @@ class MermaidDiagramView implements NodeView {
     this.node = node;
     this.dom.dataset.blockId = this.blockId();
     const diagram = parseDiagramPayload(node.attrs);
+    applyStructuredBlockLayoutStyles(this.dom, {
+      align: diagram?.align,
+      indents: diagram?.indents,
+    });
+    const frameWidth = diagram !== null ? diagramFrameWidthPx(diagram) : DIAGRAM_CANVAS_WIDTH;
+    const frameHeight = diagram !== null ? diagramFrameHeightPx(diagram) : Math.round(DIAGRAM_CANVAS_WIDTH * 0.55);
+    this.contentFrame.style.width = `min(${frameWidth}px, 100%)`;
+    this.contentFrame.style.height = `${frameHeight}px`;
     const source = diagram?.source ?? '';
     if (this.source.value !== source) {
       this.source.value = source;

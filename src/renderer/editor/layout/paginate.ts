@@ -117,6 +117,36 @@ export function pageBoxFromMargins(
 }
 
 // Sheets, text, gaps, and margins grow together. 100% leaves the box unchanged.
+/** Layout math at 100% zoom; measured DOM heights are divided by zoomFactor first. */
+export function pageBoxAtZoom100(box: PageBox, zoomFactor: number): PageBox {
+  if (!Number.isFinite(zoomFactor) || zoomFactor <= 0 || zoomFactor === 1) {
+    return box;
+  }
+  const inv = 1 / zoomFactor;
+  return {
+    pageWidth: box.pageWidth * inv,
+    pageHeight: box.pageHeight * inv,
+    marginTop: box.marginTop * inv,
+    marginRight: box.marginRight * inv,
+    marginBottom: box.marginBottom * inv,
+    marginLeft: box.marginLeft * inv,
+    gap: box.gap * inv,
+  };
+}
+
+export function scaleFlowUnitsToLayout(units: readonly FlowUnit[], zoomFactor: number): FlowUnit[] {
+  if (!Number.isFinite(zoomFactor) || zoomFactor <= 0 || zoomFactor === 1) {
+    return [...units];
+  }
+  const inv = 1 / zoomFactor;
+  return units.map((unit) => ({
+    ...unit,
+    height: unit.height * inv,
+    leadingMargin: unit.leadingMargin === undefined ? undefined : unit.leadingMargin * inv,
+    blockHeight: unit.blockHeight === undefined ? undefined : unit.blockHeight * inv,
+  }));
+}
+
 export function scalePageBox(box: PageBox, zoomPercent: number): PageBox {
   const factor = zoomPercent / 100;
   if (!Number.isFinite(factor) || factor === 1) {
@@ -216,6 +246,11 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
       unitPage.push(page);
       continue;
     }
+    if (unit.atomic === true
+      && height > limit + TEXT_SLACK_PX
+      && used > TEXT_SLACK_PX) {
+      advance(breakPosForUnit(unit));
+    }
     if (unit.columnsInternal === true) {
       if (unitOverflowsPage(used, height, limit)) {
         page += 1;
@@ -229,6 +264,9 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
       if (unit.startsBlock
         && unit.blockHeight !== undefined
         && unitOverflowsPage(used, unit.blockHeight, limit)) {
+        advance(breakPosForUnit(unit));
+      } else if ((unit.startsBlock || unit.blockHeight !== undefined)
+        && unitOverflowsPage(used, height, limit)) {
         advance(breakPosForUnit(unit));
       }
       unitPage.push(page);

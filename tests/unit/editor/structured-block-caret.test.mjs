@@ -191,8 +191,9 @@ test('with a table selected, ArrowDown opens the text block below', async () => 
   }
 });
 
-test('inserting a drawing block lands the gap caret after it', async () => {
-  const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
+test('inserting a drawing block selects it as a whole node', async () => {
+  const { blockPosAtIndex } = await loadRenderer(new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url));
+  const { assertComplexBlockSelected } = await import('./assert-complex-selection.mjs');
   const { insertDrawingCommand } = await loadRenderer(drawingCommandsUrl);
   const { view, restore } = await editorView([paragraph('')]);
   try {
@@ -202,9 +203,7 @@ test('inserting a drawing block lands the gap caret after it', async () => {
     const blockIndex = 1;
     assert.equal(view.state.doc.child(blockIndex).attrs.blockType, 'drawing');
     assert.equal(view.state.doc.childCount, 2);
-    assert.equal(blockGapCaretState(view.state)?.blockIndex, blockIndex);
-    assert.equal(blockGapCaretState(view.state)?.side, 'after');
-    assert.equal(blockGapCaretState(view.state)?.side, 'after');
+    assertComplexBlockSelected(view.state, blockPosAtIndex, blockIndex);
   } finally {
     view.destroy();
     restore();

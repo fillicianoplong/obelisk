@@ -36,7 +36,7 @@ test('OBL-223: hovering a menubar label does not open or switch menus', async ()
   assert.equal(switched.session.menuId, 'file');
 });
 
-test('OBL-280: Enter inserts a newline inside a code block', async () => {
+test('OBL-280: Ctrl+Enter inserts a newline inside a code block; Enter exits below', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { editorDocFromDocument } = await loadRenderer(mappingUrl);
   const { codeBlockKeymap } = await loadRenderer(new URL('../../../src/renderer/editor/keymap/code-tab.ts', import.meta.url));
@@ -56,16 +56,22 @@ test('OBL-280: Enter inserts a newline inside a code block', async () => {
   const view = new EditorView(host, { state: createTabEditorState(editorDocFromDocument(doc)) });
   try {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5, 5)));
-    const handler = codeBlockKeymap().Enter;
-    assert.ok(handler(view.state, view.dispatch.bind(view)));
+    const newline = codeBlockKeymap()['Mod-Enter'];
+    assert.ok(newline(view.state, view.dispatch.bind(view)));
     assert.match(view.state.doc.child(0).textContent, /line\n/);
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5, 5)));
+    const exit = codeBlockKeymap().Enter;
+    assert.ok(exit(view.state, view.dispatch.bind(view)));
+    assert.equal(view.state.doc.childCount, 2);
+    assert.match(view.state.doc.child(0).textContent, /^line\n?$/);
+    assert.equal(view.state.doc.child(1).type.name, 'paragraph');
   } finally {
     view.destroy();
     restore();
   }
 });
 
-test('OBL-281: insert table selects the whole block with gap caret', async () => {
+test('OBL-281: insert table selects the whole block without gap caret', async () => {
   const { insertTableCommand } = await loadRenderer(new URL('../../../src/renderer/blocks/table/commands.ts', import.meta.url));
   const { blockGapCaretState } = await loadRenderer(gapUrl);
   const { createTabEditorState } = await loadRenderer(stateUrl);
@@ -75,19 +81,23 @@ test('OBL-281: insert table selects the whole block with gap caret', async () =>
   const tableIndex = [...Array(next.doc.childCount)].findIndex((_, i) => next.doc.child(i).attrs.blockType === 'table');
   assert.ok(tableIndex >= 0);
   assert.equal(next.doc.childCount, tableIndex + 1);
-  assert.deepEqual(blockGapCaretState(next), { blockIndex: tableIndex, side: 'after' });
+  assert.equal(blockGapCaretState(next), null);
 });
 
-test('OBL-325: structured blocks use gap caret after the block', async () => {
-  const { blockGapCaretState, setBlockGapCaretAfter } = await loadRenderer(gapUrl);
+test('OBL-325: Enter below a selected drawing block inserts a paragraph', async () => {
+  const { blockGapCaretState } = await loadRenderer(gapUrl);
   const { insertDrawingCommand } = await loadRenderer(new URL('../../../src/renderer/blocks/drawing/commands.ts', import.meta.url));
+  const { enterAfterSelectedBlockCommand } = await loadRenderer(
+    new URL('../../../src/renderer/editor/structured-block-caret.ts', import.meta.url),
+  );
   const { createTabEditorState } = await loadRenderer(stateUrl);
   let state = createTabEditorState();
   assert.ok(insertDrawingCommand()(state, (tr) => { state = state.apply(tr); }));
   const drawingIndex = [...Array(state.doc.childCount)].findIndex((_, i) => state.doc.child(i).attrs.blockType === 'drawing');
   assert.ok(drawingIndex >= 0);
-  state = state.apply(setBlockGapCaretAfter(state.tr, drawingIndex));
-  assert.deepEqual(blockGapCaretState(state), { blockIndex: drawingIndex, side: 'after' });
+  assert.equal(blockGapCaretState(state), null);
+  assert.ok(enterAfterSelectedBlockCommand()(state, (tr) => { state = state.apply(tr); }));
+  assert.equal(state.doc.child(drawingIndex + 1).type.name, 'paragraph');
 });
 
 test('OBL-329: turn-into code block keeps valid highlight ranges', async () => {
@@ -106,10 +116,10 @@ test('OBL-329: turn-into code block keeps valid highlight ranges', async () => {
 
 test('OBL-338: top-level list markers indent from the text edge', async () => {
   const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
-  assert.match(css, /\.page-sheet ul\[data-list-style\][\s\S]*padding-inline-start:\s*1\.5em/);
-  assert.match(css, /\.page-sheet ol\[data-list-style\][\s\S]*padding-inline-start:\s*1\.5em/);
+  assert.match(css, /\.page-sheet ul\[data-list-style\][\s\S]*padding-inline-start:\s*var\(--indent-step\)/);
+  assert.match(css, /\.page-sheet ol\[data-list-style\][\s\S]*padding-inline-start:\s*var\(--indent-step\)/);
   assert.match(css, /li\[data-list-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*0/);
-  assert.match(css, /li\[data-checklist-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*1\.75em/);
+  assert.match(css, /li\[data-checklist-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*var\(--indent-step\)/);
 });
 
 test('OBL-339: checklist marker toggles checked state on click', async () => {

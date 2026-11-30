@@ -3,6 +3,7 @@ import type { ImagePickResult } from '../../../shared/ipc/types.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { applyPickedImage, replaceImageAssetAt } from './commands.js';
 import { assetFromPicked } from './assets.js';
+import { suppressClipboardImagePaste } from './paste-guard.js';
 
 function reportImageNotice(view: EditorView, message: string): void {
   requestShellCommand('image-notice', view.dom.ownerDocument.defaultView, message);
@@ -22,6 +23,7 @@ export function runImagePick(view: EditorView): void {
       return;
     }
     if (result.status === 'ok') {
+      suppressClipboardImagePaste();
       applyPickedImage(result.image)(view.state, view.dispatch.bind(view), view);
     }
   }).catch(() => {

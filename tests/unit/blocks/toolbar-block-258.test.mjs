@@ -64,6 +64,9 @@ test('shape diagram bubble keeps diagram tools after shared text tools without l
   assert.match(source, /registerSharedTextFormatTools/);
   assert.doesNotMatch(source, /line-spacing/);
   assert.match(source, /div-diagram/);
+  assert.match(source, /id: `tool-\$\{shape\.id\}`/);
+  assert.doesNotMatch(source, /shape-menu/);
+  assert.match(source, /bubble-dropdown-section-label/);
 });
 
 test('signature saved toolbar opens saved tab via shell command', async () => {

@@ -73,9 +73,9 @@ test('shape diagrams create, move, resize, connect, and follow a moved shape', a
   assert.notEqual(followed.y2, geometry.y2);
   assert.ok(followed.y2 > geometry.y2);
 
-  const resized = model.resizeShape(moved, 's1', { x: 20, y: 40, width: 120, height: 50 });
+  const resized = model.resizeShape(moved, 's1', { x: 16, y: 40, width: 120, height: 48 });
   assert.equal(resized.shapes[0].width, 120);
-  assert.equal(resized.shapes[0].height, 50);
+  assert.equal(resized.shapes[0].height, 48);
 
   const colored = model.setShapeColors(resized, 's1', { fill: '#dbeafe', textColor: '#112233' });
   assert.equal(colored.shapes[0].fill, '#DBEAFE');
@@ -270,9 +270,22 @@ test('dragging on the canvas places a shape and delete removes it', async () => 
   const inline = session.dom.querySelector('.diagram-inline-text');
   assert.equal(inline.hidden, false);
   inline.value = 'Hello';
+  inline.dispatchEvent(new window.Event('input'));
+  inline.value = 'Hello world';
   inline.dispatchEvent(new window.Event('blur'));
   const typed = JSON.parse(view.state.doc.child(0).attrs.payload).canvas;
-  assert.equal(typed.shapes[0].text, 'Hello');
+  assert.equal(typed.shapes[0].text, 'Hello world');
+  session.setToolForTest('select');
+  const reedit = new window.Event('dblclick', { bubbles: true, cancelable: true });
+  reedit.clientX = typed.shapes[0].x + 12;
+  reedit.clientY = typed.shapes[0].y + 12;
+  svg.dispatchEvent(reedit);
+  const inlineAgain = session.dom.querySelector('.diagram-inline-text');
+  assert.equal(inlineAgain.hidden, false);
+  inlineAgain.value = 'Hello world!';
+  inlineAgain.dispatchEvent(new window.Event('blur'));
+  const retyped = JSON.parse(view.state.doc.child(0).attrs.payload).canvas;
+  assert.equal(retyped.shapes[0].text, 'Hello world!');
   session.dom.querySelector('[aria-label="Fill"]').click();
   document.querySelector('[aria-label="#DBEAFE"]').click();
   const filled = JSON.parse(view.state.doc.child(0).attrs.payload).canvas;

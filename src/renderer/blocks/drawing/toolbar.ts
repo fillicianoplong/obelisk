@@ -34,6 +34,10 @@ export interface DrawingToolbarCallbacks {
   onRedo: () => void;
   onClear: () => void;
   ownerDocument: Document;
+  /** Pen and highlighter only (for signature pads). */
+  inkOnly?: boolean;
+  /** Register ink tools on an existing toolbar instead of creating a new bubble. */
+  hostToolbar?: BubbleToolbar;
   /** Called after the bubble is created and before the ink tools are registered. */
   prepare?: (bubble: BubbleToolbar) => void;
   /** Picking pen, highlighter, line, or eraser (for example to enter image draw mode). */
@@ -68,6 +72,8 @@ export class DrawingToolbar {
 
   private readonly callbacks: DrawingToolbarCallbacks;
 
+  private readonly ownsBubble: boolean;
+
   private readonly toolButtons = new Map<DrawingTool, HTMLButtonElement>();
 
   private readonly hosts = new Map<InkTool, HTMLElement>();
@@ -85,10 +91,16 @@ export class DrawingToolbar {
 
   constructor(callbacks: DrawingToolbarCallbacks) {
     this.callbacks = callbacks;
-    this.bubble = new BubbleToolbar({
-      ariaLabel: 'Drawing tools',
-      ownerDocument: callbacks.ownerDocument,
-    });
+    if (callbacks.hostToolbar !== undefined) {
+      this.bubble = callbacks.hostToolbar;
+      this.ownsBubble = false;
+    } else {
+      this.bubble = new BubbleToolbar({
+        ariaLabel: 'Drawing tools',
+        ownerDocument: callbacks.ownerDocument,
+      });
+      this.ownsBubble = true;
+    }
     callbacks.prepare?.(this.bubble);
     this.build();
     this.sync();
@@ -119,7 +131,9 @@ export class DrawingToolbar {
     for (const menu of this.menus.values()) {
       menu.remove();
     }
-    this.bubble.destroy();
+    if (this.ownsBubble) {
+      this.bubble.destroy();
+    }
   }
 
   sync(): void {
@@ -362,6 +376,10 @@ export class DrawingToolbar {
 
     buildInk('pen');
     buildInk('highlighter');
+
+    if (this.callbacks.inkOnly === true) {
+      return;
+    }
 
     const sizeBtn = iconButton(doc, 'ink-size', 'Stroke width');
     sizeBtn.append(createLucideIcon('Spline', doc));

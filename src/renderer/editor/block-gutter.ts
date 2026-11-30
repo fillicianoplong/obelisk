@@ -19,9 +19,9 @@ import type { TextBlockKind } from './schema/index.js';
 import { nodeForSlashRef } from './slash/slash-commands.js';
 import { openSlashMenuWithoutSlash, slashMenuPluginKey } from './slash/slash-menu-plugin.js';
 import { BLOCK_KIND_CHOICES, type SlashMenuBlockRef } from './slash/reference.js';
-import { isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
+import { isComplexBlockGapCaret } from './block-gap-caret.js';
+import { selectInsertedComplexBlock } from './structured-block-trailing.js';
 import { createLucideIcon } from '../blocks/bubble/lucide.js';
-import { requestShellCommand } from './editor-command-event.js';
 import { listKindForBlock, turnListItemsIntoParagraphs } from './list-toggle.js';
 
 export const ADD_BLOCK_LABEL = 'Add block below';
@@ -232,7 +232,7 @@ export function turnBlockInto(
 function selectionInBlock(doc: ProseNode, blockIndex: number, offset = 0) {
   const pos = blockPosAtIndex(doc, blockIndex);
   const block = doc.child(blockIndex);
-  if (block.isTextblock) {
+  if (block.type.name === 'code_block' || block.isTextblock) {
     const clamped = Math.max(0, Math.min(offset, block.content.size));
     return TextSelection.create(doc, pos + 1 + clamped);
   }
@@ -258,10 +258,8 @@ export function insertBlockBeside(
   if (text === null) {
     const inserted = tr.doc.child(insertIndex);
     if (isComplexBlockGapCaret(inserted)) {
-      tr = setBlockGapCaretAfter(tr, insertIndex);
+      tr = selectInsertedComplexBlock(tr, insertIndex);
     }
-  } else if (tr.doc.child(insertIndex).type.name === 'code_block') {
-    tr = tr.setSelection(selectionInBlock(tr.doc, insertIndex, 0));
   } else {
     tr = tr.setSelection(selectionInBlock(tr.doc, insertIndex, 0));
   }
@@ -320,7 +318,7 @@ function turnBlockIntoRef(
   const pos = blockPosAtIndex(state.doc, blockIndex);
   let tr = state.tr.replaceWith(pos, pos + old.nodeSize, node);
   if (isComplexBlockGapCaret(node)) {
-    tr = setBlockGapCaretAfter(tr, blockIndex);
+    tr = selectInsertedComplexBlock(tr, blockIndex);
   }
   tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState());
   return tr;
@@ -338,12 +336,6 @@ export function applyBlockMenuAction(
   }
   const turn = TURN_BY_ID.get(actionId);
   if (turn !== undefined) {
-    if (turn.ref.kind === 'signature') {
-      if (view !== undefined) {
-        requestShellCommand('insert-signature', view.dom.ownerDocument.defaultView);
-      }
-      return true;
-    }
     const tr = turnBlockIntoRef(state, blockIndex, turn.ref);
     if (tr === null) {
       return false;

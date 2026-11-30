@@ -48,6 +48,24 @@ test('session paths persist with atomic write when restore is active', async () 
   assert.equal(saved.version, 2);
 });
 
+test('draft-only sessions persist when paths are empty', async () => {
+  const { sessionStore, SESSION_FILE, clearSessionStoreCache } = await import(sessionUrl);
+  const directory = await mkdtemp(path.join(tmpdir(), 'obelisk-session-draft-'));
+  clearSessionStoreCache();
+  const store = sessionStore(directory);
+  store.scheduleUpdate({
+    paths: [],
+    activePath: null,
+    activeDraftId: 'draft-1',
+    order: [{ kind: 'draft', recoveryId: 'draft-1', title: 'Untitled 1' }],
+  });
+  await store.queuePersist(true);
+  const saved = JSON.parse(await readFile(path.join(directory, SESSION_FILE), 'utf8'));
+  assert.equal(saved.paths.length, 0);
+  assert.equal(saved.activeDraftId, 'draft-1');
+  assert.equal(saved.order.length, 1);
+});
+
 test('sessionActivationOrder opens the saved active path last', async () => {
   const { sessionActivationOrder } = await import(sessionUrl);
   assert.deepEqual(

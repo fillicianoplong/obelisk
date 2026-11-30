@@ -14,6 +14,8 @@ export type ShapeKind = (typeof SHAPE_KINDS)[number];
 
 export const DIAGRAM_CANVAS_WIDTH = 720;
 export const DIAGRAM_CANVAS_HEIGHT = 420;
+/** Canvas coordinates snap to this grid when moving or resizing shapes. */
+export const DIAGRAM_GRID_SIZE = 8;
 export const DIAGRAM_CANVAS_MIN = 80;
 export const DIAGRAM_CANVAS_MAX = 4000;
 export const MIN_SHAPE_SIZE = 8;
@@ -128,6 +130,81 @@ export function emptyDiagramCanvas(): DiagramCanvas {
   };
 }
 
+/** Uniform scale of a shape canvas when the block frame is resized. */
+export function scaleDiagramCanvasBox(
+  canvas: DiagramCanvas,
+  nextWidth: number,
+  nextHeight: number,
+): DiagramCanvas {
+  const width = clamp(Math.round(nextWidth), DIAGRAM_CANVAS_MIN, DIAGRAM_CANVAS_MAX);
+  const height = clamp(Math.round(nextHeight), DIAGRAM_CANVAS_MIN, DIAGRAM_CANVAS_MAX);
+  if (width === canvas.width && height === canvas.height) {
+    return canvas;
+  }
+  const sx = width / canvas.width;
+  const sy = height / canvas.height;
+  return {
+    width,
+    height,
+    shapes: canvas.shapes.map((shape) => ({
+      ...shape,
+      x: Math.round(shape.x * sx),
+      y: Math.round(shape.y * sy),
+      width: Math.max(MIN_SHAPE_SIZE, Math.round(shape.width * sx)),
+      height: Math.max(MIN_SHAPE_SIZE, Math.round(shape.height * sy)),
+    })),
+    connectors: canvas.connectors.map((connector) => ({ ...connector })),
+  };
+}
+
+export function scaleDiagramCanvas(canvas: DiagramCanvas, nextWidth: number): DiagramCanvas {
+  const width = clamp(Math.round(nextWidth), DIAGRAM_CANVAS_MIN, DIAGRAM_CANVAS_MAX);
+  if (width === canvas.width) {
+    return canvas;
+  }
+  const scale = width / canvas.width;
+  const height = clamp(Math.round(canvas.height * scale), DIAGRAM_CANVAS_MIN, DIAGRAM_CANVAS_MAX);
+  const sx = width / canvas.width;
+  const sy = height / canvas.height;
+  return {
+    width,
+    height,
+    shapes: canvas.shapes.map((shape) => ({
+      ...shape,
+      x: Math.round(shape.x * sx),
+      y: Math.round(shape.y * sy),
+      width: Math.max(MIN_SHAPE_SIZE, Math.round(shape.width * sx)),
+      height: Math.max(MIN_SHAPE_SIZE, Math.round(shape.height * sy)),
+    })),
+    connectors: canvas.connectors.map((connector) => ({ ...connector })),
+  };
+}
+
+export function snapDiagramCoord(value: number): number {
+  const step = DIAGRAM_GRID_SIZE;
+  return Math.round(value / step) * step;
+}
+
+export function snapDiagramBox(box: { x: number; y: number; width: number; height: number }): {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+} {
+  const x2 = box.x + box.width;
+  const y2 = box.y + box.height;
+  const left = snapDiagramCoord(Math.min(box.x, x2));
+  const top = snapDiagramCoord(Math.min(box.y, y2));
+  const right = snapDiagramCoord(Math.max(box.x, x2));
+  const bottom = snapDiagramCoord(Math.max(box.y, y2));
+  return {
+    x: left,
+    y: top,
+    width: Math.max(MIN_SHAPE_SIZE, right - left),
+    height: Math.max(MIN_SHAPE_SIZE, bottom - top),
+  };
+}
+
 export function isShapeKind(value: string): value is ShapeKind {
   return (SHAPE_KINDS as readonly string[]).includes(value);
 }
@@ -189,8 +266,8 @@ export function createShape(canvas: DiagramCanvas, draft: ShapeDraft): DiagramCa
 export function moveShape(canvas: DiagramCanvas, id: string, x: number, y: number): DiagramCanvas {
   return mapShape(canvas, id, (shape) => ({
     ...shape,
-    x: clamp(Math.round(x), 0, Math.max(0, canvas.width - shape.width)),
-    y: clamp(Math.round(y), 0, Math.max(0, canvas.height - shape.height)),
+    x: clamp(snapDiagramCoord(x), 0, Math.max(0, canvas.width - shape.width)),
+    y: clamp(snapDiagramCoord(y), 0, Math.max(0, canvas.height - shape.height)),
   }));
 }
 
@@ -199,11 +276,12 @@ export function resizeShape(
   id: string,
   box: { x: number; y: number; width: number; height: number },
 ): DiagramCanvas {
+  const snapped = snapDiagramBox(box);
   return mapShape(canvas, id, (shape) => {
-    let x = Math.round(box.x);
-    let y = Math.round(box.y);
-    let width = Math.round(box.width);
-    let height = Math.round(box.height);
+    let x = snapped.x;
+    let y = snapped.y;
+    let width = snapped.width;
+    let height = snapped.height;
     if (width < 0) {
       x += width;
       width = -width;

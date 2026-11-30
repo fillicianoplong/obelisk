@@ -83,6 +83,40 @@ export class SessionStore {
     });
   }
 
+  /** Synchronous disk write for window-unload paths where async invoke may not finish. */
+  queuePersistBlocking(): void {
+    this.ensureLoaded();
+    this.pendingWrite = { ...this.record, paths: [...this.record.paths] };
+    if (this.damagedOnDisk) {
+      return;
+    }
+    if (this.debounceTimer !== null) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = null;
+    }
+    this.flushNowBlocking();
+  }
+
+  private flushNowBlocking(): void {
+    const snapshot = this.pendingWrite ?? { ...this.record, paths: [...this.record.paths] };
+    this.pendingWrite = null;
+    const hasDraftTabs = (snapshot.order ?? []).some((entry) => entry.kind === 'draft');
+    const filePath = sessionPath(this.userDataDir);
+    if (
+      snapshot.paths.length === 0
+      && snapshot.activePath === null
+      && !hasDraftTabs
+      && (snapshot.activeDraftId == null || snapshot.activeDraftId === '')
+    ) {
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+      return;
+    }
+    const bytes = new TextEncoder().encode(`${JSON.stringify(snapshot)}\n`);
+    fs.writeFileSync(filePath, bytes);
+  }
+
   async flush(): Promise<void> {
     if (this.debounceTimer !== null) {
       clearTimeout(this.debounceTimer);
@@ -119,7 +153,13 @@ export class SessionStore {
   private async flushNow(): Promise<void> {
     const snapshot = this.pendingWrite ?? { ...this.record, paths: [...this.record.paths] };
     this.pendingWrite = null;
-    if (snapshot.paths.length === 0 && snapshot.activePath === null) {
+    const hasDraftTabs = (snapshot.order ?? []).some((entry) => entry.kind === 'draft');
+    if (
+      snapshot.paths.length === 0
+      && snapshot.activePath === null
+      && !hasDraftTabs
+      && (snapshot.activeDraftId == null || snapshot.activeDraftId === '')
+    ) {
       const filePath = sessionPath(this.userDataDir);
       if (fs.existsSync(filePath)) {
         await fs.promises.unlink(filePath).catch(() => undefined);
@@ -162,4 +202,9 @@ export function clearSessionStoreCache(): void {
     store.disposeTimers();
   }
   stores.clear();
+}
+
+/** Flush every open session store (app quit). */
+export async function flushAllSessionStores(): Promise<void> {
+  await Promise.all([...stores.values()].map((store) => store.flush()));
 }

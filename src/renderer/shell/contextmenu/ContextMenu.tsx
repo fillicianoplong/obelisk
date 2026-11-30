@@ -56,7 +56,9 @@ function pageEditor(): HTMLElement | null {
 }
 
 function keepsEditedSelection(id: string): boolean {
-  return id === 'edit-cut' || id.startsWith('spell-replace:');
+  return id === 'edit-cut'
+    || id === 'block-delete'
+    || id.startsWith('spell-replace:');
 }
 
 function restoreEditorFocus(tabId: string, target: ContextMenuRequestDetail, keepSelection: boolean): void {
@@ -65,6 +67,7 @@ function restoreEditorFocus(tabId: string, target: ContextMenuRequestDetail, kee
     selectionAnchor: target.selectionAnchor,
     selectionHead: target.selectionHead,
     keepSelection,
+    gripBlockIndices: target.gripBlockIndices,
   });
 }
 
@@ -135,7 +138,8 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
         ) {
           active.blur();
         }
-        const keepSelection = result.command !== null && keepsEditedSelection(result.command);
+        const keepSelection = (result.command !== null && keepsEditedSelection(result.command))
+          || (current.target.gripBlockIndices?.length ?? 0) > 1;
         restoreEditorFocus(tabId, current.target, keepSelection);
         finishContextMenuClose();
       }
@@ -308,9 +312,11 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
       const fitted = (panel instanceof HTMLElement ? panel : host).getBoundingClientRect();
       const width = fitted.width > 0 ? fitted.width : box.width;
       const height = fitted.height > 0 ? fitted.height : box.height;
+      const pointerClientX = current.target.clientX;
+      const pointerClientY = current.target.clientY;
       const next = clampedMenuPoint(
-        current.target.clientX,
-        current.target.clientY,
+        pointerClientX,
+        pointerClientY,
         width,
         height,
         viewport.width,

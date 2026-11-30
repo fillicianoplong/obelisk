@@ -57,10 +57,11 @@ import {
   watchSelectionDrag,
 } from './select-word.js';
 import {
-  blockGripSelectionActive,
+  blockSelectionIsActive,
   blockHandlePluginKey,
   emptyBlockHandleState,
   selectBlockByIndex,
+  selectAllBlocksCommand,
   selectedBlockCount,
   selectedBlockIndices,
   selectedBlockRange,
@@ -106,7 +107,7 @@ import {
   lineSpacingRuleNeedsAt,
 } from '../../shared/schema/line-spacing.js';
 import type { DocumentMessage } from '../../shared/ipc/types.js';
-import { AllSelection, NodeSelection } from 'prosemirror-state';
+import { NodeSelection } from 'prosemirror-state';
 import { contextMenuEditorPlugin } from '../shell/contextmenu/editor-plugin.js';
 import { findCommands } from './find/find-plugin.js';
 import { markCloseHistoryGroup } from './history/groups.js';
@@ -454,7 +455,7 @@ function installEditorCommands(
     },
     selectAllDocument() {
       runWithSynchronousEditorUpdate(() => {
-        view.dispatch(view.state.tr.setSelection(new AllSelection(view.state.doc)));
+        selectAllBlocksCommand()(view.state, view.dispatch.bind(view));
       });
     },
     focusBlock(blockIndex: number, offset = 0) {
@@ -585,8 +586,8 @@ function installEditorCommands(
       activeImageStore().put(asset);
       let applied = false;
       runWithSynchronousEditorUpdate(() => {
-        if (replace) {
-          const blockIndex = signatureBlockIndex(view.state);
+        const blockIndex = signatureBlockIndex(view.state);
+        if (replace || blockIndex !== null) {
           if (blockIndex === null) {
             return;
           }
@@ -937,9 +938,10 @@ export function EditorCore({
         // that selection would drop the blocks before Ctrl+C or Ctrl+X.
         if (
           !placing
-          && blockGripSelectionActive(view.state)
+          && blockSelectionIsActive(view.state)
           && transaction.selectionSet
           && !transaction.docChanged
+          && !(transaction.selection instanceof NodeSelection && transaction.selection.$anchor.depth === 0)
           && !transaction.getMeta('pointer')
           && transaction.getMeta('uiEvent') == null
           && transaction.getMeta('composition') == null
@@ -1047,7 +1049,7 @@ export function EditorCore({
         focus() {
           // Chromium can park the caret at an edge when the page is focused again.
           // Put the stored caret back for a keyboard move and for Open or Save.
-          if (!pageFocusRestoresCaret()) {
+          if (!pageFocusRestoresCaret() || blockSelectionIsActive(view.state)) {
             return false;
           }
           const restore = () => {
@@ -1190,7 +1192,8 @@ export function EditorCore({
     view.dom.addEventListener('blur', syncKeyboardFocus);
     applyKeyboardFocus();
     syncParagraphSpacingDom(view, paragraphSpacingDocument());
-    layoutPagination(view, layoutHost);
+    const initialLayout = layoutPagination(view, layoutHost);
+    layoutHost.onLayout(initialLayout);
     const region = view.dom.closest('.page-region');
     const savedScroll = initialViewScrollRef.current;
     if (region instanceof HTMLElement && savedScroll !== undefined) {

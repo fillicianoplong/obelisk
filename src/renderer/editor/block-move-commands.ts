@@ -19,6 +19,13 @@ export function activeBlockIndices(state: EditorState): number[] {
   if (indices.length > 0) {
     return indices;
   }
+  const { selection } = state;
+  if (selection instanceof NodeSelection && selection.$anchor.depth === 0) {
+    const index = selection.$anchor.index(0);
+    if (index >= 0 && index < state.doc.childCount) {
+      return [index];
+    }
+  }
   const index = caretBlockIndex(state);
   return [index];
 }
@@ -329,7 +336,15 @@ export function moveBlocksDownCommand(): Command {
 
 export function deleteSelectedBlocksCommand(): Command {
   return (state, dispatch) => {
-    const indices = activeBlockIndices(state);
+    const atomSelection = state.selection instanceof NodeSelection && state.selection.$anchor.depth === 0
+      ? state.selection.$anchor.index(0)
+      : null;
+    const atomNode = state.selection instanceof NodeSelection ? state.selection.node : null;
+    const indices = atomSelection !== null
+      && atomNode !== null
+      && (atomNode.type.name === 'page_break' || atomNode.type.name === 'horizontal_rule')
+      ? [atomSelection]
+      : activeBlockIndices(state);
     if (indices.some((index) => index < 0 || index >= state.doc.childCount)) {
       return false;
     }

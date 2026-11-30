@@ -18,7 +18,9 @@ import { imageLayoutMenuCommand } from '../blocks/image/commands.js';
 import { signatureMenuCommand } from '../blocks/signature/commands.js';
 import { tableFormatMenuCommand } from '../blocks/table/format-commands.js';
 import { tableSelectionRange } from '../blocks/table/selection.js';
-import { isTextSelection } from './selection-kind.js';
+import { blockPosAtIndex, caretBlockIndex, selectedBlockIndices } from './block-handle-plugin.js';
+import { AllSelection } from 'prosemirror-state';
+import { isNodeSelection, isTextSelection } from './selection-kind.js';
 
 const CHARACTER_MARK_TYPES = [
   'bold',
@@ -83,6 +85,34 @@ function setMark(name: CharacterMarkName, attrs: Record<string, unknown>): Comma
   };
 }
 
+function applyCharacterMarkToBlockText(
+  tr: Transaction,
+  type: MarkType,
+  blockIndex: number,
+  attrs: Record<string, unknown>,
+  name: 'fontFamily' | 'fontSize',
+): Transaction {
+  const node = tr.doc.child(blockIndex);
+  const from = blockPosAtIndex(tr.doc, blockIndex) + 1;
+  const to = from + node.content.size;
+  if (to <= from) {
+    return tr;
+  }
+  tr.removeMark(from, to, type);
+  if (name === 'fontFamily') {
+    const family = attrs.family;
+    if (typeof family === 'string' && family !== DEFAULT_FONT_FAMILY) {
+      tr.addMark(from, to, type.create({ family }));
+    }
+    return tr;
+  }
+  const pt = Number(attrs.pt);
+  if (Number.isFinite(pt) && pt > 0 && pt !== DEFAULT_FONT_SIZE) {
+    tr.addMark(from, to, type.create({ pt }));
+  }
+  return tr;
+}
+
 /** Replace a single character mark on the selection or stored marks (font dialog style). */
 function setCharacterMark(name: 'fontFamily' | 'fontSize', attrs: Record<string, unknown>): Command {
   return (state, dispatch) => {
@@ -90,7 +120,38 @@ function setCharacterMark(name: 'fontFamily' | 'fontSize', attrs: Record<string,
     if (type === null) {
       return false;
     }
+    const blockIndices = selectedBlockIndices(state);
     const { empty, from, to } = state.selection;
+    const gripBlocks = blockIndices.length > 0
+      && (empty || isNodeSelection(state.selection));
+    if (state.selection instanceof AllSelection || gripBlocks || (empty && blockIndices.length > 0)) {
+      const indices = blockIndices.length > 0
+        ? blockIndices
+        : Array.from({ length: state.doc.childCount }, (_, index) => index);
+      let tr = state.tr;
+      for (const blockIndex of indices) {
+        const node = tr.doc.child(blockIndex);
+        if (!node.isTextblock) {
+          continue;
+        }
+        tr = applyCharacterMarkToBlockText(tr, type, blockIndex, attrs, name);
+      }
+      if (dispatch) {
+        dispatch(tr);
+      }
+      return true;
+    }
+    if (empty) {
+      const index = caretBlockIndex(state);
+      const node = state.doc.child(index);
+      if (node.isTextblock && node.content.size > 0) {
+        let tr = applyCharacterMarkToBlockText(state.tr, type, index, attrs, name);
+        if (dispatch) {
+          dispatch(tr);
+        }
+        return true;
+      }
+    }
     const tr = state.tr;
     const add = (): void => {
       if (name === 'fontFamily') {

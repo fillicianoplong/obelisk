@@ -1,13 +1,16 @@
 import type { Node as ProseNode } from 'prosemirror-model';
 import { NodeSelection } from 'prosemirror-state';
-import { zoomedInches } from '../image/layout.js';
+import { pageZoomFactor, pixelsPerInch, zoomedInches } from '../image/layout.js';
+import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
+import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
+import { updateSignatureSizeCommand } from './commands.js';
+import { SIGNATURE_WIDTH_MAX_IN, SIGNATURE_WIDTH_MIN_IN } from '../../../shared/schema/limits.js';
+import '../structured/structured-frame.css';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import { bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
-import { activeImageStore, assetFromRawBytes } from '../image/assets.js';
-import { replaceSignatureImage } from './commands.js';
-import { SignatureComposer } from './composer.js';
-import { parseSignaturePayload } from './document.js';
+import { activeImageStore } from '../image/assets.js';
+import { DEFAULT_SIGNATURE_WIDTH, parseSignaturePayload } from './document.js';
 import { SignatureBubble } from './signature-bubble.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
@@ -30,6 +33,8 @@ export class SignatureBlockView implements NodeView {
 
   private img: HTMLImageElement;
 
+  private placeholder: HTMLButtonElement;
+
   private line: HTMLElement;
 
   private labels: HTMLElement;
@@ -40,11 +45,17 @@ export class SignatureBlockView implements NodeView {
 
   private readonly getPos: () => number | undefined;
 
-  private readonly composer: SignatureComposer;
-
   private readonly bubble: SignatureBubble;
 
   private objectUrl: string | null = null;
+
+  private detachFrameResize: (() => void) | null = null;
+
+  private liveWidthIn = DEFAULT_SIGNATURE_WIDTH;
+
+  private liveHeightIn: number | null = null;
+
+  private displayedSha256: string | null = null;
 
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
@@ -54,11 +65,17 @@ export class SignatureBlockView implements NodeView {
     this.dom.className = 'signature-block block-bubble-host';
     this.dom.dataset.blockType = 'signature';
     this.bubble = new SignatureBubble(view);
-    this.composer = new SignatureComposer(view.dom.ownerDocument, (bytes) => {
-      void this.commitBytes(bytes);
-    });
     this.wrap = document.createElement('div');
-    this.wrap.className = 'signature-block-wrap';
+    this.wrap.className = 'signature-block-wrap structured-content-frame';
+    this.placeholder = document.createElement('button');
+    this.placeholder.type = 'button';
+    this.placeholder.className = 'signature-block-placeholder';
+    this.placeholder.textContent = 'Add signature…';
+    this.placeholder.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.openSignatureDialog('insert');
+    });
     this.figure = document.createElement('figure');
     this.figure.className = 'signature-block-figure';
     this.img = document.createElement('img');
@@ -70,8 +87,53 @@ export class SignatureBlockView implements NodeView {
     this.line.setAttribute('aria-hidden', 'true');
     this.labels = document.createElement('div');
     this.labels.className = 'signature-block-labels';
-    this.wrap.append(this.composer.root, this.figure, this.line, this.labels);
+    this.wrap.append(this.placeholder, this.figure, this.line, this.labels);
     this.dom.append(this.bubble.toolbar.root, this.wrap);
+    const pxPerIn = () => pixelsPerInch() * pageZoomFactor(this.dom);
+    const signatureHeightIn = (block: ReturnType<typeof parseSignaturePayload>): number => {
+      if (block === null) {
+        return DEFAULT_SIGNATURE_WIDTH * 0.35;
+      }
+      if (block.height !== undefined && block.height > 0) {
+        return block.height;
+      }
+      const asset = activeImageStore().get(block.sha256);
+      if (asset !== undefined && asset.pixelWidth > 0) {
+        return block.width * (asset.pixelHeight / asset.pixelWidth);
+      }
+      return block.width * 0.35;
+    };
+    this.detachFrameResize = attachStructuredFrameResize({
+      host: this.wrap,
+      minWidth: SIGNATURE_WIDTH_MIN_IN * pxPerIn(),
+      maxWidth: SIGNATURE_WIDTH_MAX_IN * pxPerIn(),
+      minHeight: 0.25 * pxPerIn(),
+      maxHeight: SIGNATURE_WIDTH_MAX_IN * pxPerIn(),
+      readSize: () => {
+        const block = parseSignaturePayload(this.node.attrs as Record<string, unknown>);
+        const heightIn = this.liveHeightIn ?? signatureHeightIn(block);
+        return {
+          width: (block?.width ?? DEFAULT_SIGNATURE_WIDTH) * pxPerIn(),
+          height: heightIn * pxPerIn(),
+        };
+      },
+      onPreview: (size) => {
+        const px = pxPerIn();
+        this.liveWidthIn = size.width / px;
+        this.liveHeightIn = size.height / px;
+        this.wrap.style.width = zoomedInches(this.liveWidthIn);
+        this.figure.style.height = zoomedInches(this.liveHeightIn);
+      },
+      onCommit: (size) => {
+        const px = pxPerIn();
+        this.liveHeightIn = null;
+        updateSignatureSizeCommand(size.width / px, size.height / px)(
+          this.view.state,
+          this.view.dispatch.bind(this.view),
+        );
+      },
+      cornerLocksAspect: false,
+    });
     this.dom.addEventListener(
       'mousedown',
       (event: MouseEvent) => {
@@ -81,7 +143,7 @@ export class SignatureBlockView implements NodeView {
         if (bubbleInteractionTarget(event.target)) {
           return;
         }
-        if (this.composer.root.contains(event.target) && !this.composer.root.hidden) {
+        if (event.target === this.placeholder) {
           return;
         }
         event.preventDefault();
@@ -97,14 +159,18 @@ export class SignatureBlockView implements NodeView {
       if (bubbleInteractionTarget(event.target)) {
         return;
       }
-      if (this.composer.root.contains(event.target) && !this.composer.root.hidden) {
+      if (event.target === this.placeholder) {
         return;
       }
       event.preventDefault();
       event.stopPropagation();
-      requestShellCommand('signature-change', this.view.dom.ownerDocument.defaultView);
+      this.openSignatureDialog('change');
     });
     void this.render(node);
+  }
+
+  private openSignatureDialog(mode: 'insert' | 'change'): void {
+    requestShellCommand(mode === 'insert' ? 'insert-signature' : 'signature-change', this.view.dom.ownerDocument.defaultView);
   }
 
   private selectSignatureBlock(): void {
@@ -141,12 +207,27 @@ export class SignatureBlockView implements NodeView {
     if (signature === null) {
       return;
     }
-    this.wrap.style.textAlign = signature.align;
+    applyStructuredBlockLayoutStyles(this.dom, { align: signature.align });
+    this.liveWidthIn = signature.width;
     this.wrap.style.width = zoomedInches(signature.width);
+    const asset = activeImageStore().get(signature.sha256);
+    const heightIn = signature.height ?? (asset !== undefined && asset.pixelWidth > 0
+      ? signature.width * (asset.pixelHeight / asset.pixelWidth)
+      : signature.width * 0.35);
+    this.figure.style.height = zoomedInches(heightIn);
+    this.img.style.objectFit = 'fill';
     const pending = !isStoredSha256(signature.sha256);
     this.dom.classList.toggle('signature-block--pending', pending);
-    this.composer.root.hidden = !pending;
-    this.line.hidden = !signature.line;
+    if (pending) {
+      if (!this.placeholder.isConnected) {
+        this.wrap.prepend(this.placeholder);
+      }
+      this.placeholder.hidden = false;
+    } else {
+      this.placeholder.hidden = true;
+      this.placeholder.remove();
+    }
+    this.line.hidden = !signature.line || pending;
     this.labels.replaceChildren();
     for (const text of signature.labels) {
       const line = document.createElement('div');
@@ -154,23 +235,29 @@ export class SignatureBlockView implements NodeView {
       line.textContent = text;
       this.labels.append(line);
     }
-    this.labels.hidden = signature.labels.length === 0;
+    this.labels.hidden = pending || signature.labels.length === 0;
     this.figure.hidden = signature.blank || pending;
     if (signature.blank || pending) {
       this.img.removeAttribute('src');
       this.revokeUrl();
+      this.displayedSha256 = null;
       return;
     }
-    const asset = activeImageStore().get(signature.sha256);
     if (!asset) {
       this.img.removeAttribute('src');
       this.revokeUrl();
+      this.displayedSha256 = null;
+      return;
+    }
+    if (this.displayedSha256 === signature.sha256 && this.objectUrl !== null && this.img.getAttribute('src') === this.objectUrl) {
+      this.img.alt = 'Signature';
       return;
     }
     this.revokeUrl();
     const copy = new Uint8Array(asset.bytes.byteLength);
     copy.set(asset.bytes);
     this.objectUrl = URL.createObjectURL(new Blob([copy], { type: MIME }));
+    this.displayedSha256 = signature.sha256;
     this.img.src = this.objectUrl;
     this.img.alt = 'Signature';
   }
@@ -201,6 +288,8 @@ export class SignatureBlockView implements NodeView {
   }
 
   destroy(): void {
+    this.detachFrameResize?.();
+    this.detachFrameResize = null;
     this.revokeUrl();
     this.bubble.destroy();
   }
@@ -213,28 +302,8 @@ export class SignatureBlockView implements NodeView {
     return this.view.state.doc.resolve(pos).index(0);
   }
 
-  private async commitBytes(bytes: Uint8Array): Promise<void> {
-    const asset = await assetFromRawBytes(bytes);
-    if (asset === null) {
-      this.composer.setError('That file is not a supported image (PNG, JPEG, GIF, or WebP).');
-      return;
-    }
-    const index = this.blockIndex();
-    if (index === null) {
-      return;
-    }
-    activeImageStore().put(asset);
-    const tr = replaceSignatureImage(this.view.state, index, asset);
-    if (tr === null) {
-      this.composer.setError('The signature could not be added.');
-      return;
-    }
-    this.view.dispatch(tr);
-  }
-
-  stopEvent(event: Event): boolean {
-    const target = event.target;
-    return target instanceof Node && this.composer.root.contains(target);
+  stopEvent(): boolean {
+    return false;
   }
 
   ignoreMutation(): boolean {

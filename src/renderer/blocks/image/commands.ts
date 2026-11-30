@@ -24,7 +24,7 @@ import {
 } from './document.js';
 import { setImageDrawMode } from './draw-mode.js';
 import { INDENT_LEFT_MAX_IN, INDENT_LEFT_MIN_IN, stepIndentInches } from '../../editor/format/reference.js';
-import { clampImageWidthInches, naturalWidthInches } from './layout.js';
+import { clampImageHeightInches, clampImageWidthInches, naturalWidthInches } from './layout.js';
 import { runImagePick, runImageReplace } from './pick.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { selectedImageBlock, selectedImageBlockIndex } from './selection.js';
@@ -87,6 +87,7 @@ export function updateImageAt(
     ...image,
     ...patch,
     width: patch.width !== undefined ? clampImageWidthInches(patch.width) : image.width,
+    height: patch.height !== undefined ? clampImageHeightInches(patch.height) : image.height,
     alt: patch.alt !== undefined ? cleanAlt(patch.alt) : image.alt,
   };
   return replaceImagePayload(state.tr, blockIndex, next);
@@ -117,6 +118,36 @@ function withSelectedImage(
     return null;
   }
   return replaceImagePayload(state.tr, index, next);
+}
+
+function emptyImageBlockIndex(state: EditorState): number | null {
+  const index = selectedImageBlockIndex(state) ?? resolvedImageBlockIndex(state);
+  if (index === null) {
+    return null;
+  }
+  const image = parseImagePayload(state.doc.child(index).attrs);
+  if (image === null || isStoredSha256(image.sha256)) {
+    return null;
+  }
+  return index;
+}
+
+/** Fill a selected empty image placeholder instead of inserting a second block. */
+export function fillSelectedEmptyImage(view: EditorView, asset: StoredImageAsset): boolean {
+  const index = emptyImageBlockIndex(view.state);
+  if (index === null) {
+    return false;
+  }
+  activeImageStore().put(asset);
+  const tr = updateImageAt(view.state, index, {
+    sha256: asset.sha256,
+    width: clampImageWidthInches(defaultImageWidth(asset.pixelWidth)),
+  });
+  if (tr === null) {
+    return false;
+  }
+  view.dispatch(tr);
+  return true;
 }
 
 export function insertImageAssetCommand(asset: StoredImageAsset, after?: number): Command {
@@ -158,8 +189,13 @@ export function applyPickedImage(image: {
   frames: number;
 }): Command {
   const asset = assetFromPicked(image);
-  activeImageStore().put(asset);
-  return insertImageAssetCommand(asset);
+  return (state, dispatch, view) => {
+    if (view !== undefined && fillSelectedEmptyImage(view, asset)) {
+      return true;
+    }
+    activeImageStore().put(asset);
+    return insertImageAssetCommand(asset)(state, dispatch, view);
+  };
 }
 
 function imageBlockIndexById(state: EditorState, blockId: string): number | null {
@@ -250,6 +286,9 @@ export async function insertPastedImageBytes(
   const asset = await assetFromRawBytes(bytes);
   if (asset === null) {
     return false;
+  }
+  if (fillSelectedEmptyImage(view, asset)) {
+    return true;
   }
   activeImageStore().put(asset);
   const command = insertImageAssetCommand(asset, afterBlockIndex ?? undefined);

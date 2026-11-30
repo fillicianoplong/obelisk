@@ -35,6 +35,9 @@ test('signature export uses block-id raster bytes instead of sequential slots', 
   const fn = source.slice(start, end);
   assert.match(fn, /rasterBytesForImageBlock\(context, block\)/);
   assert.doesNotMatch(fn, /mapImageBlock\(/);
+  assert.match(fn, /block\.line/);
+  assert.match(fn, /block\.labels/);
+  assert.match(fn, /new Table\(/);
 });
 
 test('stroke raster paints ink on a transparent pad', () => {

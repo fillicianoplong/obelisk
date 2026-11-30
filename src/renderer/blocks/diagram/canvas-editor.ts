@@ -19,6 +19,7 @@ import {
   mintDiagramPartId,
   moveShape,
   resizeShape,
+  snapDiagramBox,
   setConnectorLabel,
   setConnectorStroke,
   setConnectorStyle,
@@ -35,13 +36,23 @@ import {
   type ShapeKind,
 } from '../../../shared/diagram/shape-model.js';
 import { blockGapCaretAfterBlock, clearBlockGapCaret } from '../../editor/block-gap-caret.js';
+import { enterAfterSelectedBlockCommand } from '../../editor/structured-block-caret.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
+import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
+import { diagramFrameHeightPx, diagramFrameWidthPx } from './document.js';
+import { updateDiagramFrameSizeCommand } from './commands.js';
+import {
+  DIAGRAM_CANVAS_MAX,
+  DIAGRAM_CANVAS_MIN,
+} from '../../../shared/diagram/shape-model.js';
+import '../structured/structured-frame.css';
 import { blockStartPos } from '../table/position.js';
 import { bubbleInteractionTarget, syncBlockFocusRing } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
+import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { replaceDiagramPayload } from './commands.js';
 import { parseDiagramPayload } from './document.js';
 import {
@@ -84,6 +95,10 @@ export class ShapeDiagramSession {
 
   private readonly textEditor: HTMLTextAreaElement;
 
+  private readonly contentFrame: HTMLElement;
+
+  private detachFrameResize: (() => void) | null = null;
+
   private readonly markerId: string;
 
   private tool: DiagramTool = 'select';
@@ -101,6 +116,8 @@ export class ShapeDiagramSession {
   private textTarget: TextTarget | null = null;
 
   private skipTextCommit = false;
+
+  private shapeTextTap: { id: string; at: number } | null = null;
 
   private readonly onKeyDown: (event: KeyboardEvent) => void;
 
@@ -139,8 +156,12 @@ export class ShapeDiagramSession {
 
     const host = document.createElement('div');
     host.className = 'diagram-canvas-host';
+    this.contentFrame = document.createElement('div');
+    this.contentFrame.className = 'structured-content-frame diagram-canvas-host-wrap';
     this.svg = document.createElementNS(SVG_NS, 'svg');
     this.svg.setAttribute('class', 'diagram-surface');
+    this.svg.setAttribute('width', '100%');
+    this.svg.setAttribute('preserveAspectRatio', 'xMidYMin meet');
     this.svg.setAttribute('role', 'application');
     this.svg.setAttribute('aria-label', 'Diagram canvas');
     host.tabIndex = 0;
@@ -154,8 +175,37 @@ export class ShapeDiagramSession {
     this.textEditor.rows = 2;
     this.textEditor.setAttribute('aria-label', 'Shape text');
     host.append(this.svg, this.placeholder, this.textEditor);
-    this.dom.append(this.bubble.toolbar.root, host);
+    this.contentFrame.append(host);
+    this.dom.append(this.bubble.toolbar.root, this.contentFrame);
     this.bubble.bindHost(this.dom);
+    this.detachFrameResize = attachStructuredFrameResize({
+      host: this.contentFrame,
+      minWidth: DIAGRAM_CANVAS_MIN,
+      maxWidth: DIAGRAM_CANVAS_MAX,
+      minHeight: DIAGRAM_CANVAS_MIN,
+      maxHeight: DIAGRAM_CANVAS_MAX,
+      readSize: () => {
+        const payload = parseDiagramPayload(this.node.attrs);
+        if (payload === null) {
+          return { width: DIAGRAM_CANVAS_MIN, height: DIAGRAM_CANVAS_MIN };
+        }
+        return {
+          width: diagramFrameWidthPx(payload),
+          height: diagramFrameHeightPx(payload),
+        };
+      },
+      onPreview: (size) => {
+        this.contentFrame.style.width = `min(${size.width}px, 100%)`;
+        this.contentFrame.style.height = `${size.height}px`;
+      },
+      onCommit: (size) => {
+        updateDiagramFrameSizeCommand(size.width, size.height)(
+          this.view.state,
+          this.view.dispatch.bind(this.view),
+        );
+      },
+      cornerLocksAspect: false,
+    });
 
     this.onPointerDown = (event) => this.pointerDown(event);
     this.onPointerMove = (event) => this.pointerMove(event);
@@ -196,6 +246,12 @@ export class ShapeDiagramSession {
       if (this.bubble.toolbar.root.contains(target)) {
         return;
       }
+      if (this.textTarget !== null) {
+        return;
+      }
+      if (target === this.textEditor || this.textEditor.contains(target)) {
+        return;
+      }
       this.view.focus();
       this.activate();
     };
@@ -234,6 +290,8 @@ export class ShapeDiagramSession {
   }
 
   destroy(): void {
+    this.detachFrameResize?.();
+    this.detachFrameResize = null;
     this.view.dom.removeEventListener('keydown', this.onKeyDown, true);
     this.commitTextEdit();
     this.bubble.destroy();
@@ -306,6 +364,7 @@ export class ShapeDiagramSession {
       strokeWidth: patch.strokeWidth ?? this.connectorStyle.strokeWidth,
       arrow: patch.arrow ?? this.connectorStyle.arrow,
     };
+    this.bubble.syncConnectorStyle(this.connectorStyle);
     if (this.selection.kind === 'connector') {
       this.commit(setConnectorStyle(this.readCanvas(), this.selection.id, patch));
     }
@@ -406,12 +465,26 @@ export class ShapeDiagramSession {
     }
     const shape = shapeAtPoint(this.readCanvas(), point);
     if (shape !== null) {
+      const now = Date.now();
+      if (
+        this.tool === 'select'
+        && this.shapeTextTap !== null
+        && this.shapeTextTap.id === shape.id
+        && now - this.shapeTextTap.at < 450
+      ) {
+        this.shapeTextTap = null;
+        this.selection = { kind: 'shape', id: shape.id };
+        this.beginTextEdit({ kind: 'shape', id: shape.id });
+        return;
+      }
+      this.shapeTextTap = { id: shape.id, at: now };
       this.selection = { kind: 'shape', id: shape.id };
       this.drag = { kind: 'move', id: shape.id, originX: shape.x, originY: shape.y, px: point.x, py: point.y };
       this.capturePointer(event);
       this.render();
       return;
     }
+    this.shapeTextTap = null;
     const connector = connectorAtPoint(this.readCanvas(), point);
     this.selection = connector === null ? { kind: 'none' } : { kind: 'connector', id: connector.id };
     this.render();
@@ -463,7 +536,7 @@ export class ShapeDiagramSession {
   }
 
   private finishCreate(drag: Extract<Drag, { kind: 'create' }>): void {
-    const box = boxFromDrag(drag.x0, drag.y0, drag.x, drag.y);
+    const box = snapDiagramBox(boxFromDrag(drag.x0, drag.y0, drag.x, drag.y));
     if (!dragCreatesShape(box.width, box.height)) {
       this.render();
       return;
@@ -507,12 +580,18 @@ export class ShapeDiagramSession {
   }
 
   private onDoubleClick(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.tool !== 'select') {
+      return;
+    }
     const point = this.eventPoint(event);
     if (point === null) {
       return;
     }
     const shape = shapeAtPoint(this.readCanvas(), point);
     if (shape !== null) {
+      this.shapeTextTap = null;
       this.selection = { kind: 'shape', id: shape.id };
       this.beginTextEdit({ kind: 'shape', id: shape.id });
       return;
@@ -597,28 +676,43 @@ export class ShapeDiagramSession {
     if (this.textTarget !== null || !this.nodeIsSelected()) {
       return;
     }
-    if ((event.key === 'Delete' || event.key === 'Backspace') && this.selection.kind !== 'none') {
+    if (event.key === 'Delete' || event.key === 'Backspace') {
       const target = event.target;
       if (target instanceof HTMLElement && target.closest('input, textarea') !== null && !this.dom.contains(target)) {
         return;
       }
       event.preventDefault();
       event.stopPropagation();
-      this.deleteSelection();
+      if (this.selection.kind !== 'none') {
+        this.deleteSelection();
+        return;
+      }
+      deleteSelectedBlocksCommand()(this.view.state, this.view.dispatch.bind(this.view));
       return;
     }
-    if (event.key === 'Enter' && this.selection.kind === 'shape') {
+    if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       event.stopPropagation();
-      this.beginTextEdit({ kind: 'shape', id: this.selection.id });
+      enterAfterSelectedBlockCommand()(
+        this.view.state,
+        this.view.dispatch.bind(this.view),
+        this.view,
+      );
     }
   }
 
   private render(): void {
     const payload = parseDiagramPayload(this.node.attrs);
     applyStructuredBlockLayoutStyles(this.dom, { align: payload?.align, indents: payload?.indents });
+    if (payload !== null) {
+      const frameWidth = diagramFrameWidthPx(payload);
+      const frameHeight = diagramFrameHeightPx(payload);
+      this.contentFrame.style.width = `min(${frameWidth}px, 100%)`;
+      this.contentFrame.style.height = `${frameHeight}px`;
+    }
     const canvas = this.canvas();
     this.svg.setAttribute('viewBox', `0 0 ${canvas.width} ${canvas.height}`);
+    this.svg.setAttribute('width', '100%');
     this.svg.replaceChildren();
     const defs = document.createElementNS(SVG_NS, 'defs');
     const marker = document.createElementNS(SVG_NS, 'marker');

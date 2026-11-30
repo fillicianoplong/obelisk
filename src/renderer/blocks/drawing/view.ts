@@ -6,14 +6,18 @@ import {
   DEFAULT_INK,
   DEFAULT_PEN_SIZE,
   isHighlighterStroke,
+  scaleStrokes,
   type DrawingTool,
   type PenWidthKey,
 } from '../../../shared/drawing/strokes.js';
 import { blockGapCaretAfterBlock, clearBlockGapCaret } from '../../editor/block-gap-caret.js';
-import { landCaretAfterExitBlock } from '../../editor/structured-block-caret.js';
+import { enterAfterSelectedBlockCommand, landCaretAfterExitBlock } from '../../editor/structured-block-caret.js';
 import { renderStrokeElement } from '../../../shared/drawing/render.js';
 import { blockStartPos } from '../table/position.js';
-import { parseDrawingPayload } from './document.js';
+import { DEFAULT_DRAWING_WIDTH, parseDrawingPayload } from './document.js';
+import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
+import { structuredColumnWidthPx } from '../structured/content-width.js';
+import '../structured/structured-frame.css';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
 import { drawingBlockFromAttrs, drawingMenuCommand } from './commands.js';
 import { stringifyPayload } from '../structured/payload.js';
@@ -33,6 +37,8 @@ import { drawingPassesHoverEvent } from './hover-events.js';
 
 const MIN_DRAWING_HEIGHT = 120;
 const MAX_DRAWING_HEIGHT = 8000;
+const MIN_DRAWING_WIDTH = 120;
+const MAX_DRAWING_WIDTH = 8000;
 
 const DRAWING_PAD_STROKE_OPTIONS = { useDocumentColors: true } as const;
 
@@ -64,7 +70,13 @@ export class DrawingBlockView implements NodeView {
 
   private liveLayer: SVGGElement;
 
-  private resizeHandle: HTMLElement;
+  private padFrame: HTMLTableElement;
+
+  private detachFrameResize: (() => void) | null = null;
+
+  private livePadWidth = 0;
+
+  private livePadHeight = 0;
 
   private toolState: ToolState = {
     tool: 'pen',
@@ -72,12 +84,6 @@ export class DrawingBlockView implements NodeView {
     widthKey: 'medium',
     width: DEFAULT_PEN_SIZE,
   };
-
-  private resizePointerId: number | null = null;
-
-  private resizeStartY = 0;
-
-  private resizeStartHeight = 0;
 
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
@@ -96,15 +102,10 @@ export class DrawingBlockView implements NodeView {
     this.svg.append(this.liveLayer);
     this.surface.append(this.svg);
     this.toolbar = this.buildToolbar();
-    this.resizeHandle = document.createElement('div');
-    this.resizeHandle.className = 'drawing-resize-handle';
-    this.resizeHandle.setAttribute('role', 'separator');
-    this.resizeHandle.setAttribute('aria-orientation', 'horizontal');
-    this.resizeHandle.setAttribute('aria-label', 'Resize drawing pad height');
     const cell = document.createElement('th');
     cell.className = 'drawing-pad-cell';
     cell.setAttribute('scope', 'row');
-    cell.append(this.surface, this.resizeHandle);
+    cell.append(this.surface);
     const row = document.createElement('tr');
     row.append(cell);
     const body = document.createElement('tbody');
@@ -112,11 +113,47 @@ export class DrawingBlockView implements NodeView {
     const frame = document.createElement('table');
     frame.className = 'drawing-pad-frame';
     frame.setAttribute('role', 'presentation');
+    this.padFrame = frame;
     frame.append(body);
     this.dom.append(this.toolbar, frame);
+    this.detachFrameResize = attachStructuredFrameResize({
+      host: this.padFrame,
+      minWidth: MIN_DRAWING_WIDTH,
+      maxWidth: MAX_DRAWING_WIDTH,
+      minHeight: MIN_DRAWING_HEIGHT,
+      maxHeight: MAX_DRAWING_HEIGHT,
+      readSize: () => {
+        const drawing = this.drawingData();
+        const width = drawing?.width ?? this.livePadWidth;
+        const height = drawing?.height ?? this.livePadHeight;
+        return {
+          width: width > 0 ? width : MIN_DRAWING_WIDTH,
+          height: height > 0 ? height : MIN_DRAWING_HEIGHT,
+        };
+      },
+      onPreview: (size) => {
+        this.livePadWidth = size.width;
+        this.livePadHeight = size.height;
+        this.applyPreviewFrame(size.width, size.height);
+      },
+      onCommit: (size) => {
+        const drawing = this.drawingData();
+        if (drawing === null) {
+          return;
+        }
+        const strokes = scaleStrokes(
+          drawing.strokes,
+          drawing.width,
+          drawing.height,
+          size.width,
+          size.height,
+        );
+        this.commitDrawing({ strokes, width: size.width, height: size.height });
+      },
+      cornerLocksAspect: true,
+    });
     this.bindSelectNode();
     this.bindSurface();
-    this.bindResize();
     this.bindThemeRefresh();
     this.render(node);
   }
@@ -225,14 +262,16 @@ export class DrawingBlockView implements NodeView {
     this.view.dispatch(tr);
   }
 
-  private applyPreviewHeight(height: number): void {
-    const drawing = this.drawingData();
-    if (drawing === null) {
-      return;
-    }
-    this.svg.setAttribute('viewBox', `0 0 ${drawing.width} ${height}`);
-    this.svg.setAttribute('height', String(height));
-    this.surface.style.aspectRatio = `${drawing.width} / ${height}`;
+  private applyPreviewFrame(width: number, height: number): void {
+    this.padFrame.style.width = `min(${width}px, 100%)`;
+    this.surface.style.aspectRatio = `${width} / ${height}`;
+  }
+
+  private applyPreviewSize(width: number, height: number): void {
+    this.applyPreviewFrame(width, height);
+    this.svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    this.svg.removeAttribute('width');
+    this.svg.removeAttribute('height');
   }
 
   private renderStrokes(): void {
@@ -257,73 +296,26 @@ export class DrawingBlockView implements NodeView {
       ));
     }
     this.svg.insertBefore(strokeLayer, this.liveLayer);
-    this.svg.setAttribute('viewBox', `0 0 ${drawing.width} ${drawing.height}`);
-    this.svg.setAttribute('width', String(drawing.width));
-    this.svg.setAttribute('height', String(drawing.height));
-    this.surface.style.aspectRatio = `${drawing.width} / ${drawing.height}`;
+    this.applyPreviewSize(drawing.width, drawing.height);
   }
 
-  private bindResize(): void {
-    this.resizeHandle.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0) {
-        return;
-      }
-      const drawing = this.drawingData();
-      if (drawing === null) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      this.resizeHandle.setPointerCapture(event.pointerId);
-      this.resizePointerId = event.pointerId;
-      this.resizeStartY = event.clientY;
-      this.resizeStartHeight = drawing.height;
-    });
-    this.resizeHandle.addEventListener('pointermove', (event) => {
-      if (this.resizePointerId !== event.pointerId) {
-        return;
-      }
-      const drawing = this.drawingData();
-      if (drawing === null) {
-        return;
-      }
-      const rect = this.svg.getBoundingClientRect();
-      if (rect.height <= 0) {
-        return;
-      }
-      const scale = drawing.height / rect.height;
-      const delta = (event.clientY - this.resizeStartY) * scale;
-      const height = Math.min(
-        MAX_DRAWING_HEIGHT,
-        Math.max(MIN_DRAWING_HEIGHT, Math.round(this.resizeStartHeight + delta)),
-      );
-      this.applyPreviewHeight(height);
-    });
-    const finishResize = (event: PointerEvent) => {
-      if (this.resizePointerId !== event.pointerId) {
-        return;
-      }
-      const drawing = this.drawingData();
-      if (drawing === null) {
-        return;
-      }
-      this.resizeHandle.releasePointerCapture(event.pointerId);
-      this.resizePointerId = null;
-      const rect = this.svg.getBoundingClientRect();
-      const scale = rect.height > 0 ? drawing.height / rect.height : 1;
-      const delta = (event.clientY - this.resizeStartY) * scale;
-      const height = Math.min(
-        MAX_DRAWING_HEIGHT,
-        Math.max(MIN_DRAWING_HEIGHT, Math.round(this.resizeStartHeight + delta)),
-      );
-      if (height !== drawing.height) {
-        this.commitDrawing({ strokes: drawing.strokes, height });
-      } else {
-        this.renderStrokes();
-      }
-    };
-    this.resizeHandle.addEventListener('pointerup', finishResize);
-    this.resizeHandle.addEventListener('pointercancel', finishResize);
+  private clampDrawingWidth(width: number): number {
+    return Math.min(MAX_DRAWING_WIDTH, Math.max(MIN_DRAWING_WIDTH, Math.round(width)));
+  }
+
+  private maybeExpandToColumnWidth(): void {
+    const drawing = this.drawingData();
+    if (drawing === null || drawing.strokes.length > 0) {
+      return;
+    }
+    const columnPx = structuredColumnWidthPx(this.dom, DEFAULT_DRAWING_WIDTH);
+    const target = this.clampDrawingWidth(columnPx);
+    if (target <= drawing.width + 2) {
+      return;
+    }
+    if (drawing.width < DEFAULT_DRAWING_WIDTH || drawing.width < target - 4) {
+      this.commitDrawing({ strokes: drawing.strokes, width: target, height: drawing.height });
+    }
   }
 
   private blockStartSelectionPos(): number | null {
@@ -351,12 +343,8 @@ export class DrawingBlockView implements NodeView {
     if (sel instanceof NodeSelection && sel.from === pos) {
       if (index !== null && blockGapCaretAfterBlock(this.view.state, index)) {
         this.view.dispatch(clearBlockGapCaret(this.view.state.tr).setMeta('pointer', true));
-        this.selectNode();
-        this.surface.focus({ preventScroll: true });
-        return;
       }
       this.selectNode();
-      this.surface.focus({ preventScroll: true });
       return;
     }
     const tr = clearBlockGapCaret(this.view.state.tr)
@@ -364,7 +352,7 @@ export class DrawingBlockView implements NodeView {
       .setMeta('pointer', true);
     this.view.dispatch(tr);
     this.selectNode();
-    this.surface.focus({ preventScroll: true });
+    this.view.focus();
   }
 
   private bindSelectNode(): void {
@@ -379,7 +367,7 @@ export class DrawingBlockView implements NodeView {
       if (bubbleInteractionTarget(target)) {
         return;
       }
-      if (target === this.resizeHandle || this.resizeHandle.contains(target)) {
+      if (target instanceof HTMLElement && target.closest('.structured-frame-handle') !== null) {
         return;
       }
       this.selectDrawingBlock();
@@ -402,6 +390,13 @@ export class DrawingBlockView implements NodeView {
 
     this.surface.addEventListener('pointerdown', () => {
       this.selectDrawingBlock();
+    });
+
+    this.surface.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        enterAfterSelectedBlockCommand()(this.view.state, this.view.dispatch, this.view);
+      }
     });
 
     this.surface.addEventListener('blur', () => {
@@ -457,8 +452,15 @@ export class DrawingBlockView implements NodeView {
     }
     this.dom.dataset.blockId = drawing.id;
     applyStructuredBlockLayoutStyles(this.dom, { align: drawing.align, indents: drawing.indents });
+    this.padFrame.style.width = `min(${drawing.width}px, 100%)`;
+    this.livePadWidth = drawing.width;
+    this.livePadHeight = drawing.height;
     this.renderStrokes();
     this.syncToolbar();
+    const win = this.view.dom.ownerDocument.defaultView;
+    if (win !== null) {
+      win.requestAnimationFrame(() => this.maybeExpandToColumnWidth());
+    }
   }
 
   update(node: ProseNode): boolean {
@@ -475,6 +477,9 @@ export class DrawingBlockView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
+    if (event instanceof KeyboardEvent) {
+      return false;
+    }
     if (drawingPassesHoverEvent(event.type)) {
       return false;
     }
@@ -487,7 +492,8 @@ export class DrawingBlockView implements NodeView {
     }
     if (
       (event.type === 'mousedown' || event.type === 'click' || event.type === 'pointerdown')
-      && (target === this.surface || this.surface.contains(target) || target === this.resizeHandle)
+      && (target === this.surface || this.surface.contains(target)
+        || (target instanceof HTMLElement && target.closest('.structured-frame-handle') !== null))
     ) {
       return false;
     }
@@ -556,6 +562,8 @@ export class DrawingBlockView implements NodeView {
       this.pendingToolbarFrame = null;
     }
     this.unbindSurface?.();
+    this.detachFrameResize?.();
+    this.detachFrameResize = null;
     this.drawingToolbar.destroy();
     this.themeObserver?.disconnect();
     this.themeMedia?.removeEventListener('change', this.onThemeMedia);

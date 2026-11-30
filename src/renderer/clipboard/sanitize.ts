@@ -50,9 +50,12 @@ export async function sanitizePaste(
     }
   }
   if (!input.plain && input.image && input.image.byteLength > 0 && blocks.length < BLOCK_MAX) {
-    const block = await imageBlockFromBytes(input.image, input.alt ?? '', { ids, assets });
-    if (block) {
-      blocks.push(block);
+    const hasImage = blocks.some((block) => block.type === 'image');
+    if (!hasImage) {
+      const block = await imageBlockFromBytes(input.image, input.alt ?? '', { ids, assets });
+      if (block) {
+        blocks.push(block);
+      }
     }
   }
   return {
