@@ -352,10 +352,11 @@
 .page-canvas[data-page-view='pages'] .page-break {
   display: flow-root;
   flex: none;
-  height: 0;
+  height: var(--page-break-chrome-height, 1.25rem);
   margin: 0;
-  min-height: 0;
+  min-height: var(--page-break-chrome-height, 1.25rem);
   overflow: visible;
+  pointer-events: auto;
   position: relative;
 }
 
@@ -381,8 +382,22 @@
   box-shadow: var(--shadow-block-selected);
 }
 
-.page-canvas[data-page-view='pages'] .page-break::before,
 .page-canvas[data-page-view='pages'] .page-break::after {
+  background: transparent;
+  color: transparent;
+  content: "";
+  display: block;
+  height: 100%;
+  left: 0;
+  padding: 0;
+  pointer-events: auto;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+.page-canvas[data-page-view='pages'] .page-break::before {
+  border-top: none;
   content: none;
 }
 
