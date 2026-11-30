@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import type { RecentsListEntry } from '../../../shared/ipc/types.js';
 import iconUrl from '../../../../packaging/icons/sources/slash-window-16.svg';
 import '../page-setup/page-setup.css';
@@ -21,7 +21,6 @@ async function loadRecents(): Promise<RecentsListEntry[]> {
 export function StartPage({ onNew, onOpen, onOpenRecent }: StartPageProps) {
   const titleId = useId();
   const recentsLegendId = useId();
-  const newButtonRef = useRef<HTMLButtonElement>(null);
   const [recents, setRecents] = useState<RecentsListEntry[] | null>(null);
 
   const refresh = useCallback(() => {
@@ -33,10 +32,6 @@ export function StartPage({ onNew, onOpen, onOpenRecent }: StartPageProps) {
   useEffect(() => {
     refresh();
   }, [refresh]);
-
-  useEffect(() => {
-    newButtonRef.current?.focus();
-  }, []);
 
   return (
     <section
@@ -58,7 +53,6 @@ export function StartPage({ onNew, onOpen, onOpenRecent }: StartPageProps) {
         <div className="start-actions">
           <button
             type="button"
-            ref={newButtonRef}
             className="page-setup-button page-setup-button-ok start-action-primary"
             onClick={onNew}
           >
