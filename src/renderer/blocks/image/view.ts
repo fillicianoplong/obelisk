@@ -151,6 +151,7 @@ export class ImageBlockView implements NodeView {
     this.dom.dataset.blockType = 'image';
     this.frame = document.createElement('div');
     this.frame.className = 'image-block-frame';
+    this.frame.dataset.bubbleLayoutMinWidth = '168';
     this.orient = document.createElement('div');
     this.orient.className = 'image-block-orient';
     this.figure = document.createElement('figure');
@@ -250,8 +251,8 @@ export class ImageBlockView implements NodeView {
     this.orient.append(this.figure);
     this.frame.append(this.orient);
     this.dom.append(this.imageBubble.root, this.frame, this.drawingToolbar.root);
-    this.imageBubble.bindHost(this.dom);
-    this.drawingToolbar.bindHost(this.dom);
+    this.imageBubble.bindHost(this.frame);
+    this.drawingToolbar.bindHost(this.frame);
     this.dom.addEventListener('mousedown', this.onSelectMouseDown);
     this.drawModeUnsub = subscribeImageDrawMode(() => this.syncDrawMode());
     void this.render(node);
@@ -403,9 +404,11 @@ export class ImageBlockView implements NodeView {
     bubble.register({ id: 'flip-v', node: flipV });
     bubble.divider('div-1');
     const draw = bubbleButton(doc, { label: 'Draw on image', icon: 'Pencil', pressed: false });
-    draw.addEventListener('click', () => run('image-draw'));
+    draw.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+    });
     this.drawToolbarBtn = draw;
-    bubble.register({ id: 'draw', node: draw });
+    bubble.register({ id: 'draw', node: draw, pinned: true });
     const alt = bubbleButton(doc, { label: 'Alt text…', icon: 'LetterText' });
     alt.addEventListener('click', () => {
       requestShellCommand('image-alt-text', doc.defaultView);

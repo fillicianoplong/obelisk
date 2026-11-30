@@ -262,7 +262,11 @@
   width: auto;
 }
 
-.image-block.image-block--draw-mode .image-drawing-toolbar {
+.image-block .image-drawing-toolbar[hidden] {
+  display: none !important;
+}
+
+.image-block.image-block--draw-mode .image-drawing-toolbar:not([hidden]) {
   display: flex;
 }
 
@@ -271,6 +275,7 @@
   top: calc(100% + var(--space-s));
 }
 
-.image-block.ProseMirror-selectednode.image-block--draw-mode > .bubble:not(.image-drawing-toolbar) {
+.image-block.ProseMirror-selectednode.image-block--draw-mode > .bubble:not(.image-drawing-toolbar),
+.image-block.image-block--draw-mode > .bubble:not(.image-drawing-toolbar) {
   display: flex;
 }
