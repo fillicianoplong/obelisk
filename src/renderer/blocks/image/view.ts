@@ -18,7 +18,8 @@ import '../drawing/drawing.css';
 import './image.css';
 import '../bubble/bubble.css';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
-import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
+import { syncBlockFocusRing, bubbleInteractionTarget, isElementNode } from '../bubble/block-focus.js';
+import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { SignatureBlockView } from '../signature/view.js';
 
@@ -253,47 +254,18 @@ export class ImageBlockView implements NodeView {
     this.dom.append(this.imageBubble.root, this.frame, this.drawingToolbar.root);
     this.imageBubble.bindHost(this.frame);
     this.drawingToolbar.bindHost(this.frame);
-    this.dom.addEventListener('mousedown', this.onSelectMouseDown);
+    this.bindDrawOnImageActivation();
     this.drawModeUnsub = subscribeImageDrawMode(() => this.syncDrawMode());
     void this.render(node);
     this.syncDrawMode();
   }
 
-  private onSelectMouseDown = (event: MouseEvent): void => {
-    if (event.button !== 0) {
-      return;
-    }
-    const target = event.target;
-    if (!(target instanceof HTMLElement)) {
-      return;
-    }
-    if (
-      target.closest('.bubble') !== null
-      || target.closest('.image-resize-handle') !== null
-      || target.closest('.image-draw-surface') !== null
-    ) {
-      return;
-    }
-    const index = this.blockIndex();
-    if (index === null) {
-      return;
-    }
-    let pos = 0;
-    for (let i = 0; i < index; i += 1) {
-      pos += this.view.state.doc.child(i).nodeSize;
-    }
-    const tr = this.view.state.tr
-      .setSelection(NodeSelection.create(this.view.state.doc, pos))
-      .setMeta('pointer', true);
-    this.view.dispatch(tr);
-  };
-
   private blockIndex(): number | null {
-    const pos = this.getPos();
-    if (pos === undefined) {
+    const resolved = this.getPos() ?? this.view.posAtDOM(this.dom, 0);
+    if (resolved < 0) {
       return null;
     }
-    return this.view.state.doc.resolve(pos).index(0);
+    return this.view.state.doc.resolve(resolved).index(0);
   }
 
   private runImageCommand(commandId: string): void {
@@ -301,6 +273,78 @@ export class ImageBlockView implements NodeView {
     if (command !== null) {
       command(this.view.state, this.view.dispatch.bind(this.view), this.view);
     }
+  }
+
+  private drawPressArmed = false;
+
+  private bindDrawOnImageActivation(): void {
+    const isDrawControl = (target: EventTarget | null): boolean => {
+      if (!isElementNode(target)) {
+        return false;
+      }
+      return target.closest('button[aria-label^="Draw on image"]') !== null;
+    };
+    const ensureSelected = (): void => {
+      const index = this.blockIndex();
+      if (index === null) {
+        return;
+      }
+      let pos = 0;
+      for (let i = 0; i < index; i += 1) {
+        pos += this.view.state.doc.child(i).nodeSize;
+      }
+      const sel = this.view.state.selection;
+      if (!(sel instanceof NodeSelection) || sel.from !== pos) {
+        const tr = this.view.state.tr
+          .setSelection(NodeSelection.create(this.view.state.doc, pos))
+          .setMeta('pointer', true);
+        this.view.dispatch(tr);
+      }
+    };
+    const activateDraw = () => {
+      this.runImageCommand('image-draw');
+    };
+    this.imageBubble.root.addEventListener(
+      'mousedown',
+      (event: MouseEvent) => {
+        if (event.button !== 0 || !isDrawControl(event.target)) {
+          return;
+        }
+        event.stopPropagation();
+        ensureSelected();
+        this.drawPressArmed = true;
+      },
+      true,
+    );
+    this.imageBubble.root.addEventListener(
+      'mouseup',
+      (event: MouseEvent) => {
+        if (event.button !== 0 || !this.drawPressArmed) {
+          return;
+        }
+        this.drawPressArmed = false;
+        event.stopPropagation();
+        activateDraw();
+      },
+      true,
+    );
+    this.drawToolbarBtn.addEventListener('click', (event: MouseEvent) => {
+      event.stopPropagation();
+      if (this.drawPressArmed) {
+        this.drawPressArmed = false;
+        return;
+      }
+      ensureSelected();
+      activateDraw();
+    });
+    this.drawToolbarBtn.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        event.stopPropagation();
+        ensureSelected();
+        activateDraw();
+      }
+    });
   }
 
   private imageData(): ImageBlock | null {
@@ -404,9 +448,6 @@ export class ImageBlockView implements NodeView {
     bubble.register({ id: 'flip-v', node: flipV });
     bubble.divider('div-1');
     const draw = bubbleButton(doc, { label: 'Draw on image', icon: 'Pencil', pressed: false });
-    draw.addEventListener('mousedown', (event) => {
-      event.preventDefault();
-    });
     this.drawToolbarBtn = draw;
     bubble.register({ id: 'draw', node: draw, pinned: true });
     const alt = bubbleButton(doc, { label: 'Alt text…', icon: 'LetterText' });
@@ -629,7 +670,6 @@ export class ImageBlockView implements NodeView {
   }
 
   destroy(): void {
-    this.dom.removeEventListener('mousedown', this.onSelectMouseDown);
     this.strokeUnbind?.();
     this.drawModeUnsub?.();
     this.drawingToolbar.destroy();
@@ -658,6 +698,9 @@ export class ImageBlockView implements NodeView {
   }
 
   selectNode(): void {
+    if (!blockGripSelectionActive(this.view.state)) {
+      return;
+    }
     syncBlockFocusRing(this.dom, { selected: true });
     requestAnimationFrame(() => {
       this.syncToolbarPlacement();

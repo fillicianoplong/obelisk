@@ -20,13 +20,13 @@ import {
   imagePayloadString,
   parseImagePayload,
 } from './document.js';
-import { setImageDrawMode, imageDrawModeBlockId } from './draw-mode.js';
+import { setImageDrawMode } from './draw-mode.js';
 import { clampImageWidthInches, naturalWidthInches } from './layout.js';
 import { runImagePick } from './pick.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { selectedImageBlock, selectedImageBlockIndex } from './selection.js';
 
-function resolvedImageBlockIndex(state: EditorState): number | null {
+export function resolvedImageBlockIndex(state: EditorState): number | null {
   const selected = selectedImageBlockIndex(state);
   if (selected !== null) {
     return selected;
@@ -300,8 +300,7 @@ export function imageMenuCommand(menuId: string): Command | null {
             tr = patched;
           }
         }
-        const next = imageDrawModeBlockId() === blockId ? null : blockId;
-        setImageDrawMode(next);
+        setImageDrawMode(blockId);
         if (dispatch) {
           let nodePos = 0;
           for (let i = 0; i < index; i += 1) {

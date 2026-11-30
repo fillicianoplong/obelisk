@@ -10,6 +10,7 @@ import { blockStartPos } from './position.js';
 import {
   clearTableBubbleOutsideSuppression,
   reaffirmTableSelection,
+  paintTableSelectionInDom,
   setTableSelection,
   tableRangeIsMultiCell,
   tableSelectionState,
@@ -30,6 +31,7 @@ import { DrawingBlockView } from '../drawing/view.js';
 import { TableBubble } from './table-bubble.js';
 import { syncPortaledBubbles } from '../bubble/bubble-portal.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
+import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import '../bubble/bubble.css';
 
 export class TableBlockView implements NodeView {
@@ -125,6 +127,9 @@ export class TableBlockView implements NodeView {
       if (event.button !== 0) {
         return;
       }
+      if (this.dragSelecting) {
+        this.view.dom.ownerDocument.getSelection()?.removeAllRanges();
+      }
       onDocumentMouseUp();
     };
     document.addEventListener('mousemove', onDocumentMouseMove);
@@ -181,13 +186,14 @@ export class TableBlockView implements NodeView {
       this.dragSelecting = false;
       const head = { blockIndex, row, col };
       clearTableBubbleOutsideSuppression(this.view);
-      this.view.dispatch(
-        setTableSelection(this.view.state.tr, {
-          active: head,
-          anchor: head,
-          head,
-        }).setMeta('tablePointer', true),
-      );
+      let tr = setTableSelection(this.view.state.tr, {
+        active: head,
+        anchor: head,
+        head,
+      }).setMeta('tablePointer', true);
+      this.view.dispatch(tr);
+      syncBlockFocusRing(this.dom, { selected: false });
+      this.dom.classList.remove('ProseMirror-selectednode');
       syncPortaledBubbles(this.view);
       setTimeout(() => {
         reaffirmTableSelection(this.view, head);
@@ -239,6 +245,17 @@ export class TableBlockView implements NodeView {
       payload,
     });
     const address = { blockIndex, row, col };
+    const tableSel = tableSelectionState(this.view.state);
+    if (tableRangeIsMultiCell(this.view.state) && tableSel.anchor !== null && tableSel.head !== null) {
+      this.view.dispatch(
+        setTableSelection(tr, {
+          active: tableSel.active ?? address,
+          anchor: tableSel.anchor,
+          head: tableSel.head,
+        }),
+      );
+      return;
+    }
     this.view.dispatch(setTableSelection(tr, { active: address, anchor: address, head: address }));
   }
 
@@ -417,6 +434,7 @@ export class TableBlockView implements NodeView {
       }
       this.table.append(tr);
     }
+    paintTableSelectionInDom(this.view.dom, this.view.state);
   }
 
   update(node: ProseNode): boolean {
@@ -452,6 +470,9 @@ export class TableBlockView implements NodeView {
   }
 
   selectNode(): void {
+    if (!blockGripSelectionActive(this.view.state)) {
+      return;
+    }
     syncBlockFocusRing(this.dom, { selected: true });
     requestAnimationFrame(() => {
       this.bubble.relayout();

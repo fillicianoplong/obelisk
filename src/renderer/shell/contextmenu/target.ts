@@ -79,6 +79,9 @@ export function pointerOpensBlockMenu(target: EventTarget | null): boolean {
   if (target.closest(TEXT_CONTENT_SELECTOR) !== null) {
     return false;
   }
+  if (target.closest('[data-table-cell]') !== null) {
+    return false;
+  }
   return true;
 }
 
@@ -177,22 +180,19 @@ export function resolveMenuKind(
     }
     return linkAround(state) !== null ? 'link' : 'text';
   }
+  const inline = inlineKindFromDom(domTarget);
+  if (inline !== null) {
+    return inline;
+  }
   if (pointerOpensBlockMenu(domTarget)) {
     return 'block';
   }
   if (blockSelectionActive(state)) {
     return 'block';
   }
-  const inline = inlineKindFromDom(domTarget);
-  if (inline !== null) {
-    return inline;
-  }
   if (typeof blockType === 'string' && FOREIGN_KIND[blockType] !== undefined) {
     if (blockType === 'table') {
-      if (domTarget instanceof HTMLElement && domTarget.closest('.table-block') !== null) {
-        return 'block';
-      }
-      return 'text';
+      return 'table-cell';
     }
     return foreignKind(blockType);
   }

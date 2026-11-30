@@ -25,7 +25,7 @@ import { linkBubbleKeymap, linkBubblePlugin } from './link/link-bubble-plugin.js
 import { imageSelectionCaretPlugin } from '../blocks/image/selection-caret-plugin.js';
 import { parseTablePayload, tableCountableText } from '../blocks/table/document.js';
 import { tableFormatKeymap } from '../blocks/table/format-commands.js';
-import { tableSelectionPlugin } from '../blocks/table/selection.js';
+import { tableSelectionKeymap, tableSelectionPlugin } from '../blocks/table/selection.js';
 import { columnsEdgeDropPlugin } from '../blocks/columns/edge-drop-plugin.js';
 import { structuredBlockCaretKeymap } from './structured-block-caret.js';
 import { structuredBlockCaretPlugin } from './structured-block-caret-plugin.js';
@@ -55,6 +55,7 @@ export function createTabEditorState(doc?: Node): EditorState {
       ...editorHistoryPlugins(),
       keymap(editorHistoryKeymap()),
       keymap(slashMenuKeymap()),
+      keymap(tableSelectionKeymap()),
       keymap(blockHandleKeymap()),
       keymap(codeBlockKeymap()),
       keymap({
@@ -77,8 +78,8 @@ export function createTabEditorState(doc?: Node): EditorState {
       editorCopyPlugin(),
       editorPastePlugin(),
       linkBubblePlugin(),
-      tableSelectionPlugin(),
       imageSelectionCaretPlugin(),
+      tableSelectionPlugin(),
       columnsEdgeDropPlugin(),
       structuredBlockCaretPlugin(),
     ],

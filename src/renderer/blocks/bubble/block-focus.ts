@@ -14,8 +14,16 @@ export function syncBlockFocusRing(
   }
 }
 
+export function isElementNode(target: EventTarget | null): target is HTMLElement {
+  if (typeof target !== 'object' || target === null) {
+    return false;
+  }
+  const node = target as { nodeType?: number; closest?: (selector: string) => Element | null };
+  return node.nodeType === 1 && typeof node.closest === 'function';
+}
+
 export function bubbleInteractionTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
+  if (!isElementNode(target)) {
     return false;
   }
   return (
