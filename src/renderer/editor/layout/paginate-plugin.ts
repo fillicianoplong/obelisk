@@ -66,6 +66,8 @@ interface PaginationState {
   pageCount: number;
   page: number;
   label: string;
+  /** Zoom factor used for spacer widget pixel heights (layout signature ignores zoom). */
+  spacerPaintZoom: number;
 }
 
 interface MeasureCache {
@@ -164,6 +166,7 @@ const EMPTY: PaginationState = {
   pageCount: 1,
   page: 1,
   label: pageCountLabel(1, 1),
+  spacerPaintZoom: 1,
 };
 
 export type ScrollAnchor =
@@ -432,15 +435,20 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
   const signature = decorationSignature(mode, layout);
   const previous = paginationKey.getState(view.state) ?? EMPTY;
   applySheetBox(view, mode, box, pageCount);
+  const spacerPaintZoom = Number.isFinite(zoomFactor) && zoomFactor > 0 ? zoomFactor : 1;
   const changed = previous.signature !== signature
     || previous.page !== page
     || previous.label !== label
-    || previous.pageCount !== pageCount;
+    || previous.pageCount !== pageCount
+    || previous.spacerPaintZoom !== spacerPaintZoom;
     if (changed) {
-      const decorations = previous.signature === signature && !breakCountChanged
+      const reuseDecorations = previous.signature === signature
+        && !breakCountChanged
+        && previous.spacerPaintZoom === spacerPaintZoom;
+      const decorations = reuseDecorations
         ? previous.decorations
         : mode === 'pages'
-          ? decorationsFor(view.state.doc, layout, layoutBox, zoomFactor)
+          ? decorationsFor(view.state.doc, layout, layoutBox, spacerPaintZoom)
           : DecorationSet.empty;
       const next: PaginationState = {
         decorations,
@@ -448,6 +456,7 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
         pageCount,
         page,
         label,
+        spacerPaintZoom,
       };
       view.dispatch(view.state.tr
         .setMeta('addToHistory', false)
@@ -589,6 +598,51 @@ function applySheetBox(view: EditorView, mode: 'pages' | 'pageless', box: PageBo
 type RawUnit = import('./paginate-measure.js').RawFlowUnit;
 
 /** Space below the block before a page break, which the break's gap cannot reclaim. */
+function blockMarginInsetsPx(dom: HTMLElement): { top: number; bottom: number } {
+  const style = dom.ownerDocument.defaultView?.getComputedStyle(dom);
+  if (style === undefined) {
+    return { top: 0, bottom: 0 };
+  }
+  return {
+    top: Math.max(0, Number.parseFloat(style.marginTop) || 0),
+    bottom: Math.max(0, Number.parseFloat(style.marginBottom) || 0),
+  };
+}
+
+/** Include block margins in raw bands so pagination breaks before the footer margin. */
+function extendRawWithBlockMargins(raw: RawUnit[], blockPos: number, dom: HTMLElement): void {
+  const { top, bottom } = blockMarginInsetsPx(dom);
+  if (top <= 0 && bottom <= 0) {
+    return;
+  }
+  let first: number | null = null;
+  let last: number | null = null;
+  for (let index = 0; index < raw.length; index += 1) {
+    const unit = raw[index];
+    if (unit.blockPos !== blockPos) {
+      continue;
+    }
+    if (first === null) {
+      first = index;
+    }
+    last = index;
+  }
+  if (first === null || last === null) {
+    return;
+  }
+  const firstUnit = raw[first];
+  const lastUnit = raw[last];
+  if (firstUnit.startsBlock && top > 0) {
+    firstUnit.top -= top;
+  }
+  if (bottom > 0) {
+    lastUnit.bottom += bottom;
+  }
+  if (firstUnit.blockHeight !== undefined) {
+    firstUnit.blockHeight += top + bottom;
+  }
+}
+
 function marginBeforeBreak(view: EditorView, pos: number): number {
   const dom = view.nodeDOM(pos);
   if (!(dom instanceof HTMLElement)) {
@@ -864,13 +918,15 @@ function measureBlock(
   if (structuredType !== null && isAtomicStructuredType(structuredType)) {
     const rect = dom.getBoundingClientRect();
     const limit = textAreaHeight(box);
-    const blockHeight = rect.height / heightScale;
+    const margins = blockMarginInsetsPx(dom);
+    const blockHeight = rect.height / heightScale + margins.top + margins.bottom;
     const fitsOnePage = blockHeight > 0 && blockHeight <= limit + 1;
     raw.push({
       ...measureElementBand(dom, pos, pos, true, true),
       blockFitsOnePage: fitsOnePage,
       blockHeight: fitsOnePage ? blockHeight : undefined,
     });
+    extendRawWithBlockMargins(raw, pos, dom);
     return;
   }
   if (node.type.name === 'code_block') {
@@ -878,10 +934,12 @@ function measureBlock(
     const contentStart = pos + 1;
     const lineStartAt = (rect: DOMRect, fallback: number) => lineStart(view, rect, fallback);
     raw.push(...measureCodeBlockLines(pre, contentStart, pos, box, lineRects, lineStartAt));
+    extendRawWithBlockMargins(raw, pos, dom);
     return;
   }
   if (node.type.name === 'horizontal_rule' || node.type.name === 'foreign_block') {
     raw.push(measureElementBand(dom, pos, pos, true, true));
+    extendRawWithBlockMargins(raw, pos, dom);
     return;
   }
   const contentStart = pos + 1;
@@ -907,7 +965,8 @@ function measureBlock(
   const rects = caretOnly ? [] : lineRects(dom);
   const limit = textAreaHeight(box);
   const blockRect = dom.getBoundingClientRect();
-  const blockHeight = blockRect.height / heightScale;
+  const margins = blockMarginInsetsPx(dom);
+  const blockHeight = blockRect.height / heightScale + margins.top + margins.bottom;
   const fitsOnePage = blockHeight > 0
     && blockHeight <= limit + 1
     && node.type.name !== 'list_item'
@@ -927,6 +986,7 @@ function measureBlock(
         blockHeight: fitsOnePage ? blockHeight : undefined,
         spacerAtBlock: fitsOnePage ? true : undefined,
       });
+      extendRawWithBlockMargins(raw, unitBlockPos, dom);
       return;
     }
     raw.push({
@@ -940,6 +1000,7 @@ function measureBlock(
       blockHeight: fitsOnePage ? blockHeight : undefined,
       spacerAtBlock: fitsOnePage ? true : undefined,
     });
+    extendRawWithBlockMargins(raw, unitBlockPos, dom);
     return;
   }
   rects.forEach((rect, index) => {
@@ -958,6 +1019,7 @@ function measureBlock(
       spacerAtBlock: fitsOnePage && index === 0 ? true : undefined,
     });
   });
+  extendRawWithBlockMargins(raw, unitBlockPos, dom);
 }
 
 function lineRects(element: HTMLElement): DOMRect[] {

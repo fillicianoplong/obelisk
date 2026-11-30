@@ -150,6 +150,19 @@ test('two page breaks leave a blank page between them', async () => {
   assert.equal(layout.unitPage[2], 2);
 });
 
+test('extra block margin height triggers a page break before the footer band', async () => {
+  const { paginateFlow, textAreaHeight } = await loadRenderer(paginateUrl);
+  const page = box();
+  const limit = textAreaHeight(page);
+  const tight = paginateFlow([line(1, limit - 20, true), line(30, 16, true)], page);
+  const withBottomMargin = paginateFlow([
+    line(1, limit - 20, true),
+    line(30, 16 + 24, true),
+  ], page);
+  assert.equal(tight.pageCount, 1);
+  assert.equal(withBottomMargin.pageCount, 2);
+});
+
 test('an empty document is one page', async () => {
   const { paginateFlow, pageCountLabel, pageIndexAt, sheetStackHeight } = await loadRenderer(paginateUrl);
   const page = box();
