@@ -27,9 +27,12 @@ const TABLE_BUBBLE = `(() => {
   const table = document.querySelector('.table-block');
   const mount = table?.closest('.page-canvas, .pageless-canvas, .editor-host, [data-region="page"]');
   const layer = mount?.querySelector(':scope > .bubble-layer');
-  const bubble = layer?.querySelector('.bubble.bubble--portaled')
-    ?? document.querySelector('.bubble.bubble--portaled')
-    ?? table?.querySelector(':scope > .bubble');
+  const candidates = [
+    ...[...(layer?.querySelectorAll('.bubble.bubble--portaled') ?? [])],
+    ...document.querySelectorAll('.bubble.bubble--portaled'),
+    ...(table?.querySelector(':scope > .bubble') ? [table.querySelector(':scope > .bubble')] : []),
+  ];
+  const bubble = candidates.find((node) => node.classList.contains('bubble--shown')) ?? candidates[0];
   if (!table || !bubble) {
     return null;
   }
@@ -89,17 +92,15 @@ async function launchWithTable(t) {
     `(() => {
       const editor = document.querySelector('[data-region="page-editor"]');
       editor.focus();
-      editor.editorCommands.replaceText('');
       const table = {
         type: 'table',
         id: '00000000-0000-4000-8000-0000000000a1',
         headerRow: true,
-        columnWidths: [2.167, 2.167, 2.167],
+        columnWidths: [2, 2, 2],
         rows: [
-          { cells: [{ kind: 'text', content: [] }, { kind: 'text', content: [] }, { kind: 'text', content: [] }] },
-          { cells: [{ kind: 'text', content: [] }, { kind: 'text', content: [] }, { kind: 'text', content: [] }] },
-          { cells: [{ kind: 'text', content: [] }, { kind: 'text', content: [] }, { kind: 'text', content: [] }] },
-          { cells: [{ kind: 'text', content: [] }, { kind: 'text', content: [] }, { kind: 'text', content: [] }] },
+          { cells: [{ kind: 'text', content: [{ type: 'text', text: 'a' }] }, { kind: 'text', content: [{ type: 'text', text: 'b' }] }, { kind: 'text', content: [{ type: 'text', text: 'c' }] }] },
+          { cells: [{ kind: 'text', content: [{ type: 'text', text: '1' }] }, { kind: 'text', content: [{ type: 'text', text: '1' }] }, { kind: 'text', content: [{ type: 'text', text: '1' }] }] },
+          { cells: [{ kind: 'text', content: [{ type: 'text', text: '1' }] }, { kind: 'text', content: [{ type: 'text', text: '1' }] }, { kind: 'text', content: [{ type: 'text', text: '1' }] }] },
         ],
       };
       editor.editorCommands.pasteBlock(table, 0);
@@ -112,30 +113,36 @@ async function launchWithTable(t) {
   return client;
 }
 
-const ACTIVATE_CELL = `(() => {
-  const input = document.querySelector('.table-block [data-table-cell][data-row="1"][data-col="1"] .table-cell-input');
-  const cell = input?.closest('[data-table-cell]');
-  if (!(input instanceof HTMLElement) || !(cell instanceof HTMLElement)) {
-    return false;
-  }
-  const rect = input.getBoundingClientRect();
-  const opts = {
-    bubbles: true,
-    cancelable: true,
-    button: 0,
-    clientX: rect.left + Math.min(8, Math.max(2, rect.width / 2)),
-    clientY: rect.top + Math.max(4, rect.height / 2),
-  };
-  cell.dispatchEvent(new MouseEvent('mousedown', opts));
-  document.dispatchEvent(new MouseEvent('mouseup', opts));
-  input.focus();
-  return document.querySelector('.table-block.table-block--cell-active') !== null;
-})()`;
-
 async function clickTableCell(client) {
-  const active = await evaluate(client, ACTIVATE_CELL);
-  assert.equal(active, true, 'table cell selection should be active after click');
-  await sleep(300);
+  const point = await evaluate(
+    client,
+    `(() => {
+      const cell = document.querySelector('.table-block [data-table-cell][data-row="0"][data-col="0"]');
+      if (!cell) {
+        return null;
+      }
+      const rect = cell.getBoundingClientRect();
+      return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+    })()`,
+  );
+  assert.ok(point, 'table cell missing');
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y, button: 'none' });
+  await client.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const ready = await evaluate(
+      client,
+      `(() => {
+        const bubble = document.querySelector('.bubble-layer .bubble[aria-label="Table"]');
+        return bubble !== null && bubble.classList.contains('bubble--shown');
+      })()`,
+    );
+    if (ready) {
+      break;
+    }
+    await sleep(100);
+  }
+  await sleep(200);
 }
 
 async function waitForActiveTableBubble(client, attempts = 30) {

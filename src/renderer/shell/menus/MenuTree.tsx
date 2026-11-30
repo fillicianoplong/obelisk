@@ -201,7 +201,7 @@ export function MenuItems({
               aria-checked={entry.radio === true ? entry.checked === true : undefined}
               aria-disabled={entry.enabled ? undefined : true}
               aria-haspopup={hasSubmenu ? 'menu' : undefined}
-              aria-expanded={hasSubmenu ? open : undefined}
+              aria-expanded={hasSubmenu ? (open ? 'true' : 'false') : 'false'}
               aria-controls={open ? `menu-panel-${entry.id}` : undefined}
               data-item={entry.id}
               data-command={entry.command}

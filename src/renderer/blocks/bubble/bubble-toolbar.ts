@@ -52,7 +52,7 @@ export class BubbleToolbar {
     this.root.setAttribute('role', 'toolbar');
     this.root.setAttribute('aria-label', options.ariaLabel);
     this.overflowHost = this.doc.createElement('span');
-    this.overflowHost.className = 'overflow-host';
+    this.overflowHost.className = 'overflow-host bubble-overflow';
     this.overflowHost.hidden = true;
     this.moreButton = this.doc.createElement('button');
     this.moreButton.type = 'button';
@@ -68,7 +68,6 @@ export class BubbleToolbar {
     });
     this.overflowMenu = this.doc.createElement('div');
     this.overflowMenu.className = 'overflow-menu';
-    this.overflowMenu.setAttribute('role', 'menu');
     this.overflowMenu.setAttribute('aria-label', `${options.ariaLabel} overflow`);
     this.overflowMenu.hidden = true;
     this.overflowHost.append(this.moreButton, this.overflowMenu);
@@ -309,6 +308,11 @@ export class BubbleToolbar {
   setMoreOpen(open: boolean): void {
     this.moreOpen = open;
     this.overflowMenu.hidden = !open;
+    if (open) {
+      this.overflowMenu.setAttribute('role', 'menu');
+    } else {
+      this.overflowMenu.removeAttribute('role');
+    }
     this.moreButton.setAttribute('aria-expanded', open ? 'true' : 'false');
     this.moreButton.classList.toggle('is-on', open);
     if (!open) {
