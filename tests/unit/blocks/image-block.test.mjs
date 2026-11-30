@@ -238,22 +238,32 @@ test('rotate flip and alt round-trip through encode and decode', async () => {
   }
 });
 
-test('menu rotate and flip update the selected image block', () => {
+test('menu rotate and flip update the selected image block', async () => {
+  const documentUrl = new URL('../../../src/renderer/blocks/image/document.ts', import.meta.url);
+  const { parseImagePayload } = await loadRenderer(documentUrl);
   const bytes = pngHeader(8, 8);
   assets.setActiveImageTabId('rotate-tab');
   assets.imageStoreForTab('rotate-tab').put(sampleAsset(bytes, 'png'));
   let state = createTabEditorState();
   insertImageAssetCommand(sampleAsset(bytes, 'png'))(state, (tr) => { state = state.apply(tr); });
-  const imageIndex = state.doc.childCount - 1;
+  let imageIndex = -1;
+  for (let i = 0; i < state.doc.childCount; i += 1) {
+    const node = state.doc.child(i);
+    if (node.type.name === 'structured_block' && node.attrs.blockType === 'image') {
+      imageIndex = i;
+      break;
+    }
+  }
+  assert.ok(imageIndex >= 0);
   let pos = 0;
   for (let i = 0; i < imageIndex; i += 1) {
     pos += state.doc.child(i).nodeSize;
   }
   state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, pos)));
   imageMenuCommand('image-rotate-right')(state, (tr) => { state = state.apply(tr); });
-  const rotated = JSON.parse(state.doc.child(imageIndex).attrs.payload);
-  assert.equal(rotated.rotation, 90);
+  const rotated = parseImagePayload(state.doc.child(imageIndex).attrs);
+  assert.equal(rotated?.rotation, 90);
   imageMenuCommand('image-flip-horizontal')(state, (tr) => { state = state.apply(tr); });
-  const flipped = JSON.parse(state.doc.child(imageIndex).attrs.payload);
-  assert.equal(flipped.flipHorizontal, true);
+  const flipped = parseImagePayload(state.doc.child(imageIndex).attrs);
+  assert.equal(flipped?.flipHorizontal, true);
 });

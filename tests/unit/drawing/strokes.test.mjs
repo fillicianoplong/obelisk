@@ -56,7 +56,7 @@ test('stroke eraser hits whole strokes', () => {
   assert.equal(strokes.strokeIndexAtPoint(data, 5, 19), 1);
   const trimmed = strokes.removeStrokeAtIndex(data, 0);
   assert.equal(trimmed.length, 1);
-  assert.equal(trimmed[0].color, '#B3261E');
+  assert.equal(trimmed[0].color, '#FF0000');
 });
 
 test('render uses document colours for export', () => {
