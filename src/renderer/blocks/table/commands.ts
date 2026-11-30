@@ -20,6 +20,7 @@ import {
   toggleHeaderRow,
 } from './model.js';
 import { blockStartPos } from './position.js';
+import { selectionAfterStructureChange } from './format-commands.js';
 import { setTableSelection, tableSelectionState } from './selection.js';
 
 function insertTablePos(tr: Transaction, after: number | undefined): number {
@@ -153,8 +154,14 @@ function structureCommand(
     if (tr === null) {
       return false;
     }
+    const nextCell = selectionAfterStructureChange(active, change);
+    const nextTr = setTableSelection(tr, {
+      active: nextCell,
+      anchor: nextCell,
+      head: nextCell,
+    });
     if (dispatch) {
-      dispatch(tr.scrollIntoView());
+      dispatch(nextTr.scrollIntoView());
     }
     return true;
   };
@@ -241,8 +248,13 @@ function sortByActiveColumn(
   if (tr === null) {
     return false;
   }
+  const nextTr = setTableSelection(tr, {
+    active,
+    anchor: active,
+    head: active,
+  });
   if (dispatch) {
-    dispatch(markCloseHistoryGroup(tr));
+    dispatch(markCloseHistoryGroup(nextTr));
   }
   return true;
 }
