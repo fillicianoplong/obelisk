@@ -27,6 +27,8 @@ import { parseTablePayload, tableCountableText } from '../blocks/table/document.
 import { tableFormatKeymap } from '../blocks/table/format-commands.js';
 import { tableSelectionPlugin } from '../blocks/table/selection.js';
 import { columnsEdgeDropPlugin } from '../blocks/columns/edge-drop-plugin.js';
+import { structuredBlockCaretKeymap } from './structured-block-caret.js';
+import { structuredBlockCaretPlugin } from './structured-block-caret-plugin.js';
 import { columnsPlainTextFromNode } from '../blocks/columns/text.js';
 import { formatDateTime } from '../../shared/date-time/format.js';
 import type { DateChipFormat } from '../../shared/date-time/format.js';
@@ -63,6 +65,7 @@ export function createTabEditorState(doc?: Node): EditorState {
         ...editorFormatKeymap(),
         ...paragraphFormatKeymap(),
         ...editorKeysKeymap(),
+        ...structuredBlockCaretKeymap(),
       }),
       keymap(baseKeymap),
       blockHandlePlugin(),
@@ -77,6 +80,7 @@ export function createTabEditorState(doc?: Node): EditorState {
       tableSelectionPlugin(),
       imageSelectionCaretPlugin(),
       columnsEdgeDropPlugin(),
+      structuredBlockCaretPlugin(),
     ],
   });
 }
@@ -175,6 +179,8 @@ export function paragraphPosition(state: EditorState, paragraph: number, offset:
 
 // A focus event can park the caret at the start or end of the document
 // without a click, key, or composition. That selection is not user input.
+export { isSpuriousBlockEdgeDomSelection } from './structured-block-caret.js';
+
 export function isUnpromptedEdgeSelection(transaction: Transaction, selection: Selection): boolean {
   if (transaction.docChanged || !transaction.selectionSet) {
     return false;

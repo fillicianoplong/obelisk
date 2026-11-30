@@ -62,6 +62,10 @@
   transition-timing-function: var(--easing-standard);
 }
 
+.start-actions .page-setup-button:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .start-actions .page-setup-button:focus-visible {
   outline: var(--size-focus-ring) solid var(--color-focus-outer);
   outline-offset: calc(var(--size-focus-ring) * -1);

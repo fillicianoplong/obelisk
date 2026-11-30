@@ -13,7 +13,7 @@ import {
   type DrawingTool,
   type PenWidthKey,
 } from '../../../shared/drawing/strokes.js';
-import { pageThemeIsDark, strokeDisplayColor } from '../../../shared/drawing/colors.js';
+import { landCaretAfterExitBlock } from '../../editor/structured-block-caret.js';
 import { renderStrokeElement, strokeSvgAttributes } from '../../../shared/drawing/render.js';
 import { blockStartPos } from '../table/position.js';
 import { parseDrawingPayload } from './document.js';
@@ -26,6 +26,10 @@ import './drawing.css';
 
 const MIN_DRAWING_HEIGHT = 120;
 const MAX_DRAWING_HEIGHT = 8000;
+
+const DRAWING_PAD_STROKE_OPTIONS = { useDocumentColors: true } as const;
+
+const COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
 interface ToolState {
   tool: DrawingTool;
@@ -202,10 +206,6 @@ export class DrawingBlockView implements NodeView {
 
   private drawingData() {
     return parseDrawingPayload(this.node.attrs);
-  }
-
-  private isDarkTheme(): boolean {
-    return pageThemeIsDark(this.view.dom.ownerDocument);
   }
 
   private setPopover(next: OpenPopover): void {
@@ -394,15 +394,15 @@ export class DrawingBlockView implements NodeView {
   private syncColorPopover(): void {
     this.colorPopover.replaceChildren();
     const palette = this.colorPalette();
-    if (!palette.some((entry) => entry === this.toolState.color)) {
+    const color = this.toolState.color;
+    if (!palette.includes(color) && !COLOR_PATTERN.test(color)) {
       this.toolState = { ...this.toolState, color: palette[0] ?? DEFAULT_INK };
     }
-    const dark = this.isDarkTheme();
     for (const stored of palette) {
       const swatch = document.createElement('button');
       swatch.type = 'button';
       swatch.className = 'drawing-popover-swatch';
-      swatch.style.backgroundColor = strokeDisplayColor(stored, dark);
+      swatch.style.backgroundColor = stored;
       swatch.setAttribute('aria-label', stored);
       swatch.setAttribute('role', 'option');
       swatch.setAttribute('aria-pressed', this.toolState.color === stored ? 'true' : 'false');
@@ -413,7 +413,20 @@ export class DrawingBlockView implements NodeView {
       });
       this.colorPopover.append(swatch);
     }
-    this.colorChip.style.backgroundColor = strokeDisplayColor(this.toolState.color, dark);
+    const customRow = document.createElement('label');
+    customRow.className = 'drawing-popover-custom';
+    customRow.setAttribute('aria-label', 'Custom colour');
+    const customInput = document.createElement('input');
+    customInput.type = 'color';
+    customInput.className = 'drawing-popover-custom-input';
+    customInput.value = COLOR_PATTERN.test(this.toolState.color) ? this.toolState.color : (palette[0] ?? DEFAULT_INK);
+    customInput.addEventListener('input', () => {
+      this.toolState = { ...this.toolState, color: customInput.value.toLowerCase() };
+      this.syncToolbar();
+    });
+    customRow.append(customInput, document.createTextNode('Custom'));
+    this.colorPopover.append(customRow);
+    this.colorChip.style.backgroundColor = this.toolState.color;
   }
 
   private syncToolbar(): void {
@@ -467,13 +480,17 @@ export class DrawingBlockView implements NodeView {
     if (drawing === null) {
       return;
     }
-    const dark = this.isDarkTheme();
     while (this.svg.childNodes.length > 1) {
       this.svg.removeChild(this.svg.firstChild!);
     }
     const strokeLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     drawing.strokes.forEach((stroke, index) => {
-      strokeLayer.append(renderStrokeElement(this.view.dom.ownerDocument, stroke, index, { darkTheme: dark }));
+      strokeLayer.append(renderStrokeElement(
+        this.view.dom.ownerDocument,
+        stroke,
+        index,
+        DRAWING_PAD_STROKE_OPTIONS,
+      ));
     });
     this.svg.insertBefore(strokeLayer, this.liveLayer);
     this.svg.setAttribute('viewBox', `0 0 ${drawing.width} ${drawing.height}`);
@@ -484,10 +501,9 @@ export class DrawingBlockView implements NodeView {
 
   private renderLiveStroke(): void {
     this.liveLayer.replaceChildren();
-    const dark = this.isDarkTheme();
     if (this.activeStroke !== null && this.activeStroke.points.length > 0) {
       const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-      const attrs = strokeSvgAttributes(this.activeStroke, { darkTheme: dark });
+      const attrs = strokeSvgAttributes(this.activeStroke, DRAWING_PAD_STROKE_OPTIONS);
       for (const [key, value] of Object.entries(attrs)) {
         poly.setAttribute(key, value);
       }
@@ -670,6 +686,18 @@ export class DrawingBlockView implements NodeView {
         event.preventDefault();
         this.runDrawingCommand('drawing-redo');
       }
+    });
+
+    this.surface.addEventListener('blur', () => {
+      const active = this.view.dom.ownerDocument.activeElement;
+      if (active instanceof Node && this.dom.contains(active)) {
+        return;
+      }
+      const index = this.blockIndex();
+      if (index === null) {
+        return;
+      }
+      queueMicrotask(() => landCaretAfterExitBlock(this.view, index));
     });
   }
 
