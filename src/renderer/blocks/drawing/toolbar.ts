@@ -6,6 +6,7 @@ import {
   type DrawingTool,
   type PenWidthKey,
 } from '../../../shared/drawing/strokes.js';
+import { BubbleToolbar } from '../bubble/bubble-toolbar.js';
 import { cloneToolIcon } from './icons.js';
 
 const COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
@@ -25,8 +26,8 @@ export interface DrawingToolbarCallbacks {
   ownerDocument: Document;
 }
 
-function iconButton(label: string, tooltip: string): HTMLButtonElement {
-  const button = document.createElement('button');
+function iconButton(doc: Document, label: string, tooltip: string): HTMLButtonElement {
+  const button = doc.createElement('button');
   button.type = 'button';
   button.className = 'bubble-btn';
   button.setAttribute('aria-label', tooltip);
@@ -35,17 +36,10 @@ function iconButton(label: string, tooltip: string): HTMLButtonElement {
   return button;
 }
 
-function makeDivider(): HTMLElement {
-  const divider = document.createElement('div');
-  divider.className = 'bubble-divider';
-  divider.setAttribute('aria-hidden', 'true');
-  return divider;
-}
-
 export type DrawingToolbarPopover = 'color' | 'width' | null;
 
 export class DrawingToolbar {
-  readonly root: HTMLElement;
+  readonly bubble: BubbleToolbar;
 
   private readonly callbacks: DrawingToolbarCallbacks;
 
@@ -69,14 +63,30 @@ export class DrawingToolbar {
 
   constructor(callbacks: DrawingToolbarCallbacks) {
     this.callbacks = callbacks;
-    this.colorBtn = iconButton('color', 'Colour');
-    this.widthBtn = iconButton('width', 'Stroke width');
-    this.colorPopover = document.createElement('div');
-    this.widthPopover = document.createElement('div');
-    this.colorChip = document.createElement('span');
-    this.widthPreviewSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    this.root = this.build();
+    this.bubble = new BubbleToolbar({
+      ariaLabel: 'Drawing tools',
+      ownerDocument: callbacks.ownerDocument,
+    });
+    this.colorBtn = iconButton(callbacks.ownerDocument, 'color', 'Colour');
+    this.widthBtn = iconButton(callbacks.ownerDocument, 'width', 'Stroke width');
+    this.colorPopover = callbacks.ownerDocument.createElement('div');
+    this.widthPopover = callbacks.ownerDocument.createElement('div');
+    this.colorChip = callbacks.ownerDocument.createElement('span');
+    this.widthPreviewSvg = callbacks.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.build();
     this.sync();
+  }
+
+  get root(): HTMLElement {
+    return this.bubble.root;
+  }
+
+  bindHost(host: HTMLElement): void {
+    this.bubble.bindHost(host);
+  }
+
+  layout(): void {
+    this.bubble.layout();
   }
 
   popoverOpen(): DrawingToolbarPopover {
@@ -117,7 +127,7 @@ export class DrawingToolbar {
       this.callbacks.setState({ color });
     }
     for (const stored of palette) {
-      const swatch = document.createElement('button');
+      const swatch = this.callbacks.ownerDocument.createElement('button');
       swatch.type = 'button';
       swatch.className = 'drawing-popover-swatch';
       swatch.style.backgroundColor = stored;
@@ -131,10 +141,10 @@ export class DrawingToolbar {
       });
       this.colorPopover.append(swatch);
     }
-    const customRow = document.createElement('label');
+    const customRow = this.callbacks.ownerDocument.createElement('label');
     customRow.className = 'drawing-popover-custom';
     customRow.setAttribute('aria-label', 'Custom colour');
-    const customInput = document.createElement('input');
+    const customInput = this.callbacks.ownerDocument.createElement('input');
     customInput.type = 'color';
     customInput.className = 'drawing-popover-custom-input';
     customInput.value = COLOR_PATTERN.test(color) ? color : (palette[0] ?? DEFAULT_INK);
@@ -142,7 +152,7 @@ export class DrawingToolbar {
       this.callbacks.setState({ color: customInput.value.toLowerCase() });
       this.sync();
     });
-    customRow.append(customInput, document.createTextNode('Custom'));
+    customRow.append(customInput, this.callbacks.ownerDocument.createTextNode('Custom'));
     this.colorPopover.append(customRow);
     this.colorChip.style.backgroundColor = color;
   }
@@ -189,12 +199,8 @@ export class DrawingToolbar {
     this.outsidePopoverClose = null;
   }
 
-  private build(): HTMLElement {
-    const bar = document.createElement('div');
-    bar.className = 'bubble';
-    bar.setAttribute('role', 'toolbar');
-    bar.setAttribute('aria-label', 'Drawing tools');
-
+  private build(): void {
+    const doc = this.callbacks.ownerDocument;
     const tools: { id: DrawingTool; tooltip: string }[] = [
       { id: 'pen', tooltip: 'Pen' },
       { id: 'highlighter', tooltip: 'Highlighter' },
@@ -202,7 +208,7 @@ export class DrawingToolbar {
       { id: 'eraser', tooltip: 'Eraser' },
     ];
     for (const tool of tools) {
-      const button = iconButton(tool.id, tool.tooltip);
+      const button = iconButton(doc, tool.id, tool.tooltip);
       button.append(cloneToolIcon(tool.id));
       button.dataset.tool = tool.id;
       button.addEventListener('click', () => {
@@ -211,10 +217,10 @@ export class DrawingToolbar {
         this.sync();
       });
       this.toolButtons.set(tool.id, button);
-      bar.append(button);
+      this.bubble.register({ id: `tool-${tool.id}`, node: button, pinned: tool.id === 'pen' });
     }
 
-    bar.append(makeDivider());
+    this.bubble.divider('div-tools');
 
     this.colorChip.className = 'drawing-color-chip';
     this.colorBtn.append(this.colorChip);
@@ -228,13 +234,13 @@ export class DrawingToolbar {
       event.stopPropagation();
       this.setPopover(this.openPopover === 'color' ? null : 'color');
     });
-    bar.append(this.colorBtn);
+    this.bubble.register({ id: 'color', node: this.colorBtn });
 
     this.widthPreviewSvg.setAttribute('viewBox', '0 0 20 12');
     this.widthPreviewSvg.setAttribute('width', '20');
     this.widthPreviewSvg.setAttribute('height', '12');
     this.widthPreviewSvg.classList.add('drawing-width-preview');
-    const previewLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    const previewLine = doc.createElementNS('http://www.w3.org/2000/svg', 'line');
     previewLine.setAttribute('x1', '2');
     previewLine.setAttribute('y1', '6');
     previewLine.setAttribute('x2', '18');
@@ -249,16 +255,16 @@ export class DrawingToolbar {
     this.widthPopover.hidden = true;
     this.widthBtn.setAttribute('aria-haspopup', 'true');
     (['thin', 'medium', 'thick'] as const).forEach((key) => {
-      const option = document.createElement('button');
+      const option = doc.createElement('button');
       option.type = 'button';
       option.className = 'drawing-popover-width';
       option.dataset.width = key;
       const label = key === 'thin' ? 'Thin' : key === 'medium' ? 'Medium' : 'Thick';
       option.setAttribute('aria-label', label);
-      const lineSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      const lineSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
       lineSvg.setAttribute('viewBox', '0 0 36 12');
       lineSvg.classList.add('drawing-popover-width-line');
-      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      const line = doc.createElementNS('http://www.w3.org/2000/svg', 'line');
       line.setAttribute('x1', '4');
       line.setAttribute('y1', '6');
       line.setAttribute('x2', '32');
@@ -267,7 +273,7 @@ export class DrawingToolbar {
       line.setAttribute('stroke-linecap', 'round');
       line.setAttribute('stroke-width', String(PEN_WIDTHS[key]));
       lineSvg.append(line);
-      option.append(lineSvg, document.createTextNode(label));
+      option.append(lineSvg, doc.createTextNode(label));
       option.addEventListener('click', () => {
         this.callbacks.setState({ widthKey: key });
         this.setPopover(null);
@@ -280,27 +286,29 @@ export class DrawingToolbar {
       event.stopPropagation();
       this.setPopover(this.openPopover === 'width' ? null : 'width');
     });
-    bar.append(this.widthBtn);
+    this.bubble.register({ id: 'width', node: this.widthBtn });
 
-    bar.append(makeDivider());
+    this.bubble.divider('div-edit');
 
-    const undo = iconButton('undo', 'Undo');
+    const undo = iconButton(doc, 'undo', 'Undo');
     undo.append(cloneToolIcon('undo'));
     undo.addEventListener('click', () => this.callbacks.onUndo());
 
-    const redo = iconButton('redo', 'Redo');
+    const redo = iconButton(doc, 'redo', 'Redo');
     redo.append(cloneToolIcon('redo'));
     redo.addEventListener('click', () => this.callbacks.onRedo());
 
-    const clear = iconButton('clear', 'Clear drawing');
+    const clear = iconButton(doc, 'clear', 'Clear drawing');
     clear.append(cloneToolIcon('clear'));
     clear.addEventListener('click', () => this.callbacks.onClear());
 
-    bar.append(undo, redo, clear);
-    return bar;
+    this.bubble.register({ id: 'undo', node: undo });
+    this.bubble.register({ id: 'redo', node: redo });
+    this.bubble.register({ id: 'clear', node: clear });
   }
 
   destroy(): void {
     this.unbindOutsidePopover();
+    this.bubble.destroy();
   }
 }

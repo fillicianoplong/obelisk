@@ -1,4 +1,5 @@
 import type { Node as ProseNode } from 'prosemirror-model';
+import { NodeSelection } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import { formatDiagramRenderError } from '../../../shared/diagram/error-message.js';
 import { screenDiagramRenderTarget } from '../../../shared/diagram/render-target.js';
@@ -111,7 +112,36 @@ export class DiagramBlockView implements NodeView {
     this.source.addEventListener('blur', () => {
       void this.onSourceBlur();
     });
-    this.preview.addEventListener('pointerdown', (event) => {
+    const selectDiagramBlock = () => {
+      const pos = this.blockStartSelectionPos();
+      if (pos === null) {
+        return;
+      }
+      const sel = this.view.state.selection;
+      if (!(sel instanceof NodeSelection) || sel.from !== pos) {
+        const tr = this.view.state.tr
+          .setSelection(NodeSelection.create(this.view.state.doc, pos))
+          .setMeta('pointer', true);
+        this.view.dispatch(tr);
+      }
+    };
+    this.dom.addEventListener('mousedown', (event) => {
+      if (event.button !== 0) {
+        return;
+      }
+      const target = event.target;
+      if (!(target instanceof Node)) {
+        return;
+      }
+      if (bubbleInteractionTarget(target)) {
+        return;
+      }
+      selectDiagramBlock();
+    });
+    this.preview.addEventListener('mousedown', () => {
+      selectDiagramBlock();
+    });
+    this.preview.addEventListener('dblclick', (event) => {
       if (this.mode === 'display') {
         event.preventDefault();
         this.setMode('edit');
@@ -159,6 +189,18 @@ export class DiagramBlockView implements NodeView {
       return null;
     }
     return this.view.state.doc.resolve(pos).index(0);
+  }
+
+  private blockStartSelectionPos(): number | null {
+    const index = this.blockIndex();
+    if (index === null) {
+      return null;
+    }
+    let pos = 0;
+    for (let i = 0; i < index; i += 1) {
+      pos += this.view.state.doc.child(i).nodeSize;
+    }
+    return pos;
   }
 
   private blockId(): string {

@@ -33,6 +33,7 @@ const RUNTIME_CUSTOM_PROPERTIES = new Set([
   '--page-scrollbar-inline',
   '--page-stack-height',
   '--page-zoom',
+  '--image-draw-toolbar-stack',
 ]);
 
 function stripComments(css) {

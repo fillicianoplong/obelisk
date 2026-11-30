@@ -238,16 +238,19 @@
 }
 
 .image-block .image-drawing-toolbar {
-  bottom: calc(100% + var(--space-s));
+  bottom: calc(100% + var(--space-s) + var(--image-draw-toolbar-stack, 0px));
+  box-sizing: border-box;
   display: none;
   flex-wrap: nowrap;
   left: 50%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
   position: absolute;
   right: auto;
   top: auto;
   transform: translateX(-50%);
   white-space: nowrap;
-  width: max-content;
   z-index: var(--z-index-block-menu);
 }
 
@@ -268,6 +271,6 @@
   top: calc(100% + var(--space-s));
 }
 
-.image-block.ProseMirror-selectednode.image-block--draw-mode .image-toolbar {
-  display: none;
+.image-block.ProseMirror-selectednode.image-block--draw-mode > .bubble:not(.image-drawing-toolbar) {
+  display: flex;
 }
