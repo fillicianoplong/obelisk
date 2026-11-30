@@ -136,6 +136,7 @@ test('the table view sizes columns as percentages of the block width', async () 
   assert.doesNotMatch(viewSource, /\*\s*96\)px/);
   assert.match(viewSource, /columnWidthPercent/);
   const css = await readFile(path.join(root, 'src/renderer/blocks/table/table.css'), 'utf8');
+  assert.match(css, /\.table-block-scroll/);
   assert.match(css, /\.table-block\.block-is-hovered/);
   assert.match(css, /\.table-block\.block-is-hovered \.obelisk-table td/);
   assert.match(css, /\.table-cell-in-range/);
