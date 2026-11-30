@@ -6,8 +6,9 @@ import {
   type DrawingTool,
   type PenWidthKey,
 } from '../../../shared/drawing/strokes.js';
-import { pageThemeIsDark, strokeDisplayColor } from '../../../shared/drawing/colors.js';
 import { cloneToolIcon } from './icons.js';
+
+const COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
 export interface DrawingToolbarToolState {
   tool: DrawingTool;
@@ -101,10 +102,6 @@ export class DrawingToolbar {
     });
   }
 
-  private isDark(): boolean {
-    return pageThemeIsDark(this.callbacks.ownerDocument);
-  }
-
   private colorPalette(): readonly string[] {
     const tool = this.callbacks.getState().tool;
     return tool === 'highlighter' ? HIGHLIGHTER_COLORS : PEN_COLORS;
@@ -115,16 +112,15 @@ export class DrawingToolbar {
     const state = this.callbacks.getState();
     const palette = this.colorPalette();
     let color = state.color;
-    if (!palette.some((entry) => entry === color)) {
+    if (!palette.includes(color) && !COLOR_PATTERN.test(color)) {
       color = palette[0] ?? DEFAULT_INK;
       this.callbacks.setState({ color });
     }
-    const dark = this.isDark();
     for (const stored of palette) {
       const swatch = document.createElement('button');
       swatch.type = 'button';
       swatch.className = 'drawing-popover-swatch';
-      swatch.style.backgroundColor = strokeDisplayColor(stored, dark);
+      swatch.style.backgroundColor = stored;
       swatch.setAttribute('aria-label', stored);
       swatch.setAttribute('role', 'option');
       swatch.setAttribute('aria-pressed', color === stored ? 'true' : 'false');
@@ -135,7 +131,20 @@ export class DrawingToolbar {
       });
       this.colorPopover.append(swatch);
     }
-    this.colorChip.style.backgroundColor = strokeDisplayColor(color, dark);
+    const customRow = document.createElement('label');
+    customRow.className = 'drawing-popover-custom';
+    customRow.setAttribute('aria-label', 'Custom colour');
+    const customInput = document.createElement('input');
+    customInput.type = 'color';
+    customInput.className = 'drawing-popover-custom-input';
+    customInput.value = COLOR_PATTERN.test(color) ? color : (palette[0] ?? DEFAULT_INK);
+    customInput.addEventListener('input', () => {
+      this.callbacks.setState({ color: customInput.value.toLowerCase() });
+      this.sync();
+    });
+    customRow.append(customInput, document.createTextNode('Custom'));
+    this.colorPopover.append(customRow);
+    this.colorChip.style.backgroundColor = color;
   }
 
   private setPopover(next: DrawingToolbarPopover): void {
