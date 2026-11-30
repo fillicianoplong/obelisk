@@ -1,7 +1,6 @@
 /* ---------- Floating block bubble toolbar ---------- */
 
-.block-bubble-host, .block {
-  margin: 3.75rem 0 var(--space-m);
+.block-bubble-host {
   position: relative;
 }
 
@@ -281,6 +280,7 @@
 .image-block.ProseMirror-selectednode > .bubble,
 .image-block.ProseMirror-selectednode .bubble,
 .drawing-block.ProseMirror-selectednode > .bubble,
+.drawing-block:focus-within > .bubble,
 .diagram-block.ProseMirror-selectednode > .bubble {
   display: flex;
 }

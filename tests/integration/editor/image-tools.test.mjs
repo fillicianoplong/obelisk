@@ -241,7 +241,7 @@ test('FR-51 and FR-52: rotate, flip, and alt text update the image block', { tim
 });
 
 const TOOLBAR_LAYOUT = `(() => {
-  const pill = document.querySelector('.image-toolbar');
+  const pill = document.querySelector('.image-block > .bubble:not(.image-drawing-toolbar)');
   const frame = document.querySelector('.image-block-frame');
   const caretHidden = document.querySelector('[data-hide-caret="image"]') !== null;
   if (!pill || !frame) {
@@ -250,7 +250,7 @@ const TOOLBAR_LAYOUT = `(() => {
   const pillRect = pill.getBoundingClientRect();
   const frameRect = frame.getBoundingClientRect();
   const pad = 1;
-  const controls = [...pill.querySelectorAll('.image-toolbar-icon')];
+  const controls = [...pill.querySelectorAll('.bubble-btn')];
   const insidePill = controls.every((el) => {
     const r = el.getBoundingClientRect();
     return (
