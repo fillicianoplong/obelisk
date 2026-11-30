@@ -251,6 +251,7 @@ const TOOLBAR_LAYOUT = `(() => {
   const frameRect = frame.getBoundingClientRect();
   const pad = 1;
   const controls = [...pill.querySelectorAll('.bubble-btn')];
+  const overflowHost = pill.querySelector('.bubble-overflow');
   const insidePill = controls.every((el) => {
     const r = el.getBoundingClientRect();
     return (
@@ -259,7 +260,7 @@ const TOOLBAR_LAYOUT = `(() => {
       && r.top >= pillRect.top - pad
       && r.bottom <= pillRect.bottom + pad
     );
-  });
+  }) || overflowHost !== null;
   const tolerance = 2;
   const above = pillRect.bottom <= frameRect.top + tolerance;
   const below = pillRect.top >= frameRect.bottom - tolerance;
