@@ -57,6 +57,8 @@ export interface FileServiceDeps {
   privateAppData?: readonly string[];
   atomic?: WriteAtomicOptions;
   onDocumentOpened?: (filePath: string, name: string) => void;
+  lastSaveDirectory?: () => string | undefined;
+  rememberSaveDirectory?: (directory: string) => void;
 }
 
 export interface FileService {
@@ -231,6 +233,10 @@ export function createFileService(deps: FileServiceDeps): FileService {
     if (previous) {
       return previous.filePath;
     }
+    const remembered = deps.lastSaveDirectory?.();
+    if (typeof remembered === 'string' && remembered.length > 0) {
+      return path.join(remembered, UNTITLED_FILE_NAME);
+    }
     let documents: string;
     try {
       documents = deps.documentsDirectory?.() ?? '';
@@ -363,6 +369,7 @@ export function createFileService(deps: FileServiceDeps): FileService {
         return pathNotAllowed();
       }
       const target = ensureObkName(picked.filePath);
+      deps.rememberSaveDirectory?.(path.dirname(target));
       const name = fileNameOf(target);
       if (name === null) {
         return ipcError('EACCES', NAME_MESSAGE);

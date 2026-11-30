@@ -51,8 +51,9 @@ export function setTableBubbleOutsideSuppressed(view: EditorView, suppressed: bo
   const root = doc.documentElement;
   if (suppressed) {
     root.setAttribute(TABLE_BUBBLE_SUPPRESSED_ATTR, 'true');
-    const portaled = doc.querySelector<HTMLElement>('.bubble-layer .bubble[aria-label="Table"]');
-    portaled?.classList.remove('bubble--shown');
+    for (const portaled of doc.querySelectorAll<HTMLElement>('.bubble-layer .bubble[aria-label="Table"]')) {
+      portaled.classList.remove('bubble--shown');
+    }
   } else {
     root.removeAttribute(TABLE_BUBBLE_SUPPRESSED_ATTR);
   }
@@ -390,6 +391,7 @@ function clearTableSelectionIfOutside(view: EditorView, event: Event): boolean {
   }
   tableOutsideDismissedAt = Date.now();
   view.dispatch(setTableSelection(view.state.tr, null));
+  paintTableSelectionInDom(view.dom, view.state);
   const beside =
     landCaretBesideExitBlockCommand(tableBlockIndex, 'before')(view.state, view.dispatch, view)
     || landCaretBesideExitBlockCommand(tableBlockIndex, 'after')(view.state, view.dispatch, view);

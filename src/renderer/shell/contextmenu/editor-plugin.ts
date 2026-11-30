@@ -16,7 +16,9 @@ import { resetPageFocusToPointer } from '../page-focus.js';
 import type { SpellingTarget } from '../spellcheck/context.js';
 import {
   CONTEXT_MENU_RESTORE_FOCUS,
+  OPEN_GRIP_CONTEXT_MENU,
   dispatchContextMenuRequest,
+  type OpenGripContextMenuDetail,
   type ContextMenuRestoreDetail,
 } from './events.js';
 import {
@@ -310,6 +312,37 @@ export function contextMenuEditorPlugin(tabId: string) {
         });
       }
       view.dom.ownerDocument.addEventListener('contextmenu', onHandleContextMenu, true);
+      function onOpenGripContextMenu(event: Event) {
+        if (!(event instanceof CustomEvent)) {
+          return;
+        }
+        const detail = event.detail as OpenGripContextMenuDetail;
+        if (!Number.isInteger(detail.blockIndex) || detail.blockIndex < 0 || detail.blockIndex >= view.state.doc.childCount) {
+          return;
+        }
+        const restoreAnchor = view.state.selection.anchor;
+        const restoreHead = view.state.selection.head;
+        const tr = selectBlockByIndex(view.state, detail.blockIndex, false);
+        if (tr !== null) {
+          view.dispatch(tr);
+          clearNativeTextSelection(view);
+        }
+        const node = view.state.doc.child(detail.blockIndex);
+        lockBlockMenuGutter(view, detail.blockIndex, 'context');
+        dispatchContextMenuRequest({
+          tabId,
+          kind: 'block',
+          blockType: proseBlockType(node),
+          blockIndex: detail.blockIndex,
+          clientX: detail.clientX,
+          clientY: detail.clientY,
+          keyboard: detail.keyboard,
+          selectionAnchor: detail.selectionAnchor ?? restoreAnchor,
+          selectionHead: detail.selectionHead ?? restoreHead,
+          spelling: null,
+        });
+      }
+      view.dom.addEventListener(OPEN_GRIP_CONTEXT_MENU, onOpenGripContextMenu);
       function openContextMenuAtPointer(
         clientX: number,
         clientY: number,
@@ -357,6 +390,7 @@ export function contextMenuEditorPlugin(tabId: string) {
         destroy() {
           view.dom.removeEventListener('contextmenu', onTableCellContextMenu, true);
           view.dom.ownerDocument.removeEventListener('contextmenu', onHandleContextMenu, true);
+          view.dom.removeEventListener(OPEN_GRIP_CONTEXT_MENU, onOpenGripContextMenu);
           pageRegion?.removeEventListener('contextmenu', onPageRegionContextMenu, true);
           window.removeEventListener(CONTEXT_MENU_RESTORE_FOCUS, onRestore);
         },

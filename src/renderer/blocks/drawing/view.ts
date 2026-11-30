@@ -257,7 +257,7 @@ export class DrawingBlockView implements NodeView {
 
   private buildToolbar(): HTMLElement {
     const bar = document.createElement('div');
-    bar.className = 'bubble';
+    bar.className = 'bubble drawing-toolbar';
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Drawing tools');
 
@@ -789,10 +789,12 @@ export class DrawingBlockView implements NodeView {
   }
 
   selectNode(): void {
-    if (!blockGripSelectionActive(this.view.state)) {
-      return;
+    if (blockGripSelectionActive(this.view.state)) {
+      syncBlockFocusRing(this.dom, { selected: true });
     }
-    syncBlockFocusRing(this.dom, { selected: true });
+    requestAnimationFrame(() => {
+      this.syncToolbar();
+    });
   }
 
   deselectNode(): void {

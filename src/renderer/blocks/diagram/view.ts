@@ -1,4 +1,5 @@
 import type { Node as ProseNode } from 'prosemirror-model';
+import { NodeSelection } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import { formatDiagramRenderError } from '../../../shared/diagram/error-message.js';
 import { screenDiagramRenderTarget } from '../../../shared/diagram/render-target.js';
@@ -112,6 +113,46 @@ export class DiagramBlockView implements NodeView {
     this.source.addEventListener('blur', () => {
       void this.onSourceBlur();
     });
+    const selectDiagramBlock = (): void => {
+      const index = this.blockIndex();
+      if (index === null) {
+        return;
+      }
+      let pos = 0;
+      for (let i = 0; i < index; i += 1) {
+        pos += this.view.state.doc.child(i).nodeSize;
+      }
+      const sel = this.view.state.selection;
+      if (sel instanceof NodeSelection && sel.from === pos) {
+        return;
+      }
+      const tr = this.view.state.tr
+        .setSelection(NodeSelection.create(this.view.state.doc, pos))
+        .setMeta('pointer', true);
+      this.view.dispatch(tr);
+    };
+    this.preview.addEventListener('click', () => {
+      selectDiagramBlock();
+    });
+    this.dom.addEventListener(
+      'mousedown',
+      (event) => {
+        if (event.button !== 0) {
+          return;
+        }
+        if (!(event.target instanceof Node)) {
+          return;
+        }
+        if (bubbleInteractionTarget(event.target)) {
+          return;
+        }
+        if (event.target === this.source || this.source.contains(event.target)) {
+          return;
+        }
+        selectDiagramBlock();
+      },
+      true,
+    );
     this.preview.addEventListener('dblclick', (event) => {
       if (this.mode === 'display') {
         event.preventDefault();
@@ -276,12 +317,10 @@ export class DiagramBlockView implements NodeView {
   }
 
   selectNode(): void {
-    if (!blockGripSelectionActive(this.view.state)) {
-      return;
+    if (blockGripSelectionActive(this.view.state)) {
+      syncBlockFocusRing(this.dom, { selected: true });
     }
-    syncBlockFocusRing(this.dom, { selected: true });
     this.maybeEnterDisplayMode();
-    this.dom.classList.add('ProseMirror-selectednode');
     requestAnimationFrame(() => {
       this.bubble.syncPlacement(this.dom);
     });

@@ -8,6 +8,11 @@
 @import '../blocks/columns/columns.css';
 @import './link/link-bubble.css';
 
+.text-format-bubble {
+  position: absolute;
+  z-index: var(--z-index-link-bubble);
+}
+
 .block-handle-layer {
   position: absolute;
   inset: 0;

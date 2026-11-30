@@ -7,7 +7,7 @@ import { blockIndexAtPos, blockPosAtIndex } from './block-handle-plugin.js';
 import { newBlockId } from './block-id.js';
 
 /** Blocks the caret must skip when moving vertically or leaving a nested editor. */
-export const CARET_EXIT_BLOCK_TYPES = new Set(['table', 'drawing', 'diagram']);
+export const CARET_EXIT_BLOCK_TYPES = new Set(['table', 'drawing', 'diagram', 'image', 'signature']);
 
 export function isCaretExitBlock(node: ProseNode): boolean {
   return node.type.name === 'structured_block'

@@ -17,6 +17,7 @@ export interface PreferencesRecord {
   showPageEdges: boolean;
   zoom: number;
   view: string;
+  lastFileDirectory: string;
 }
 
 export function defaultPreferences(): PreferencesRecord {
@@ -30,5 +31,6 @@ export function defaultPreferences(): PreferencesRecord {
     showPageEdges: true,
     zoom: DEFAULT_ZOOM,
     view: DEFAULT_DOCUMENT_VIEW,
+    lastFileDirectory: '',
   };
 }

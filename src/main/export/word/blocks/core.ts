@@ -22,7 +22,7 @@ import { sanitizeWordText } from '../text.js';
 import { rasterizeDrawingBlock } from '../../rasterize-drawing.js';
 import { DEFAULT_DRAWING_WIDTH } from '../../../../shared/drawing/pad-size.js';
 import { CSS_PX_PER_INCH } from '../../../../shared/print/pagination.js';
-import { takeFirstFramePng } from '../context.js';
+import { takeFirstFramePng, takeImagePng } from '../context.js';
 import { mapFormulaBlock } from './formula.js';
 import { mapImageBlock, mapPngParagraph } from './image.js';
 
@@ -263,12 +263,20 @@ export function mapColumnsBlock(block: JsonObject, context: WordExportContext): 
   })];
 }
 
-export function mapDrawingBlock(block: JsonObject, context: WordExportContext): FileChild[] {
-  const description = 'Drawing';
+function rasterPngFromAssets(context: WordExportContext, block: JsonObject): Buffer | null {
   let data = takeFirstFramePng(context);
+  if (data === null || data.length === 0) {
+    data = takeImagePng(context);
+  }
   if (data === null || data.length === 0) {
     data = rasterizeDrawingBlock(block);
   }
+  return data;
+}
+
+export function mapDrawingBlock(block: JsonObject, context: WordExportContext): FileChild[] {
+  const description = 'Drawing';
+  const data = rasterPngFromAssets(context, block);
   if (data === null || data.length === 0) {
     return [new Paragraph({ children: [new TextRun({ text: description })] })];
   }
@@ -289,9 +297,15 @@ export function mapSignatureBlock(block: JsonObject, context: WordExportContext)
   }, context);
 }
 
-export function mapDiagramBlock(_block: JsonObject, context: WordExportContext): FileChild[] {
+export function mapDiagramBlock(block: JsonObject, context: WordExportContext): FileChild[] {
   const description = 'Diagram';
-  const data = takeFirstFramePng(context);
+  let data = takeFirstFramePng(context);
+  if (data === null || data.length === 0) {
+    data = takeImagePng(context);
+  }
+  if (data === null || data.length === 0) {
+    data = rasterizeDrawingBlock(block);
+  }
   if (data === null || data.length === 0) {
     return [new Paragraph({ children: [new TextRun({ text: description })] })];
   }

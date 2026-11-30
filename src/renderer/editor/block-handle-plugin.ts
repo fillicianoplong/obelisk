@@ -14,6 +14,7 @@ import {
   unregisterBlockHandleKeyboard,
 } from './keymap/block-handle-keyboard.js';
 import { resetPageFocusToPointer, commitPageKeyboardFocus } from '../shell/page-focus.js';
+import { OPEN_GRIP_CONTEXT_MENU, type OpenGripContextMenuDetail } from '../shell/contextmenu/events.js';
 import { watchOutsidePress } from '../shell/outside-press.js';
 import {
   applyBlockMenuAction,
@@ -171,6 +172,7 @@ interface BlockMenuLockInfo {
 }
 const blockMenuLockInfo = new WeakMap<EditorView, BlockMenuLockInfo>();
 const blockMenuSyncs = new WeakMap<EditorView, (view: EditorView) => void>();
+const blockHandleOverlays = new WeakMap<EditorView, BlockHandleOverlay>();
 
 export function blockMenuLockIndex(view: EditorView): number | null {
   const index = blockMenuLocks.get(view);
@@ -832,6 +834,8 @@ function blockDecorations(state: EditorState): DecorationSet {
 interface BlockHandleOverlay {
   sync(view: EditorView): void;
   destroy(): void;
+  /** Legacy search menu opener; grip uses the block context menu instead. */
+  openSearchMenu(blockIndex: number, inputMode?: 'pointer' | 'keyboard'): void;
 }
 
 function blockHandleLayerHost(view: EditorView): HTMLElement {
@@ -1257,19 +1261,10 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     if (!Number.isInteger(blockIndex)) {
       return;
     }
-    const onGrip = target.closest('.block-gutter-grip') !== null;
-    // A second click on the grip of the open menu closes it, like a menu button.
-    const toggleClose = onGrip && menuOpen && Number(menu.root.dataset.blockIndex) === blockIndex;
     if (menuOpen) {
       closeMenu(false);
     }
-    const openOnClick = !event.shiftKey && onGrip && !toggleClose;
-    blockHandleMouseDown(
-      view,
-      event,
-      blockIndex,
-      openOnClick ? () => openMenu(blockIndex, 'pointer') : null,
-    );
+    blockHandleMouseDown(view, event, blockIndex, null);
   });
 
   const gutterBlockIndex = (): number => {
@@ -1313,7 +1308,22 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       if (control === grip) {
-        openMenu(blockIndex, 'keyboard');
+        const restoreAnchor = view.state.selection.anchor;
+        const restoreHead = view.state.selection.head;
+        const tr = selectBlockByIndex(view.state, blockIndex, false);
+        if (tr !== null) {
+          view.dispatch(tr);
+        }
+        const rect = grip.getBoundingClientRect();
+        const detail: OpenGripContextMenuDetail = {
+          blockIndex,
+          clientX: rect.left + rect.width / 2,
+          clientY: rect.top + rect.height / 2,
+          keyboard: true,
+          selectionAnchor: restoreAnchor,
+          selectionHead: restoreHead,
+        };
+        view.dom.dispatchEvent(new CustomEvent(OPEN_GRIP_CONTEXT_MENU, { detail, bubbles: true }));
       } else {
         openAddBelowFromKeyboard(blockIndex);
       }
@@ -1543,9 +1553,9 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
   };
 
   blockMenuSyncs.set(view, sync);
-
-  return {
+  const overlay: BlockHandleOverlay = {
     sync,
+    openSearchMenu: openMenu,
     destroy(): void {
       destroyed = true;
       hideTooltip();
@@ -1561,8 +1571,20 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       }
       win?.removeEventListener('resize', onScrollOrResize);
       layer.remove();
+      blockHandleOverlays.delete(view);
     },
   };
+  blockHandleOverlays.set(view, overlay);
+  return overlay;
+}
+
+/** Opens the legacy searchable grip menu (tests and migration only). */
+export function openLegacyBlockSearchMenu(
+  view: EditorView,
+  blockIndex: number,
+  inputMode: 'pointer' | 'keyboard' = 'pointer',
+): void {
+  blockHandleOverlays.get(view)?.openSearchMenu(blockIndex, inputMode);
 }
 
 export function blockHandleKeymap(): Record<string, Command> {
