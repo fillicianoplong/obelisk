@@ -130,6 +130,9 @@ export class DiagramBlockView implements NodeView {
         .setSelection(NodeSelection.create(this.view.state.doc, pos))
         .setMeta('pointer', true);
       this.view.dispatch(tr);
+      queueMicrotask(() => {
+        this.selectNode();
+      });
     };
     this.preview.addEventListener('click', () => {
       selectDiagramBlock();
