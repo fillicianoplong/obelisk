@@ -3,6 +3,28 @@
 Notable changes, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the date is the day that version landed on main, in Pacific time.
 
 
+## [0.1.88.0]
+
+### Added
+
+- Tables, images, drawings, and diagrams show a floating toolbar 8px above the block. It is centred, fits its tools with no empty ends, is never wider than the block, and moves tools that do not fit into a ⋯ menu.
+- The table toolbar has font, size, bold, italic, underline, text colour, highlight, and alignment, plus Rows (Insert above, Insert below, Delete row) and Columns (Insert left, Insert right, Delete column) menus that stay visible, header row, sort, and delete table.
+- The image toolbar has rotate, flip, draw on image, alt text, reset size, replace, and delete. The diagram toolbar has diagram type, font, size, bold, zoom, and delete.
+- Toolbar and dialog icons use the Lucide icon set.
+
+### Changed
+
+- Dialogs have no backdrop and stay open on a click outside them. The Paragraph, Font, and Export dialogs use the shared dialog layout with an icon close button.
+- The block right-click menu no longer lists Font…; Format > Font… and Ctrl+D still open it.
+- In the Format menu, Paragraph uses the A access key and Picture uses P.
+
+### Fixed
+
+- Dialogs close with Escape and keep focus inside until closed.
+- Table grid lines, cell selection, table menus, and row and column commands work on the selected cells.
+- Documents that mix tables, drawings, and diagrams save and export: new diagrams start with valid source, drawing sizes are rounded, save errors name the problem, drawings appear in print and Word export, Word table borders are thin, and File > Export opens the export dialog.
+- Arrow keys move the caret past table, drawing, and diagram blocks, the start page no longer takes focus on launch, and drawing pad ink draws at full opacity.
+
 ## [0.1.87.0] - 2026-11-29
 
 ### Added
