@@ -445,8 +445,13 @@ function applyHandleBlockAttrs(gutter: HTMLElement, node: ProseNode, view: Edito
   }
 }
 
+/** Block chrome from the grip (handle range), not bare NodeSelection on structured blocks. */
+export function blockGripSelectionActive(state: EditorState): boolean {
+  return blockHandleState(state).from !== null;
+}
+
 export function blockSelectionIsActive(state: EditorState): boolean {
-  if (blockHandleState(state).from !== null) {
+  if (blockGripSelectionActive(state)) {
     return true;
   }
   return state.selection instanceof NodeSelection && state.selection.$anchor.depth === 0;
@@ -723,6 +728,9 @@ export function textSelectionFromDocumentCoords(doc: ProseNode, anchor: number, 
   }
 }
 
+const STRUCTURED_BLOCK_HOST =
+  '.diagram-block, .image-block, .drawing-block, .table-block';
+
 export function clearBlockSelectionForPointerClick(view: EditorView, event: MouseEvent): boolean {
   if (!(event.target instanceof HTMLElement)) {
     return false;
@@ -733,9 +741,12 @@ export function clearBlockSelectionForPointerClick(view: EditorView, event: Mous
   if (!blockSelectionIsActive(view.state)) {
     return false;
   }
-  let tr = setBlockHandleState(view.state.tr, emptyBlockHandleState());
-  tr = textSelectionForBlockSelectionClear(view, event, tr);
-  view.dispatch(tr);
+  const tr = setBlockHandleState(view.state.tr, emptyBlockHandleState());
+  if (event.target.closest(STRUCTURED_BLOCK_HOST) !== null) {
+    view.dispatch(tr);
+    return true;
+  }
+  view.dispatch(textSelectionForBlockSelectionClear(view, event, tr));
   return true;
 }
 

@@ -25,10 +25,12 @@
 }
 
 .date-time-dialog-title {
+  cursor: move;
   font-size: var(--font-size-body);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-body);
   margin: 0;
+  user-select: none;
 }
 
 .date-time-dialog-body {

@@ -70,6 +70,13 @@ function assertGate(name, bubbles) {
       );
       assertMoreInside(bubbles, 'Table');
       break;
+    case 'table-4-grip-select-mouse-away':
+      assert.ok(visible('Table'), 'table bubble visible after grip selects the table block');
+      assert.ok(
+        hasLabel('Table', 'Rows') || hasLabel('Table', 'Row actions'),
+        'Rows must stay on the table bar after grip select',
+      );
+      break;
     case 'table-5-click-outside':
       assert.ok(!visible('Table'), 'table bubble must hide after click outside the table');
       break;
@@ -182,8 +189,12 @@ test('toolbars v3 real clicks', { timeout: 180_000 }, async (t) => {
     await report(c, `${name}-2-mouse-away`, outDir);
     if (name === 'image') {
       const d = await evaluate(c, `(() => { const b = [...document.querySelectorAll('.bubble')].find(x => x.getAttribute('aria-label') === 'Image'); const btn = b && [...b.querySelectorAll('button')].find(x => (x.getAttribute('aria-label') || '').startsWith('Draw on image')); if (!btn) return null; const r = btn.getBoundingClientRect(); return r.width > 0 ? { x: r.x + r.width/2, y: r.y + r.height/2 } : { hidden: true }; })()`);
-      console.log('DRAWBTN ' + JSON.stringify(d));
-      if (d && d.x) { await click(c, d); await report(c, 'image-3-draw-mode', outDir); await away(c); await report(c, 'image-4-draw-mode-away', outDir); }
+      if (d && d.x) {
+        await click(c, d);
+        await report(c, 'image-3-draw-mode', outDir);
+        await away(c);
+        await report(c, 'image-4-draw-mode-away', outDir);
+      }
     }
   }
 });

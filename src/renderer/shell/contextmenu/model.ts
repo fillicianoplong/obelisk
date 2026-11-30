@@ -105,17 +105,23 @@ export function blockHandleEntries(options: { omitTurnInto?: boolean } = {}): Me
   return entries;
 }
 
-/** Right-click block context menu with grouped sections. */
-export function blockContextEntries(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
-  const blockItems = options.omitTurnInto === true
+const CLIPBOARD_ITEMS: readonly MenuEntry[] = [
+  item({ id: 'edit-cut', label: 'Cut', accessKey: 't', shortcut: 'Ctrl+X', command: 'edit-cut' }),
+  item({ id: 'edit-copy', label: 'Copy', accessKey: 'c', shortcut: 'Ctrl+C', command: 'edit-copy' }),
+  item({ id: 'edit-paste', label: 'Paste', accessKey: 'p', shortcut: 'Ctrl+V', command: 'edit-paste' }),
+];
+
+function blockSubmenuItems(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
+  return options.omitTurnInto === true
     ? BLOCK_ACTION_ITEMS.filter((entry) => !isSeparator(entry) && entry.id !== 'block-turn-into')
     : [...BLOCK_ACTION_ITEMS];
+}
+
+/** Right-click block context menu with grouped sections. */
+export function blockContextEntries(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
   return [
-    item({ id: 'edit-cut', label: 'Cut', accessKey: 't', shortcut: 'Ctrl+X', command: 'edit-cut' }),
-    item({ id: 'edit-copy', label: 'Copy', accessKey: 'c', shortcut: 'Ctrl+C', command: 'edit-copy' }),
-    item({ id: 'edit-paste', label: 'Paste', accessKey: 'p', shortcut: 'Ctrl+V', command: 'edit-paste' }),
-    submenu('ctx-block', 'Block', 'b', blockItems),
-    separator('ctx-block-sep-1'),
+    ...CLIPBOARD_ITEMS,
+    separator('ctx-block-sep-clipboard'),
     item({
       id: 'format-paragraph',
       label: 'Paragraph',
@@ -123,6 +129,19 @@ export function blockContextEntries(options: { omitTurnInto?: boolean } = {}): M
       ellipsis: true,
       command: 'format-paragraph',
     }),
+    separator('ctx-block-sep-specific'),
+    submenu('ctx-block', 'Block', 'b', blockSubmenuItems(options)),
+  ];
+}
+
+/** Table cell context: clipboard, row/column actions, then block submenu. */
+export function tableCellContextEntries(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
+  return [
+    ...CLIPBOARD_ITEMS,
+    separator('ctx-table-sep-clipboard'),
+    ...TABLE_OWN,
+    separator('ctx-table-sep-block'),
+    submenu('ctx-block', 'Block', 'b', blockSubmenuItems(options)),
   ];
 }
 
@@ -281,7 +300,7 @@ export function composeContextMenu(kind: ContextTargetKind): readonly MenuEntry[
     case 'block':
       return blockContextEntries();
     case 'table-cell':
-      return joinSections([blockContextEntries(), TABLE_OWN]);
+      return tableCellContextEntries();
     case 'image':
       return joinSections([blockContextEntries(), IMAGE_OWN]);
     case 'equation-block':

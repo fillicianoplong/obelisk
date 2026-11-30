@@ -49,8 +49,15 @@
   background-color: transparent;
 }
 
-.obelisk-table td.table-cell-in-range {
+.obelisk-table td.table-cell-in-range,
+.obelisk-table th.table-cell-in-range {
   background-color: color-mix(in srgb, var(--color-selection) 55%, transparent);
+}
+
+.obelisk-table td.table-cell-in-range .table-cell-input::selection,
+.obelisk-table th.table-cell-in-range .table-cell-input::selection {
+  background: transparent;
+  color: inherit;
 }
 
 .page-sheet .table-block.block-is-selected::before {

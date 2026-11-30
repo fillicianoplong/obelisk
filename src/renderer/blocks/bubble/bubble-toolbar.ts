@@ -1,4 +1,5 @@
 import { createLucideIcon } from './lucide.js';
+import { bubbleLayoutPaused } from './bubble-pointer-lock.js';
 
 export interface BubbleToolRegistration {
   id: string;
@@ -72,6 +73,9 @@ export class BubbleToolbar {
     this.overflowMenu.hidden = true;
     this.overflowHost.append(this.moreButton, this.overflowMenu);
     this.root.append(this.overflowHost);
+    this.root.addEventListener('obelisk-bubble-layout', () => {
+      this.layout();
+    });
   }
 
   bindHost(host: HTMLElement): void {
@@ -126,6 +130,9 @@ export class BubbleToolbar {
   }
 
   layout(): void {
+    if (bubbleLayoutPaused()) {
+      return;
+    }
     const host = this.hostElement;
     const hostBox = host?.getBoundingClientRect().width ?? 0;
     const hostClient = host?.clientWidth ?? 0;
