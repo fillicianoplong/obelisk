@@ -137,7 +137,9 @@ test('the table view sizes columns as percentages of the block width', async () 
   assert.match(viewSource, /columnWidthPercent/);
   const css = await readFile(path.join(root, 'src/renderer/blocks/table/table.css'), 'utf8');
   assert.match(css, /\.table-block\.block-is-hovered/);
-  assert.match(css, /\.table-block\.block-is-hovered \.obelisk-table/);
+  assert.match(css, /\.table-block\.block-is-hovered \.obelisk-table td/);
+  assert.match(css, /\.table-cell-in-range/);
+  assert.doesNotMatch(css, /\.table-block\.block-is-hovered \.obelisk-table\s*\{/);
 });
 
 test('header row cells render as th with column scope', async () => {
@@ -245,4 +247,49 @@ test('menu sort descending reorders the stored rows in one step', () => {
   const saved = mapping.documentFromEditorDoc(doc, next.doc, newBlockId).document.blocks[0];
   const labels = saved.rows.slice(1).map((row) => row.cells[0].content[0]?.text);
   assert.deepEqual(labels, ['a', 'c', 'b']);
+});
+
+test('table selection range normalizes anchor and head', async () => {
+  const selection = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
+  let state = createTabEditorState();
+  state = state.apply(setTableSelection(state.tr, {
+    active: { blockIndex: 0, row: 2, col: 1 },
+    anchor: { blockIndex: 0, row: 0, col: 0 },
+    head: { blockIndex: 0, row: 2, col: 2 },
+  }));
+  assert.deepEqual(selection.tableSelectionRange(state), {
+    blockIndex: 0,
+    top: 0,
+    bottom: 2,
+    left: 0,
+    right: 2,
+  });
+});
+
+test('toggle bold applies to every cell in the table range', async () => {
+  const format = await loadRenderer(new URL('../../../src/renderer/blocks/table/format.ts', import.meta.url));
+  const block = tableBlock([['a', 'b'], ['c', 'd']]);
+  const range = { blockIndex: 0, top: 0, bottom: 0, left: 0, right: 1 };
+  const next = format.toggleMarkOnRange(block, range, 'bold');
+  assert.equal(next.rows[0].cells[0].content[0]?.marks?.bold, true);
+  assert.equal(next.rows[0].cells[1].content[0]?.marks?.bold, true);
+  assert.equal(next.rows[1].cells[0].content[0]?.marks?.bold, undefined);
+});
+
+test('insert row below keeps the table selection on the new geometry', async () => {
+  const selection = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
+  const block = tableBlock([['a'], ['b']]);
+  let state = createTabEditorState(mapping.editorDocFromDocument({
+    view: 'pages',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    footer: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    blocks: [block],
+  }));
+  state = state.apply(setTableSelection(state.tr, { blockIndex: 0, row: 0, col: 0 }));
+  let tr = null;
+  assert.equal(commands.tableInsertRowBelowCommand()(state, (next) => { tr = next; }), true);
+  assert.ok(tr);
+  const after = state.apply(tr);
+  assert.equal(selection.tableSelectionState(after).active?.row, 0);
 });

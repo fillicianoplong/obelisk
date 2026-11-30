@@ -48,6 +48,19 @@ test('paragraph uses the text menu unless a block is selected', async () => {
   assert.equal(resolveMenuKind(selected, 'paragraph', null, true), 'block');
 });
 
+test('table context menus require a cell hit target', async () => {
+  const { resolveMenuKind } = await loadRenderer(targetUrl);
+  const state = await loadRenderer(stateUrl);
+  const { document, window } = parseHTML('<!DOCTYPE html><html><body></body></html>');
+  const restore = prepareEditorDom(document, window);
+  const editorState = state.createTabEditorState();
+  const cell = document.createElement('td');
+  cell.dataset.tableCell = 'true';
+  assert.equal(resolveMenuKind(editorState, 'table', null), 'text');
+  assert.equal(resolveMenuKind(editorState, 'table', cell), 'table-cell');
+  restore();
+});
+
 test('resolveContextTarget below the last block targets that block', async () => {
   const state = await loadRenderer(stateUrl);
   const { resolveContextTarget } = await loadRenderer(targetUrl);

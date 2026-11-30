@@ -24,6 +24,7 @@ import { editorPastePlugin } from '../clipboard/editor-paste.js';
 import { linkBubbleKeymap, linkBubblePlugin } from './link/link-bubble-plugin.js';
 import { imageSelectionCaretPlugin } from '../blocks/image/selection-caret-plugin.js';
 import { parseTablePayload, tableCountableText } from '../blocks/table/document.js';
+import { tableFormatKeymap } from '../blocks/table/format-commands.js';
 import { tableSelectionPlugin } from '../blocks/table/selection.js';
 import { columnsEdgeDropPlugin } from '../blocks/columns/edge-drop-plugin.js';
 import { columnsPlainTextFromNode } from '../blocks/columns/text.js';
@@ -58,6 +59,7 @@ export function createTabEditorState(doc?: Node): EditorState {
         ...softBreakKeymap(),
         Enter: chainCommands(listEnterCommand(), splitParagraphKeepingFormat()),
         Backspace: chainCommands(backspacePageBreak(), backspaceUnindentAtStartCommand(), listBackspaceAtStartCommand()),
+        ...tableFormatKeymap(),
         ...editorFormatKeymap(),
         ...paragraphFormatKeymap(),
         ...editorKeysKeymap(),

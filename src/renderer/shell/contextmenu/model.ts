@@ -114,6 +114,7 @@ export function blockContextEntries(options: { omitTurnInto?: boolean } = {}): M
     item({ id: 'edit-cut', label: 'Cut', accessKey: 't', shortcut: 'Ctrl+X', command: 'edit-cut' }),
     item({ id: 'edit-copy', label: 'Copy', accessKey: 'c', shortcut: 'Ctrl+C', command: 'edit-copy' }),
     item({ id: 'edit-paste', label: 'Paste', accessKey: 'p', shortcut: 'Ctrl+V', command: 'edit-paste' }),
+    submenu('ctx-block', 'Block', 'b', blockItems),
     separator('ctx-block-sep-1'),
     item({
       id: 'format-font-dialog',
@@ -130,8 +131,6 @@ export function blockContextEntries(options: { omitTurnInto?: boolean } = {}): M
       ellipsis: true,
       command: 'format-paragraph',
     }),
-    separator('ctx-block-sep-2'),
-    submenu('ctx-block', 'Block', 'b', blockItems),
   ];
 }
 
