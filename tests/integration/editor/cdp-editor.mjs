@@ -267,7 +267,7 @@ async function pressKey(client, key, code, virtualKey) {
   await sleep(120);
 }
 
-/** Format > Paragraph via Alt+O then P so block selection survives (mouse menu clears it). */
+/** Format > Paragraph via Alt+O then A so block selection survives (mouse menu clears it). */
 export async function openFormatParagraphDialog(client) {
   await focusPage(client);
   await pressAltChord(client, 'o', 'KeyO', 79);
@@ -276,7 +276,7 @@ export async function openFormatParagraphDialog(client) {
   if (submenuOpen) {
     await pressKey(client, 'ArrowLeft', 'ArrowLeft', 37);
   }
-  await pressKey(client, 'p', 'KeyP', 80);
+  await pressKey(client, 'a', 'KeyA', 65);
   await sleep(300);
 }
 
