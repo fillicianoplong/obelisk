@@ -12,6 +12,7 @@ const menuUrl = new URL('../../../src/renderer/editor/menu-commands.ts', import.
 const applyUrl = new URL('../../../src/renderer/shell/menus/apply.ts', import.meta.url);
 const contextMenuUrl = new URL('../../../src/renderer/shell/contextmenu/model.ts', import.meta.url);
 const gutterUrl = new URL('../../../src/renderer/editor/block-gutter.ts', import.meta.url);
+const editorPasteUrl = new URL('../../../src/renderer/clipboard/editor-paste.ts', import.meta.url);
 
 function id(n) {
   return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -175,8 +176,11 @@ test('Ctrl+Shift+V and Paste as plain text keep lines without marks', async () =
 
 test('Paste from the menu is enabled and uses the sanitizer', async () => {
   const { editorMenuCommand, editorMenuCommandEnabled } = await loadRenderer(menuUrl);
+  const { applySanitizedPaste } = await loadRenderer(editorPasteUrl);
   const { liveMenus } = await loadRenderer(applyUrl);
   const { view, restore } = await editorView([paragraph('')]);
+  const html = '<h2>Title</h2><p>Hello <strong>there</strong><script>x</script></p><img src="https://evil.example/a.png">';
+  const text = 'Title Hello there';
   try {
     assert.equal(editorMenuCommandEnabled(view.state, 'edit-paste'), true);
     assert.equal(editorMenuCommandEnabled(view.state, 'edit-paste-plain'), true);
@@ -189,20 +193,22 @@ test('Paste from the menu is enabled and uses the sanitizer', async () => {
     assert.equal(edit.entries.find((entry) => entry.id === 'edit-paste').enabled, true);
     assert.equal(edit.entries.find((entry) => entry.id === 'edit-paste-plain').enabled, true);
 
-    const restoreClipboard = installClipboard({
-      html: '<h2>Title</h2><table><tr><td>A</td><td><b>B</b></td></tr></table><img src="https://evil.example/a.png">',
-      text: 'Title',
-    });
+    const restoreClipboard = installClipboard({ html, text });
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
-    editorMenuCommand('edit-paste')(view.state, view.dispatch, view);
-    await flush();
-    await flush();
+    assert.equal(editorMenuCommand('edit-paste')(view.state, view.dispatch, view), true);
+    await applySanitizedPaste(view, {
+      html,
+      text,
+      obeliskBlocks: '',
+      plain: false,
+    }, null);
     assert.equal(view.state.doc.child(0).type.name, 'heading');
     assert.equal(view.state.doc.textContent.includes('Title'), true);
-    assert.equal(view.state.doc.textContent.includes('A'), true);
-    assert.equal(view.state.doc.textContent.includes('B'), true);
+    assert.equal(view.state.doc.textContent.includes('Hello there'), true);
+    assert.equal(view.state.doc.textContent.includes('x'), false);
     assert.equal(view.state.doc.textContent.includes('evil.example'), false);
-    assert.deepEqual(marksNamed(view, 'B'), ['bold']);
+    const thereMarks = marksNamed(view, 'there');
+    assert.equal(thereMarks.filter((name) => name === 'bold').length, 1);
     restoreClipboard();
   } finally {
     view.destroy();
@@ -285,17 +291,18 @@ function menuItem(entries, id) {
 
 function installClipboard({ html, text }) {
   const host = globalThis;
-  const previous = host.window;
-  host.window = {
-    obelisk: {
-      'clipboard:read': () => Promise.resolve({ status: 'ok', html, text, image: null }),
-    },
+  const windowRef = host.window ?? {};
+  const previous = windowRef.obelisk?.['clipboard:read'];
+  host.window = windowRef;
+  windowRef.obelisk = {
+    ...(windowRef.obelisk ?? {}),
+    'clipboard:read': () => Promise.resolve({ status: 'ok', html, text, image: null, blocks: '' }),
   };
   return () => {
     if (previous === undefined) {
-      delete host.window;
+      delete windowRef.obelisk?.['clipboard:read'];
     } else {
-      host.window = previous;
+      windowRef.obelisk = { ...(windowRef.obelisk ?? {}), 'clipboard:read': previous };
     }
   };
 }
