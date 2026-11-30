@@ -13,7 +13,6 @@ export const CONTEXT_MENU_REFERENCE: Readonly<Record<string, readonly string[]>>
     'Cut',
     'Copy',
     'Paste',
-    'Font…',
     'Paragraph…',
     'Block',
     'Turn into',
