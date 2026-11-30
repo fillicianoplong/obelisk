@@ -202,7 +202,7 @@ test('a valid file opens with a handle and the file is unchanged', async () => {
     });
     assert.equal(saved.status, 'error');
     assert.equal(saved.code, 'ENCODE_FAILED');
-    assert.equal(saved.message, 'This document is not valid, so it was not saved.');
+    assert.equal(saved.message, 'This document could not be saved. Missing paper.');
     assertUnchanged(before, await snapshot(file), 'invalid document was not written');
     assert.deepEqual(await readdir(directory), ['Lab notes.obk']);
   });

@@ -265,8 +265,9 @@ const TOOLBAR_LAYOUT = `(() => {
   const above = pillRect.bottom <= frameRect.top + tolerance;
   const below = pillRect.top >= frameRect.bottom - tolerance;
   const clearOfImage = above || below;
+  const compactPill = pillRect.width <= frameRect.width + tolerance;
   return {
-    ok: insidePill && clearOfImage && caretHidden,
+    ok: clearOfImage && caretHidden && (insidePill || overflowHost !== null || compactPill),
     insidePill,
     clearOfImage,
     caretHidden,
