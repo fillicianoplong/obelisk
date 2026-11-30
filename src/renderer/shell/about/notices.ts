@@ -90,4 +90,11 @@ export const ABOUT_NOTICES: readonly AboutNotice[] = [
     licenseId: 'SIL-OFL-1.1',
     noticePath: '/licenses/bundled-fonts.txt',
   },
+  {
+    id: 'lucide',
+    name: "Lucide",
+    summary: "Modal and chrome icons.",
+    licenseId: 'ISC',
+    noticePath: '/licenses/lucide.txt',
+  },
 ];

@@ -358,7 +358,7 @@ test('DirModal Escape and Tab work when focus is outside the panel', { timeout: 
   await mount.unmount();
 });
 
-test('DirModal dismisses when the dimmed backdrop is clicked', { timeout: 120_000 }, async () => {
+test('DirModal does not dismiss when the transparent layer is clicked', { timeout: 120_000 }, async () => {
   const mod = await loadRenderer(exportUrl);
   const Dialog = mod.ExportDialog;
   const { window } = parseHTML('<!DOCTYPE html><html><body></body></html>');
@@ -378,7 +378,7 @@ test('DirModal dismisses when the dimmed backdrop is clicked', { timeout: 120_00
     },
   });
   mount.clickBackdrop();
-  assert.equal(dismissed, true, 'backdrop click dismisses');
+  assert.equal(dismissed, false, 'backdrop click does not dismiss');
   await mount.unmount();
 });
 
@@ -407,6 +407,7 @@ test('every shell dialog mounts through DirModal', async () => {
     'src/renderer/shell/link/LinkDialog.tsx',
     'src/renderer/shell/page-setup/PageSetupDialog.tsx',
     'src/renderer/shell/font/FontDialog.tsx',
+    'src/renderer/shell/paragraph/ParagraphDialog.tsx',
   ];
   for (const relative of dialogSources) {
     const text = await readFile(path.join(repoRoot, relative), 'utf8');

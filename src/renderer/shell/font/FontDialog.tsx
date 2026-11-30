@@ -20,6 +20,7 @@ import {
 } from '../../editor/font-dialog.js';
 import { FONT_SIZE_PT } from '../../editor/format/reference.js';
 import { DirModal } from '../dialog/DirModal.js';
+import { DirCloseButton } from '../dialog/DirCloseButton.js';
 import { scrollSizeListToSelected } from './font-dialog-scroll.js';
 
 interface FontDialogProps {
@@ -121,15 +122,7 @@ export function FontDialog({ initial, preview, onCancel, onApply, onSetDefault }
           <div className="dir-header-main">
             <h2 id={titleId} className="dir-title">Font</h2>
           </div>
-          <button
-            type="button"
-            className="dir-close"
-            aria-label="Close"
-            data-font-dialog-close=""
-            onClick={onCancel}
-          >
-            ×
-          </button>
+          <DirCloseButton aria-label="Close" onClick={onCancel} />
         </div>
         <div className="dir-font-stack">
           <div className="dir-triplet">
@@ -261,7 +254,7 @@ export function FontDialog({ initial, preview, onCancel, onApply, onSetDefault }
               </label>
             </div>
           </section>
-          <div className="dir-preview-band">
+          <div className="dir-preview-band dir-preview-band--plain">
             <p className="dir-preview-text" data-font-preview="" style={previewStyle}>
               {preview}
             </p>
@@ -274,7 +267,7 @@ export function FontDialog({ initial, preview, onCancel, onApply, onSetDefault }
           {onSetDefault !== undefined ? (
             <button
               type="button"
-              className="dir-btn dir-btn--ghost"
+              className="dir-btn dir-btn--secondary"
               data-font-set-default=""
               onClick={() => {
                 const parsed = Number(sizeText);
@@ -336,7 +329,7 @@ function ListColumn({
       <label className="dir-col-label" htmlFor={fieldId}>{label}</label>
       <input
         id={fieldId}
-        className="dir-input"
+        className="dir-input dir-input--boxed"
         type="text"
         inputMode={inputMode}
         value={fieldValue}
