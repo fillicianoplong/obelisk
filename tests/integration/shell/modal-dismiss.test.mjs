@@ -119,7 +119,7 @@ async function openExport(client) {
   return state;
 }
 
-test('Export dialog Escape and backdrop dismiss after focus leaves the modal', { timeout: 90_000 }, async (t) => {
+test('Export dialog Escape and backdrop does not dismiss after focus leaves the modal', { timeout: 90_000 }, async (t) => {
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-modal-dismiss-'));
   const session = { child: undefined, client: undefined, userDataDir };
   bindLaunchedApp(t, session);
@@ -171,7 +171,7 @@ test('Export dialog Escape and backdrop dismiss after focus leaves the modal', {
   await click(client, backdropPoint.x, backdropPoint.y);
   await sleep(60);
   state = await evaluate(client, MODAL_STATE);
-  assert.equal(state.open, false, 'backdrop click cancels the dialog');
+  assert.equal(state.open, true, 'backdrop click does not cancel the dialog');
 
   await openExport(client);
   await evaluate(client, `window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus'));`);

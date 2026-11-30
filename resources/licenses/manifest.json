@@ -83,6 +83,14 @@
       "licenseId": "SIL-OFL-1.1",
       "noticeFile": "bundled-fonts.txt",
       "summary": "Per the fonts reference; full OFL text ships beside each family."
+    },
+    {
+      "id": "lucide",
+      "name": "Lucide",
+      "licenseId": "ISC",
+      "noticeFile": "lucide.txt",
+      "summary": "Modal and chrome icons.",
+      "npmPackage": "lucide"
     }
   ]
 }
