@@ -20,6 +20,7 @@ const nodeIntegrationFiles = [
   path.join('tests', 'integration', 'export', 'word.test.mjs'),
   path.join('tests', 'integration', 'hostile.test.mjs'),
   path.join('tests', 'integration', 'print', 'pdf-pagetext.test.mjs'),
+  path.join('tests', 'integration', 'print', 'pdf-mixed-blocks.test.mjs'),
 ];
 
 const electronTestFiles = [
