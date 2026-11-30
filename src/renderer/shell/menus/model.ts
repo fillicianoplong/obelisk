@@ -317,7 +317,7 @@ export const APP_MENUS: readonly AppMenu[] = [
       item({
         id: 'format-paragraph',
         label: 'Paragraph',
-        accessKey: 'p',
+        accessKey: 'a',
         ellipsis: true,
         command: 'format-paragraph',
       }),
@@ -330,7 +330,7 @@ export const APP_MENUS: readonly AppMenu[] = [
       formatItem({ id: 'format-indent-decrease', label: 'Decrease indent', accessKey: 'd', shortcut: 'Shift+Tab' }),
       formatItem({ id: 'format-clear', label: 'Clear formatting', accessKey: 'c', shortcut: 'Ctrl+Space' }),
       separator('format-sep-1'),
-      item({ id: 'format-picture', label: 'Picture', accessKey: 'g', ellipsis: true, command: 'format-picture' }),
+      item({ id: 'format-picture', label: 'Picture', accessKey: 'p', ellipsis: true, command: 'format-picture' }),
       item({ id: 'format-page-setup', label: 'Page setup', accessKey: 'u', ellipsis: true, command: 'format-page-setup' }),
       item({ id: 'format-header', label: 'Header and footer', accessKey: 'h', command: 'format-header' }),
     ],

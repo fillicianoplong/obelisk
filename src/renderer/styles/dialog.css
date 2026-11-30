@@ -130,7 +130,7 @@
 }
 
 .dir-section-h {
-  font-size: 13px;
+  font-size: var(--font-size-body-small);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-body-small);
   margin: 0 0 var(--space-xs);
