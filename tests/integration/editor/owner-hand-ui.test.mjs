@@ -123,8 +123,9 @@ test('grip left click selects the block and does not open Search actions', { tim
 
 test('File Export is a single command that opens the export dialog', { timeout: 60_000 }, async (t) => {
   const client = await launchEditor(t);
+  await evaluate(client, `document.querySelector('[data-menu="file"]')?.click()`);
+  await sleep(200);
   const menus = await evaluate(client, `(() => {
-    document.querySelector('[data-menu="file"]')?.click();
     const items = [...document.querySelectorAll('.menu-panel [data-item]')].map((n) => ({
       id: n.getAttribute('data-item'),
       label: n.textContent?.trim() ?? '',
