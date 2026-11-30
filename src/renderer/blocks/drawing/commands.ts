@@ -215,8 +215,8 @@ export function drawingBlockJsonFromAttrs(
   return {
     type: 'drawing',
     id: blockId,
-    width: typeof merged.width === 'number' ? merged.width : DEFAULT_DRAWING_WIDTH,
-    height: typeof merged.height === 'number' ? merged.height : DEFAULT_DRAWING_HEIGHT,
+    width: typeof merged.width === 'number' ? Math.round(merged.width) : DEFAULT_DRAWING_WIDTH,
+    height: typeof merged.height === 'number' ? Math.round(merged.height) : DEFAULT_DRAWING_HEIGHT,
     strokes: Array.isArray(merged.strokes) ? merged.strokes : [],
   };
 }
