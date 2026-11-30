@@ -1,5 +1,7 @@
 import type { JsonObject } from '../../ipc/types.js';
-import type { TableCell } from '../../schema/types.js';
+import type { Stroke, TableCell } from '../../schema/types.js';
+import { drawingBlockToSvg } from '../../drawing/svg-export.js';
+import { DEFAULT_DRAWING_HEIGHT, DEFAULT_DRAWING_WIDTH } from '../../drawing/pad-size.js';
 import { escapeHtml } from '../escape.js';
 import { firstFramePngForBlock, formulaAssetsForBlock } from '../assets.js';
 import { demoFlowchartSvg } from '../diagram-draw.js';
@@ -122,6 +124,21 @@ function renderFormula(block: JsonObject, context: PrintBlockContext): string {
   return '<figure class="print-block print-formula print-formula-empty"></figure>';
 }
 
+function renderDrawing(block: JsonObject, context: PrintBlockContext): string {
+  const png = firstFramePngForBlock(block, context.slots, context.assets);
+  const widthPx = typeof block.width === 'number' && block.width > 0 ? Math.round(block.width) : DEFAULT_DRAWING_WIDTH;
+  const widthPrintPx = Math.max(1, Math.round((widthPx / DEFAULT_DRAWING_WIDTH) * 480));
+  if (png !== null && png.length > 40) {
+    return `<figure class="print-block print-drawing"><img src="${pngDataUrl(png)}" alt="" style="width:${widthPrintPx}px;max-width:100%;height:auto" /></figure>`;
+  }
+  const strokes = Array.isArray(block.strokes) ? block.strokes as unknown as Stroke[] : [];
+  const heightPx = typeof block.height === 'number' && block.height > 0
+    ? Math.round(block.height)
+    : DEFAULT_DRAWING_HEIGHT;
+  const svg = drawingBlockToSvg({ width: widthPx, height: heightPx, strokes });
+  return `<figure class="print-block print-drawing">${svg}</figure>`;
+}
+
 function renderDiagram(block: JsonObject, context: PrintBlockContext): string {
   const png = firstFramePngForBlock(block, context.slots, context.assets);
   if (png !== null && png.length > 40) {
@@ -160,6 +177,8 @@ export function defaultPrintBlock(block: JsonObject, context: PrintBlockContext)
       return renderFormula(block, context);
     case 'diagram':
       return renderDiagram(block, context);
+    case 'drawing':
+      return renderDrawing(block, context);
     default:
       return '';
   }
@@ -168,7 +187,7 @@ export function defaultPrintBlock(block: JsonObject, context: PrintBlockContext)
 export function registerBuiltinPrintBlockRenderers(): void {
   for (const type of [
     'paragraph', 'heading', 'list', 'quote', 'code', 'divider', 'pageBreak',
-    'table', 'image', 'formula', 'equation', 'diagram',
+    'table', 'image', 'formula', 'equation', 'diagram', 'drawing',
   ]) {
     registerPrintBlockRenderer(type, (block, context) => defaultPrintBlock(block, context));
   }

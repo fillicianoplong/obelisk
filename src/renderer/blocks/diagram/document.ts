@@ -1,3 +1,4 @@
+import { DEFAULT_DIAGRAM_SOURCE } from '../../../shared/diagram/default-source.js';
 import type { JsonObject } from '../../../shared/ipc/types.js';
 import { parsePayload } from '../structured/payload.js';
 
@@ -6,7 +7,7 @@ export interface DiagramBlockPayload {
 }
 
 export function defaultDiagramSource(): string {
-  return '';
+  return DEFAULT_DIAGRAM_SOURCE;
 }
 
 export function diagramPayloadFromBlock(block: JsonObject): DiagramBlockPayload {
@@ -20,7 +21,8 @@ export function parseDiagramPayload(attrs: Record<string, unknown>): DiagramBloc
   if (payload === null) {
     return { source: defaultDiagramSource() };
   }
-  const source = typeof payload.source === 'string' ? payload.source : defaultDiagramSource();
+  const raw = typeof payload.source === 'string' ? payload.source : defaultDiagramSource();
+  const source = raw.trim().length > 0 ? raw : defaultDiagramSource();
   return { source };
 }
 
