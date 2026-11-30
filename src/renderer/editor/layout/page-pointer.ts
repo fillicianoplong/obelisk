@@ -6,6 +6,7 @@ import {
   dropIndexFromClientY,
   gapCenterY,
 } from '../block-handle-plugin.js';
+import { isCaretExitBlock, textCaretBesideExitBlock } from '../structured-block-caret.js';
 
 export function pagesViewActive(view: EditorView): boolean {
   return view.dom.closest('.page-canvas')?.getAttribute('data-page-view') === 'pages';
@@ -105,6 +106,23 @@ function caretPosForBlock(view: EditorView, blockIndex: number, clientY: number)
   const node = doc.child(blockIndex);
   const blockPos = blockPosAtIndex(doc, blockIndex);
   const content = blockContentElement(view, blockIndex);
+  let clickBelowMid = false;
+  if (content !== null) {
+    const rect = content.getBoundingClientRect();
+    const mid = rect.top + rect.height / 2;
+    clickBelowMid = clientY > mid;
+  }
+  if (isCaretExitBlock(node)) {
+    const side = clickBelowMid ? 'after' : 'before';
+    const textPos = textCaretBesideExitBlock(doc, blockIndex, side);
+    if (textPos !== null) {
+      return textPos;
+    }
+    if (side === 'after' && blockIndex === doc.childCount - 1) {
+      return doc.content.size;
+    }
+    return blockPos;
+  }
   if (content !== null) {
     const rect = content.getBoundingClientRect();
     const mid = rect.top + rect.height / 2;
