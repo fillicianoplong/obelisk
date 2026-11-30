@@ -1,13 +1,22 @@
 /* Gutter Ledger — shared modal frame, gutter fields, and actions. */
 
-.dir-backdrop {
+.dir-layer {
   align-items: center;
-  background: var(--color-surface-overlay);
+  background: transparent;
   display: flex;
   inset: 0;
   justify-content: center;
+  pointer-events: none;
   position: fixed;
   z-index: var(--z-index-menu);
+}
+
+.dir-backdrop {
+  background: transparent;
+}
+
+.dir-layer > .dir-dialog {
+  pointer-events: auto;
 }
 
 .dir-dialog {
@@ -37,6 +46,12 @@
 
 .dir-dialog--page {
   width: min(var(--dir-width-form), 100%);
+}
+
+.dir-dialog--paragraph {
+  max-height: var(--size-paragraph-dialog-max-height);
+  overflow: hidden;
+  width: min(var(--size-paragraph-dialog), 100%);
 }
 
 .dir-dialog--form {
@@ -115,7 +130,7 @@
 }
 
 .dir-section-h {
-  font-size: var(--font-size-body-small);
+  font-size: 13px;
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-body-small);
   margin: 0 0 var(--space-xs);
@@ -172,6 +187,31 @@
 
 .dir-input--boxed[aria-invalid='true'] {
   border-color: var(--color-error);
+}
+
+.dir-select {
+  appearance: none;
+  background-color: var(--color-surface-input);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23667085' d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  background-position: right var(--space-xs) center;
+  background-repeat: no-repeat;
+  border: var(--size-focus-inner) solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  box-sizing: border-box;
+  color: var(--color-text-primary);
+  font: inherit;
+  min-height: var(--size-control-small);
+  padding: var(--space-xs) calc(var(--space-m) + var(--space-2xs)) var(--space-xs) var(--space-xs);
+  width: 100%;
+}
+
+.dir-select:focus {
+  border-color: var(--color-accent);
+  outline: none;
+}
+
+.dir-select:disabled {
+  opacity: 0.5;
 }
 
 .dir-footer {
@@ -246,6 +286,17 @@
 }
 
 .dir-btn--ghost:hover:not(:disabled) {
+  background: var(--color-surface-raised-hover);
+  color: var(--color-text-primary);
+}
+
+.dir-btn--secondary {
+  background: transparent;
+  border-color: var(--color-border-subtle);
+  color: var(--color-text-secondary);
+}
+
+.dir-btn--secondary:hover:not(:disabled) {
   background: var(--color-surface-raised-hover);
   color: var(--color-text-primary);
 }
@@ -421,6 +472,102 @@
   min-height: var(--size-dir-textarea-min);
   padding: var(--space-m);
   text-align: center;
+}
+
+.dir-preview-band--plain {
+  border-left-width: var(--size-focus-inner);
+  border-left-color: var(--color-border-subtle);
+}
+
+.dir-paragraph-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.dir-paragraph-section {
+  border-top: var(--size-focus-inner) solid var(--color-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding: var(--space-m) 0 var(--space-s);
+}
+
+.dir-paragraph-section:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.dir-paragraph-columns {
+  align-items: start;
+  display: grid;
+  gap: var(--space-m) var(--space-l);
+  grid-template-columns: 1fr 1fr;
+}
+
+.dir-paragraph-field-row {
+  align-items: center;
+  display: grid;
+  gap: var(--space-xs);
+  grid-template-columns: var(--size-paragraph-label) minmax(0, 1fr);
+  min-width: 0;
+}
+
+.dir-paragraph-field-row .dir-col-label {
+  justify-self: end;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.dir-paragraph-spin-wrap {
+  align-items: center;
+  display: flex;
+  gap: var(--space-2xs);
+  justify-content: flex-end;
+}
+
+.dir-paragraph-spin-wrap .dir-input {
+  text-align: right;
+  width: var(--size-paragraph-spin);
+}
+
+.dir-paragraph-checkbox {
+  align-items: flex-start;
+  display: flex;
+  font-size: var(--font-size-caption);
+  gap: var(--space-xs);
+  line-height: var(--line-height-caption);
+  margin-top: var(--space-2xs);
+  padding-left: var(--size-paragraph-label);
+}
+
+.dir-paragraph-checkbox input {
+  accent-color: var(--color-accent);
+  flex: 0 0 auto;
+  margin: 0.15em 0 0;
+}
+
+.dir-paragraph-apply-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-m);
+  padding-left: var(--size-paragraph-label);
+}
+
+.dir-paragraph-radio {
+  align-items: center;
+  display: flex;
+  font-size: var(--font-size-body-small);
+  gap: var(--space-2xs);
+}
+
+.dir-paragraph-radio input {
+  accent-color: var(--color-accent);
+  margin: 0;
 }
 
 .dir-preview-text {
@@ -659,6 +806,7 @@
 }
 
 @media (forced-colors: active) {
+  .dir-layer,
   .dir-backdrop {
     background: transparent;
   }

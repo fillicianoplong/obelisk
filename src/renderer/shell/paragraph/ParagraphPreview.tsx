@@ -40,8 +40,7 @@ export function ParagraphPreview({ value }: ParagraphPreviewProps) {
     lineHeight: 1.2,
   };
   return (
-    <div className="paragraph-dialog-preview-frame">
-      <div className="paragraph-dialog-preview-sheet" aria-hidden="true">
+    <div className="paragraph-dialog-preview-sheet" aria-hidden="true">
         <p
           className="paragraph-dialog-preview-muted"
           data-effective-space-after={String(value.spaceAfter)}
@@ -55,9 +54,8 @@ export function ParagraphPreview({ value }: ParagraphPreviewProps) {
           style={sampleStyleProps}
         >
           The quick brown fox jumps over the lazy dog. This sample wraps so first-line indent,
-          hanging indent, and line spacing are visible before the preview fades at the bottom edge.
+          hanging indent, and line spacing are visible in the preview.
         </p>
-      </div>
     </div>
   );
 }

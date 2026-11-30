@@ -2,7 +2,6 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import {
   dialogPanelFromBackdrop,
   handleDialogTabKey,
-  htmlElement,
   rememberActiveElement,
   restoreDialogFocus,
   retainDialogFocus,
@@ -34,7 +33,6 @@ export function DirModal({ onEscape, children }: DirModalProps) {
     }
     priorFocusRef.current = rememberActiveElement(doc);
     const releaseInert = setShellInertExcept(backdrop);
-    let pointerDownInPanel = false;
 
     function isTopmost(): boolean {
       return topmostDirModalBackdrop(doc) === backdrop;
@@ -73,50 +71,8 @@ export function DirModal({ onEscape, children }: DirModalProps) {
       retainDialogFocus(backdrop);
     }
 
-    function onPointerDown(event: PointerEvent): void {
-      if (!isTopmost()) {
-        return;
-      }
-      const panel = dialogPanelFromBackdrop(backdrop);
-      const pointerTarget = event.target;
-      if (
-        panel !== null
-        && typeof pointerTarget === 'object'
-        && pointerTarget !== null
-        && htmlElement(pointerTarget as Element, doc)
-        && panel.contains(pointerTarget as Element)
-      ) {
-        pointerDownInPanel = true;
-        return;
-      }
-      if (event.target === backdrop) {
-        pointerDownInPanel = false;
-      }
-    }
-
-    function onPointerUp(event: PointerEvent): void {
-      if (!isTopmost()) {
-        return;
-      }
-      if (pointerDownInPanel) {
-        pointerDownInPanel = false;
-        return;
-      }
-      if (event.target === backdrop) {
-        event.preventDefault();
-        dismiss();
-      }
-    }
-
-    function onPointerCancel(): void {
-      pointerDownInPanel = false;
-    }
-
     doc.addEventListener('keydown', onDocumentKeyDown, true);
     win.addEventListener('focus', onWindowFocus);
-    backdrop.addEventListener('pointerdown', onPointerDown);
-    backdrop.addEventListener('pointerup', onPointerUp);
-    backdrop.addEventListener('pointercancel', onPointerCancel);
     queueMicrotask(() => {
       if (isTopmost()) {
         retainDialogFocus(backdrop);
@@ -126,9 +82,6 @@ export function DirModal({ onEscape, children }: DirModalProps) {
     return () => {
       doc.removeEventListener('keydown', onDocumentKeyDown, true);
       win.removeEventListener('focus', onWindowFocus);
-      backdrop.removeEventListener('pointerdown', onPointerDown);
-      backdrop.removeEventListener('pointerup', onPointerUp);
-      backdrop.removeEventListener('pointercancel', onPointerCancel);
       const prior = priorFocusRef.current;
       queueMicrotask(() => {
         if (backdrop.isConnected) {
@@ -141,7 +94,7 @@ export function DirModal({ onEscape, children }: DirModalProps) {
   }, []);
 
   return (
-    <div ref={backdropRef} className="dir-backdrop" data-dir-modal="">
+    <div ref={backdropRef} className="dir-layer dir-backdrop" data-dir-modal="">
       {children}
     </div>
   );

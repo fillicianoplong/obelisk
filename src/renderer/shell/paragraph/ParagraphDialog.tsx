@@ -4,10 +4,11 @@ import {
   useRef,
   useState,
   type FormEvent,
-  type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import type { ParagraphDialogApply } from '../../editor/paragraph-format-commands.js';
+import { DirModal } from '../dialog/DirModal.js';
+import { DirCloseButton } from '../dialog/DirCloseButton.js';
 import { ParagraphPreview } from './ParagraphPreview.js';
 import {
   INDENT_FIRST_MAX_IN,
@@ -78,7 +79,7 @@ export function ParagraphDialog({
 
   useEffect(() => {
     setValue(initial);
-    formRef.current?.querySelector<HTMLElement>('.paragraph-dialog-select, .paragraph-dialog-spin')?.focus();
+    formRef.current?.querySelector<HTMLElement>('.dir-select, .dir-input')?.focus();
   }, [initial]);
 
   function submit(event: FormEvent<HTMLFormElement>): void {
@@ -96,32 +97,25 @@ export function ParagraphDialog({
   const byDisabled = value.specialIndent === 'none';
 
   return (
-    <div className="paragraph-dialog-backdrop">
+    <DirModal onEscape={onCancel}>
       <form
         ref={formRef}
-        className="paragraph-dialog"
+        className="dir-dialog dir-dialog--paragraph"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         data-paragraph-dialog=""
         onSubmit={submit}
-        onKeyDown={(event: KeyboardEvent<HTMLFormElement>) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            onCancel();
-          }
-        }}
       >
-        <header className="paragraph-dialog-header">
-          <h2 id={titleId} className="paragraph-dialog-title">Paragraph</h2>
-          <button type="button" className="paragraph-dialog-close" aria-label="Close" onClick={onCancel}>
-            ×
-          </button>
-        </header>
-        <div className="paragraph-dialog-body">
-          <section className="paragraph-dialog-section-block">
-            <h3 className="paragraph-dialog-section">General</h3>
+        <div className="dir-header">
+          <div className="dir-header-main">
+            <h2 id={titleId} className="dir-title">Paragraph</h2>
+          </div>
+          <DirCloseButton onClick={onCancel} />
+        </div>
+        <div className="dir-paragraph-body">
+          <section className="dir-paragraph-section">
+            <h3 className="dir-section-h">Alignment</h3>
             <DialogSelect
               label="Alignment"
               value={value.align}
@@ -132,9 +126,9 @@ export function ParagraphDialog({
               ))}
             </DialogSelect>
           </section>
-          <section className="paragraph-dialog-section-block">
-            <h3 className="paragraph-dialog-section">Indentation</h3>
-            <div className="paragraph-dialog-columns">
+          <section className="dir-paragraph-section">
+            <h3 className="dir-section-h">Indentation</h3>
+            <div className="dir-paragraph-columns">
               <DialogSpin
                 label="Left"
                 suffix="in"
@@ -160,7 +154,7 @@ export function ParagraphDialog({
                 ))}
               </DialogSelect>
             </div>
-            <div className="paragraph-dialog-columns">
+            <div className="dir-paragraph-columns">
               <DialogSpin
                 label="Right"
                 suffix="in"
@@ -184,9 +178,9 @@ export function ParagraphDialog({
               />
             </div>
           </section>
-          <section className="paragraph-dialog-section-block">
-            <h3 className="paragraph-dialog-section">Spacing</h3>
-            <div className="paragraph-dialog-columns">
+          <section className="dir-paragraph-section">
+            <h3 className="dir-section-h">Spacing</h3>
+            <div className="dir-paragraph-columns">
               <DialogSpin
                 label="Before"
                 suffix="pt"
@@ -214,7 +208,7 @@ export function ParagraphDialog({
                 ))}
               </DialogSelect>
             </div>
-            <div className="paragraph-dialog-columns">
+            <div className="dir-paragraph-columns">
               <DialogSpin
                 label="After"
                 suffix="pt"
@@ -233,7 +227,7 @@ export function ParagraphDialog({
                 snap={(n) => snapLineSpacingAt(value.lineSpacing, n)}
               />
             </div>
-            <label className="paragraph-dialog-checkbox">
+            <label className="dir-paragraph-checkbox">
               <input
                 type="checkbox"
                 checked={value.dontAddSpaceBetweenSameStyle}
@@ -245,15 +239,15 @@ export function ParagraphDialog({
               <span>Don&apos;t add space between paragraphs of the same style</span>
             </label>
           </section>
-          <section className="paragraph-dialog-section-block paragraph-dialog-preview-block">
-            <h3 className="paragraph-dialog-section">Preview</h3>
+          <section className="dir-paragraph-section">
+            <h3 className="dir-section-h">Preview</h3>
             <ParagraphPreview value={value} />
           </section>
           {showScopeChoice ? (
-            <section className="paragraph-dialog-section-block paragraph-dialog-apply-block">
-              <h3 className="paragraph-dialog-section">Apply to</h3>
-              <div className="paragraph-dialog-apply-row" role="radiogroup" aria-label="Apply to">
-                <label className="paragraph-dialog-radio">
+            <section className="dir-paragraph-section">
+              <h3 className="dir-section-h">Apply to</h3>
+              <div className="dir-paragraph-apply-row" role="radiogroup" aria-label="Apply to">
+                <label className="dir-paragraph-radio">
                   <input
                     type="radio"
                     name="paragraph-apply-scope"
@@ -262,7 +256,7 @@ export function ParagraphDialog({
                   />
                   <span>Whole document</span>
                 </label>
-                <label className="paragraph-dialog-radio">
+                <label className="dir-paragraph-radio">
                   <input
                     type="radio"
                     name="paragraph-apply-scope"
@@ -275,27 +269,27 @@ export function ParagraphDialog({
             </section>
           ) : null}
         </div>
-        <footer className="paragraph-dialog-footer">
+        <footer className="dir-footer">
           <button
             type="button"
-            className="paragraph-dialog-button paragraph-dialog-button-default"
+            className="dir-btn dir-btn--secondary"
             onClick={() => onSetDefault(paragraphDialogValueToFormat(value))}
           >
             Set as default
           </button>
-          <div className="paragraph-dialog-footer-actions">
+          <div className="dir-actions">
+            <button type="button" className="dir-btn" onClick={onCancel}>Cancel</button>
             <button
               type="button"
-              className="paragraph-dialog-button paragraph-dialog-button-ok"
+              className="dir-btn dir-btn--primary"
               onClick={applyAndClose}
             >
               OK
             </button>
-            <button type="button" className="paragraph-dialog-button" onClick={onCancel}>Cancel</button>
           </div>
         </footer>
       </form>
-    </div>
+    </DirModal>
   );
 }
 
@@ -311,10 +305,10 @@ function DialogSelect({
   children: ReactNode;
 }) {
   return (
-    <label className="paragraph-dialog-field">
-      <span className="paragraph-dialog-label">{label}</span>
+    <label className="dir-paragraph-field-row">
+      <span className="dir-col-label">{label}</span>
       <select
-        className="paragraph-dialog-select"
+        className="dir-select"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
@@ -342,11 +336,11 @@ function DialogSpin({
   onChange: (next: number) => void;
 }) {
   return (
-    <label className="paragraph-dialog-field">
-      <span className="paragraph-dialog-label">{label}</span>
-      <span className="paragraph-dialog-spin-wrap">
+    <label className="dir-paragraph-field-row">
+      <span className="dir-col-label">{label}</span>
+      <span className="dir-paragraph-spin-wrap">
         <input
-          className="paragraph-dialog-spin"
+          className="dir-input dir-input--boxed"
           type="text"
           inputMode="decimal"
           autoComplete="off"
@@ -365,7 +359,7 @@ function DialogSpin({
             }
           }}
         />
-        <span className="paragraph-dialog-unit">{suffix}</span>
+        <span className="dir-unit">{suffix}</span>
       </span>
     </label>
   );
