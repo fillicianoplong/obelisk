@@ -42,6 +42,8 @@ let tableOutsideDismissedAt = 0;
 
 const TABLE_BUBBLE_SUPPRESSED_ATTR = 'data-table-bubble-suppressed';
 
+const tablePressStartedInside = new WeakMap<EditorView, boolean>();
+
 export function tableBubbleSuppressedByOutsideClick(view: EditorView): boolean {
   return view.dom.ownerDocument.documentElement.hasAttribute(TABLE_BUBBLE_SUPPRESSED_ATTR);
 }
@@ -417,6 +419,12 @@ export function tableSelectionPlugin(): Plugin {
           if (event.button !== 0) {
             return false;
           }
+          if (pointerInsideTableBlock(view, event)) {
+            clearTableBubbleOutsideSuppression(view);
+            tablePressStartedInside.set(view, true);
+            return false;
+          }
+          tablePressStartedInside.set(view, false);
           clearTableSelectionIfOutside(view, event);
           return false;
         },
@@ -429,6 +437,10 @@ export function tableSelectionPlugin(): Plugin {
         },
         mouseup(view, event) {
           if (event.button !== 0) {
+            return false;
+          }
+          if (tablePressStartedInside.get(view) === true) {
+            tablePressStartedInside.set(view, false);
             return false;
           }
           clearTableSelectionIfOutside(view, event);

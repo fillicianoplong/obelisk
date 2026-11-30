@@ -1,4 +1,5 @@
 import { Plugin, TextSelection } from 'prosemirror-state';
+import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
   lockBlockMenuGutter,
@@ -31,6 +32,22 @@ import { proseBlockType, resolveContextTarget } from './target.js';
 
 function clearNativeTextSelection(view: EditorView): void {
   view.dom.ownerDocument.getSelection()?.removeAllRanges();
+}
+
+function blockGripRestoreSelection(state: EditorState, blockIndex: number): {
+  selectionAnchor: number;
+  selectionHead: number;
+} {
+  const { selection } = state;
+  if (selection instanceof TextSelection && selection.empty && selection.$from.index(0) === blockIndex) {
+    return { selectionAnchor: selection.anchor, selectionHead: selection.head };
+  }
+  let pos = 0;
+  for (let index = 0; index < blockIndex; index += 1) {
+    pos += state.doc.child(index).nodeSize;
+  }
+  const inside = Math.min(pos + 1, Math.max(0, state.doc.content.size - 1));
+  return { selectionAnchor: inside, selectionHead: inside };
 }
 
 function armTableCellSelection(
@@ -150,6 +167,7 @@ function restoreEditorAfterContextMenu(view: EditorView, detail: ContextMenuRest
     const anchor = Math.max(0, Math.min(detail.selectionAnchor, doc.content.size));
     const head = Math.max(0, Math.min(detail.selectionHead, doc.content.size));
     view.dispatch(view.state.tr.setSelection(textSelectionFromDocumentCoords(doc, anchor, head)));
+    clearNativeTextSelection(view);
   }
   const active = view.dom.ownerDocument.activeElement;
   if (active instanceof HTMLElement && active !== view.dom && !view.dom.contains(active)) {
@@ -225,6 +243,10 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
         clientY: grip.clientY,
       };
     }
+    let gripRestore: ReturnType<typeof blockGripRestoreSelection> | null = null;
+    if (target.kind === 'block' && target.blockIndex !== null) {
+      gripRestore = blockGripRestoreSelection(view.state, target.blockIndex);
+    }
     if (target.kind === 'table-cell') {
       armTableCellSelection(view, event.target, target.blockIndex);
       view.dispatch(view.state.tr.setMeta('tableContextMenu', true));
@@ -241,6 +263,9 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
       } catch {
         // Selection at block edges can fail; still open a context target.
       }
+    }
+    if (gripRestore !== null) {
+      target = { ...target, ...gripRestore };
     }
     lockGutterForBlockMenu(view, target);
     void publishContextMenu(view, { tabId, ...target });
@@ -292,6 +317,7 @@ export function contextMenuEditorPlugin(tabId: string) {
         if (!Number.isInteger(blockIndex)) {
           return;
         }
+        const restore = blockGripRestoreSelection(view.state, blockIndex);
         const tr = selectBlockByIndex(view.state, blockIndex, false);
         if (tr !== null) {
           view.dispatch(tr);
@@ -299,7 +325,6 @@ export function contextMenuEditorPlugin(tabId: string) {
         }
         const node = view.state.doc.child(blockIndex);
         lockBlockMenuGutter(view, blockIndex, 'context');
-        const selection = { selectionAnchor: view.state.selection.anchor, selectionHead: view.state.selection.head };
         void publishContextMenu(view, {
           tabId,
           kind: 'block',
@@ -308,7 +333,7 @@ export function contextMenuEditorPlugin(tabId: string) {
           clientX: event.clientX,
           clientY: event.clientY,
           keyboard: false,
-          ...selection,
+          ...restore,
         });
       }
       view.dom.ownerDocument.addEventListener('contextmenu', onHandleContextMenu, true);
@@ -320,8 +345,7 @@ export function contextMenuEditorPlugin(tabId: string) {
         if (!Number.isInteger(detail.blockIndex) || detail.blockIndex < 0 || detail.blockIndex >= view.state.doc.childCount) {
           return;
         }
-        const restoreAnchor = view.state.selection.anchor;
-        const restoreHead = view.state.selection.head;
+        const restoreBeforeBlock = blockGripRestoreSelection(view.state, detail.blockIndex);
         const tr = selectBlockByIndex(view.state, detail.blockIndex, false);
         if (tr !== null) {
           view.dispatch(tr);
@@ -337,8 +361,8 @@ export function contextMenuEditorPlugin(tabId: string) {
           clientX: detail.clientX,
           clientY: detail.clientY,
           keyboard: detail.keyboard,
-          selectionAnchor: detail.selectionAnchor ?? restoreAnchor,
-          selectionHead: detail.selectionHead ?? restoreHead,
+          selectionAnchor: detail.selectionAnchor ?? restoreBeforeBlock.selectionAnchor,
+          selectionHead: detail.selectionHead ?? restoreBeforeBlock.selectionHead,
           spelling: null,
         });
       }

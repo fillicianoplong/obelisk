@@ -1,4 +1,3 @@
-import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { syncBlockFocusRing } from './block-focus.js';
@@ -76,48 +75,6 @@ export function registerPortaledBubble(registration: PortaledBubbleRegistration)
   };
 }
 
-function tableBubbleShouldShow(registration: PortaledBubbleRegistration, view: EditorView): boolean {
-  const blockIndex = registration.blockIndex();
-  if (blockIndex === null) {
-    return false;
-  }
-  if (tableBubbleSuppressedByOutsideClick(view)) {
-    return false;
-  }
-  const { active } = tableSelectionState(view.state);
-  if (active !== null && active.blockIndex === blockIndex) {
-    return true;
-  }
-  const selection = view.state.selection;
-  const editorBlockIndex = (() => {
-    const selection = view.state.selection;
-    if (selection instanceof NodeSelection) {
-      return view.state.doc.resolve(selection.from).index(0);
-    }
-    if (selection instanceof TextSelection) {
-      return selection.$from.index(0);
-    }
-    return null;
-  })();
-  if (editorBlockIndex !== null && editorBlockIndex !== blockIndex) {
-    return false;
-  }
-  if (selection instanceof NodeSelection) {
-    const selectedIndex = view.state.doc.resolve(selection.from).index(0);
-    if (selectedIndex !== blockIndex) {
-      return false;
-    }
-    if (active !== null && active.blockIndex === blockIndex) {
-      return true;
-    }
-    return active === null;
-  }
-  if (active !== null && active.blockIndex === blockIndex) {
-    return true;
-  }
-  return false;
-}
-
 function positionPortaledBubble(host: HTMLElement, bubble: HTMLElement, layer: HTMLElement): void {
   const hostRect = host.getBoundingClientRect();
   const layerRect = layer.getBoundingClientRect();
@@ -134,7 +91,12 @@ function positionPortaledBubble(host: HTMLElement, bubble: HTMLElement, layer: H
 function syncTableHostChrome(registration: PortaledBubbleRegistration, view: EditorView): void {
   const blockIndex = registration.blockIndex();
   const { active } = tableSelectionState(view.state);
-  const cellActive = blockIndex !== null && active !== null && active.blockIndex === blockIndex;
+  const hostAtActive = active !== null
+    && view.dom.children[active.blockIndex] === registration.host;
+  const paintedActive = active !== null
+    && registration.host.querySelector('.table-cell-in-range, .table-cell-range-anchor') !== null;
+  const cellActive = hostAtActive || paintedActive
+    || (blockIndex !== null && active !== null && active.blockIndex === blockIndex);
   registration.host.classList.toggle('table-block--cell-active', cellActive);
   const blockSelected = blockGripSelectionActive(view.state);
   if (blockSelected) {
@@ -154,20 +116,13 @@ export function syncPortaledBubbles(view: EditorView): void {
         registration.toolbar.setPortaledVisible(false);
         continue;
       }
-      show = tableBubbleShouldShow(registration, view);
-      const blockIndex = registration.blockIndex();
-      if (blockIndex === null) {
-        show = false;
-      }
       const { active } = tableSelectionState(view.state);
-      const cellActive = blockIndex !== null && active !== null && active.blockIndex === blockIndex;
+      const paintedCell = registration.host.querySelector(
+        '.table-cell-in-range, .table-cell-range-anchor',
+      );
       const nodeSelected = registration.host.classList.contains('ProseMirror-selectednode');
-      if (!cellActive && !nodeSelected) {
-        show = false;
-      }
-      if (tableBubbleSuppressedByOutsideClick(view)) {
-        show = false;
-      }
+      show = !tableBubbleSuppressedByOutsideClick(view)
+        && (nodeSelected || (active !== null && paintedCell !== null));
       syncTableHostChrome(registration, view);
     }
     registration.toolbar.setPortaledVisible(show);
