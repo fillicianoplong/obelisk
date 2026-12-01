@@ -481,10 +481,19 @@ const BLOCK_CONTENT_SELECTOR = 'p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, p
 
 const DRAG_START_PX = 4;
 
+const BLOCK_ROOT_TYPES = new Set([
+  'ordered_list',
+  'bullet_list',
+  'checklist',
+  'blockquote',
+  'code_block',
+  'structured_block',
+]);
+
 export function blockContentElement(view: EditorView, blockIndex: number): HTMLElement | null {
   const blockPos = blockPosAtIndex(view.state.doc, blockIndex);
   const node = view.state.doc.child(blockIndex);
-  if (node.isAtom) {
+  if (node.isAtom || BLOCK_ROOT_TYPES.has(node.type.name)) {
     const blockDom = view.nodeDOM(blockPos);
     if (blockDom instanceof HTMLElement) {
       return blockDom;

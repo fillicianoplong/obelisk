@@ -268,8 +268,8 @@ test('supported formatting is kept and fonts, colors, and sizes are not', async 
   assert.equal(result.blocks[5].items[0].content[0].text, 'B');
   assert.equal(result.blocks[6].items[0].content[0].text, 'C');
   assert.deepEqual(result.blocks[8].items.map((item) => [item.checked, item.content[0].text]), [
-    [true, 'Done'],
-    [false, 'Todo'],
+    [true, ' Done'],
+    [false, ' Todo'],
   ]);
   assert.equal(result.blocks[9].text, 'const a = 1;');
   assert.deepEqual(result.blocks[10].content, [

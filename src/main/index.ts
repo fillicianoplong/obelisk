@@ -5,8 +5,9 @@ import { APP_NAME } from '../shared/app-info.js';
 import { styleNonceLaunchArgument } from '../shared/style-nonce.js';
 import { THEME_CHANGED_CHANNEL, themeLaunchArgument, type ThemeSetting } from '../shared/theme.js';
 import { openLaunchPaths, sendFileActivated } from './file/activation.js';
-import { sessionPathsForLaunch } from './ipc/session.js';
+import { beginColdLaunchDelivery, registerColdLaunchDelivery } from './file/cold-launch.js';
 import { scheduleLaunchDelivery } from './file/launch-delivery.js';
+import { sessionPathsForLaunch } from './ipc/session.js';
 import { launchPathsFromArgv } from './file/launchPaths.js';
 import type { FileService } from './file/service.js';
 import { SMOKE_MARKER_FILE } from './security/app-data.js';
@@ -132,7 +133,19 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
   assignStyleNonce(window.webContents, styleNonce);
   applyMinimumWindowSize(window);
   // The document zoom is the status-bar presets. Chromium's own zoom stays at 1.
-  void window.webContents.setVisualZoomLevelLimits(1, 1);
+  const pinDocumentZoom = (): void => {
+    if (window.isDestroyed()) {
+      return;
+    }
+    void window.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {
+      // Windows cold start can dispose the first frame before limits apply.
+    });
+  };
+  if (window.webContents.isLoading()) {
+    window.webContents.once('dom-ready', pinDocumentZoom);
+  } else {
+    pinDocumentZoom();
+  }
   window.webContents.on('zoom-changed', () => {
     if (window.isDestroyed() || window.webContents.getZoomFactor() === 1) {
       return;
@@ -214,6 +227,13 @@ function startApp(): void {
   });
   installThemeIpc(() => preferencesStore(userData).readThemeSetting());
   const coldLaunchPaths = launchPathsFromArgv(process.argv);
+  registerColdLaunchDelivery(() => {
+    const sessionPaths = sessionPathsForLaunch(userData);
+    const launchPaths = sessionPaths.length === 0
+      ? coldLaunchPaths
+      : [...sessionPaths, ...coldLaunchPaths.filter((entry) => !sessionPaths.includes(entry))];
+    deliverLaunchPaths(files, launchPaths);
+  });
 
   app.on('second-instance', (_event, argv) => {
     const window = mainWindow;
@@ -241,11 +261,7 @@ function startApp(): void {
     const window = mainWindow;
     if (window !== null) {
       window.webContents.once('did-finish-load', () => {
-        const sessionPaths = sessionPathsForLaunch(userData);
-        const launchPaths = sessionPaths.length === 0
-          ? coldLaunchPaths
-          : [...sessionPaths, ...coldLaunchPaths.filter((entry) => !sessionPaths.includes(entry))];
-        deliverLaunchPaths(files, launchPaths);
+        beginColdLaunchDelivery();
       });
     }
   }).catch((error: unknown) => {
