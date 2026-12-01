@@ -53,6 +53,7 @@
   /* Shell region sizes */
   --size-titlebar: 32px;
   --size-menubar: 32px;
+  --size-block-toolbar: 40px;
   --size-tabstrip: 40px;
   --size-statusbar: 28px;
   --size-find-field: 28px;

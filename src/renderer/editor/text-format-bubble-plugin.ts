@@ -4,6 +4,7 @@ import type { EditorView } from 'prosemirror-view';
 import { BubbleToolbar, bubbleButton } from '../blocks/bubble/bubble-toolbar.js';
 import { formatMenuCommand } from './format-commands.js';
 import { watchOutsidePress } from '../shell/outside-press.js';
+import { globalToolbarEnabled } from '../blocks/bubble/global-toolbar-dock.js';
 
 const BUBBLE_GAP = 6;
 const SUPPRESS_MS = 200;
@@ -93,7 +94,8 @@ export function textFormatBubblePlugin(): Plugin {
         const docFocused = typeof doc.hasFocus === 'function'
           ? doc.hasFocus()
           : true;
-        const show = caretInFormatBubbleBlock(view.state)
+        const show = !globalToolbarEnabled(doc)
+          && caretInFormatBubbleBlock(view.state)
           && Date.now() >= suppressedUntil
           && region.contains(view.dom)
           && docFocused;
