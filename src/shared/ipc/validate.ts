@@ -28,6 +28,7 @@ import {
   type SessionSetRequest,
   type SpellAddRequest,
   type SpellCheckRequest,
+  type ClipboardWriteRequest,
   type SpellSuggestRequest,
   type SigDeleteRequest,
   type SigGetRequest,
@@ -102,11 +103,14 @@ export function parseInvokeRequest(channel: InvokeChannel, args: readonly unknow
     case 'spell:suggest':
       return parsed(parseSpellSuggest(args));
     case 'clipboard:read':
+    case 'file:launchWait':
     case 'image:pick':
     case 'recents:list':
       return args.length === 0 ? { ok: true, request: undefined } : { ok: false };
     case 'recents:open':
       return parsed(parseRecentsOpen(args));
+    case 'clipboard:write':
+      return parsed(parseClipboardWrite(args));
     default: {
       const neverChannel: never = channel;
       return neverChannel;
@@ -807,6 +811,36 @@ function parseSpellAdd(args: readonly unknown[]): SpellAddRequest | null {
   }
   const word = spellWord(value.word);
   return word === null ? null : { word };
+}
+
+const CLIPBOARD_TEXT_MAX = 2_000_000;
+const CLIPBOARD_BLOCKS_MAX = 8_000_000;
+
+function parseClipboardWrite(args: readonly unknown[]): ClipboardWriteRequest | null {
+  const value = oneObject(args);
+  if (value === null) {
+    return null;
+  }
+  const keys = Object.keys(value).sort();
+  if (keys.join(',') !== 'html,text' && keys.join(',') !== 'blocks,html,text') {
+    return null;
+  }
+  if (
+    typeof value.text !== 'string'
+    || value.text.length > CLIPBOARD_TEXT_MAX
+    || typeof value.html !== 'string'
+    || value.html.length > CLIPBOARD_TEXT_MAX
+  ) {
+    return null;
+  }
+  let blocks: string | undefined;
+  if ('blocks' in value) {
+    if (typeof value.blocks !== 'string' || value.blocks.length > CLIPBOARD_BLOCKS_MAX) {
+      return null;
+    }
+    blocks = value.blocks;
+  }
+  return { text: value.text, html: value.html, blocks };
 }
 
 function parseLinkOpen(args: readonly unknown[]): LinkOpenRequest | null {
