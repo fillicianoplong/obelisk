@@ -8,6 +8,7 @@ import { pngFromSvg } from './svg-png.js';
 import { flattenImageWithDrawing } from '../../../shared/drawing/flatten.js';
 import { activeImageStore } from '../../blocks/image/assets.js';
 import { rasterizeStoredImageBlock } from './image-raster.js';
+import { canvasBlockExportPng } from './canvas-png.js';
 
 const MIME: Record<string, string> = {
   png: 'image/png',
@@ -16,7 +17,7 @@ const MIME: Record<string, string> = {
   webp: 'image/webp',
 };
 
-const IMAGE_TYPES = new Set(['image', 'diagram', 'drawing', 'signature']);
+const IMAGE_TYPES = new Set(['image', 'diagram', 'drawing', 'signature', 'canvas']);
 const FORMULA_TYPES = new Set(['formula', 'equation']);
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -93,6 +94,60 @@ async function pngFromEditor(blockId: string): Promise<string | null> {
       const raster = await pngFromImageElement(signatureImg);
       if (raster !== null) {
         return raster;
+      }
+    }
+    const canvasFrame = node.querySelector('.canvas-block .canvas-objects-stage');
+    if (canvasFrame instanceof HTMLElement) {
+      const frameHost = canvasFrame.closest('.canvas-frame-host');
+      const rect = frameHost?.getBoundingClientRect();
+      if (rect !== undefined && rect.width > 1 && rect.height > 1) {
+        try {
+          const surface = document.createElement('canvas');
+          surface.width = Math.round(rect.width);
+          surface.height = Math.round(rect.height);
+          const ctx = surface.getContext('2d');
+          if (ctx !== null) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, surface.width, surface.height);
+            const layers = canvasFrame.querySelectorAll('.canvas-object-shell');
+            for (const shell of layers) {
+              if (!(shell instanceof HTMLElement)) {
+                continue;
+              }
+              const shellRect = shell.getBoundingClientRect();
+              const dx = shellRect.left - rect.left;
+              const dy = shellRect.top - rect.top;
+              const img = shell.querySelector('img');
+              const svg = shell.querySelector('svg');
+              const inkCanvas = shell.querySelector('canvas');
+              if (inkCanvas instanceof HTMLCanvasElement) {
+                ctx.drawImage(inkCanvas, dx, dy, shellRect.width, shellRect.height);
+              } else if (img instanceof HTMLImageElement && img.naturalWidth > 0) {
+                ctx.drawImage(img, dx, dy, shellRect.width, shellRect.height);
+              } else if (svg instanceof SVGSVGElement) {
+                const serialized = new XMLSerializer().serializeToString(svg);
+                const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(serialized)}`;
+                const image = new Image();
+                await new Promise<void>((resolve, reject) => {
+                  image.onload = () => {
+                    ctx.drawImage(image, dx, dy, shellRect.width, shellRect.height);
+                    resolve();
+                  };
+                  image.onerror = () => reject(new Error('svg'));
+                  image.src = url;
+                });
+              }
+            }
+            const out = await new Promise<Blob | null>((resolve) => {
+              surface.toBlob((value) => resolve(value), 'image/png');
+            });
+            if (out !== null) {
+              return bytesToBase64(new Uint8Array(await out.arrayBuffer()));
+            }
+          }
+        } catch {
+          // fall through
+        }
       }
     }
     const previewSvg = node.querySelector('.diagram-preview svg, .diagram-canvas-host svg');
@@ -220,6 +275,15 @@ export async function prepareExportAssets(document: DocumentMessage): Promise<Ex
       const png = typeof block.id === 'string' ? await pngFromEditor(block.id) : null;
       firstFramePngs.push(png ?? '');
       images.push(png ?? '');
+      continue;
+    }
+    if (block.type === 'canvas') {
+      let raster = await canvasBlockExportPng(block);
+      if (raster.length < 40 && typeof block.id === 'string') {
+        raster = (await pngFromEditor(block.id)) ?? '';
+      }
+      firstFramePngs.push(raster);
+      images.push(raster);
       continue;
     }
     if (IMAGE_TYPES.has(block.type)) {

@@ -12,6 +12,10 @@ import { DEFAULT_DRAWING_HEIGHT, DEFAULT_DRAWING_WIDTH } from '../../../shared/d
 import { DEFAULT_SIGNATURE_WIDTH } from '../signature/document.js';
 import { layoutFieldsToJson, structuredAlignFromRecord, structuredIndentsFromRecord } from '../structured/block-layout-payload.js';
 import { parseCanvasPayload } from './document.js';
+import { NodeSelection } from 'prosemirror-state';
+import type { StoredImageAsset } from '../image/assets.js';
+import { isStoredSha256 } from '../../../shared/images/asset.js';
+import { addCanvasObject } from './stage.js';
 
 function insertAfterIndex(tr: Transaction, after: number | undefined): number {
   if (after === undefined || after < 0 || after >= tr.doc.childCount) {
@@ -127,6 +131,98 @@ export function canvasBlockJsonFromAttrs(blockId: string, attrs: Record<string, 
     structuredIndentsFromRecord(merged),
   ));
   return json;
+}
+
+export function selectedCanvasBlockIndex(state: EditorState): number | null {
+  const { selection } = state;
+  if (selection instanceof NodeSelection && selection.node.type.name === 'structured_block'
+    && selection.node.attrs.blockType === 'canvas') {
+    return selection.$from.index(0);
+  }
+  const index = caretBlockIndex(state);
+  if (index < 0 || index >= state.doc.childCount) {
+    return null;
+  }
+  const node = state.doc.child(index);
+  if (node.type.name === 'structured_block' && node.attrs.blockType === 'canvas') {
+    return index;
+  }
+  return null;
+}
+
+export function insertCanvasImageAssetCommand(asset: StoredImageAsset): Command {
+  return (state, dispatch) => {
+    const blockIndex = selectedCanvasBlockIndex(state);
+    const blockId = newBlockId();
+    const imageObject = {
+      kind: 'image' as const,
+      id: newBlockId(),
+      x: 0,
+      y: 0,
+      width: Math.min(800, Math.max(120, Math.round(asset.pixelWidth))),
+      height: Math.min(800, Math.max(80, Math.round(asset.pixelHeight))),
+      sha256: asset.sha256,
+      alt: '',
+    };
+    if (blockIndex === null) {
+      const body = canvasBodyForKind('image');
+      body.objects = [imageObject];
+      const node = createCanvasNode(state.schema, body, blockId);
+      const pos = insertAfterIndex(state.tr, caretBlockIndex(state));
+      const tr = finishStructuredBlockInsert(state.tr.insert(pos, node), pos, newBlockId);
+      if (dispatch) {
+        dispatch(tr);
+      }
+      return true;
+    }
+    const attrs = state.doc.child(blockIndex).attrs;
+    const body = parseCanvasPayload(attrs);
+    if (body === null) {
+      return false;
+    }
+    const next = addCanvasObject(body, imageObject);
+    const tr = replaceCanvasPayload(state.tr, blockIndex, next);
+    if (dispatch) {
+      dispatch(tr);
+    }
+    return true;
+  };
+}
+
+export function applyCanvasSignatureAssetCommand(asset: StoredImageAsset): Command {
+  return (state, dispatch) => {
+    const blockIndex = selectedCanvasBlockIndex(state);
+    if (blockIndex === null) {
+      return false;
+    }
+    const body = parseCanvasPayload(state.doc.child(blockIndex).attrs);
+    if (body === null) {
+      return false;
+    }
+    let pendingId: string | null = null;
+    for (const object of body.objects) {
+      if (object.kind === 'signature' && !isStoredSha256(object.sha256)) {
+        pendingId = object.id;
+        break;
+      }
+    }
+    const targetId = pendingId
+      ?? body.objects.find((object) => object.kind === 'signature')?.id
+      ?? null;
+    if (targetId === null) {
+      return false;
+    }
+    const objects = body.objects.map((object) => (
+      object.kind === 'signature' && object.id === targetId
+        ? { ...object, sha256: asset.sha256 }
+        : object
+    ));
+    const tr = replaceCanvasPayload(state.tr, blockIndex, { ...body, objects });
+    if (dispatch) {
+      dispatch(tr);
+    }
+    return true;
+  };
 }
 
 export function replaceCanvasPayload(tr: Transaction, blockIndex: number, body: CanvasBlockBody): Transaction {

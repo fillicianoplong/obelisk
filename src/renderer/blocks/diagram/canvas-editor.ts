@@ -402,6 +402,18 @@ export class ShapeDiagramSession {
     this.render();
   }
 
+  getDiagramTool(): DiagramTool {
+    return this.tool;
+  }
+
+  setDiagramTool(tool: DiagramTool): void {
+    this.setToolForTest(tool);
+  }
+
+  diagramDeleteSelection(): void {
+    this.deleteSelection();
+  }
+
   private canvas(): DiagramCanvas {
     return this.preview ?? this.readCanvas();
   }

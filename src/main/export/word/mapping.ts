@@ -5,6 +5,7 @@ import {
   mapCodeBlock,
   mapColumnsBlock,
   mapDiagramBlock,
+  mapCanvasBlock,
   mapDividerBlock,
   mapDrawingBlock,
   mapFormulaBlock,
@@ -35,6 +36,7 @@ export const WORD_BLOCK_MAPPERS: Record<string, WordBlockMapper> = {
   drawing: mapDrawingBlock,
   signature: mapSignatureBlock,
   diagram: mapDiagramBlock,
+  canvas: mapCanvasBlock,
 };
 
 export function mapBlock(block: JsonObject, context: WordExportContext): FileChild[] {

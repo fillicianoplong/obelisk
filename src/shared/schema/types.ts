@@ -294,6 +294,75 @@ export interface DrawingLayer {
   strokes: Stroke[];
 }
 
+export interface CanvasGridSettings {
+  size: number;
+  visible: boolean;
+  snap: boolean;
+}
+
+export interface CanvasInkObject {
+  kind: "ink";
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation?: 0 | 90 | 180 | 270;
+  strokes: Stroke[];
+}
+
+export interface CanvasDiagramObject {
+  kind: "diagram";
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation?: 0 | 90 | 180 | 270;
+  source?: string;
+  canvas: DiagramCanvas;
+}
+
+export interface CanvasImageObject {
+  kind: "image";
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation?: 0 | 90 | 180 | 270;
+  sha256: Sha256;
+  alt?: string;
+}
+
+export interface CanvasSignatureObject {
+  kind: "signature";
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation?: 0 | 90 | 180 | 270;
+  sha256: Sha256;
+}
+
+export type CanvasObject =
+  | CanvasInkObject
+  | CanvasDiagramObject
+  | CanvasImageObject
+  | CanvasSignatureObject;
+
+export interface CanvasBlock {
+  type: "canvas";
+  id: BlockId;
+  width: number;
+  height: number;
+  grid: CanvasGridSettings;
+  objects: CanvasObject[];
+  align?: "left" | "center" | "right";
+  indents?: Indents;
+}
+
 export interface DrawingBlock {
   type: "drawing";
   id: BlockId;
@@ -369,7 +438,8 @@ export type NestedBlock =
   | FormulaBlock
   | DrawingBlock
   | SignatureBlock
-  | DiagramBlock;
+  | DiagramBlock
+  | CanvasBlock;
 
 export type Block =
   | ParagraphBlock
@@ -387,7 +457,8 @@ export type Block =
   | ColumnsBlock
   | DrawingBlock
   | SignatureBlock
-  | DiagramBlock;
+  | DiagramBlock
+  | CanvasBlock;
 
 export interface ManifestImage {
   sha256: Sha256;

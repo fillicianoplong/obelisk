@@ -48,6 +48,12 @@ export function rasterBytesForImageBlock(context: WordExportContext, block: Json
       return drawn;
     }
   }
+  if (block.type === 'canvas') {
+    const encoded = rasterBase64ForImageBlock(block, context.assetSlots, context.assets);
+    if (encoded !== null && encoded.length > 0) {
+      return Buffer.from(encoded, 'base64');
+    }
+  }
   const encoded = rasterBase64ForImageBlock(block, context.assetSlots, context.assets);
   if (encoded !== null && encoded.length > 0) {
     return Buffer.from(encoded, 'base64');

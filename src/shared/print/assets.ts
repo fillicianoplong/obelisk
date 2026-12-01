@@ -1,7 +1,7 @@
 import type { DocumentMessage, ExportAssets, JsonObject } from '../ipc/types.js';
 import { flattenBlocksForPrint } from './flatten-blocks.js';
 
-const IMAGE_LIKE = new Set(['image', 'diagram', 'drawing', 'signature']);
+const IMAGE_LIKE = new Set(['image', 'diagram', 'drawing', 'signature', 'canvas']);
 const FORMULA_LIKE = new Set(['formula', 'equation']);
 
 export interface OrderedAssetSlots {
