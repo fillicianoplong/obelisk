@@ -21,6 +21,7 @@ export const headingSpec: NodeSpec = {
   })),
   toDOM(node) {
     const level = Math.max(1, Math.min(6, Number(node.attrs.level) || 1));
-    return [`h${level}`, { 'data-block-id': node.attrs.blockId, 'data-level': level }, 0];
+    const align = typeof node.attrs.align === 'string' ? node.attrs.align : 'left';
+    return [`h${level}`, { 'data-block-id': node.attrs.blockId, 'data-level': level, 'data-align': align }, 0];
   },
 };
