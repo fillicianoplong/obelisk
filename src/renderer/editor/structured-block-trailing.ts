@@ -1,5 +1,5 @@
 import type { Node as ProseNode } from 'prosemirror-model';
-import { NodeSelection, type Transaction } from 'prosemirror-state';
+import { NodeSelection, TextSelection, type Transaction } from 'prosemirror-state';
 import type { JsonObject } from '../../shared/ipc/types.js';
 import { caretInsideBlock, insertTextBlock } from './block-commands.js';
 import { blockPosAtIndex } from './block-handle-plugin.js';
@@ -53,6 +53,10 @@ export function finishStructuredBlockInsert(
 ): Transaction {
   const blockIndex = structuredBlockIndexAtInsertPos(tr, insertPos);
   const node = tr.doc.child(blockIndex);
+  if (node.type.name === 'code_block') {
+    const pos = blockPosAtIndex(tr.doc, blockIndex);
+    return tr.setSelection(TextSelection.create(tr.doc, Math.min(pos + 1, pos + node.nodeSize - 1))).scrollIntoView();
+  }
   const blockType = node.type.name === 'structured_block'
     ? String(node.attrs.blockType ?? '')
     : node.type.name;

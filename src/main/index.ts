@@ -160,6 +160,22 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
     window.webContents.setZoomFactor(1);
   });
   mainWindow = window;
+  let sessionFlushOnClose = false;
+  window.on('close', (event) => {
+    if (sessionFlushOnClose || window.isDestroyed()) {
+      return;
+    }
+    event.preventDefault();
+    sessionFlushOnClose = true;
+    void window.webContents
+      .executeJavaScript('(window.__obeliskFlushSession?.() ?? false)', true)
+      .catch(() => undefined)
+      .finally(() => {
+        if (!window.isDestroyed()) {
+          window.close();
+        }
+      });
+  });
   window.on('closed', () => {
     if (mainWindow === window) {
       mainWindow = null;

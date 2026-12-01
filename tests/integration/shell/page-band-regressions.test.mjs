@@ -106,6 +106,21 @@ async function clickSelector(client, selector) {
   await click(client, point.x, point.y);
 }
 
+async function doubleClickSelector(client, selector) {
+  const point = await evaluate(
+    client,
+    `(() => {
+      const node = document.querySelector(${JSON.stringify(selector)});
+      if (!node) return null;
+      const rect = node.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) return null;
+      return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+    })()`,
+  );
+  assert.ok(point, `${selector} is not visible`);
+  await click(client, point.x, point.y, 2);
+}
+
 async function clickMenu(client, label) {
   const point = await evaluate(
     client,
@@ -314,7 +329,7 @@ test('a double-click selects only the word in the body, header, and footer', { t
   const body = await doubleClickWord(port, session, session.child, '[data-region="page-editor"]');
   assert.equal(body, WORD, `pages body selected ${JSON.stringify(body)}`);
 
-  await clickSelector(client, '[data-page-band-page="1"][data-page-part="header"] .page-band-hit');
+  await doubleClickSelector(client, '[data-page-band-page="1"][data-page-part="header"] .page-band-hit');
   await waitFor(
     session.child,
     async () => evaluate(client, `document.querySelector('[data-header-editor="true"]') ? true : null`),
@@ -336,7 +351,7 @@ test('a double-click selects only the word in the body, header, and footer', { t
     })()`,
   );
   await sleep(40);
-  await clickSelector(client, '[data-page-band-page="1"][data-page-part="footer"] .page-band-hit');
+  await doubleClickSelector(client, '[data-page-band-page="1"][data-page-part="footer"] .page-band-hit');
   await waitFor(
     session.child,
     async () => evaluate(client, `document.querySelector('[data-header-editor="true"]') ? true : null`),
@@ -401,7 +416,7 @@ test('Escape from page 1 header returns the caret there without the page ring', 
 
   await evaluate(client, `document.querySelector('.page-region').scrollTop = 0`);
   await sleep(40);
-  await clickSelector(client, '[data-page-band-page="1"][data-page-part="header"] .page-band-hit');
+  await doubleClickSelector(client, '[data-page-band-page="1"][data-page-part="header"] .page-band-hit');
   await waitFor(
     session.child,
     async () => evaluate(client, `document.querySelector('[data-header-editor="true"]') ? true : null`),

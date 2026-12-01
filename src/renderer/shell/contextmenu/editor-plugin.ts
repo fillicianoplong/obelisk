@@ -8,6 +8,7 @@ import {
   emptyBlockHandleState,
   lockBlockMenuGutter,
   applyGripBlockSelection,
+  blockIndexAtClientPoint,
   selectBlockByIndex,
   selectedBlockIndices,
   selectedBlockRange,
@@ -420,6 +421,7 @@ export function contextMenuEditorPlugin(tabId: string) {
         ) {
           return;
         }
+        const gripBeforeOpen = selectedBlockIndices(view.state);
         const restoreBeforeBlock = blockGripRestoreSelection(view.state, detail.blockIndex);
         const node = view.state.doc.child(detail.blockIndex);
         const blockType = proseBlockType(node);
@@ -428,7 +430,8 @@ export function contextMenuEditorPlugin(tabId: string) {
           kind = 'table-cell';
         }
         if (
-          kind === 'block'
+          gripBeforeOpen.length <= 1
+          && kind === 'block'
           && blockType !== 'image'
           && !multiBlockSelectionIncludes(view.state, detail.blockIndex)
         ) {
@@ -439,7 +442,9 @@ export function contextMenuEditorPlugin(tabId: string) {
           }
         }
         lockBlockMenuGutter(view, detail.blockIndex, 'context', 'grip');
-        const gripBlockIndices = selectedBlockIndices(view.state);
+        const gripBlockIndices = gripBeforeOpen.length > 1
+          ? gripBeforeOpen
+          : selectedBlockIndices(view.state);
         dispatchContextMenuRequest({
           tabId,
           kind,
@@ -479,12 +484,14 @@ export function contextMenuEditorPlugin(tabId: string) {
         screenY?: number,
       ): void {
         try {
+          const gripBeforeOpen = selectedBlockIndices(view.state);
           const target = resolveContextTarget(view, clientX, clientY, domTarget, false);
           const inTextContent = pointerInTextContent(domTarget);
           if (target.kind === 'table-cell') {
             armTableCellSelection(view, domTarget, target.blockIndex);
           } else if (
-            target.kind === 'block'
+            gripBeforeOpen.length <= 1
+            && target.kind === 'block'
             && target.blockIndex !== null
             && !inTextContent
             && !multiBlockSelectionIncludes(view.state, target.blockIndex)
@@ -496,7 +503,9 @@ export function contextMenuEditorPlugin(tabId: string) {
             }
           }
           lockGutterForBlockMenu(view, target, false);
-          const gripBlockIndices = selectedBlockIndices(view.state);
+          const gripBlockIndices = gripBeforeOpen.length > 1
+            ? gripBeforeOpen
+            : selectedBlockIndices(view.state);
           void publishContextMenu(view, {
             tabId,
             ...target,
@@ -518,6 +527,46 @@ export function contextMenuEditorPlugin(tabId: string) {
         // The block handle layer lives in the page region, outside the editor
         // DOM. Leave those clicks to the gutter's own context-menu handler.
         if (event.target instanceof Element && event.target.closest('.block-handle-layer') !== null) {
+          event.preventDefault();
+          event.stopPropagation();
+          let blockIndex = -1;
+          const handle = event.target.closest('[data-block-index]');
+          if (handle instanceof HTMLElement) {
+            const raw = Number(handle.dataset.blockIndex);
+            if (Number.isInteger(raw)) {
+              blockIndex = raw;
+            }
+          }
+          if (blockIndex < 0) {
+            const hit = blockIndexAtClientPoint(view, event.clientX, event.clientY);
+            if (hit !== null) {
+              blockIndex = hit;
+            }
+          }
+          if (blockIndex >= 0 && blockIndex < view.state.doc.childCount) {
+            const gripBeforeOpen = selectedBlockIndices(view.state);
+            if (
+              gripBeforeOpen.length <= 1
+              && !multiBlockSelectionIncludes(view.state, blockIndex)
+            ) {
+              const tr = selectBlockByIndex(view.state, blockIndex, false);
+              if (tr !== null) {
+                view.dispatch(markPreventEditorScrollToSelection(tr.setMeta('pointer', true)).setMeta('uiEvent', 'contextmenu'));
+                clearNativeTextSelection(view);
+              }
+            }
+            const detail: OpenGripContextMenuDetail = {
+              blockIndex,
+              clientX: event.clientX,
+              clientY: event.clientY,
+              screenX: event.screenX,
+              screenY: event.screenY,
+              keyboard: false,
+              selectionAnchor: view.state.selection.anchor,
+              selectionHead: view.state.selection.head,
+            };
+            view.dom.dispatchEvent(new CustomEvent(OPEN_GRIP_CONTEXT_MENU, { detail, bubbles: true }));
+          }
           return;
         }
         const region = view.dom.closest('.page-region');

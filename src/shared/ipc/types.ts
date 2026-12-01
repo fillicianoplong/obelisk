@@ -144,8 +144,13 @@ export type FileSaveAsResult =
   | IpcTimeoutResult
   | IpcErrorResult;
 
+export interface SessionTabViewScroll {
+  scrollTop: number;
+  scrollLeft: number;
+}
+
 export type SessionOrderSnapshot =
-  | { kind: 'saved'; handle: string }
+  | { kind: 'saved'; handle: string; viewScroll?: SessionTabViewScroll }
   | {
     kind: 'draft';
     tabId: string;
@@ -154,6 +159,7 @@ export type SessionOrderSnapshot =
     document?: DocumentMessage;
     images?: IpcImagePayload[];
     firstLine?: string;
+    viewScroll?: SessionTabViewScroll;
   };
 
 export interface SessionSetRequest {
@@ -176,6 +182,8 @@ export type SessionLaunchPlanResult =
     drafts: SessionLaunchDraft[];
     activePath: string | null;
     activeDraftId: string | null;
+    viewScrollByHandle: Record<string, SessionTabViewScroll>;
+    viewScrollByRecoveryId: Record<string, SessionTabViewScroll>;
   }
   | IpcErrorResult;
 

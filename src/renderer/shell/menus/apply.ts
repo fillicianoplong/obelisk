@@ -74,6 +74,7 @@ export interface LiveMenuContext {
   pagelessWidth?: PagelessWidth;
   zoom?: number;
   bandEditing?: boolean;
+  bandSelected?: boolean;
 }
 
 const CONTEXT_BLOCK_COMMANDS = new Set([
@@ -140,7 +141,7 @@ function leafEnabled(item: MenuItem, context: LiveMenuContext): boolean {
     item.id === 'insert-page-count'
     || item.id.startsWith('insert-page-number-')
   ) {
-    return context.bandEditing === true;
+    return context.bandEditing === true || context.bandSelected === true;
   }
   try {
     const blockIndex = context.contextBlockIndex;
@@ -175,7 +176,7 @@ function submenuParentEnabled(item: MenuItem, context: LiveMenuContext): boolean
     return context.documentTab && context.editorState !== null;
   }
   if (item.id === 'insert-page-number') {
-    return context.bandEditing === true;
+    return context.bandEditing === true || context.bandSelected === true;
   }
   return false;
 }

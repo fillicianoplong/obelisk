@@ -29,15 +29,21 @@ export function sessionLaunchPlan(userDataDir: string): {
   drafts: SessionLaunchDraft[];
   activePath: string | null;
   activeDraftId: string | null;
+  viewScrollByHandle: Record<string, import('./defaults.js').SessionTabViewScroll>;
+  viewScrollByRecoveryId: Record<string, import('./defaults.js').SessionTabViewScroll>;
 } {
+  const emptyScroll = {
+    viewScrollByHandle: {} as Record<string, import('./defaults.js').SessionTabViewScroll>,
+    viewScrollByRecoveryId: {} as Record<string, import('./defaults.js').SessionTabViewScroll>,
+  };
   const restore = preferencesStore(userDataDir).getValue('restoreTabs') === true;
   if (!restore) {
-    return { paths: [], drafts: [], activePath: null, activeDraftId: null };
+    return { paths: [], drafts: [], activePath: null, activeDraftId: null, ...emptyScroll };
   }
   const record: SessionRecord = sessionStore(userDataDir).read();
   const order = record.order ?? record.paths.map((entry) => ({ kind: 'path' as const, path: entry }));
   if (order.length === 0) {
-    return { paths: [], drafts: [], activePath: null, activeDraftId: null };
+    return { paths: [], drafts: [], activePath: null, activeDraftId: null, ...emptyScroll };
   }
   const filePaths = pathOrder(order);
   const paths = sessionActivationOrder(filePaths, record.activePath);
@@ -46,5 +52,7 @@ export function sessionLaunchPlan(userDataDir: string): {
     drafts: draftEntries(order),
     activePath: record.activePath,
     activeDraftId: record.activeDraftId ?? null,
+    viewScrollByHandle: record.viewScrollByHandle ?? {},
+    viewScrollByRecoveryId: record.viewScrollByRecoveryId ?? {},
   };
 }

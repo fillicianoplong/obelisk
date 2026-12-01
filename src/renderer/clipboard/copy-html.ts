@@ -231,7 +231,7 @@ function highlightedLineHtml(line: string, language: string): string {
       html += plainCodeSpan(line.slice(cursor, token.from));
     }
     const slice = escapeHtml(line.slice(token.from, token.to));
-    html += `<span style="color: ${CODE_COLORS[token.kind]}; font-family: ${CODE_FONT}; font-size: ${CODE_FONT_SIZE}">${slice}</span>`;
+    html += `<font color="${CODE_COLORS[token.kind]}"><span style="font-family: ${CODE_FONT}; font-size: ${CODE_FONT_SIZE}">${slice}</span></font>`;
     cursor = token.to;
   }
   if (cursor < line.length) {
@@ -310,6 +310,9 @@ function blockToHtml(block: Block | JsonObject, context?: BlocksRichHtmlContext)
     const level = typeof block.level === 'number' ? Math.min(6, Math.max(1, block.level)) : 1;
     const styles = indentStyle(indents, align);
     styles['font-weight'] = 'bold';
+    styles['mso-outline-level'] = String(level);
+    const sizePt = level === 1 ? '16pt' : level === 2 ? '13pt' : '12pt';
+    styles['font-size'] = sizePt;
     return `<h${level}${styleAttr(styles)}>${inlineToHtml(block.content as BodyInline[])}</h${level}>`;
   }
   if (type === 'quote') {
@@ -345,6 +348,10 @@ function blockToHtml(block: Block | JsonObject, context?: BlocksRichHtmlContext)
     return mediaImgHtml(alt, typeof src === 'string' && src.length > 0 ? src : null);
   }
   if (type === 'formula') {
+    const raster = context?.blockPngDataUrl?.(block);
+    if (typeof raster === 'string' && raster.length > 0) {
+      return mediaImgHtml('Formula', raster);
+    }
     const latex = typeof block.latex === 'string' ? block.latex : '';
     return placeholder('Formula', latex);
   }

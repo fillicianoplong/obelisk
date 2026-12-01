@@ -157,7 +157,11 @@ export function sessionHandles(tabs: readonly Pick<PageTab, 'id' | 'handle'>[], 
   return { handles, activeHandle };
 }
 
-export function sessionSetRequest(tabs: readonly PageTab[], activeId: string): SessionSetRequest {
+export function sessionSetRequest(
+  tabs: readonly PageTab[],
+  activeId: string,
+  viewScrollForTab?: (tabId: string) => { scrollTop: number; scrollLeft: number } | undefined,
+): SessionSetRequest {
   const handles: string[] = [];
   let activeHandle: string | null = null;
   const order: SessionOrderSnapshot[] = [];
@@ -165,9 +169,14 @@ export function sessionSetRequest(tabs: readonly PageTab[], activeId: string): S
     if (isShellTab(tab)) {
       continue;
     }
+    const viewScroll = viewScrollForTab?.(tab.id);
     if (tab.handle) {
       handles.push(tab.handle);
-      order.push({ kind: 'saved', handle: tab.handle });
+      order.push({
+        kind: 'saved',
+        handle: tab.handle,
+        ...(viewScroll !== undefined ? { viewScroll } : {}),
+      });
       if (tab.id === activeId) {
         activeHandle = tab.handle;
       }
@@ -182,6 +191,7 @@ export function sessionSetRequest(tabs: readonly PageTab[], activeId: string): S
       document: built.document,
       images: imagesForTab(tab.id),
       firstLine: firstLineFromEditor(tab.editor),
+      ...(viewScroll !== undefined ? { viewScroll } : {}),
     });
   }
   return {

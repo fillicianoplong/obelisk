@@ -21,9 +21,11 @@ interface PageAreaProps {
   header?: JsonObject;
   footer?: JsonObject;
   bandEdit?: BandEdit | null;
+  bandSelection?: BandEdit | null;
   zoom?: ZoomPreset;
   onChange: (tabId: string, state: EditorState) => void;
   onPageLabel: (label: string) => void;
+  onBandSelect?: (selection: BandEdit | null) => void;
   onBandEdit?: (part: 'header' | 'footer', page: number) => void;
   onBandClose?: (reason?: 'escape') => void;
   onBandChange?: (part: 'header' | 'footer', paragraph: JsonObject) => void;
@@ -50,9 +52,11 @@ export function PageArea({
   header,
   footer,
   bandEdit = null,
+  bandSelection = null,
   zoom = 100,
   onChange,
   onPageLabel,
+  onBandSelect,
   onBandEdit,
   onBandClose,
   onBandChange,
@@ -126,9 +130,11 @@ export function PageArea({
           header={header}
           footer={footer}
           bandEdit={bandEdit}
+          bandSelection={bandSelection}
           zoom={zoom}
           onChange={onChange}
           onPageLabel={onPageLabel}
+          onBandSelect={onBandSelect}
           onBandEdit={onBandEdit}
           onBandClose={onBandClose}
           onBandChange={onBandChange}
