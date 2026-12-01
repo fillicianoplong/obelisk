@@ -10,6 +10,7 @@ import {
   type StoredImageAsset,
 } from '../image/assets.js';
 import { displayInches } from '../../clipboard/image-bytes.js';
+import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
 import { blockStartPos } from '../table/position.js';
 import {
   DEFAULT_SIGNATURE_WIDTH,
@@ -57,7 +58,8 @@ export function insertSignatureAssetCommand(asset: StoredImageAsset, after?: num
       payload,
     });
     const insertAfter = after ?? caretBlockIndex(state);
-    const tr = state.tr.insert(insertSignaturePos(state.tr, insertAfter), node);
+    const pos = insertSignaturePos(state.tr, insertAfter);
+    const tr = finishStructuredBlockInsert(state.tr.insert(pos, node), pos, newBlockId);
     if (dispatch) {
       dispatch(tr.scrollIntoView());
     }

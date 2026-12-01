@@ -15,6 +15,19 @@ function id(n) {
   return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 }
 
+function listBlock(style, text, blockId) {
+  const item = { level: 0, content: [{ type: 'text', text }] };
+  if (style === 'checklist') {
+    item.checked = false;
+  }
+  return {
+    type: 'list',
+    id: blockId,
+    style,
+    items: [item],
+  };
+}
+
 function paragraph(text, blockId = id(3)) {
   return {
     type: 'paragraph',
@@ -64,6 +77,29 @@ async function editorView(blocks) {
   });
   return { view, restore };
 }
+
+test('ArrowDown past a checklist exits below it instead of the numbered list above', async () => {
+  const { view, restore } = await editorView([
+    listBlock('numbered', 'One', id(10)),
+    listBlock('checklist', 'Task', id(11)),
+  ]);
+  try {
+    const checklistIndex = 1;
+    const list = view.state.doc.child(checklistIndex);
+  const item = list.firstChild;
+    const text = item?.textContent ?? '';
+    const start = view.state.doc.child(0).nodeSize + 1 + 1;
+    const end = start + text.length;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));
+    dispatchEditorKeyDown(view, 'ArrowDown');
+    assert.ok(view.state.selection instanceof TextSelection);
+    assert.equal(view.state.selection.$head.index(0), 2);
+    assert.equal(view.state.doc.child(2).type.name, 'paragraph');
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
 
 test('ArrowDown past a table lands in the next paragraph', async () => {
   const { view, restore } = await editorView([
