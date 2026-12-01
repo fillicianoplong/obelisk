@@ -43,6 +43,8 @@ export function createStubHandlers(): IpcHandlerMap {
     'spell:check': (_request) => notReady('spell:check'),
     'spell:suggest': (_request) => notReady('spell:suggest'),
     'clipboard:read': () => notReady('clipboard:read'),
+    'clipboard:write': () => notReady('clipboard:write'),
+    'file:launchWait': () => notReady('file:launchWait'),
     'image:pick': () => notReady('image:pick'),
     'recents:list': () => notReady('recents:list'),
     'recents:open': (_request) => notReady('recents:open'),

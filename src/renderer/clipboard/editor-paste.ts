@@ -255,10 +255,10 @@ export function pasteMenuCommand(plain: boolean): Command {
         ? Uint8Array.from(atob(result.image), (char) => char.charCodeAt(0))
         : undefined;
       void applySanitizedPaste(target, {
-        html: result.html,
+        html: plain ? '' : result.html,
         text: result.text,
-        obeliskBlocks: result.blocks,
-        image,
+        obeliskBlocks: plain ? '' : result.blocks,
+        image: plain ? undefined : image,
         plain,
       }, belowBlock);
     }).catch(() => {
