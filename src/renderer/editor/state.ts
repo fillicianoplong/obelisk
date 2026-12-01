@@ -30,6 +30,7 @@ import { columnsEdgeDropPlugin } from '../blocks/columns/edge-drop-plugin.js';
 import { structuredBlockCaretKeymap } from './structured-block-caret.js';
 import { structuredBlockCaretPlugin } from './structured-block-caret-plugin.js';
 import { textFormatBubblePlugin } from './text-format-bubble-plugin.js';
+import { globalBlockToolbarPlugin } from './global-block-toolbar-plugin.js';
 import { textPointerDragPlugin } from './text-pointer-drag-plugin.js';
 import { columnsPlainTextFromNode } from '../blocks/columns/text.js';
 import { formatDateTime } from '../../shared/date-time/format.js';
@@ -86,6 +87,7 @@ export function createTabEditorState(doc?: Node): EditorState {
       structuredBlockCaretPlugin(),
       textPointerDragPlugin(),
       textFormatBubblePlugin(),
+      globalBlockToolbarPlugin(),
     ],
   });
 }

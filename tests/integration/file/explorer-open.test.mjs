@@ -178,11 +178,19 @@ test(
     await waitFor(again, () => again.exitCode !== null, 20_000);
     assert.equal(again.exitCode, 0);
 
-    const afterSecond = await readShell(
-      port,
-      session,
+    const afterSecond = await waitFor(
       session.child,
-      (state) => state.tabs.length === 2 && state.tabs.some((tab) => tab.title === 'two.obk'),
+      async () => {
+        const state = await evaluateOnSession(port, session, READ_SHELL);
+        if (!state) {
+          return null;
+        }
+        if (state.tabs.length === 2 && state.tabs.some((tab) => tab.title === 'two.obk')) {
+          return state;
+        }
+        return null;
+      },
+      60_000,
     );
     assert.equal(afterSecond.tabs.length, 2);
     assert.deepEqual(

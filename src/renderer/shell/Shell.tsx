@@ -96,6 +96,7 @@ import {
 import { createSessionSync } from './tabs/session-sync.js';
 import type { ConflictChoice } from './tabs/save.js';
 import { TabStrip } from './tabs/TabStrip.js';
+import { GlobalBlockToolbar } from './toolbar/GlobalBlockToolbar.js';
 import { ReducedMotionSync } from './theme/ReducedMotionSync.js';
 import { StartPage } from './start/StartPage.js';
 import './start/start.css';
@@ -1396,12 +1397,17 @@ export function Shell() {
   const documentTab = activeTab !== undefined && !isShellTab(activeTab);
 
   return (
-    <div className="shell" data-show-page-edges={showPageEdges ? 'true' : 'false'}>
+    <div
+      className="shell"
+      data-show-page-edges={showPageEdges ? 'true' : 'false'}
+      data-global-toolbar={documentTab ? 'on' : 'off'}
+    >
       <ThemeSync />
       <ReducedMotionSync />
       <FocusCycle />
       <TitleBar />
       <MenuBar menuContext={menuContext} onCommand={onMenuCommand} />
+      {documentTab ? <GlobalBlockToolbar /> : null}
       {documentTab ? (
         <ContextMenu tabId={activeTab.id} menuContext={menuContext} onCommand={onMenuCommand} />
       ) : null}
