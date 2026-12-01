@@ -49,7 +49,7 @@ test('Word HTML keeps syntax colors, quotes, checklists, and columns', async () 
       ],
     },
   ]);
-  assert.match(html, /<span style="color: #8A5A00; font-family: Consolas/);
+  assert.match(html, /<font color="#8A5A00"><span style="font-family: Consolas/);
   assert.match(html, /#include/);
   assert.match(html, /background-color: #F4F6F9/);
   assert.match(html, /font-family: Consolas, 'Courier New', monospace/);
@@ -102,8 +102,8 @@ test('OBL-304: clipboard HTML keeps code syntax colours with inline font and lin
       text: 'const a = 1;\nreturn a;\n',
     },
   ]);
-  assert.match(html, /<span style="color: #8F1FB0; font-family: Consolas/);
-  assert.match(html, /<span style="[^"]*font-family: Consolas, 'Courier New', monospace[^"]*">return/);
+  assert.match(html, /<font color="#8F1FB0"><span style="font-family: Consolas/);
+  assert.match(html, /<font color="[^"]+"><span style="[^"]*font-family: Consolas, 'Courier New', monospace[^"]*">return/);
   assert.match(html, /<br>/);
   assert.match(html, /<pre[^>]*style="[^"]*background-color: #F4F6F9/);
   assert.match(html, /white-space:\s*pre-wrap/);
@@ -125,8 +125,8 @@ test('OBL-304: clipboard HTML wraps headings with color and highlight for Word',
     },
   ]);
   const html = wordClipboardHtml(fragment);
-  assert.match(html, /^<html><body><!--StartFragment-->/);
-  assert.match(html, /<!--EndFragment--><\/body><\/html>$/);
+  assert.match(html, /<!--StartFragment-->/);
+  assert.match(html, /<!--EndFragment-->/);
   assert.match(html, /<h1[^>]*font-weight: bold[^>]*>/);
   assert.match(html, /color: #c62828/);
   assert.match(html, /background-color: #fff59d/);

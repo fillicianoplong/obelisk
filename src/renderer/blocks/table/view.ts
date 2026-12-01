@@ -30,7 +30,7 @@ import {
   blockSelectionIsActive,
   emptyBlockHandleState,
 } from '../../editor/block-handle-plugin.js';
-import { resetPageFocusToPointer } from '../../shell/page-focus.js';
+import { resetPageFocusToPointer, suppressPageFocusRing } from '../../shell/page-focus.js';
 import { caretInsideBlock, insertTextBlock } from '../../editor/block-commands.js';
 import { newBlockId } from '../../editor/block-id.js';
 import '../bubble/bubble.css';
@@ -731,6 +731,10 @@ export class TableBlockView implements NodeView {
       this.view.dispatch(setTableSelection(this.view.state.tr, keepsRange
         ? { active: address, anchor, head }
         : { active: address, anchor: address, head: address }).setMeta('tableFocusCell', true));
+      const pageSheet = this.view.dom.closest('.page-sheet');
+      if (pageSheet instanceof HTMLElement) {
+        resetPageFocusToPointer(pageSheet);
+      }
     });
     input.addEventListener('blur', () => {
       if (this.suppressCellBlur || !input.isConnected) {
@@ -818,7 +822,11 @@ export class TableBlockView implements NodeView {
         tr = tr.setSelection(caretInsideBlock(tr.doc, nextIndex, 0)).scrollIntoView();
         this.view.dispatch(tr);
         this.view.focus();
-        resetPageFocusToPointer(this.view.dom);
+        suppressPageFocusRing();
+        const pageSheet = this.view.dom.closest('.page-sheet');
+        if (pageSheet instanceof HTMLElement) {
+          resetPageFocusToPointer(pageSheet);
+        }
         return;
       }
       if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
@@ -836,9 +844,14 @@ export class TableBlockView implements NodeView {
         let tr = this.view.state.tr;
         tr = moveSelectionOutsideTableFromDoc(tr.doc, blockIndex, tr);
         tr = setTableSelection(tr, null);
-        tr = tr.scrollIntoView();
+        tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState()).scrollIntoView();
         this.view.dispatch(tr);
         this.view.focus();
+        suppressPageFocusRing();
+        const pageSheet = this.view.dom.closest('.page-sheet');
+        if (pageSheet instanceof HTMLElement) {
+          resetPageFocusToPointer(pageSheet);
+        }
       }
     });
     td.append(input);

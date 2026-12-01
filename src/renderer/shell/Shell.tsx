@@ -99,6 +99,8 @@ import { createSessionSync } from './tabs/session-sync.js';
 import type { ConflictChoice } from './tabs/save.js';
 import { TabStrip } from './tabs/TabStrip.js';
 import { GlobalBlockToolbar } from './toolbar/GlobalBlockToolbar.js';
+import { BandToolbar } from './toolbar/BandToolbar.js';
+import type { PageFieldFormat } from '../editor/header/page-field.js';
 import { ReducedMotionSync } from './theme/ReducedMotionSync.js';
 import { StartPage } from './start/StartPage.js';
 import './start/start.css';
@@ -210,8 +212,11 @@ export function Shell() {
   fontDialogOpenRef.current = fontDialogDraft;
   const [shortcutsDialogOpen, setShortcutsDialogOpen] = useState(false);
   const [bandEdit, setBandEdit] = useState<BandEdit | null>(null);
+  const [bandSelection, setBandSelection] = useState<BandEdit | null>(null);
   const bandEditRef = useRef(bandEdit);
   bandEditRef.current = bandEdit;
+  const bandSelectionRef = useRef(bandSelection);
+  bandSelectionRef.current = bandSelection;
   const pageSetupOpenRef = useRef(pageSetupOpen);
   pageSetupOpenRef.current = pageSetupOpen;
   const paragraphDialogOpenRef = useRef(paragraphDialogOpen);
@@ -359,6 +364,8 @@ export function Shell() {
   }, []);
 
   const selectTab = useCallback((tabId: string) => {
+    setBandEdit(null);
+    setBandSelection(null);
     setActiveId(tabId);
   }, []);
 
@@ -686,6 +693,18 @@ export function Shell() {
     let message = startupMeta.message;
   try {
       const plan = await window.obelisk['session:launchPlan']();
+      const stashSessionScroll = (tabList: readonly PageTab[]) => {
+        if (plan.status !== 'ok') {
+          return;
+        }
+        for (const tab of tabList) {
+          if (tab.handle !== undefined && plan.viewScrollByHandle[tab.handle] !== undefined) {
+            tabViewScrollRef.current.set(tab.id, plan.viewScrollByHandle[tab.handle]);
+          } else if (tab.recoveryId !== undefined && plan.viewScrollByRecoveryId[tab.recoveryId] !== undefined) {
+            tabViewScrollRef.current.set(tab.id, plan.viewScrollByRecoveryId[tab.recoveryId]);
+          }
+        }
+      };
       if (plan.status === 'ok' && plan.drafts.length > 0) {
         const restored = new Set<string>();
         for (const draft of plan.drafts) {
@@ -717,6 +736,7 @@ export function Shell() {
           }
         }
       }
+      stashSessionScroll(tabs);
     } catch {
       // Launch still continues with saved tabs only.
     }
@@ -1234,7 +1254,9 @@ export function Shell() {
           editorCommands?: { pageSnapshot?: () => { page: number } };
         } | null;
         const caretPage = page?.editorCommands?.pageSnapshot?.().page ?? 1;
-        setBandEdit({ part: 'header', page: caretPage });
+        const next = { part: 'header' as const, page: caretPage };
+        setBandSelection(next);
+        setBandEdit(next);
         return;
       }
       if (
@@ -1346,6 +1368,7 @@ export function Shell() {
       }
       if (command === 'view-pages' || command === 'view-pageless') {
         setBandEdit(null);
+        setBandSelection(null);
         const nextView = command === 'view-pageless' ? 'pageless' : 'pages';
         const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
         if (active === undefined || isShellTab(active) || documentView(active) === nextView) {
@@ -1439,8 +1462,9 @@ export function Shell() {
       pagelessWidth: documentTab ? documentPagelessWidth(activeTab) : 'medium',
       zoom,
       bandEditing: documentTab && documentView(activeTab) === 'pages' && bandEdit !== null,
+      bandSelected: documentTab && documentView(activeTab) === 'pages' && (bandEdit !== null || bandSelection !== null),
     };
-  }, [activeTab, spellingOn, zoom, bandEdit]);
+  }, [activeTab, spellingOn, zoom, bandEdit, bandSelection]);
 
   const updateEditor = useCallback((tabId: string, editor: EditorState) => {
     const apply = () => {
@@ -1506,9 +1530,8 @@ export function Shell() {
       const sync = window.obelisk?.['session:setSync'];
       if (typeof sync === 'function') {
         sync({ ...request, flush: true });
-        return;
       }
-      void sessionSync.current.push(request, true);
+      void window.obelisk['session:set']({ ...request, flush: true });
     }
     function onPageHide() {
       flushSession();
@@ -1730,7 +1753,46 @@ export function Shell() {
       <FocusCycle />
       <TitleBar />
       <MenuBar menuContext={menuContext} onCommand={onMenuCommand} />
-      {documentTab ? <GlobalBlockToolbar /> : null}
+      {documentTab && documentView(activeTab) === 'pages' && (bandEdit !== null || bandSelection !== null) ? (
+        <BandToolbar
+          band={bandEdit ?? bandSelection ?? { part: 'header', page: 1 }}
+          editing={bandEdit !== null}
+          onEnsureEdit={() => {
+            const target = bandSelectionRef.current ?? bandEditRef.current;
+            if (target !== null) {
+              setBandEdit(target);
+            }
+          }}
+          onInsertPageNumber={(format) => {
+            const target = bandEditRef.current ?? bandSelectionRef.current;
+            if (target === null) {
+              return;
+            }
+            setBandEdit(target);
+            const commands: Record<PageFieldFormat, string> = {
+              decimal: 'insert-page-number-decimal',
+              roman: 'insert-page-number-roman',
+              'page-of-n': 'insert-page-number-page-of-n',
+            };
+            runActiveEditorMenuCommand(commands[format]);
+          }}
+          onInsertPageCount={() => {
+            const target = bandEditRef.current ?? bandSelectionRef.current;
+            if (target === null) {
+              return;
+            }
+            setBandEdit(target);
+            runActiveEditorMenuCommand('insert-page-count');
+          }}
+          onClose={() => {
+            setBandEdit(null);
+            setBandSelection(null);
+            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+          }}
+        />
+      ) : documentTab ? (
+        <GlobalBlockToolbar />
+      ) : null}
       {documentTab ? (
         <ContextMenu tabId={activeTab.id} menuContext={menuContext} onCommand={onMenuCommand} />
       ) : null}
@@ -2011,15 +2073,22 @@ export function Shell() {
           header={activeTab.baseDocument.header}
           footer={activeTab.baseDocument.footer}
           bandEdit={documentView(activeTab) === 'pages' ? bandEdit : null}
+          bandSelection={documentView(activeTab) === 'pages' ? bandSelection : null}
           zoom={zoom}
           defaultLineSpacing={activeTab.baseDocument.defaultLineSpacing}
           defaultParagraph={activeTab.baseDocument.defaultParagraph}
           onChange={updateEditor}
           onPageLabel={setPageLabel}
-          onBandEdit={(part, page) => setBandEdit({ part, page })}
+          onBandSelect={(selection) => setBandSelection(selection)}
+          onBandEdit={(part, page) => {
+            const next = { part, page };
+            setBandSelection(next);
+            setBandEdit(next);
+          }}
           onBandClose={(reason) => {
             const editedPage = bandEditRef.current?.page ?? 1;
             setBandEdit(null);
+            setBandSelection(null);
             const page = document.querySelector<HTMLElement & {
               editorCommands?: { focusEditedPage?: (pageNumber: number) => void };
             }>('[data-region="page-editor"]');

@@ -51,7 +51,7 @@ export class SessionStore {
     return this.damagedOnDisk;
   }
 
-  scheduleUpdate(next: Pick<SessionRecord, 'paths' | 'activePath' | 'order' | 'activeDraftId'>): void {
+  scheduleUpdate(next: Pick<SessionRecord, 'paths' | 'activePath' | 'order' | 'activeDraftId' | 'viewScrollByHandle' | 'viewScrollByRecoveryId'>): void {
     this.ensureLoaded();
     this.record = {
       version: SESSION_VERSION,
@@ -59,6 +59,8 @@ export class SessionStore {
       activePath: next.activePath,
       order: next.order ? [...next.order] : [...next.paths.map((entry) => ({ kind: 'path' as const, path: entry }))],
       activeDraftId: next.activeDraftId ?? null,
+      viewScrollByHandle: next.viewScrollByHandle ? { ...next.viewScrollByHandle } : {},
+      viewScrollByRecoveryId: next.viewScrollByRecoveryId ? { ...next.viewScrollByRecoveryId } : {},
     };
   }
 

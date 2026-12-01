@@ -182,6 +182,8 @@ export type SessionLaunchPlanResult =
     drafts: SessionLaunchDraft[];
     activePath: string | null;
     activeDraftId: string | null;
+    viewScrollByHandle: Record<string, SessionTabViewScroll>;
+    viewScrollByRecoveryId: Record<string, SessionTabViewScroll>;
   }
   | IpcErrorResult;
 
