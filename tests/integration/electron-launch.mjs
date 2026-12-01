@@ -190,10 +190,6 @@ export function bindLaunchedApp(t, resources) {
     } catch {
       // The DevTools socket may already be closed.
     }
-    // The child may not be stored yet when a launch step is still waiting.
-    for (const child of liveChildren) {
-      killElectronTree(child);
-    }
     killElectronTree(resources.child);
   };
   t.signal.addEventListener('abort', killTree);

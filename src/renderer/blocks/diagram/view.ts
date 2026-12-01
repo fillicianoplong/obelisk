@@ -231,8 +231,9 @@ export class DiagramBlockView implements NodeView {
     this.latestPaint = this.paintSource(source, token);
   }
 
+  private paintedSource = '';
+
   private async paintSource(source: string, token: number): Promise<void> {
-    this.preview.replaceChildren();
     this.errorBox.replaceChildren();
     this.errorBox.hidden = true;
     this.hasDiagramError = false;
@@ -242,6 +243,8 @@ export class DiagramBlockView implements NodeView {
       if (this.paintToken !== token) {
         return;
       }
+      this.preview.replaceChildren();
+      this.paintedSource = '';
       this.hasRenderedPreview = false;
       return;
     }
@@ -258,6 +261,7 @@ export class DiagramBlockView implements NodeView {
     }
 
     if (result.ok) {
+      this.paintedSource = source;
       this.hasRenderedPreview = true;
       this.hasDiagramError = false;
       this.maybeEnterDisplayMode();
@@ -265,6 +269,7 @@ export class DiagramBlockView implements NodeView {
     }
 
     this.preview.replaceChildren();
+    this.paintedSource = '';
     this.hasRenderedPreview = false;
     if (result.error !== null) {
       const { headline, detail } = formatDiagramRenderError(result.error);
@@ -296,7 +301,9 @@ export class DiagramBlockView implements NodeView {
     } else {
       this.source.placeholder = '';
     }
-    this.queuePaint(source);
+    if (source !== this.paintedSource) {
+      this.queuePaint(source);
+    }
   }
 
   update(node: ProseNode): boolean {
