@@ -1046,7 +1046,8 @@ export function structuredNodeViews(): Record<string, (node: ProseNode, view: Ed
         || node.attrs.blockType === 'formula'
         || node.attrs.blockType === 'diagram'
         || node.attrs.blockType === 'columns'
-        || node.attrs.blockType === 'drawing') {
+        || node.attrs.blockType === 'drawing'
+        || node.attrs.blockType === 'canvas') {
         return tableViews.structured_block(node, view, getPos);
       }
       if (node.attrs.blockType === 'drawing') {

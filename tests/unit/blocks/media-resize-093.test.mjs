@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { parseHTML } from 'linkedom';
 import { loadRenderer } from '../editor/load-renderer.mjs';
+
+const { document } = parseHTML('<!DOCTYPE html><html><body></body></html>');
+globalThis.document = document;
 
 const strokesUrl = new URL('../../../src/shared/drawing/strokes.ts', import.meta.url);
 const contentWidthUrl = new URL('../../../src/renderer/blocks/structured/content-width.ts', import.meta.url);

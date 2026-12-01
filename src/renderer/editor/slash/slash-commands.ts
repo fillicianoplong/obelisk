@@ -4,13 +4,7 @@ import { TextSelection } from 'prosemirror-state';
 import { blockIndexAtPos } from '../block-handle-plugin.js';
 import { createEquationNode } from '../../blocks/equation/commands.js';
 import { defaultFormulaLatex } from '../../blocks/equation/document.js';
-import { createImageNode } from '../../blocks/image/commands.js';
-import { createSignatureNode } from '../../blocks/signature/commands.js';
-import { DEFAULT_SIGNATURE_WIDTH } from '../../blocks/signature/document.js';
-import { createDiagramNode } from '../../blocks/diagram/commands.js';
-import { diagramPayloadJson, newShapeDiagramPayload } from '../../blocks/diagram/document.js';
-import { createDrawingNode } from '../../blocks/drawing/commands.js';
-import { defaultDrawingBody } from '../../blocks/drawing/document.js';
+import { createCanvasNode, canvasBodyForKind } from '../../blocks/canvas/commands.js';
 import { createTableNode } from '../../blocks/table/commands.js';
 import { defaultTableBody } from '../../blocks/table/document.js';
 import { createColumnsNode } from '../../blocks/columns/commands.js';
@@ -254,12 +248,7 @@ export function nodeForSlashRef(
     );
   }
   if (ref.kind === 'diagram') {
-    const shapePayload = diagramPayloadJson(newShapeDiagramPayload());
-    return createDiagramNode(
-      schema,
-      { type: 'diagram', id: blockId, source: shapePayload.source, canvas: shapePayload.canvas },
-      blockId,
-    );
+    return createCanvasNode(schema, canvasBodyForKind('diagram'), blockId);
   }
   if (ref.kind === 'columns') {
     const count = ref.count ?? 2;
@@ -267,32 +256,13 @@ export function nodeForSlashRef(
     return createColumnsNode(schema, { type: 'columns', id: blockId, ...body } as never, blockId);
   }
   if (ref.kind === 'drawing') {
-    const body = defaultDrawingBody();
-    return createDrawingNode(schema, { type: 'drawing', id: blockId, ...body } as never, blockId);
+    return createCanvasNode(schema, canvasBodyForKind('ink'), blockId);
   }
   if (ref.kind === 'image') {
-    return createImageNode(schema, {
-      type: 'image',
-      id: blockId,
-      sha256: '',
-      width: 4,
-      rotation: 0,
-      flipHorizontal: false,
-      flipVertical: false,
-      alt: '',
-    }, blockId);
+    return createCanvasNode(schema, canvasBodyForKind('image'), blockId);
   }
   if (ref.kind === 'signature') {
-    return createSignatureNode(schema, {
-      type: 'signature',
-      id: blockId,
-      sha256: '',
-      line: true,
-      width: DEFAULT_SIGNATURE_WIDTH,
-      labels: [],
-      align: 'left',
-      blank: false,
-    }, blockId);
+    return createCanvasNode(schema, canvasBodyForKind('signature'), blockId);
   }
   const { kind, level } = blockRefToKind(ref);
   return createTextBlockNode(kind, schema, () => blockId, { level, text });
