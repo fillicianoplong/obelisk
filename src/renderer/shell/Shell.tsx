@@ -1492,13 +1492,17 @@ export function Shell() {
     if (!shellReady) {
       return;
     }
-    void sessionSync.current.push(sessionSetRequest(tabs, activeId));
+    void sessionSync.current.push(sessionSetRequest(tabs, activeId, (tabId) => tabViewScrollRef.current.get(tabId)));
   }, [tabs, activeId, shellReady]);
 
   useEffect(() => {
     function flushSession() {
       sessionSync.current.cancel();
-      const request = sessionSetRequest(tabsRef.current, activeIdRef.current);
+      const request = sessionSetRequest(
+        tabsRef.current,
+        activeIdRef.current,
+        (tabId) => tabViewScrollRef.current.get(tabId),
+      );
       const sync = window.obelisk?.['session:setSync'];
       if (typeof sync === 'function') {
         sync({ ...request, flush: true });
@@ -1516,9 +1520,14 @@ export function Shell() {
       }
     }
     document.addEventListener('visibilitychange', onVisibilityHidden);
+    (window as Window & { __obeliskFlushSession?: () => boolean }).__obeliskFlushSession = () => {
+      flushSession();
+      return true;
+    };
     return () => {
       window.removeEventListener('pagehide', onPageHide);
       document.removeEventListener('visibilitychange', onVisibilityHidden);
+      delete (window as Window & { __obeliskFlushSession?: () => boolean }).__obeliskFlushSession;
     };
   }, []);
 
