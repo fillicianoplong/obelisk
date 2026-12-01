@@ -130,7 +130,7 @@ export function MenuBar({ menuContext, onCommand }: MenuBarProps) {
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('keyup', onKey, true);
     };
-  }, [menuContext]);
+  }, []);
 
   useLayoutEffect(() => {
     // Focus after the key event. Doing it in the key listener runs before the
