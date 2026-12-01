@@ -8,6 +8,7 @@ import {
   debuggerTargets,
   electronBinary,
   evaluate,
+  evaluateOnSession,
   focusPage,
   freePort,
   launchWithSandboxFallback,
@@ -169,14 +170,20 @@ async function selectionText(client) {
   );
 }
 
-async function doubleClickWord(client, rootSelector) {
-  const point = await evaluate(client, wordPointExpression(rootSelector));
+async function doubleClickWord(port, session, child, rootSelector) {
+  const point = await evaluateOnSession(port, session, wordPointExpression(rootSelector));
   assert.ok(point, `${WORD} is not visible in ${rootSelector}`);
-  await click(client, point.x, point.y, 1);
-  await sleep(40);
-  await click(client, point.x, point.y, 2);
-  await sleep(80);
-  return selectionText(client);
+  await focusPage(session.client);
+  await click(session.client, point.x, point.y, 1);
+  await click(session.client, point.x, point.y, 2);
+  return waitFor(
+    child,
+    async () => {
+      const selected = await selectionText(session.client);
+      return selected === WORD ? selected : null;
+    },
+    5_000,
+  );
 }
 
 async function bodyHit(client, theme) {
@@ -263,7 +270,7 @@ test('a double-click selects only the word in the body, header, and footer', { t
   );
   await sleep(80);
 
-  const body = await doubleClickWord(client, '[data-region="page-editor"]');
+  const body = await doubleClickWord(port, session, session.child, '[data-region="page-editor"]');
   assert.equal(body, WORD, `pages body selected ${JSON.stringify(body)}`);
 
   await clickSelector(client, '[data-page-band-page="1"][data-page-part="header"] .page-band-hit');
@@ -274,7 +281,7 @@ test('a double-click selects only the word in the body, header, and footer', { t
   );
   await client.send('Input.insertText', { text: PHRASE });
   await sleep(80);
-  const header = await doubleClickWord(client, '[data-header-editor="true"]');
+  const header = await doubleClickWord(port, session, session.child, '[data-header-editor="true"]');
   assert.equal(header, WORD, `header selected ${JSON.stringify(header)}`);
 
   await clickSelector(client, '[data-insert-close]');
@@ -296,7 +303,7 @@ test('a double-click selects only the word in the body, header, and footer', { t
   );
   await client.send('Input.insertText', { text: PHRASE });
   await sleep(80);
-  const footer = await doubleClickWord(client, '[data-header-editor="true"]');
+  const footer = await doubleClickWord(port, session, session.child, '[data-header-editor="true"]');
   assert.equal(footer, WORD, `footer selected ${JSON.stringify(footer)}`);
 
   await clickSelector(client, '[data-insert-close]');
@@ -304,10 +311,18 @@ test('a double-click selects only the word in the body, header, and footer', { t
   await clickMenu(client, 'View');
   await sleep(30);
   await clickSelector(client, '[data-item="view-pageless"]');
-  await evaluate(client, `document.querySelector('.page-region').scrollTop = 0`);
-  // A press within 500ms of the previous one at the same point is a triple-click.
-  await sleep(600);
-  const pageless = await doubleClickWord(client, '[data-region="page-editor"]');
+  await waitFor(
+    session.child,
+    () => evaluateOnSession(
+      port,
+      session,
+      `document.querySelector('.page-region')?.getAttribute('data-page-view') === 'pageless' ? true : null`,
+    ),
+    10_000,
+  );
+  await evaluateOnSession(port, session, `document.querySelector('.page-region').scrollTop = 0`);
+  await focusPage(client);
+  const pageless = await doubleClickWord(port, session, session.child, '[data-region="page-editor"]');
   assert.equal(pageless, WORD, `pageless body selected ${JSON.stringify(pageless)}`);
 });
 
