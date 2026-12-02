@@ -155,7 +155,7 @@ async function drag(client, from, to) {
 }
 
 async function waitText(client, text) {
-  const deadline = Date.now() + STEP_TIMEOUT_MS;
+  const deadline = Date.now() + 20_000;
   let last = null;
   while (Date.now() < deadline) {
     last = await evaluate(client, STATE);

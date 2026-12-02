@@ -1,75 +1,36 @@
 .block-toolbar {
-  align-items: stretch;
+  align-items: center;
   background: var(--color-surface-chrome);
   border-bottom: var(--size-focus-inner) solid var(--color-border-subtle);
   box-sizing: border-box;
-  display: grid;
-  gap: var(--space-s);
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  display: flex;
+  gap: var(--space-2xs);
   height: var(--size-block-toolbar);
   min-height: var(--size-block-toolbar);
   min-width: 0;
+  overflow: hidden;
   padding: 0 var(--space-s);
 }
 
-.block-toolbar-side {
-  align-items: center;
-  display: flex;
-  flex-wrap: nowrap;
-  gap: var(--space-2xs);
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.block-toolbar-side--left {
-  justify-content: flex-start;
-}
-
-.block-toolbar-side--right {
-  justify-content: flex-end;
-}
-
-.block-toolbar-btn {
-  align-items: center;
-  background: transparent;
-  border: var(--size-focus-inner) solid transparent;
-  border-radius: var(--radius-control);
-  color: var(--color-text-secondary);
-  display: inline-flex;
-  flex: 0 0 auto;
-  font-family: var(--font-ui);
-  font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-semibold);
-  height: calc(var(--size-block-toolbar) - var(--space-xs));
-  justify-content: center;
-  line-height: 1;
-  min-width: calc(var(--size-block-toolbar) - var(--space-xs));
-  padding: 0 var(--space-2xs);
-}
-
-.block-toolbar-btn:hover {
-  background: var(--color-surface-raised-hover);
-  color: var(--color-text-primary);
-}
-
 .shell[data-global-toolbar='on'] .bubble-layer .bubble:not(.bubble--docked),
-.shell[data-global-toolbar='on'] .page-sheet .bubble:not(.bubble--docked),
-.shell[data-global-toolbar='on'] .pageless-sheet .bubble:not(.bubble--docked),
-.shell[data-global-toolbar='on'] .text-format-bubble {
+.shell[data-global-toolbar='on'] .page-sheet > .bubble:not(.bubble--docked),
+.shell[data-global-toolbar='on'] .pageless-sheet > .bubble:not(.bubble--docked),
+.shell[data-global-toolbar='on'] .text-format-bubble:not(.bubble--docked) {
   display: none !important;
 }
 
-.shell[data-global-toolbar='on'] .bubble.bubble--docked {
+.shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked {
   background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: nowrap;
   gap: var(--space-2xs);
-  justify-content: flex-end;
+  justify-content: flex-start;
   max-width: 100%;
+  min-width: 0;
   padding: 0;
   position: static;
   transform: none;
@@ -77,13 +38,14 @@
   z-index: auto;
 }
 
-.shell[data-global-toolbar='on'] .bubble.bubble--docked .bubble-btn {
+.shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked .bubble-btn,
+.shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked .bubble-more {
   height: calc(var(--size-block-toolbar) - var(--space-xs));
   min-width: calc(var(--size-block-toolbar) - var(--space-xs));
 }
 
-.shell[data-global-toolbar='on'] .bubble.bubble--docked .bubble-input,
-.shell[data-global-toolbar='on'] .bubble.bubble--docked .bubble-select {
+.shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked .bubble-input,
+.shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked .bubble-select {
   font-size: var(--font-size-caption);
   height: calc(var(--size-block-toolbar) - var(--space-xs));
 }

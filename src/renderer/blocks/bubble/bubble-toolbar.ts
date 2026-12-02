@@ -1,5 +1,6 @@
 import { createLucideIcon } from './lucide.js';
 import { bubbleLayoutPaused } from './bubble-pointer-lock.js';
+import { scheduleFrame } from './schedule-frame.js';
 
 export interface BubbleToolRegistration {
   id: string;
@@ -84,10 +85,7 @@ export class BubbleToolbar {
       this.resizeObserver = new ResizeObserver(() => this.layout());
       this.resizeObserver.observe(host);
     }
-    const schedule = typeof requestAnimationFrame === 'function'
-      ? requestAnimationFrame
-      : (fn: () => void) => setTimeout(fn, 0);
-    schedule(() => this.layout());
+    scheduleFrame(this.doc, () => this.layout());
   }
 
   register(tool: BubbleToolRegistration): void {
@@ -110,10 +108,7 @@ export class BubbleToolbar {
       slot,
     });
     this.ordered.push(tool.id);
-    const schedule = typeof requestAnimationFrame === 'function'
-      ? requestAnimationFrame
-      : (fn: () => void) => setTimeout(fn, 0);
-    schedule(() => this.layout());
+    scheduleFrame(this.doc, () => this.layout());
   }
 
   divider(id: string, pinned = false): void {
