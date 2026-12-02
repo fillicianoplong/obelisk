@@ -91,7 +91,7 @@ export function textFormatBubblePlugin(): Plugin {
         });
         view.focus();
       };
-      registerSharedTextFormatTools(toolbar, doc, run, view);
+      registerSharedTextFormatTools(toolbar, doc, run, view, { includeHeadingStyles: false });
       doc.body.append(toolbar.root);
       const onToolbarMouseUp = (event: MouseEvent) => {
         if (event.button !== 0) {

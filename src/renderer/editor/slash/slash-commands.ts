@@ -1,7 +1,7 @@
 import type { Node as ProseNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { TextSelection } from 'prosemirror-state';
-import { blockIndexAtPos } from '../block-handle-plugin.js';
+import { blockIndexAtPos, blockPosAtIndex } from '../block-handle-plugin.js';
 import { createEquationNode } from '../../blocks/equation/commands.js';
 import { defaultFormulaLatex } from '../../blocks/equation/document.js';
 import { createCanvasNode, canvasBodyForKind } from '../../blocks/canvas/commands.js';
@@ -11,6 +11,7 @@ import { createColumnsNode } from '../../blocks/columns/commands.js';
 import { defaultColumnsBody } from '../../blocks/columns/document.js';
 import { caretInsideBlock, createTextBlockNode } from '../block-commands.js';
 import {
+  finishStructuredBlockInsert,
   pageBreakNeedsTrailingParagraph,
   selectInsertedComplexBlock,
   withTrailingParagraphAfterStructured,
@@ -284,6 +285,9 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
     return withTrailingParagraphAfterStructured(replaced, blockIndex, newBlockId);
   }
   const inserted = replaced.doc.child(blockIndex);
+  if (inserted.type.name === 'code_block') {
+    return finishStructuredBlockInsert(replaced, blockPosAtIndex(replaced.doc, blockIndex), newBlockId);
+  }
   if (isComplexBlockGapCaret(inserted)) {
     return selectInsertedComplexBlock(replaced, blockIndex).scrollIntoView();
   }

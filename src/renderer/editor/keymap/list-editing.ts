@@ -142,6 +142,7 @@ export function listBackspaceAtStartCommand(): Command {
       return true;
     }
     const list = $from.node(ctx.listDepth);
+    const itemIndex = $from.index(ctx.itemDepth);
     if (list.childCount === 1) {
       const tr = replaceSingleItemListWithParagraph(state, ctx);
       if (tr === null) {
@@ -149,6 +150,24 @@ export function listBackspaceAtStartCommand(): Command {
       }
       if (dispatch) {
         dispatch(tr);
+      }
+      return true;
+    }
+    if (itemIndex === 0) {
+      const listPos = $from.before(ctx.listDepth);
+      const paragraph = createTextBlockNode('paragraph', editorSchema, newBlockId, {});
+      const remaining = [];
+      for (let index = 1; index < list.childCount; index += 1) {
+        remaining.push(list.child(index));
+      }
+      const restList = remaining.length > 0
+        ? list.type.create(list.attrs, remaining)
+        : null;
+      const replacement = restList === null ? [paragraph] : [paragraph, restList];
+      let tr = state.tr.replaceWith(listPos, listPos + list.nodeSize, replacement);
+      tr = tr.setSelection(TextSelection.near(tr.doc.resolve(listPos + 1)));
+      if (dispatch) {
+        dispatch(markCloseHistoryGroup(tr));
       }
       return true;
     }

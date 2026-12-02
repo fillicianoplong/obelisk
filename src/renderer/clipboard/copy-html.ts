@@ -311,6 +311,7 @@ function blockToHtml(block: Block | JsonObject, context?: BlocksRichHtmlContext)
     const styles = indentStyle(indents, align);
     styles['font-weight'] = 'bold';
     styles['mso-outline-level'] = String(level);
+    styles['mso-style-name'] = `Heading ${level}`;
     const sizePt = level === 1 ? '16pt' : level === 2 ? '13pt' : '12pt';
     styles['font-size'] = sizePt;
     return `<h${level}${styleAttr(styles)}>${inlineToHtml(block.content as BodyInline[])}</h${level}>`;
@@ -376,6 +377,13 @@ function blockToHtml(block: Block | JsonObject, context?: BlocksRichHtmlContext)
       return mediaImgHtml('Diagram', raster);
     }
     return placeholder('Diagram');
+  }
+  if (type === 'canvas') {
+    const raster = context?.blockPngDataUrl?.(block);
+    if (typeof raster === 'string' && raster.length > 0) {
+      return mediaImgHtml('Graphics', raster);
+    }
+    return placeholder('Graphics');
   }
   const text = inlineText((block as JsonObject).content as unknown as BodyInline[] | undefined);
   if (text.length > 0) {

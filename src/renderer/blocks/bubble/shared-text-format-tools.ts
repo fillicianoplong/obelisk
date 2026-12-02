@@ -151,6 +151,11 @@ const TEXT_STYLE_TOOL_OPTIONS = [
   { menu: 'block-turn-into-heading-3', label: 'Heading 3' },
 ] as const;
 
+export interface SharedTextFormatToolsOptions {
+  /** Docked document toolbar omits heading turns (slash and menus still offer them). */
+  includeHeadingStyles?: boolean;
+}
+
 function currentTextStyleMenu(state: EditorState): string {
   const { $from } = state.selection;
   for (let depth = $from.depth; depth > 0; depth -= 1) {
@@ -239,22 +244,34 @@ export function registerSharedTextFormatTools(
   doc: Document,
   run: (menuId: string) => void,
   view?: EditorView,
+  options: SharedTextFormatToolsOptions = {},
 ): SharedTextFormatControls {
-  const styleWrap = doc.createElement('span');
-  styleWrap.className = 'select-wrap';
-  const styleSelect = doc.createElement('select');
-  styleSelect.className = 'bubble-select bubble-select--text-style';
-  styleSelect.setAttribute('aria-label', 'Text style');
-  styleSelect.title = 'Text style';
-  for (const row of TEXT_STYLE_TOOL_OPTIONS) {
-    const option = doc.createElement('option');
-    option.value = row.menu;
-    option.textContent = row.label;
-    styleSelect.append(option);
+  const includeHeadingStyles = options.includeHeadingStyles !== false;
+  const textStyleRows = includeHeadingStyles
+    ? TEXT_STYLE_TOOL_OPTIONS
+    : TEXT_STYLE_TOOL_OPTIONS.filter((row) => row.menu === 'block-turn-into-text');
+  let styleSelect: HTMLSelectElement | null = null;
+  if (textStyleRows.length > 0) {
+    const styleWrap = doc.createElement('span');
+    styleWrap.className = 'select-wrap';
+    styleSelect = doc.createElement('select');
+    styleSelect.className = 'bubble-select bubble-select--text-style';
+    styleSelect.setAttribute('aria-label', 'Text style');
+    styleSelect.title = 'Text style';
+    for (const row of textStyleRows) {
+      const option = doc.createElement('option');
+      option.value = row.menu;
+      option.textContent = row.label;
+      styleSelect.append(option);
+    }
+    if (textStyleRows.length === 1) {
+      styleSelect.disabled = true;
+    }
+    const styleSelectEl = styleSelect;
+    styleSelectEl.addEventListener('change', () => run(selectedOptionValue(styleSelectEl)));
+    styleWrap.append(styleSelectEl);
+    toolbar.register({ id: 'text-style', node: styleWrap });
   }
-  styleSelect.addEventListener('change', () => run(selectedOptionValue(styleSelect)));
-  styleWrap.append(styleSelect);
-  toolbar.register({ id: 'text-style', node: styleWrap });
 
   const fontWrap = doc.createElement('span');
   fontWrap.className = 'select-wrap';
@@ -274,8 +291,9 @@ export function registerSharedTextFormatTools(
       fontMemory.capture();
     });
     fontSelect.addEventListener('change', () => {
+      const menuId = selectedOptionValue(fontSelect);
       fontMemory.restore();
-      run(selectedOptionValue(fontSelect));
+      run(menuId);
     });
   } else {
     fontSelect.addEventListener('change', () => run(selectedOptionValue(fontSelect)));
@@ -301,8 +319,9 @@ export function registerSharedTextFormatTools(
       sizeMemory.capture();
     });
     sizeSelect.addEventListener('change', () => {
+      const menuId = selectedOptionValue(sizeSelect);
       sizeMemory.restore();
-      run(selectedOptionValue(sizeSelect));
+      run(menuId);
     });
   } else {
     sizeSelect.addEventListener('change', () => run(selectedOptionValue(sizeSelect)));
