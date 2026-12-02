@@ -26,6 +26,8 @@ import { attachCanvasObjectBox, applyObjectBoxStyle, type CanvasObjectBox } from
 import type { CanvasInteractionMode } from './toolbar.js';
 import type { DrawingToolbarToolState } from '../drawing/toolbar.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
+import { DEFAULT_SIGNATURE_WIDTH } from '../signature/document.js';
+import type { ShapeDiagramBubbleCallbacks } from '../diagram/diagram-bubble.js';
 
 const MIN_OBJECT = 24;
 const STROKE_OPTIONS = { useDocumentColors: true } as const;
@@ -91,6 +93,13 @@ export class CanvasStage {
     return this.mode;
   }
 
+  isDiagramTextEditing(): boolean {
+    if (this.selectedId === null) {
+      return false;
+    }
+    return this.slots.get(this.selectedId)?.diagramSession?.isDiagramTextEditing() ?? false;
+  }
+
   selectObject(id: string | null): void {
     this.selectedId = id;
     this.syncSelectionChrome();
@@ -132,6 +141,24 @@ export class CanvasStage {
       getMode: () => this.mode,
       setMode: (mode: CanvasInteractionMode) => {
         this.mode = mode;
+        const body = this.options.readBody();
+        if (body === null) {
+          return;
+        }
+        if (mode === 'ink') {
+          let ink = body.objects.find((object) => object.kind === 'ink');
+          if (ink === undefined) {
+            ink = defaultInkObject(body.width, body.height);
+            this.options.onCommit(addCanvasObject(body, ink));
+          }
+          this.selectObject(ink.id);
+        } else if (mode === 'diagram') {
+          const diagram = this.selectedDiagram()
+            ?? body.objects.find((object) => object.kind === 'diagram');
+          if (diagram !== undefined) {
+            this.selectObject(diagram.id);
+          }
+        }
       },
       getInkState: () => this.inkState,
       setInkState: (patch: Partial<DrawingToolbarToolState>) => {
@@ -145,32 +172,73 @@ export class CanvasStage {
       },
       diagram: this.diagramCallbacks(),
       onInsertImage: () => requestShellCommand('insert-image-dialog', view.dom.ownerDocument.defaultView),
-      onInsertSignature: () => requestShellCommand('insert-signature', view.dom.ownerDocument.defaultView),
+      onInsertSignature: () => {
+        const body = this.options.readBody();
+        if (body === null) {
+          return;
+        }
+        const id = newBlockId();
+        const widthPx = Math.round(DEFAULT_SIGNATURE_WIDTH * 96);
+        const signature: CanvasSignatureObject = {
+          kind: 'signature',
+          id,
+          x: 24,
+          y: 24,
+          width: widthPx,
+          height: Math.round(widthPx * 0.35),
+          sha256: '',
+        };
+        this.options.onCommit(addCanvasObject(body, signature));
+        this.selectObject(id);
+        requestShellCommand('insert-signature', view.dom.ownerDocument.defaultView);
+      },
       onBringForward: () => this.reorderSelected(1),
       onSendBackward: () => this.reorderSelected(-1),
       onDeleteObject: () => this.deleteSelected(),
     };
   }
 
-  private diagramCallbacks(): import('../diagram/diagram-bubble.js').ShapeDiagramBubbleCallbacks {
-    const session = () => this.slots.get(this.selectedId ?? '')?.diagramSession ?? null;
+  private diagramCallbacks(): ShapeDiagramBubbleCallbacks {
+    const session = () => {
+      const id = this.selectedId;
+      if (id === null) {
+        return null;
+      }
+      const body = this.options.readBody();
+      const object = body?.objects.find((entry) => entry.id === id);
+      if (object?.kind !== 'diagram') {
+        return null;
+      }
+      return this.slots.get(id)?.diagramSession ?? null;
+    };
+    const fallbackGrid = () => this.options.readBody()?.grid ?? { size: 8, visible: false, snap: true };
+    const fallbackColors = { fill: '#FFFFFF', stroke: '#1F2630', textColor: '#1F2630' };
     return {
       getTool: () => session()?.getDiagramTool() ?? 'select',
       setTool: (tool) => {
         session()?.setDiagramTool(tool);
       },
-      getColors: () => ({ fill: '#FFFFFF', stroke: '#1F2630', textColor: '#1F2630' }),
-      setColor: () => {},
-      getConnectorStyle: () => ({ strokeWidth: 2, arrow: 'end' as const }),
-      setConnectorStyle: () => {},
+      getColors: () => session()?.diagramHostToolbarCallbacks().getColors() ?? fallbackColors,
+      setColor: (channel, color) => {
+        session()?.diagramHostToolbarCallbacks().setColor(channel, color);
+      },
+      getConnectorStyle: () => session()?.diagramHostToolbarCallbacks().getConnectorStyle()
+        ?? { strokeWidth: 2, arrow: 'end' },
+      setConnectorStyle: (patch) => {
+        session()?.diagramHostToolbarCallbacks().setConnectorStyle(patch);
+      },
       deleteSelection: () => session()?.diagramDeleteSelection(),
-      getGrid: () => this.options.readBody()?.grid ?? { size: 8, visible: false, snap: true },
+      getGrid: () => session()?.diagramHostToolbarCallbacks().getGrid() ?? fallbackGrid(),
       setGrid: (patch) => {
-        const body = this.options.readBody();
-        if (body === null) {
+        const active = session();
+        if (active !== null) {
+          active.diagramHostToolbarCallbacks().setGrid(patch);
           return;
         }
-        this.options.onCommit({ ...body, grid: { ...body.grid, ...patch } });
+        const body = this.options.readBody();
+        if (body !== null) {
+          this.options.onCommit({ ...body, grid: { ...body.grid, ...patch } });
+        }
       },
     };
   }
@@ -508,7 +576,7 @@ export class CanvasStage {
         this.diagramHost,
       );
       slot.content.append(slot.diagramSession.dom);
-    } else {
+    } else if (!slot.diagramSession.isDiagramTextEditing()) {
       slot.diagramSession.update(proxy);
     }
     slot.diagramSession.selectNode();
@@ -534,6 +602,8 @@ export class CanvasStage {
     const figure = document.createElement('figure');
     figure.className = 'canvas-object-signature';
     const img = document.createElement('img');
+    img.className = 'canvas-signature-preview';
+    img.alt = 'Signature';
     img.draggable = false;
     if (isStoredSha256(object.sha256)) {
       const asset = activeImageStore().get(object.sha256);
@@ -553,7 +623,7 @@ export class CanvasStage {
 
   private syncSelectionChrome(): void {
     for (const [id, slot] of this.slots) {
-      slot.shell.classList.toggle('canvas-object--selected', id === this.selectedId);
+      slot.shell.classList.toggle('canvas-object-selected', id === this.selectedId);
       const handles = slot.shell.querySelectorAll('.structured-frame-handle');
       for (const handle of handles) {
         (handle as HTMLElement).hidden = id !== this.selectedId;

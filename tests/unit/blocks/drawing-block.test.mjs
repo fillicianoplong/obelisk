@@ -48,15 +48,16 @@ test('default drawing pad has vector stroke storage', () => {
   assert.ok(body.height > 0);
 });
 
-test('insert-drawing command adds a structured drawing block', async () => {
+test('insert-drawing command adds a canvas block', async () => {
   const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
+  const { insertCanvasCommand } = await loadRenderer(new URL('../../../src/renderer/blocks/canvas/commands.ts', import.meta.url));
   let state = createTabEditorState();
-  const cmd = commands.insertDrawingCommand();
+  const cmd = insertCanvasCommand('ink');
   assert.ok(cmd(state, (transaction) => { state = state.apply(transaction); }));
   assert.equal(state.doc.childCount, 2);
   const block = state.doc.child(1);
   assert.equal(block.type.name, 'structured_block');
-  assert.equal(block.attrs.blockType, 'drawing');
+  assert.equal(block.attrs.blockType, 'canvas');
   assert.equal(blockGapCaretState(state), null);
   const { NodeSelection } = await import('prosemirror-state');
   assert.ok(state.selection instanceof NodeSelection);
@@ -67,7 +68,7 @@ test('slash drawing replaces the slash line with a canvas block', () => {
   let state = createTabEditorState();
   state = insertText(state, '/draw');
   const slashPos = 1;
-  const item = { id: 'drawing', label: 'Drawing', block: { kind: 'drawing' } };
+  const item = { id: 'canvas', label: 'Canvas', block: { kind: 'canvas' } };
   const tr = slash.applySlashMenuItem(state, slashPos, item);
   assert.ok(tr);
   const next = state.apply(tr);

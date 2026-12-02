@@ -1,5 +1,5 @@
 import type { Node as ProseNode } from 'prosemirror-model';
-import { NodeSelection } from 'prosemirror-state';
+import { NodeSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
 import { structuredColumnWidthPx } from '../structured/content-width.js';
@@ -51,6 +51,10 @@ export class CanvasBlockView implements NodeView {
 
   private liveH = 0;
 
+  private liveOffsetTop = 0;
+
+  private liveOffsetLeft = 0;
+
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
     this.view = view;
@@ -96,19 +100,34 @@ export class CanvasBlockView implements NodeView {
         return {
           width: body?.width ?? this.liveW,
           height: body?.height ?? this.liveH,
+          offsetTop: this.liveOffsetTop,
+          offsetLeft: this.liveOffsetLeft,
         };
       },
       onPreview: (size) => {
         this.liveW = size.width;
         this.liveH = size.height;
+        this.liveOffsetTop = size.offsetTop ?? 0;
+        this.liveOffsetLeft = size.offsetLeft ?? 0;
         this.frameHost.style.setProperty('--canvas-frame-width', `${size.width}px`);
         this.frameHost.style.setProperty('--canvas-frame-height', `${size.height}px`);
+        this.frameHost.style.marginTop = this.liveOffsetTop !== 0 ? `${this.liveOffsetTop}px` : '';
+        this.frameHost.style.marginLeft = this.liveOffsetLeft !== 0 ? `${this.liveOffsetLeft}px` : '';
+        const body = this.bodyFromNode();
+        if (body !== null && (body.width !== size.width || body.height !== size.height)) {
+          const scaled = scaleCanvasBody(body, size.width, size.height);
+          this.stage.sync({ ...scaled, id: body.id }, this.node);
+        }
       },
       onCommit: (size) => {
         const body = this.bodyFromNode();
         if (body === null) {
           return;
         }
+        this.liveOffsetTop = 0;
+        this.liveOffsetLeft = 0;
+        this.frameHost.style.marginTop = '';
+        this.frameHost.style.marginLeft = '';
         this.commitBody({ ...scaleCanvasBody(body, size.width, size.height), id: body.id });
       },
       cornerLocksAspect: false,
@@ -159,8 +178,12 @@ export class CanvasBlockView implements NodeView {
     applyStructuredBlockLayoutStyles(this.dom, { align: undefined, indents: undefined });
     this.liveW = body.width;
     this.liveH = body.height;
+    this.liveOffsetTop = 0;
+    this.liveOffsetLeft = 0;
     this.frameHost.style.setProperty('--canvas-frame-width', `${body.width}px`);
     this.frameHost.style.setProperty('--canvas-frame-height', `${body.height}px`);
+    this.frameHost.style.marginTop = '';
+    this.frameHost.style.marginLeft = '';
     const columnPx = structuredColumnWidthPx(this.dom, DEFAULT_DRAWING_WIDTH);
     if (body.width < columnPx - 4 && body.objects.length === 1 && body.objects[0]?.kind === 'ink'
       && body.objects[0].strokes.length === 0) {
@@ -200,10 +223,7 @@ export class CanvasBlockView implements NodeView {
         if (event.target instanceof HTMLElement && event.target.closest('textarea, input') !== null) {
           return;
         }
-        if (this.stage.getSelectedObjectId() !== null) {
-          event.preventDefault();
-          event.stopPropagation();
-          this.stage.deleteSelectedObject();
+        if (this.stage.isDiagramTextEditing()) {
           return;
         }
         event.preventDefault();
@@ -211,9 +231,15 @@ export class CanvasBlockView implements NodeView {
         deleteSelectedBlocksCommand()(this.view.state, this.view.dispatch, this.view);
         return;
       }
-      if (event.key === 'Enter' && !event.shiftKey && this.stage.getInteractionMode() !== 'diagram') {
+      if (event.key === 'Enter' && !event.shiftKey
+        && this.stage.getInteractionMode() !== 'diagram'
+        && !this.stage.isDiagramTextEditing()) {
         event.preventDefault();
-        enterAfterSelectedBlockCommand()(this.view.state, this.view.dispatch, this.view);
+        event.stopPropagation();
+        const dispatch = (tr: Transaction) => {
+          this.view.dispatch(markCloseHistoryGroup(tr));
+        };
+        enterAfterSelectedBlockCommand()(this.view.state, dispatch, this.view);
       }
     });
   }

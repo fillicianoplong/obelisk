@@ -381,9 +381,9 @@ function blockToHtml(block: Block | JsonObject, context?: BlocksRichHtmlContext)
   if (type === 'canvas') {
     const raster = context?.blockPngDataUrl?.(block);
     if (typeof raster === 'string' && raster.length > 0) {
-      return mediaImgHtml('Graphics', raster);
+      return mediaImgHtml('Canvas', raster);
     }
-    return placeholder('Graphics');
+    return placeholder('Canvas');
   }
   const text = inlineText((block as JsonObject).content as unknown as BodyInline[] | undefined);
   if (text.length > 0) {

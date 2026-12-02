@@ -214,15 +214,6 @@ export function updateSignatureSizeCommand(widthIn: number, heightIn: number | u
 }
 
 export function signatureMenuCommand(menuId: string): Command | null {
-  if (menuId === 'insert-signature') {
-    return (state, dispatch, view) => {
-      const applied = insertSignaturePlaceholderCommand()(state, dispatch, view);
-      if (applied && view) {
-        view.focus();
-      }
-      return applied;
-    };
-  }
   if (menuId === 'signature-change') {
     return (_state, _dispatch, view) => {
       if (view) {
@@ -304,9 +295,6 @@ export function signatureMenuCommand(menuId: string): Command | null {
 }
 
 export function signatureCommandEnabled(state: EditorState, menuId: string): boolean {
-  if (menuId === 'insert-signature') {
-    return true;
-  }
   if (
     menuId === 'signature-change'
     || menuId === 'signature-edit-labels'
