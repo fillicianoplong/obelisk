@@ -476,13 +476,13 @@ test('the controls stay on the block while a right-click menu on its text is ope
   await mouse(client, 'mouseMoved', point);
   await waitState(client, (state) => state.gutterShown && state.gutterBlock === 1, 'gutter on line 2');
   await click(client, point, 'right');
-  await waitState(client, (state) => state.contextKind === 'text', 'text context menu');
+  await waitState(client, (state) => state.contextKind === 'block', 'unified block context menu');
   const panel = await centerOf(client, '[data-region="context-menu"] .menu-panel--root');
   await glide(client, point, panel);
   const open = await evaluate(client, STATE);
   assert.equal(open.gutterShown, true);
   assert.equal(open.gutterBlock, 1);
-  assert.equal(open.menuOpenMark, null, 'a text menu does not press the grip');
+  assert.equal(open.menuOpenMark, 'context', 'unified menu marks the block gutter while open');
   for (let press = 0; press < 3; press += 1) {
     await key(client, 'Escape', 'Escape', 27);
     await sleep(80);

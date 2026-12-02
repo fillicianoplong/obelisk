@@ -15,6 +15,7 @@ import {
 } from './keymap/block-handle-keyboard.js';
 import { resetPageFocusToPointer, commitPageKeyboardFocus } from '../shell/page-focus.js';
 import { OPEN_GRIP_CONTEXT_MENU, type OpenGripContextMenuDetail } from '../shell/contextmenu/events.js';
+import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
 import { watchOutsidePress } from '../shell/outside-press.js';
 import {
   applyBlockMenuAction,
@@ -156,6 +157,7 @@ function dispatchHover(
 
 export function setBlockHandleHover(view: EditorView, blockIndex: number | null): void {
   dispatchHover(view, blockIndex, blockIndex !== null);
+  blockMenuSyncs.get(view)?.(view);
 }
 
 /**
@@ -996,16 +998,10 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     if (destroyed) {
       return;
     }
-    const frameWindow = view.dom.ownerDocument.defaultView;
-    const useFrame = frameWindow !== null && typeof frameWindow.requestAnimationFrame === 'function';
-    if (!useFrame) {
-      queueMicrotask(relayout);
-      return;
-    }
-    if (layoutFrame !== null) {
-      frameWindow.cancelAnimationFrame(layoutFrame);
-    }
-    layoutFrame = frameWindow.requestAnimationFrame(() => {
+    scheduleFrame(view.dom.ownerDocument, () => {
+      if (destroyed) {
+        return;
+      }
       layoutFrame = null;
       relayout();
     });
@@ -1050,9 +1046,7 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       tooltipTimer = null;
       tooltip.dataset.open = 'true';
       layoutTooltip();
-      if (win !== null) {
-        win.requestAnimationFrame(() => layoutTooltip());
-      }
+      scheduleFrame(view.dom.ownerDocument, () => layoutTooltip());
     };
     if (immediate || win === null) {
       reveal();
@@ -1364,6 +1358,35 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       handleGutterButtonKeydown(event, grip);
     }
   });
+  const onGutterContextMenu = (event: Event) => {
+    if (!(event instanceof MouseEvent) || destroyed || view.isDestroyed) {
+      return;
+    }
+    const target = eventElement(event.target);
+    if (target === null || target.closest('.block-gutter-add') !== null) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (menuOpen) {
+      closeMenu(false);
+    }
+    const blockIndex = gutterBlockIndex();
+    if (blockIndex < 0 || blockIndex >= view.state.doc.childCount) {
+      return;
+    }
+    const detail: OpenGripContextMenuDetail = {
+      blockIndex,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      keyboard: false,
+      selectionAnchor: view.state.selection.anchor,
+      selectionHead: view.state.selection.head,
+    };
+    view.dom.dispatchEvent(new CustomEvent(OPEN_GRIP_CONTEXT_MENU, { detail, bubbles: true }));
+  };
+  gutter.addEventListener('contextmenu', onGutterContextMenu);
+  layer.addEventListener('contextmenu', onGutterContextMenu);
 
   const focusFromCommand = (blockIndex: number, caretPos: number): void => {
     keyboardReturnCaret = caretPos;
@@ -1372,17 +1395,8 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       gutter.dataset.input = 'keyboard';
       grip.focus();
     };
-    if (layoutFrame !== null && win !== null && win !== undefined) {
-      win.cancelAnimationFrame(layoutFrame);
-      layoutFrame = null;
-    }
     relayout();
-    const frameWindow = view.dom.ownerDocument.defaultView;
-    if (frameWindow !== null && typeof frameWindow.requestAnimationFrame === 'function') {
-      frameWindow.requestAnimationFrame(focusGrip);
-    } else {
-      queueMicrotask(focusGrip);
-    }
+    scheduleFrame(view.dom.ownerDocument, focusGrip);
   };
 
   registerBlockHandleKeyboard(view, { focusFromCommand });
@@ -1543,9 +1557,14 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       gutter.setAttribute('data-menu-open', 'true');
       gutter.setAttribute('data-menu-control', control);
     } else if (locked !== null) {
-      // A text right-click menu keeps the controls showing without the pressed look.
-      gutter.removeAttribute('data-menu-open');
-      gutter.removeAttribute('data-menu-control');
+      const info = blockMenuLockInfo.get(editorView);
+      if (info?.owner === 'context') {
+        gutter.setAttribute('data-menu-open', 'context');
+        gutter.removeAttribute('data-menu-control');
+      } else {
+        gutter.removeAttribute('data-menu-open');
+        gutter.removeAttribute('data-menu-control');
+      }
     }
     const node = editorView.state.doc.child(index);
     gutter.hidden = false;
@@ -1579,6 +1598,8 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
         target.removeEventListener('scroll', onScrollOrResize);
       }
       win?.removeEventListener('resize', onScrollOrResize);
+      gutter.removeEventListener('contextmenu', onGutterContextMenu);
+      layer.removeEventListener('contextmenu', onGutterContextMenu);
       layer.remove();
       blockHandleOverlays.delete(view);
     },

@@ -53,8 +53,9 @@ export function setTableBubbleOutsideSuppressed(view: EditorView, suppressed: bo
   const root = doc.documentElement;
   if (suppressed) {
     root.setAttribute(TABLE_BUBBLE_SUPPRESSED_ATTR, 'true');
-    for (const portaled of doc.querySelectorAll<HTMLElement>('.bubble-layer .bubble[aria-label="Table"]')) {
-      portaled.classList.remove('bubble--shown');
+    for (const bubble of doc.querySelectorAll<HTMLElement>('.bubble[aria-label="Table"]')) {
+      bubble.classList.remove('bubble--shown');
+      bubble.hidden = true;
     }
   } else {
     root.removeAttribute(TABLE_BUBBLE_SUPPRESSED_ATTR);

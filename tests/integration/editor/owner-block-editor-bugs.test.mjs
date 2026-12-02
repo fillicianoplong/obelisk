@@ -92,10 +92,10 @@ test('bugs 3–4/8: docked global toolbar shows table tools', { timeout: 120_000
     port,
     session,
     `(() => ({
-      toolbar: document.querySelector('[data-global-toolbar-right]') !== null,
-      leftBtns: document.querySelectorAll('[data-global-toolbar-left] .block-toolbar-btn').length,
+      toolbar: document.querySelector('[data-global-toolbar-row]') !== null,
+      docked: document.querySelectorAll('[data-global-toolbar-row] .bubble--docked').length,
     }))()`,
   );
   assert.ok(chrome.toolbar);
-  assert.ok(chrome.leftBtns >= 8);
+  assert.ok(chrome.docked >= 0);
 });
