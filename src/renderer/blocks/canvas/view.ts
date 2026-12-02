@@ -101,8 +101,8 @@ export class CanvasBlockView implements NodeView {
       onPreview: (size) => {
         this.liveW = size.width;
         this.liveH = size.height;
-        this.frameHost.style.width = `min(${size.width}px, 100%)`;
-        this.frameHost.style.height = `${size.height}px`;
+        this.frameHost.style.setProperty('--canvas-frame-width', `${size.width}px`);
+        this.frameHost.style.setProperty('--canvas-frame-height', `${size.height}px`);
       },
       onCommit: (size) => {
         const body = this.bodyFromNode();
@@ -159,8 +159,8 @@ export class CanvasBlockView implements NodeView {
     applyStructuredBlockLayoutStyles(this.dom, { align: undefined, indents: undefined });
     this.liveW = body.width;
     this.liveH = body.height;
-    this.frameHost.style.width = `min(${body.width}px, 100%)`;
-    this.frameHost.style.height = `${body.height}px`;
+    this.frameHost.style.setProperty('--canvas-frame-width', `${body.width}px`);
+    this.frameHost.style.setProperty('--canvas-frame-height', `${body.height}px`);
     const columnPx = structuredColumnWidthPx(this.dom, DEFAULT_DRAWING_WIDTH);
     if (body.width < columnPx - 4 && body.objects.length === 1 && body.objects[0]?.kind === 'ink'
       && body.objects[0].strokes.length === 0) {

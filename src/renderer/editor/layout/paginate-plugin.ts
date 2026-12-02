@@ -9,7 +9,7 @@ import {
   posAtCoordsForEditor,
 } from './page-pointer.js';
 import { pageBreakIndexAtClientPoint, pageZoomFactorForView } from '../page-break-pointer.js';
-import { blockIndexAtPos, selectBlockByIndex } from '../block-handle-plugin.js';
+import { blockContentElement, blockIndexAtPos, selectBlockByIndex } from '../block-handle-plugin.js';
 import { selectDrawingBlockAtClientPoint } from '../../blocks/drawing/pointer-selection.js';
 import { pointerPosInListItem } from '../structured-block-caret.js';
 import { caretLineVisible } from '../../../shared/zoom.js';
@@ -610,6 +610,17 @@ function blockMarginInsetsPx(dom: HTMLElement): { top: number; bottom: number } 
 }
 
 /** Include block margins in raw bands so pagination breaks before the footer margin. */
+function applySheetChildMargins(
+  view: EditorView,
+  blockIndex: number,
+  raw: RawUnit[],
+  blockPos: number,
+  fallbackDom: HTMLElement,
+): void {
+  const host = blockContentElement(view, blockIndex) ?? fallbackDom;
+  extendRawWithBlockMargins(raw, blockPos, host);
+}
+
 function extendRawWithBlockMargins(raw: RawUnit[], blockPos: number, dom: HTMLElement): void {
   const { top, bottom } = blockMarginInsetsPx(dom);
   if (top <= 0 && bottom <= 0) {
@@ -926,7 +937,7 @@ function measureBlock(
       blockFitsOnePage: fitsOnePage,
       blockHeight: fitsOnePage ? blockHeight : undefined,
     });
-    extendRawWithBlockMargins(raw, pos, dom);
+    applySheetChildMargins(view, blockIndex, raw, pos, dom);
     return;
   }
   if (node.type.name === 'code_block') {
@@ -934,12 +945,12 @@ function measureBlock(
     const contentStart = pos + 1;
     const lineStartAt = (rect: DOMRect, fallback: number) => lineStart(view, rect, fallback);
     raw.push(...measureCodeBlockLines(pre, contentStart, pos, box, lineRects, lineStartAt));
-    extendRawWithBlockMargins(raw, pos, dom);
+    applySheetChildMargins(view, blockIndex, raw, pos, dom);
     return;
   }
   if (node.type.name === 'horizontal_rule' || node.type.name === 'foreign_block') {
     raw.push(measureElementBand(dom, pos, pos, true, true));
-    extendRawWithBlockMargins(raw, pos, dom);
+    applySheetChildMargins(view, blockIndex, raw, pos, dom);
     return;
   }
   const contentStart = pos + 1;
@@ -986,7 +997,7 @@ function measureBlock(
         blockHeight: fitsOnePage ? blockHeight : undefined,
         spacerAtBlock: fitsOnePage ? true : undefined,
       });
-      extendRawWithBlockMargins(raw, unitBlockPos, dom);
+      applySheetChildMargins(view, blockIndex, raw, unitBlockPos, dom);
       return;
     }
     raw.push({
@@ -1000,7 +1011,7 @@ function measureBlock(
       blockHeight: fitsOnePage ? blockHeight : undefined,
       spacerAtBlock: fitsOnePage ? true : undefined,
     });
-    extendRawWithBlockMargins(raw, unitBlockPos, dom);
+    applySheetChildMargins(view, blockIndex, raw, unitBlockPos, dom);
     return;
   }
   rects.forEach((rect, index) => {
@@ -1019,7 +1030,7 @@ function measureBlock(
       spacerAtBlock: fitsOnePage && index === 0 ? true : undefined,
     });
   });
-  extendRawWithBlockMargins(raw, unitBlockPos, dom);
+  applySheetChildMargins(view, blockIndex, raw, unitBlockPos, dom);
 }
 
 function lineRects(element: HTMLElement): DOMRect[] {
