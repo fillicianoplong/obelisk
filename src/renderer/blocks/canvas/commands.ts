@@ -95,6 +95,28 @@ export function createCanvasNode(
   });
 }
 
+const CANVAS_MENU_INSERT_IDS = new Set([
+  'insert-canvas',
+  'insert-drawing',
+  'insert-diagram',
+  'insert-image',
+  'insert-signature',
+]);
+
+export function canvasMenuCommand(menuId: string): Command | null {
+  if (CANVAS_MENU_INSERT_IDS.has(menuId)) {
+    return insertCanvasCommand('ink');
+  }
+  return null;
+}
+
+export function canvasCommandEnabled(state: EditorState, menuId: string): boolean {
+  if (CANVAS_MENU_INSERT_IDS.has(menuId)) {
+    return insertCanvasCommand('ink')(state);
+  }
+  return false;
+}
+
 export function insertCanvasCommand(kind: CanvasObjectKind = 'ink'): Command {
   return (state, dispatch) => {
     const blockId = newBlockId();
@@ -150,7 +172,7 @@ export function selectedCanvasBlockIndex(state: EditorState): number | null {
   return null;
 }
 
-export function insertCanvasImageAssetCommand(asset: StoredImageAsset): Command {
+export function insertCanvasImageAssetCommand(asset: StoredImageAsset, after?: number): Command {
   return (state, dispatch) => {
     const blockIndex = selectedCanvasBlockIndex(state);
     const blockId = newBlockId();
@@ -168,7 +190,7 @@ export function insertCanvasImageAssetCommand(asset: StoredImageAsset): Command 
       const body = canvasBodyForKind('image');
       body.objects = [imageObject];
       const node = createCanvasNode(state.schema, body, blockId);
-      const pos = insertAfterIndex(state.tr, caretBlockIndex(state));
+      const pos = insertAfterIndex(state.tr, after ?? caretBlockIndex(state));
       const tr = finishStructuredBlockInsert(state.tr.insert(pos, node), pos, newBlockId);
       if (dispatch) {
         dispatch(tr);

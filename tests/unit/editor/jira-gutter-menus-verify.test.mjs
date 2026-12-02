@@ -86,14 +86,14 @@ test('OBL-281: insert table selects the whole block without gap caret', async ()
 
 test('OBL-325: Enter below a selected drawing block inserts a paragraph', async () => {
   const { blockGapCaretState } = await loadRenderer(gapUrl);
-  const { insertDrawingCommand } = await loadRenderer(new URL('../../../src/renderer/blocks/drawing/commands.ts', import.meta.url));
+  const { insertCanvasCommand } = await loadRenderer(new URL('../../../src/renderer/blocks/canvas/commands.ts', import.meta.url));
   const { enterAfterSelectedBlockCommand } = await loadRenderer(
     new URL('../../../src/renderer/editor/structured-block-caret.ts', import.meta.url),
   );
   const { createTabEditorState } = await loadRenderer(stateUrl);
   let state = createTabEditorState();
-  assert.ok(insertDrawingCommand()(state, (tr) => { state = state.apply(tr); }));
-  const drawingIndex = [...Array(state.doc.childCount)].findIndex((_, i) => state.doc.child(i).attrs.blockType === 'drawing');
+  assert.ok(insertCanvasCommand('ink')(state, (tr) => { state = state.apply(tr); }));
+  const drawingIndex = [...Array(state.doc.childCount)].findIndex((_, i) => state.doc.child(i).attrs.blockType === 'canvas');
   assert.ok(drawingIndex >= 0);
   assert.equal(blockGapCaretState(state), null);
   assert.ok(enterAfterSelectedBlockCommand()(state, (tr) => { state = state.apply(tr); }));
@@ -163,7 +163,7 @@ test('OBL-285: Turn into lists every block type on the context menu', async () =
   const labels = menuEntryLabels(composeContextMenu('block'));
   const turnAt = labels.indexOf('Turn into');
   assert.ok(turnAt >= 0);
-  for (const label of ['Text', 'Code block', 'Table', 'Drawing']) {
+  for (const label of ['Text', 'Code block', 'Table', 'Canvas']) {
     assert.ok(labels.indexOf(label) > turnAt, label);
   }
 });

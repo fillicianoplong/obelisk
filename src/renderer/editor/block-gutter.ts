@@ -108,6 +108,9 @@ export function blockTypeLabel(node: ProseNode): string {
       if (node.attrs.blockType === 'drawing') {
         return 'Drawing';
       }
+      if (node.attrs.blockType === 'canvas') {
+        return 'Canvas';
+      }
       return 'Block';
     default:
       return 'Block';
@@ -191,11 +194,8 @@ function textTurnKind(ref: SlashMenuBlockRef): { kind: TextBlockKind; level?: nu
     case 'page-break':
     case 'table':
     case 'equation':
-    case 'image':
-    case 'diagram':
+    case 'canvas':
     case 'columns':
-    case 'drawing':
-    case 'signature':
       return null;
     default: {
       const leftover: never = ref;

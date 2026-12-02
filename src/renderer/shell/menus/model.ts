@@ -277,11 +277,8 @@ export const APP_MENUS: readonly AppMenu[] = [
       item({ id: 'insert-columns', label: 'Columns', accessKey: 'm', command: 'insert-columns' }),
       separator('insert-sep-4'),
       item({ id: 'insert-table', label: 'Table', accessKey: 't', command: 'insert-table' }),
-      item({ id: 'insert-image', label: 'Image', accessKey: 'i', ellipsis: true, command: 'insert-image' }),
       item({ id: 'insert-equation', label: 'Equation', accessKey: 'e', command: 'insert-equation' }),
-      item({ id: 'insert-diagram', label: 'Diagram', accessKey: 'g', command: 'insert-diagram' }),
-      item({ id: 'insert-drawing', label: 'Drawing', accessKey: 'w', command: 'insert-drawing' }),
-      item({ id: 'insert-signature', label: 'Signature', accessKey: 'u', command: 'insert-signature' }),
+      item({ id: 'insert-canvas', label: 'Canvas', accessKey: 'v', command: 'insert-canvas' }),
       item({
         id: 'insert-date-time',
         label: 'Date and time',
