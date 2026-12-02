@@ -377,6 +377,13 @@ function blockToHtml(block: Block | JsonObject, context?: BlocksRichHtmlContext)
     }
     return placeholder('Diagram');
   }
+  if (type === 'canvas') {
+    const raster = context?.blockPngDataUrl?.(block);
+    if (typeof raster === 'string' && raster.length > 0) {
+      return mediaImgHtml('Canvas', raster);
+    }
+    return placeholder('Canvas');
+  }
   const text = inlineText((block as JsonObject).content as unknown as BodyInline[] | undefined);
   if (text.length > 0) {
     return `<p${styleAttr(indentStyle(undefined, align))}>${escapeHtml(text)}</p>`;

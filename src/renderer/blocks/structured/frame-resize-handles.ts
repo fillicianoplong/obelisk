@@ -9,6 +9,9 @@ export type FrameHandle = FrameCorner | FrameEdge;
 export interface StructuredFrameSize {
   width: number;
   height: number;
+  /** Preview-only vertical shift when resizing from the top or left. */
+  offsetTop?: number;
+  offsetLeft?: number;
 }
 
 export interface StructuredFrameResizeOptions {
@@ -50,9 +53,13 @@ export function attachStructuredFrameResize(options: StructuredFrameResizeOption
   let active: FrameHandle | null = null;
   let startWidth = 0;
   let startHeight = 0;
+  let startOffsetTop = 0;
+  let startOffsetLeft = 0;
   let startRect: DOMRect | null = null;
   let liveWidth = 0;
   let liveHeight = 0;
+  let liveOffsetTop = 0;
+  let liveOffsetLeft = 0;
 
   const clampW = (width: number) => Math.min(options.maxWidth, Math.max(options.minWidth, Math.round(width)));
   const clampH = (height: number) => Math.min(options.maxHeight, Math.max(options.minHeight, Math.round(height)));
@@ -82,9 +89,13 @@ export function attachStructuredFrameResize(options: StructuredFrameResizeOption
       const size = options.readSize();
       startWidth = size.width;
       startHeight = size.height;
+      startOffsetTop = size.offsetTop ?? 0;
+      startOffsetLeft = size.offsetLeft ?? 0;
       startRect = options.host.getBoundingClientRect();
       liveWidth = startWidth;
       liveHeight = startHeight;
+      liveOffsetTop = startOffsetTop;
+      liveOffsetLeft = startOffsetLeft;
       try {
         handle.setPointerCapture(event.pointerId);
       } catch {
@@ -126,9 +137,24 @@ export function attachStructuredFrameResize(options: StructuredFrameResizeOption
         }
       }
 
+      let nextOffsetTop = startOffsetTop;
+      let nextOffsetLeft = startOffsetLeft;
+      if (hy === -1) {
+        nextOffsetTop = startOffsetTop + (startHeight - nextH);
+      }
+      if (hx === -1) {
+        nextOffsetLeft = startOffsetLeft + (startWidth - nextW);
+      }
       liveWidth = nextW;
       liveHeight = nextH;
-      options.onPreview({ width: liveWidth, height: liveHeight });
+      liveOffsetTop = nextOffsetTop;
+      liveOffsetLeft = nextOffsetLeft;
+      options.onPreview({
+        width: liveWidth,
+        height: liveHeight,
+        offsetTop: liveOffsetTop,
+        offsetLeft: liveOffsetLeft,
+      });
     });
 
     const finish = (event: PointerEvent) => {
@@ -142,7 +168,12 @@ export function attachStructuredFrameResize(options: StructuredFrameResizeOption
       }
       active = null;
       startRect = null;
-      options.onCommit({ width: liveWidth, height: liveHeight });
+      options.onCommit({
+        width: liveWidth,
+        height: liveHeight,
+        offsetTop: liveOffsetTop,
+        offsetLeft: liveOffsetLeft,
+      });
     };
     handle.addEventListener('pointerup', finish);
     handle.addEventListener('pointercancel', finish);

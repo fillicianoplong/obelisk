@@ -46,11 +46,19 @@
 
 .canvas-object-shell .canvas-ink-surface,
 .canvas-object-shell .canvas-diagram-preview,
-.canvas-object-shell .canvas-image-preview,
+.canvas-object-shell .canvas-object-image,
 .canvas-object-shell .canvas-signature-preview {
+  display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
   pointer-events: none;
+}
+
+.canvas-object-signature {
+  margin: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .canvas-object-shell.canvas-object-selected .canvas-ink-surface,
