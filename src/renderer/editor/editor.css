@@ -117,6 +117,11 @@
   margin: 0;
 }
 
+.page-sheet .ProseMirror > :is(p, h1, h2, h3, h4, h5, h6, blockquote, pre, ul, ol, hr) {
+  margin-block: var(--space-2xs) 0;
+  padding: var(--space-xs);
+}
+
 .page-sheet h1,
 .page-sheet h2,
 .page-sheet h3,
@@ -405,57 +410,33 @@
 .page-sheet ol[data-list-style] {
   list-style-position: outside;
   margin-block: 0.5em;
-  padding-inline-start: var(--indent-step);
+  padding-inline-start: 1.5em;
 }
 
-.page-sheet li[data-list-item][data-level='0'] {
+.page-sheet li[data-list-item],
+.page-sheet li[data-checklist-item] {
   padding-inline-start: 0;
   text-indent: 0;
 }
 
-.page-sheet li[data-checklist-item][data-level='0'] {
-  padding-inline-start: var(--indent-step);
-  text-indent: -0.75em;
-}
-
 .page-sheet li[data-level='1'] {
-  margin-inline-start: calc(var(--indent-step) * 1 - 1.5em);
+  margin-inline-start: calc(var(--indent-step) * 1);
 }
 
 .page-sheet li[data-level='2'] {
-  margin-inline-start: calc(var(--indent-step) * 2 - 1.5em);
+  margin-inline-start: calc(var(--indent-step) * 2);
 }
 
 .page-sheet li[data-level='3'] {
-  margin-inline-start: calc(var(--indent-step) * 3 - 1.5em);
+  margin-inline-start: calc(var(--indent-step) * 3);
 }
 
 .page-sheet li[data-level='4'] {
-  margin-inline-start: calc(var(--indent-step) * 4 - 1.5em);
+  margin-inline-start: calc(var(--indent-step) * 4);
 }
 
 .page-sheet li[data-level='5'] {
-  margin-inline-start: calc(var(--indent-step) * 5 - 1.5em);
-}
-
-.page-sheet li[data-checklist-item][data-level='1'] {
-  margin-inline-start: calc(var(--indent-step) * 1 - 1.75em);
-}
-
-.page-sheet li[data-checklist-item][data-level='2'] {
-  margin-inline-start: calc(var(--indent-step) * 2 - 1.75em);
-}
-
-.page-sheet li[data-checklist-item][data-level='3'] {
-  margin-inline-start: calc(var(--indent-step) * 3 - 1.75em);
-}
-
-.page-sheet li[data-checklist-item][data-level='4'] {
-  margin-inline-start: calc(var(--indent-step) * 4 - 1.75em);
-}
-
-.page-sheet li[data-checklist-item][data-level='5'] {
-  margin-inline-start: calc(var(--indent-step) * 5 - 1.75em);
+  margin-inline-start: calc(var(--indent-step) * 5);
 }
 
 .page-sheet ul[data-list-style] + ul[data-list-style],
@@ -467,11 +448,18 @@
 
 .page-sheet ul[data-list-style='checklist'] {
   list-style: none;
-  padding-inline-start: var(--indent-step);
+  padding-inline-start: 1.5em;
+}
+
+.page-sheet li[data-checklist-item] {
+  text-indent: -1.5em;
+  padding-inline-start: 1.5em;
 }
 
 .page-sheet li[data-checklist-item]::before {
   content: '☐ ';
+  display: inline-block;
+  width: 1.5em;
 }
 
 .page-sheet li[data-checklist-item][data-checked='true']::before {

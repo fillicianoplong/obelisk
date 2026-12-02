@@ -148,6 +148,13 @@ export function blockPngDataUrlFromDom(doc: Document, blockId: string): string |
         return raster;
       }
     }
+    const canvasSurface = node.querySelector('.canvas-block canvas, .canvas-stage canvas');
+    if (canvasSurface instanceof HTMLCanvasElement) {
+      const raster = dataUrlFromCanvas(canvasSurface);
+      if (raster !== null) {
+        return raster;
+      }
+    }
   }
   return null;
 }
