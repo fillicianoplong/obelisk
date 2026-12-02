@@ -13,9 +13,11 @@
 .canvas-frame-host {
   background: var(--color-surface-page);
   box-sizing: border-box;
+  height: calc(var(--canvas-frame-height, 0px) * var(--page-zoom, 1));
   max-width: 100%;
   overflow: hidden;
   position: relative;
+  width: min(calc(var(--canvas-frame-width, 100%) * var(--page-zoom, 1)), 100%);
 }
 
 .canvas-block.ProseMirror-selectednode .canvas-frame-host {
