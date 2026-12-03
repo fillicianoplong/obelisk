@@ -2,6 +2,9 @@ import { Plugin, TextSelection } from 'prosemirror-state';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
+  blockHandlePluginKey,
+  blockHandleState,
+  emptyBlockHandleState,
   lockBlockMenuGutter,
   selectBlockByIndex,
   selectedBlockRange,
@@ -167,7 +170,10 @@ function restoreEditorAfterContextMenu(view: EditorView, detail: ContextMenuRest
     const { doc } = view.state;
     const anchor = Math.max(0, Math.min(detail.selectionAnchor, doc.content.size));
     const head = Math.max(0, Math.min(detail.selectionHead, doc.content.size));
-    view.dispatch(view.state.tr.setSelection(textSelectionFromDocumentCoords(doc, anchor, head)));
+    let tr = view.state.tr.setSelection(textSelectionFromDocumentCoords(doc, anchor, head));
+    const drag = blockHandleState(view.state).drag;
+    tr = tr.setMeta(blockHandlePluginKey, drag === null ? emptyBlockHandleState() : { ...emptyBlockHandleState(), drag });
+    view.dispatch(tr);
     clearNativeTextSelection(view);
   }
   paintTableSelectionInDom(view.dom, view.state);
