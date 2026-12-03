@@ -168,6 +168,15 @@ export function gripSelectedBlockIndices(handle: BlockHandleState): number[] {
   return contiguousBlockIndices(handle.from, handle.to);
 }
 
+function multiBlockSelectionIncludes(state: EditorState, blockIndex: number): boolean {
+  const indices = selectedBlockIndices(state);
+  return indices.length > 1 && indices.includes(blockIndex);
+}
+
+function clearNativeTextSelection(view: EditorView): void {
+  view.dom.ownerDocument.getSelection()?.removeAllRanges();
+}
+
 export function selectedBlockIndices(state: EditorState): number[] {
   return gripSelectedBlockIndices(blockHandleState(state));
 }
@@ -1854,6 +1863,17 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     }
     if (blockIndex < 0 || blockIndex >= view.state.doc.childCount) {
       return;
+    }
+    const gripBeforeOpen = selectedBlockIndices(view.state);
+    if (
+      gripBeforeOpen.length <= 1
+      && !multiBlockSelectionIncludes(view.state, blockIndex)
+    ) {
+      const tr = selectBlockByIndex(view.state, blockIndex, false);
+      if (tr !== null) {
+        view.dispatch(markPreventEditorScrollToSelection(tr.setMeta('pointer', true)).setMeta('uiEvent', 'contextmenu'));
+        clearNativeTextSelection(view);
+      }
     }
     const detail: OpenGripContextMenuDetail = {
       blockIndex,

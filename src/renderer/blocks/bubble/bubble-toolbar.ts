@@ -1,5 +1,6 @@
 import { createLucideIcon } from './lucide.js';
 import { bubbleLayoutPaused } from './bubble-pointer-lock.js';
+import { destroyLineSpacingTool } from './line-spacing-menu.js';
 import { placeMenuInFront, restoreParkedMenu } from './place-floating-menu.js';
 import { scheduleFrame } from './schedule-frame.js';
 
@@ -440,6 +441,11 @@ export class BubbleToolbar {
   }
 
   destroy(): void {
+    for (const slot of this.slots.values()) {
+      if (slot.node.classList.contains('bubble-line-spacing-host')) {
+        destroyLineSpacingTool(slot.node);
+      }
+    }
     this.resizeObserver?.disconnect();
     this.unbindOutsideMore();
   }

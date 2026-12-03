@@ -487,7 +487,7 @@ export function posAtCoordsForEditor(
     if (onPage && onBox && pointerPosInListItem(view.state.doc, index, raw.pos)) {
       return raw;
     }
-    if (onPage && onBox && !isGapCaretBlock(node)) {
+    if (onPage && onBox && !node.isTextblock && !isGapCaretBlock(node)) {
       return raw;
     }
   }
