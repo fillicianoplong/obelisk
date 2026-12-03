@@ -141,6 +141,9 @@ const EXACT_SLASH_IDS: Readonly<Record<string, string>> = {
   drawing: 'drawing',
   sketch: 'drawing',
   pad: 'drawing',
+  sign: 'signature',
+  signature: 'signature',
+  link: 'link',
 };
 
 function slashItemById(itemId: string): SlashMenuItem | null {
@@ -228,6 +231,8 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
   } else if (ref.kind === 'drawing') {
     const body = defaultDrawingBody();
     node = createDrawingNode(tr.doc.type.schema, { type: 'drawing', id: priorBlockId, ...body } as never, priorBlockId);
+  } else if (ref.kind === 'image' || ref.kind === 'signature') {
+    return tr;
   } else {
     const { kind, level } = blockRefToKind(ref);
     node = createTextBlockNode(kind, tr.doc.type.schema, () => priorBlockId, { level });
@@ -253,8 +258,10 @@ export function applySlashMenuItem(
     if (item.command === undefined) {
       return null;
     }
-    // A command item, such as Link, removes the typed /text (or filter text) and leaves the caret there.
-    return state.tr.delete(slashPos, Math.max(slashPos, state.selection.head));
+    const head = Math.max(slashPos, state.selection.head);
+    const tr = state.tr.delete(slashPos, head);
+    const caret = Math.min(slashPos, tr.doc.content.size);
+    return tr.setSelection(TextSelection.create(tr.doc, caret));
   }
   const head = state.selection.head;
   const tr = state.tr.delete(slashPos, head);
