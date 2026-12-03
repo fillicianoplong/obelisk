@@ -141,11 +141,30 @@ export class TableBlockView implements NodeView {
     document.addEventListener('mouseup', finishRangeMouseUp);
     document.addEventListener('mousedown', resetDragStateOutside, true);
     this.table.addEventListener('mouseup', finishRangeMouseUp);
+    const onDocKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') {
+        return;
+      }
+      const sel = tableSelectionState(this.view.state);
+      const blockIndex = this.blockIndex();
+      if (sel.active === null || blockIndex === null || sel.active.blockIndex !== blockIndex) {
+        return;
+      }
+      const focus = this.view.dom.ownerDocument.activeElement;
+      if (focus instanceof HTMLElement && this.table.contains(focus) && focus.closest('.table-cell-input') !== null) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      this.focusCell(sel.active.row, sel.active.col, true);
+    };
+    view.dom.addEventListener('keydown', onDocKeyDown, true);
     this.endRangeDrag = () => {
       document.removeEventListener('mousemove', onDocumentMouseMove);
       document.removeEventListener('mouseup', finishRangeMouseUp);
       document.removeEventListener('mousedown', resetDragStateOutside, true);
       this.table.removeEventListener('mouseup', finishRangeMouseUp);
+      view.dom.removeEventListener('keydown', onDocKeyDown, true);
     };
     this.table.addEventListener('mousedown', (event) => {
       if (!(event instanceof MouseEvent)) {

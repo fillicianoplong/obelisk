@@ -76,7 +76,15 @@ function parentIsCodeBlock($pos: EditorState['selection']['$from']): boolean {
 
 function lineIsEmptyForSlash(state: EditorState): boolean {
   const { $from } = state.selection;
-  return $from.parent.isTextblock && $from.parentOffset === 0 && $from.parent.content.size === 0;
+  if (!$from.parent.isTextblock) {
+    return false;
+  }
+  if ($from.parentOffset === 0 && $from.parent.content.size === 0) {
+    return true;
+  }
+  const lineStart = $from.start();
+  const before = state.doc.textBetween(lineStart, $from.pos, '\0', '\0');
+  return before.length === 0 || /^\s*$/.test(before);
 }
 
 export function shouldOpenSlashMenu(state: EditorState): boolean {

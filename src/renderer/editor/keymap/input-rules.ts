@@ -6,6 +6,7 @@ import type { Attrs, MarkType, NodeType } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { TextSelection } from 'prosemirror-state';
 import { newBlockId } from '../block-id.js';
+import { withTrailingParagraphAfterStructured } from '../structured-block-trailing.js';
 import { editorSchema } from '../schema/index.js';
 import { typedShortcutsAllowed } from './guards.js';
 import { markCloseHistoryGroup } from '../history/groups.js';
@@ -149,9 +150,11 @@ function replaceBlockWithAtom(
       return null;
     }
     const blockId = blockIdAtTextblock(state, start);
+    const blockIndex = $from.index(0);
     const pos = $from.before();
-    const replaced = state.tr.replaceWith(pos, pos + $from.parent.nodeSize, create(blockId));
-    return markCloseHistoryGroup(replaced.setSelection(TextSelection.near(replaced.doc.resolve(pos + 1), 1)));
+    let tr = state.tr.replaceWith(pos, pos + $from.parent.nodeSize, create(blockId));
+    tr = withTrailingParagraphAfterStructured(tr, blockIndex, newBlockId);
+    return markCloseHistoryGroup(tr);
   });
 }
 

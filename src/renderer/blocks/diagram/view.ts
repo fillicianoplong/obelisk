@@ -9,6 +9,7 @@ import { blockStartPos } from '../table/position.js';
 import { stringifyPayload } from '../structured/payload.js';
 import { parseDiagramPayload } from './document.js';
 import { DiagramBubble } from './diagram-bubble.js';
+import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import '../bubble/bubble.css';
@@ -333,6 +334,17 @@ export class DiagramBlockView implements NodeView {
       this.dom.classList.add('ProseMirror-selectednode');
     }
     this.maybeEnterDisplayMode();
+    const doc = this.view.dom.ownerDocument;
+    this.bubble.toolbar.setPortaledVisible(true);
+    if (globalToolbarEnabled(doc)) {
+      dockBubbleRoot(this.bubble.toolbar.root);
+      const row = doc.querySelector('[data-global-toolbar-row]');
+      if (row instanceof HTMLElement) {
+        this.bubble.bindHost(row);
+      }
+      this.bubble.toolbar.layout();
+      return;
+    }
     requestAnimationFrame(() => {
       this.bubble.syncPlacement(this.dom);
       this.bubble.toolbar.layout();
@@ -340,6 +352,7 @@ export class DiagramBlockView implements NodeView {
   }
 
   deselectNode(): void {
+    this.bubble.toolbar.setPortaledVisible(false);
     syncBlockFocusRing(this.dom, { selected: false });
     this.dom.classList.remove('ProseMirror-selectednode');
     if (document.activeElement !== this.source) {
