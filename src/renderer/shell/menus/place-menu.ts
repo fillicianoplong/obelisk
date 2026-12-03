@@ -22,12 +22,14 @@ export function clampedMenuPoint(
   if (left < margin) {
     left = margin;
   }
-  const overflowBottom = top + height - (viewportHeight - margin);
-  if (overflowBottom > 0) {
-    top = Math.max(margin, top - overflowBottom);
+  if (top + height > viewportHeight - margin) {
+    top = clientY - height;
   }
   if (top < margin) {
     top = margin;
+  }
+  if (top + height > viewportHeight - margin) {
+    top = viewportHeight - margin - height;
   }
   return { left, top };
 }
