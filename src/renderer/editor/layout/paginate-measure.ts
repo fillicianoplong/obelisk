@@ -21,6 +21,8 @@ export interface RawFlowUnit {
   bottom: number;
   startsBlock: boolean;
   columnsInternal?: boolean;
+  tableInternal?: boolean;
+  tableRowIndex?: number;
   atomic?: boolean;
   spacerAtBlock?: boolean;
   blockFitsOnePage?: boolean;
@@ -79,6 +81,7 @@ export function measureTableRows(
 ): RawFlowUnit[] {
   const raw: RawFlowUnit[] = [];
   const rows = dom.querySelectorAll('.obelisk-table tr');
+  const multiRow = rows.length > 1;
   rows.forEach((row, index) => {
     if (!(row instanceof HTMLElement)) {
       return;
@@ -91,8 +94,10 @@ export function measureTableRows(
       top: rect.top,
       bottom: rect.bottom,
       startsBlock: index === 0,
-      atomic: true,
-      spacerAtBlock: index === 0,
+      atomic: multiRow ? false : true,
+      spacerAtBlock: multiRow ? undefined : true,
+      tableInternal: multiRow ? true : undefined,
+      tableRowIndex: multiRow ? index : undefined,
     });
   });
   if (raw.length === 0) {

@@ -25,7 +25,7 @@ test('spacerPosForUnit keeps atomic blocks and code hosts outside inner content'
     kind: 'line',
     startsBlock: false,
     atomic: true,
-  }), 30);
+  }), 40);
   assert.equal(spacerPosForUnit({
     pos: 40,
     blockPos: 30,
@@ -102,6 +102,30 @@ test('a code block that fits on one page moves whole before the block', async ()
   assert.equal(layout.spacers[0].pos, 18);
 });
 
+test('long code splits across every page boundary', async () => {
+  const { paginateFlow, textAreaHeight } = await loadRenderer(paginateUrl);
+  const page = box();
+  const limit = textAreaHeight(page);
+  const lineHeight = 20;
+  const lines = Math.ceil((limit * 2.5) / lineHeight);
+  const units = [];
+  let pos = 20;
+  for (let index = 0; index < lines; index += 1) {
+    units.push({
+      pos: index === 0 ? 18 : pos,
+      blockPos: 18,
+      height: lineHeight,
+      kind: 'line',
+      startsBlock: index === 0,
+    });
+    pos += 1;
+  }
+  const layout = paginateFlow(units, page);
+  assert.equal(layout.pageCount, 3);
+  assert.ok(layout.spacers.length >= 2, 'inserts a gap before each overflow');
+  assert.ok(layout.spacers.every((spacer) => spacer.pos >= 18), 'gaps use in-code positions');
+});
+
 test('long code splits at line boundaries using the line position for the gap', async () => {
   const { paginateFlow, textAreaHeight } = await loadRenderer(paginateUrl);
   const page = box();
@@ -126,7 +150,7 @@ test('long code splits at line boundaries using the line position for the gap', 
   assert.equal(layout.spacers[0].pos, 30);
 });
 
-test('each table row is paginated as an atomic unit', async () => {
+test('a two-row table that does not fit on the remainder moves to the next page', async () => {
   const { paginateFlow, textAreaHeight } = await loadRenderer(paginateUrl);
   const page = box();
   const limit = textAreaHeight(page);
@@ -138,8 +162,8 @@ test('each table row is paginated as an atomic unit', async () => {
       height: 80,
       kind: 'line',
       startsBlock: true,
-      atomic: true,
-      spacerAtBlock: true,
+      tableInternal: true,
+      tableRowIndex: 0,
     },
     {
       pos: 10,
@@ -147,12 +171,38 @@ test('each table row is paginated as an atomic unit', async () => {
       height: 80,
       kind: 'line',
       startsBlock: false,
-      atomic: true,
-      spacerAtBlock: true,
+      tableInternal: true,
+      tableRowIndex: 1,
     },
   ], page);
   assert.equal(layout.pageCount, 2);
-  assert.equal(layout.spacers[0].pos, 8);
+  assert.deepEqual(layout.unitPage.slice(1, 3), [1, 1]);
+});
+
+test('a multi-row table breaks between rows before the bottom margin', async () => {
+  const { paginateFlow, textAreaHeight } = await loadRenderer(paginateUrl);
+  const page = box();
+  const limit = textAreaHeight(page);
+  const rowHeight = 40;
+  const fillBeforeTable = limit - rowHeight * 2 - 20;
+  const units = [
+    { pos: 1, blockPos: 0, height: fillBeforeTable, kind: 'line', startsBlock: true },
+    ...[0, 1, 2, 3].map((row) => ({
+      pos: 10,
+      blockPos: 8,
+      height: rowHeight,
+      kind: 'line',
+      startsBlock: row === 0,
+      tableInternal: true,
+      tableRowIndex: row,
+    })),
+    { pos: 40, blockPos: 36, height: 24, kind: 'line', startsBlock: true },
+  ];
+  const layout = paginateFlow(units, page);
+  const tablePages = layout.unitPage.slice(1, 5);
+  assert.ok(tablePages.includes(0) && tablePages.includes(1), 'table spans two pages');
+  assert.equal(layout.unitPage[5], tablePages[tablePages.length - 1], 'paragraph follows last table rows');
+  assert.equal(layout.pageCount, 2);
 });
 
 test('paragraph spacing on pages scales with zoom in the format sheet', async () => {
