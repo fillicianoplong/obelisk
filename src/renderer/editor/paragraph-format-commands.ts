@@ -316,9 +316,9 @@ function paragraphAttrsAfterEnter(node: ProseNode): Record<string, unknown> {
   return {
     ...node.attrs,
     blockId: newBlockId(),
-    indentLeft: Number(node.attrs.indentLeft ?? 0),
-    indentFirst: Number(node.attrs.indentFirst ?? 0),
-    indentHanging: Number(node.attrs.indentHanging ?? 0),
+    indentLeft: 0,
+    indentFirst: 0,
+    indentHanging: 0,
   };
 }
 

@@ -6,8 +6,19 @@ import { Plugin, PluginKey } from 'prosemirror-state';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { effectiveLineSpacing, isLineSpacing } from '../../shared/schema/line-spacing.js';
 import { blockMoveKeymap, deleteSelectedBlocksCommand, moveBlockIndicesToDropCommand } from './block-move-commands.js';
-import { pagesViewActive, posAtCoordsForEditor } from './layout/page-pointer.js';
-import { blockPointerBandRect, pageBreakIndexAtClientPoint } from './page-break-pointer.js';
+import {
+  blockOverlapsPageFrame,
+  nearestBlockOnPage,
+  pageNumberAtClientY,
+  pagesViewActive,
+  pageTextBandForFrame,
+  posAtCoordsForEditor,
+} from './layout/page-pointer.js';
+import {
+  blockPointerBandRect,
+  pageBreakChromeHeightPx,
+  pageBreakIndexAtClientPoint,
+} from './page-break-pointer.js';
 import { markPreventEditorScrollToSelection } from './selection-scroll.js';
 import {
   BLOCK_HANDLE_FOCUS_BINDING,
@@ -313,6 +324,43 @@ function blockGutterWidthPx(view: EditorView, layer: HTMLElement): number {
   return (parseFloat(rootStyle.getPropertyValue('--size-block-gutter')) || 52) * pageZoomFactor(layer);
 }
 
+function gutterBlockBand(
+  view: EditorView,
+  blockIndex: number,
+  blockEl: HTMLElement,
+): { top: number; bottom: number } | null {
+  const node = view.state.doc.child(blockIndex);
+  if (node.type.name === 'page_break' && pagesViewActive(view)) {
+    const band = blockPointerBandRect(view, blockIndex);
+    if (band === null) {
+      return null;
+    }
+    return { top: band.top, bottom: band.bottom };
+  }
+  const blockRect = blockEl.getBoundingClientRect();
+  return { top: blockRect.top, bottom: blockRect.bottom };
+}
+
+function gutterHitAtIndex(
+  view: EditorView,
+  blockIndex: number,
+  clientX: number,
+  clientY: number,
+  gutterWidth: number,
+): boolean {
+  const blockEl = blockContentElement(view, blockIndex);
+  if (blockEl === null) {
+    return false;
+  }
+  const band = gutterBlockBand(view, blockIndex, blockEl);
+  if (band === null || clientY < band.top || clientY > band.bottom) {
+    return false;
+  }
+  const blockRect = blockEl.getBoundingClientRect();
+  const gutterLeft = blockRect.left - gutterWidth;
+  return clientX >= gutterLeft && clientX < blockRect.left;
+}
+
 export function blockIndexFromGutterColumn(
   view: EditorView,
   clientX: number,
@@ -327,32 +375,21 @@ export function blockIndexFromGutterColumn(
     return null;
   }
   const gutterWidth = blockGutterWidthPx(view, layer);
-  for (let blockIndex = 0; blockIndex < doc.childCount; blockIndex += 1) {
-    const blockEl = blockContentElement(view, blockIndex);
-    if (blockEl === null) {
-      continue;
-    }
-    const node = doc.child(blockIndex);
-    let bandTop: number;
-    let bandBottom: number;
-    if (node.type.name === 'page_break' && pagesViewActive(view)) {
-      const band = blockPointerBandRect(view, blockIndex);
-      if (band === null) {
+  if (pagesViewActive(view)) {
+    for (let blockIndex = 0; blockIndex < doc.childCount; blockIndex += 1) {
+      if (doc.child(blockIndex).type.name !== 'page_break') {
         continue;
       }
-      bandTop = band.top;
-      bandBottom = band.bottom;
-    } else {
-      const blockRect = blockEl.getBoundingClientRect();
-      bandTop = blockRect.top;
-      bandBottom = blockRect.bottom;
+      if (gutterHitAtIndex(view, blockIndex, clientX, clientY, gutterWidth)) {
+        return blockIndex;
+      }
     }
-    if (clientY < bandTop || clientY > bandBottom) {
+  }
+  for (let blockIndex = 0; blockIndex < doc.childCount; blockIndex += 1) {
+    if (pagesViewActive(view) && doc.child(blockIndex).type.name === 'page_break') {
       continue;
     }
-    const blockRect = blockEl.getBoundingClientRect();
-    const gutterLeft = blockRect.left - gutterWidth;
-    if (clientX >= gutterLeft && clientX < blockRect.left) {
+    if (gutterHitAtIndex(view, blockIndex, clientX, clientY, gutterWidth)) {
       return blockIndex;
     }
   }
@@ -372,7 +409,7 @@ export function pointerOverBlockContentBox(
   const blockEl = blockContentElement(view, blockIndex);
   const isTable = blockEl?.classList.contains('table-block') === true;
   const isBreak = view.state.doc.child(blockIndex).type.name === 'page_break';
-  const slack = isTable || isBreak ? 0 : 8;
+  const slack = isTable || isBreak ? 0 : 16;
   if (band.height <= 0 && !isBreak) {
     return false;
   }
@@ -429,16 +466,80 @@ function pointerInBlockHandleHit(
     && clientY <= rect.bottom;
 }
 
+function hoverBlockForPagesView(
+  view: EditorView,
+  clientX: number,
+  clientY: number,
+  blockIndex: number | null,
+): number | null {
+  if (blockIndex === null || !pagesViewActive(view)) {
+    return blockIndex;
+  }
+  const page = pageNumberAtClientY(view, clientY);
+  if (page === null) {
+    return blockIndex;
+  }
+  const band = pageTextBandForFrame(view, page);
+  if (band !== null && (clientY < band.top || clientY > band.bottom)) {
+    const near = nearestBlockOnPage(view, clientY, page);
+    if (near !== null) {
+      return near;
+    }
+  }
+  if (!blockOverlapsPageFrame(view, blockIndex, page)) {
+    return nearestBlockOnPage(view, clientY, page) ?? blockIndex;
+  }
+  if (!pointerOverBlockContentBox(view, blockIndex, clientX, clientY) && band !== null) {
+    if (clientY < band.top || clientY > band.bottom) {
+      return nearestBlockOnPage(view, clientY, page) ?? blockIndex;
+    }
+  }
+  return blockIndex;
+}
+
 function hoverBlockIndexFromPointer(view: EditorView, event: MouseEvent): number | null {
-  const gutterIndex = blockIndexFromGutterColumn(view, event.clientX, event.clientY);
+  if (event.target instanceof HTMLElement) {
+    const tableHost = event.target.closest('.table-block');
+    if (tableHost instanceof HTMLElement) {
+      const tableIndex = blockIndexFromStructuredDomTarget(view, tableHost);
+      if (tableIndex !== null) {
+        return tableIndex;
+      }
+    }
+    if (event.target.closest('.table-cell-input') !== null || event.target.closest('[data-table-cell]') !== null) {
+      const active = view.dom.ownerDocument.activeElement;
+      if (active instanceof HTMLElement && active.closest('.table-block') instanceof HTMLElement) {
+        const tableIndex = blockIndexFromStructuredDomTarget(view, active.closest('.table-block') as HTMLElement);
+        if (tableIndex !== null) {
+          return tableIndex;
+        }
+      }
+    }
+  }
+  const gutterIndex = hoverBlockForPagesView(
+    view,
+    event.clientX,
+    event.clientY,
+    blockIndexFromGutterColumn(view, event.clientX, event.clientY),
+  );
   if (gutterIndex !== null) {
     return gutterIndex;
   }
-  const boxIndex = blockIndexAtClientPoint(view, event.clientX, event.clientY);
+  const boxIndex = hoverBlockForPagesView(
+    view,
+    event.clientX,
+    event.clientY,
+    blockIndexAtClientPoint(view, event.clientX, event.clientY),
+  );
   if (boxIndex !== null) {
     return boxIndex;
   }
-  const index = blockIndexFromPointer(view, event);
+  const index = hoverBlockForPagesView(
+    view,
+    event.clientX,
+    event.clientY,
+    blockIndexFromPointer(view, event),
+  );
   if (index !== null && pointerOverBlockContentBox(view, index, event.clientX, event.clientY)) {
     return index;
   }
@@ -1187,13 +1288,7 @@ export function blockHandleLayoutForBlock(
   const layerRect = layer.getBoundingClientRect();
   let blockHeight = blockRect.height;
   if (view.state.doc.child(blockIndex).type.name === 'page_break' && pagesViewActive(view)) {
-    const band = blockPointerBandRect(view, blockIndex);
-    if (band !== null && band.height > 0) {
-      blockHeight = band.height;
-    } else {
-      const zoom = pageZoomFactor(layer);
-      blockHeight = Math.max(blockHeight, 20 * zoom);
-    }
+    blockHeight = pageBreakChromeHeightPx(blockEl);
   }
   if (blockEl.classList.contains('table-block')) {
     const table = blockEl.querySelector('.obelisk-table');
@@ -1208,10 +1303,27 @@ export function blockHandleLayoutForBlock(
   const rootStyle = getComputedStyle(view.dom.ownerDocument.documentElement);
   const gutterWidth = (parseFloat(rootStyle.getPropertyValue('--size-block-gutter')) || 52) * pageZoomFactor(layer);
   const gutterGap = (parseFloat(rootStyle.getPropertyValue('--size-block-handle-gap')) || 8) * pageZoomFactor(layer);
+  let top = blockRect.top - layerRect.top;
+  let height = blockHeight;
+  if (pagesViewActive(view)) {
+    const centerY = blockRect.top + blockHeight / 2;
+    const page = pageNumberAtClientY(view, centerY);
+    if (page !== null) {
+      const band = pageTextBandForFrame(view, page);
+      if (band !== null) {
+        const clipTop = Math.max(blockRect.top, band.top);
+        const clipBottom = Math.min(blockRect.bottom, band.bottom);
+        if (clipBottom > clipTop + 0.5) {
+          top = clipTop - layerRect.top;
+          height = clipBottom - clipTop;
+        }
+      }
+    }
+  }
   return {
-    top: blockRect.top - layerRect.top,
+    top,
     left: blockRect.left - layerRect.left - gutterWidth - gutterGap,
-    height: blockHeight,
+    height,
   };
 }
 
@@ -1703,7 +1815,22 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     if (menuOpen) {
       closeMenu(false);
     }
-    const blockIndex = gutterBlockIndex();
+    let blockIndex = gutterBlockIndex();
+    if (blockIndex < 0) {
+      const handle = target.closest('[data-block-index]');
+      if (handle instanceof HTMLElement) {
+        const raw = Number(handle.dataset.blockIndex);
+        if (Number.isInteger(raw)) {
+          blockIndex = raw;
+        }
+      }
+    }
+    if (blockIndex < 0) {
+      const hit = blockIndexAtClientPoint(view, event.clientX, event.clientY);
+      if (hit !== null) {
+        blockIndex = hit;
+      }
+    }
     if (blockIndex < 0 || blockIndex >= view.state.doc.childCount) {
       return;
     }
@@ -2119,7 +2246,18 @@ export function blockHandlePlugin(): Plugin {
           if (event.target.closest('.block-handle') !== null) {
             return true;
           }
+          if (event.button === 2) {
+            return false;
+          }
+          if (event.target.closest('[data-global-toolbar-row], [data-region="band-toolbar"]') !== null) {
+            return false;
+          }
           if (event.button === 0 && !event.altKey) {
+            const breakIndex = pageBreakIndexAtClientPoint(view, event.clientX, event.clientY);
+            if (breakIndex !== null) {
+              blockHandleMouseDown(view, event, breakIndex, null);
+              return true;
+            }
             const chromeIndex = blockIndexAtClientPoint(view, event.clientX, event.clientY);
             if (chromeIndex !== null && event.target instanceof HTMLElement) {
               const inText = event.target.closest(
@@ -2178,18 +2316,6 @@ export function blockHandlePlugin(): Plugin {
             && view.state.selection.eq(prevState.selection)
             && handleSame) {
             return;
-          }
-          if (pagesViewActive(view)) {
-            for (let index = 0; index < view.state.doc.childCount; index += 1) {
-              if (view.state.doc.child(index).type.name !== 'page_break') {
-                continue;
-              }
-              const el = blockContentElement(view, index);
-              const band = blockPointerBandRect(view, index);
-              if (el !== null && band !== null && band.height > 0) {
-                el.style.setProperty('--page-break-chrome-height', `${band.height}px`);
-              }
-            }
           }
           overlay?.sync(view);
         },

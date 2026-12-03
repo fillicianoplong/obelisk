@@ -1,22 +1,17 @@
 import type { Node as ProseNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { TextSelection } from 'prosemirror-state';
-import { blockIndexAtPos } from '../block-handle-plugin.js';
+import { blockIndexAtPos, blockPosAtIndex } from '../block-handle-plugin.js';
 import { createEquationNode } from '../../blocks/equation/commands.js';
 import { defaultFormulaLatex } from '../../blocks/equation/document.js';
-import { createImageNode } from '../../blocks/image/commands.js';
-import { createSignatureNode } from '../../blocks/signature/commands.js';
-import { DEFAULT_SIGNATURE_WIDTH } from '../../blocks/signature/document.js';
-import { createDiagramNode } from '../../blocks/diagram/commands.js';
-import { diagramPayloadJson, newShapeDiagramPayload } from '../../blocks/diagram/document.js';
-import { createDrawingNode } from '../../blocks/drawing/commands.js';
-import { defaultDrawingBody } from '../../blocks/drawing/document.js';
+import { createCanvasNode, canvasBodyForKind } from '../../blocks/canvas/commands.js';
 import { createTableNode } from '../../blocks/table/commands.js';
 import { defaultTableBody } from '../../blocks/table/document.js';
 import { createColumnsNode } from '../../blocks/columns/commands.js';
 import { defaultColumnsBody } from '../../blocks/columns/document.js';
 import { caretInsideBlock, createTextBlockNode } from '../block-commands.js';
 import {
+  finishStructuredBlockInsert,
   pageBreakNeedsTrailingParagraph,
   selectInsertedComplexBlock,
   withTrailingParagraphAfterStructured,
@@ -139,17 +134,23 @@ const EXACT_SLASH_IDS: Readonly<Record<string, string>> = {
   math: 'equation',
   latex: 'equation',
   formula: 'equation',
-  image: 'image',
-  img: 'image',
-  picture: 'image',
-  photo: 'image',
+  image: 'canvas',
+  img: 'canvas',
+  picture: 'canvas',
+  photo: 'canvas',
   column: 'columns',
-  draw: 'drawing',
-  drawing: 'drawing',
-  sketch: 'drawing',
-  pad: 'drawing',
-  sign: 'signature',
-  signature: 'signature',
+  draw: 'canvas',
+  drawing: 'canvas',
+  sketch: 'canvas',
+  pad: 'canvas',
+  diagram: 'canvas',
+  mermaid: 'canvas',
+  flowchart: 'canvas',
+  chart: 'canvas',
+  sign: 'canvas',
+  signature: 'canvas',
+  graphics: 'canvas',
+  canvas: 'canvas',
   link: 'link',
 };
 
@@ -197,14 +198,13 @@ function blockRefToKind(ref: SlashMenuBlockRef): { kind: TextBlockKind; level?: 
     case 'table':
       return { kind: 'paragraph' };
     case 'equation':
-    case 'image':
-    case 'diagram':
+    case 'canvas':
     case 'columns':
-    case 'drawing':
-    case 'signature':
       return { kind: 'paragraph' };
-    default:
-      return { kind: 'paragraph' };
+    default: {
+      const unreachable: never = ref;
+      return unreachable;
+    }
   }
 }
 
@@ -221,12 +221,9 @@ function slashBlockNeedsTrailingParagraph(kind: SlashMenuBlockRef['kind']): bool
     case 'quote':
     case 'code':
     case 'columns':
-    case 'image':
-    case 'signature':
+    case 'canvas':
     case 'equation':
     case 'table':
-    case 'diagram':
-    case 'drawing':
       return false;
     default: {
       const unreachable: never = kind;
@@ -253,46 +250,13 @@ export function nodeForSlashRef(
       blockId,
     );
   }
-  if (ref.kind === 'diagram') {
-    const shapePayload = diagramPayloadJson(newShapeDiagramPayload());
-    return createDiagramNode(
-      schema,
-      { type: 'diagram', id: blockId, source: shapePayload.source, canvas: shapePayload.canvas },
-      blockId,
-    );
+  if (ref.kind === 'canvas') {
+    return createCanvasNode(schema, canvasBodyForKind('ink'), blockId);
   }
   if (ref.kind === 'columns') {
     const count = ref.count ?? 2;
     const body = defaultColumnsBody(count);
     return createColumnsNode(schema, { type: 'columns', id: blockId, ...body } as never, blockId);
-  }
-  if (ref.kind === 'drawing') {
-    const body = defaultDrawingBody();
-    return createDrawingNode(schema, { type: 'drawing', id: blockId, ...body } as never, blockId);
-  }
-  if (ref.kind === 'image') {
-    return createImageNode(schema, {
-      type: 'image',
-      id: blockId,
-      sha256: '',
-      width: 4,
-      rotation: 0,
-      flipHorizontal: false,
-      flipVertical: false,
-      alt: '',
-    }, blockId);
-  }
-  if (ref.kind === 'signature') {
-    return createSignatureNode(schema, {
-      type: 'signature',
-      id: blockId,
-      sha256: '',
-      line: true,
-      width: DEFAULT_SIGNATURE_WIDTH,
-      labels: [],
-      align: 'left',
-      blank: false,
-    }, blockId);
   }
   const { kind, level } = blockRefToKind(ref);
   return createTextBlockNode(kind, schema, () => blockId, { level, text });
@@ -314,6 +278,9 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
     return withTrailingParagraphAfterStructured(replaced, blockIndex, newBlockId);
   }
   const inserted = replaced.doc.child(blockIndex);
+  if (inserted.type.name === 'code_block') {
+    return finishStructuredBlockInsert(replaced, blockPosAtIndex(replaced.doc, blockIndex), newBlockId);
+  }
   if (isComplexBlockGapCaret(inserted)) {
     return selectInsertedComplexBlock(replaced, blockIndex).scrollIntoView();
   }

@@ -11,5 +11,5 @@ export function wordClipboardHtml(fragment: string): string {
     return trimmed;
   }
   const body = `${START_FRAGMENT}${fragment}${END_FRAGMENT}`;
-  return `<html><body>${body}</body></html>`;
+  return `<?xml version="1.0" encoding="utf-8"?><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"></head><body>${body}</body></html>`;
 }

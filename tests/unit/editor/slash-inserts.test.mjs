@@ -73,36 +73,28 @@ function chooseSlash(view, word) {
   dispatchEditorKeyDown(view, 'Enter');
 }
 
-test('/image removes the trigger and opens the image picker dialog', async () => {
+test('/image removes the trigger and inserts a canvas block', async () => {
   const { slashMenuState } = await loadRenderer(slashUrl);
-  const { EDITOR_SHELL_COMMAND } = await loadRenderer(shellCmdUrl);
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
-  const win = view.dom.ownerDocument.defaultView;
-  const commands = [];
-  win.addEventListener(EDITOR_SHELL_COMMAND, (event) => {
-    commands.push(event.detail?.command);
-  });
   try {
     chooseSlash(view, 'image');
     assert.equal(slashMenuState(view.state).open, false);
-    assert.equal(view.state.doc.child(0).type.name, 'paragraph');
+    assert.equal(view.state.doc.child(0).attrs.blockType, 'canvas');
     assert.equal(view.state.doc.textContent, '');
-    assert.deepEqual(commands, ['insert-image-dialog']);
   } finally {
     view.destroy();
     restore();
   }
 });
 
-test('/signature removes the trigger and inserts a signature block in place', async () => {
+test('/signature removes the trigger and inserts a canvas block', async () => {
   const { slashMenuState } = await loadRenderer(slashUrl);
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
   try {
     chooseSlash(view, 'signature');
     assert.equal(slashMenuState(view.state).open, false);
     const block = view.state.doc.child(0);
-    assert.equal(block.attrs.blockType, 'signature');
-    assert.equal(JSON.parse(block.attrs.payload).sha256, '');
+    assert.equal(block.attrs.blockType, 'canvas');
     assert.equal(view.state.doc.childCount, 1);
   } finally {
     view.destroy();
@@ -140,12 +132,12 @@ test('/equation opens a dialog after inserting a formula block', async () => {
   }
 });
 
-test('/image does not insert an image block before the picker runs', async () => {
+test('/canvas inserts a single graphics block', async () => {
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
   try {
-    chooseSlash(view, 'image');
+    chooseSlash(view, 'canvas');
     assert.equal(view.state.doc.childCount, 1);
-    assert.equal(view.state.doc.child(0).type.name, 'paragraph');
+    assert.equal(view.state.doc.child(0).attrs.blockType, 'canvas');
     assert.equal(view.state.doc.child(0).textContent, '');
   } finally {
     view.destroy();

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { parseHTML } from 'linkedom';
 import { loadRenderer } from '../editor/load-renderer.mjs';
+
+const { document } = parseHTML('<!DOCTYPE html><html><body></body></html>');
+globalThis.document = document;
 
 const strokesUrl = new URL('../../../src/shared/drawing/strokes.ts', import.meta.url);
 const contentWidthUrl = new URL('../../../src/renderer/blocks/structured/content-width.ts', import.meta.url);
@@ -36,6 +40,44 @@ test('structured frame resize exposes corner and edge handles', async () => {
     onCommit: () => {},
   });
   assert.equal(host.querySelectorAll('.structured-frame-handle').length, 8);
+  detach();
+});
+
+test('north edge frame resize keeps bottom fixed via offsetTop preview', async () => {
+  const { attachStructuredFrameResize } = await loadRenderer(frameUrl);
+  let preview = null;
+  const host = document.createElement('div');
+  document.body.append(host);
+  Object.defineProperty(host, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => ({
+      top: 100,
+      left: 40,
+      bottom: 200,
+      right: 240,
+      width: 200,
+      height: 100,
+    }),
+  });
+  const detach = attachStructuredFrameResize({
+    host,
+    minWidth: 80,
+    maxWidth: 800,
+    minHeight: 60,
+    maxHeight: 600,
+    readSize: () => ({ width: 200, height: 100, offsetTop: 0, offsetLeft: 0 }),
+    onPreview: (size) => {
+      preview = size;
+    },
+    onCommit: () => {},
+  });
+  const north = host.querySelector('.structured-frame-n');
+  assert.ok(north instanceof HTMLElement);
+  north.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientY: 100 }));
+  north.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientY: 130 }));
+  assert.ok(preview !== null);
+  assert.equal(preview.height, 70);
+  assert.equal(preview.offsetTop, 30);
   detach();
 });
 

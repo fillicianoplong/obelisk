@@ -122,6 +122,10 @@ import {
   signatureBlockIndex,
   updateSignatureBlock,
 } from '../blocks/signature/commands.js';
+import {
+  applyCanvasSignatureAssetCommand,
+  selectedCanvasBlockIndex,
+} from '../blocks/canvas/commands.js';
 import { parseSignaturePayload } from '../blocks/signature/document.js';
 import { structuredNodeViews } from '../blocks/image/view.js';
 import { codeBlockNodeView } from '../blocks/code/view.js';
@@ -137,9 +141,11 @@ interface EditorCoreProps {
   header?: JsonObject;
   footer?: JsonObject;
   bandEdit?: BandEdit | null;
+  bandSelection?: BandEdit | null;
   zoom?: number;
   onChange: (tabId: string, state: EditorState) => void;
   onPageLabel: (label: string) => void;
+  onBandSelect?: (selection: BandEdit | null) => void;
   onBandEdit?: (part: 'header' | 'footer', page: number) => void;
   onBandClose?: (reason?: 'escape') => void;
   onBandChange?: (part: 'header' | 'footer', paragraph: JsonObject) => void;
@@ -598,7 +604,12 @@ function installEditorCommands(
           }
           return;
         }
-        applied = insertSignatureAssetCommand(asset)(view.state, dispatch, view);
+        const canvasIndex = selectedCanvasBlockIndex(view.state);
+        if (canvasIndex !== null) {
+          applied = applyCanvasSignatureAssetCommand(asset)(view.state, dispatch, view);
+        } else {
+          applied = insertSignatureAssetCommand(asset)(view.state, dispatch, view);
+        }
       });
       return applied;
     },
@@ -753,9 +764,11 @@ export function EditorCore({
   header,
   footer,
   bandEdit = null,
+  bandSelection = null,
   zoom = 100,
   onChange,
   onPageLabel,
+  onBandSelect,
   onBandEdit,
   onBandClose,
   onBandChange,
@@ -781,6 +794,7 @@ export function EditorCore({
   const marginsRef = useRef(margins);
   const zoomRef = useRef(zoom);
   const onBandCloseRef = useRef(onBandClose);
+  const onBandSelectRef = useRef(onBandSelect);
   const bandEditRef = useRef(bandEdit);
   const fileHandleRef = useRef(fileHandle);
   const documentPageCountRef = useRef(documentPageCount);
@@ -807,6 +821,7 @@ export function EditorCore({
   marginsRef.current = margins;
   zoomRef.current = zoom;
   onBandCloseRef.current = onBandClose;
+  onBandSelectRef.current = onBandSelect;
   bandEditRef.current = bandEdit;
   const [bandPx, setBandPx] = useState({ header: 0, footer: 0 });
   const bandPxRef = useRef(bandPx);
@@ -1004,8 +1019,14 @@ export function EditorCore({
       },
       handleDOMEvents: {
         mousedown(_view, event) {
-          if (bandEditRef.current !== null && event.button === 0) {
-            onBandCloseRef.current?.();
+          if (event.target instanceof HTMLElement) {
+            const inBand = event.target.closest('.page-band-layer') !== null;
+            if (!inBand) {
+              onBandSelectRef.current?.(null);
+              if (bandEditRef.current !== null && event.button === 0) {
+                onBandCloseRef.current?.();
+              }
+            }
           }
           wordClicks.onPointerDown(event);
           return false;
@@ -1200,8 +1221,19 @@ export function EditorCore({
       region.scrollTop = savedScroll.scrollTop;
       region.scrollLeft = savedScroll.scrollLeft;
     }
+    const onRegionScroll = () => {
+      if (!(region instanceof HTMLElement)) {
+        return;
+      }
+      onViewScrollRef.current?.(ownedTabId, {
+        scrollTop: region.scrollTop,
+        scrollLeft: region.scrollLeft,
+      });
+    };
+    region?.addEventListener('scroll', onRegionScroll, { passive: true });
 
     return () => {
+      region?.removeEventListener('scroll', onRegionScroll);
       if (syncKeyboardFrame !== null) {
         view.dom.ownerDocument.defaultView?.cancelAnimationFrame(syncKeyboardFrame);
       }
@@ -1396,11 +1428,13 @@ export function EditorCore({
                 header={header}
                 footer={footer}
                 editing={bandEdit}
+                selected={bandSelection}
                 headerOffsetPx={headerOffset}
                 headerGapPx={Math.max(0, box.marginTop - headerOffset)}
                 footerGapPx={Math.max(0, box.marginBottom - headerOffset)}
                 marginLeftPx={box.marginLeft}
                 marginRightPx={box.marginRight}
+                onSelect={(part, page) => onBandSelect?.({ part, page })}
                 onEdit={(part, page) => onBandEdit?.(part, page)}
                 onClose={(reason) => onBandClose?.(reason)}
                 onChange={(part, paragraph) => onBandChange?.(part, paragraph)}

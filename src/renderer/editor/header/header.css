@@ -20,7 +20,20 @@
 }
 
 .page-band-footer .page-band-chrome {
-  top: 100%;
+  bottom: 100%;
+  top: auto;
+}
+
+.page-band-footer {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.page-band-footer .page-band-hit {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
 }
 
 .page-band-label {
@@ -113,8 +126,13 @@
 
 .page-band:hover .page-band-hit,
 .page-band[data-editing='true'] .page-band-hit,
+.page-band[data-selected='true'] .page-band-hit,
 .page-band[data-mirror='true'] .page-band-hit {
   outline: calc(var(--space-2xs) / 2) dashed var(--color-border-control);
+}
+
+.page-band-bubble {
+  display: none;
 }
 
 .page-band-text,

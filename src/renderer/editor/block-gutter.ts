@@ -108,6 +108,9 @@ export function blockTypeLabel(node: ProseNode): string {
       if (node.attrs.blockType === 'drawing') {
         return 'Drawing';
       }
+      if (node.attrs.blockType === 'canvas') {
+        return 'Canvas';
+      }
       return 'Block';
     default:
       return 'Block';
@@ -191,11 +194,8 @@ function textTurnKind(ref: SlashMenuBlockRef): { kind: TextBlockKind; level?: nu
     case 'page-break':
     case 'table':
     case 'equation':
-    case 'image':
-    case 'diagram':
+    case 'canvas':
     case 'columns':
-    case 'drawing':
-    case 'signature':
       return null;
     default: {
       const leftover: never = ref;
@@ -298,12 +298,20 @@ function turnBlockIntoRef(
   if (text !== null) {
     const current = state.doc.child(blockIndex);
     const activeList = listKindForBlock(current);
-    if (activeList !== null && activeList === text.kind) {
-      const split = turnListItemsIntoParagraphs(state, blockIndex);
-      if (split !== null) {
-        return split;
+    if (activeList !== null) {
+      if (text.kind === 'paragraph' || text.kind === 'heading' || text.kind === 'quote') {
+        const split = turnListItemsIntoParagraphs(state, blockIndex);
+        if (split !== null) {
+          return split;
+        }
       }
-      return turnBlockInto(state, blockIndex, 'paragraph');
+      if (activeList === text.kind) {
+        const split = turnListItemsIntoParagraphs(state, blockIndex);
+        if (split !== null) {
+          return split;
+        }
+        return turnBlockInto(state, blockIndex, 'paragraph');
+      }
     }
     return turnBlockInto(state, blockIndex, text.kind, text.level);
   }

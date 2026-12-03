@@ -86,14 +86,14 @@ test('OBL-281: insert table selects the whole block without gap caret', async ()
 
 test('OBL-325: Enter below a selected drawing block inserts a paragraph', async () => {
   const { blockGapCaretState } = await loadRenderer(gapUrl);
-  const { insertDrawingCommand } = await loadRenderer(new URL('../../../src/renderer/blocks/drawing/commands.ts', import.meta.url));
+  const { insertCanvasCommand } = await loadRenderer(new URL('../../../src/renderer/blocks/canvas/commands.ts', import.meta.url));
   const { enterAfterSelectedBlockCommand } = await loadRenderer(
     new URL('../../../src/renderer/editor/structured-block-caret.ts', import.meta.url),
   );
   const { createTabEditorState } = await loadRenderer(stateUrl);
   let state = createTabEditorState();
-  assert.ok(insertDrawingCommand()(state, (tr) => { state = state.apply(tr); }));
-  const drawingIndex = [...Array(state.doc.childCount)].findIndex((_, i) => state.doc.child(i).attrs.blockType === 'drawing');
+  assert.ok(insertCanvasCommand('ink')(state, (tr) => { state = state.apply(tr); }));
+  const drawingIndex = [...Array(state.doc.childCount)].findIndex((_, i) => state.doc.child(i).attrs.blockType === 'canvas');
   assert.ok(drawingIndex >= 0);
   assert.equal(blockGapCaretState(state), null);
   assert.ok(enterAfterSelectedBlockCommand()(state, (tr) => { state = state.apply(tr); }));
@@ -112,14 +112,15 @@ test('OBL-329: turn-into code block keeps valid highlight ranges', async () => {
   assert.ok(tr);
   state = state.apply(tr);
   assert.equal(state.doc.child(0).type.name, 'code_block');
+  const { TextSelection } = await import('prosemirror-state');
+  assert.ok(state.selection instanceof TextSelection);
 });
 
-test('OBL-338: top-level list markers indent from the text edge', async () => {
+test('OBL-338: list nesting uses the same indent step as body text', async () => {
   const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
-  assert.match(css, /\.page-sheet ul\[data-list-style\][\s\S]*padding-inline-start:\s*var\(--indent-step\)/);
-  assert.match(css, /\.page-sheet ol\[data-list-style\][\s\S]*padding-inline-start:\s*var\(--indent-step\)/);
-  assert.match(css, /li\[data-list-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*0/);
-  assert.match(css, /li\[data-checklist-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*var\(--indent-step\)/);
+  assert.match(css, /li\[data-level='1'\][\s\S]*margin-inline-start:\s*calc\(var\(--indent-step\) \* 1\)/);
+  assert.match(css, /li\[data-checklist-item\][\s\S]*text-indent:\s*-1\.5em/);
+  assert.doesNotMatch(css, /li\[data-list-item\]\[data-level='0'\][\s\S]*margin-inline-start:\s*calc\(var\(--indent-step\) \* 1 - 1\.5em\)/);
 });
 
 test('OBL-339: checklist marker toggles checked state on click', async () => {
@@ -163,7 +164,7 @@ test('OBL-285: Turn into lists every block type on the context menu', async () =
   const labels = menuEntryLabels(composeContextMenu('block'));
   const turnAt = labels.indexOf('Turn into');
   assert.ok(turnAt >= 0);
-  for (const label of ['Text', 'Code block', 'Table', 'Drawing']) {
+  for (const label of ['Text', 'Code block', 'Table', 'Canvas']) {
     assert.ok(labels.indexOf(label) > turnAt, label);
   }
 });

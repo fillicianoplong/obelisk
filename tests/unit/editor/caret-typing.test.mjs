@@ -88,8 +88,8 @@ function caretAtEndOfFirstBlock(view) {
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1 + size)));
 }
 
-test('inserting a table uses gap caret; diagrams keep a gap caret', async () => {
-  const { NodeSelection } = await import('prosemirror-state');
+test('inserting a table focuses the first cell; diagrams keep a gap caret', async () => {
+  const { NodeSelection, TextSelection } = await import('prosemirror-state');
   const { editorMenuCommand } = await loadRenderer(menuUrl);
   const { applySlashMenuItem } = await loadRenderer(new URL('../../../src/renderer/editor/slash/slash-commands.ts', import.meta.url));
   const { tableSelectionState } = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
@@ -105,18 +105,18 @@ test('inserting a table uses gap caret; diagrams keep a gap caret', async () => 
     assert.equal(view.state.doc.child(tableAt).attrs.blockType, 'table');
     assert.equal(tableSelectionState(view.state).active, null);
     assert.equal(view.state.doc.childCount, tableAt + 1);
-    assert.ok(view.state.selection instanceof NodeSelection);
+    assert.deepEqual(tableSelectionState(view.state).active, { blockIndex: tableAt, row: 0, col: 0 });
 
     caretAtEndOfFirstBlock(view);
     const slashPos = view.state.selection.from;
     const slashState = view.state.apply(view.state.tr.insertText('/diagram', slashPos));
-    const tr = applySlashMenuItem(slashState, slashPos, { id: 'diagram', label: 'Diagram', block: { kind: 'diagram' } });
+    const tr = applySlashMenuItem(slashState, slashPos, { id: 'canvas', label: 'Canvas', block: { kind: 'canvas' } });
     assert.ok(tr);
     const next = slashState.apply(tr);
-    const diagramAt = [...Array(next.doc.childCount)].findIndex((_, index) => (
-      next.doc.child(index).attrs.blockType === 'diagram'
+    const canvasAt = [...Array(next.doc.childCount)].findIndex((_, index) => (
+      next.doc.child(index).attrs.blockType === 'canvas'
     ));
-    assert.ok(diagramAt >= 0);
+    assert.ok(canvasAt >= 0);
     assert.ok(next.selection instanceof NodeSelection);
     assert.equal(next.doc.childCount, 2);
   } finally {

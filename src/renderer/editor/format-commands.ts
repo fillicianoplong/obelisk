@@ -113,6 +113,21 @@ function applyCharacterMarkToBlockText(
   return tr;
 }
 
+function innerTextblockMarkRange(state: EditorState): { from: number; to: number } | null {
+  const { $from, empty } = state.selection;
+  if (!empty) {
+    return { from: state.selection.from, to: state.selection.to };
+  }
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    const node = $from.node(depth);
+    if (node.isTextblock && node.content.size > 0) {
+      const start = $from.start(depth);
+      return { from: start, to: start + node.content.size };
+    }
+  }
+  return null;
+}
+
 /** Replace a single character mark on the selection or stored marks (font dialog style). */
 function setCharacterMark(name: 'fontFamily' | 'fontSize', attrs: Record<string, unknown>): Command {
   return (state, dispatch) => {
@@ -142,6 +157,26 @@ function setCharacterMark(name: 'fontFamily' | 'fontSize', attrs: Record<string,
       return true;
     }
     if (empty) {
+      const nested = innerTextblockMarkRange(state);
+      if (nested !== null) {
+        let tr = state.tr;
+        tr.removeMark(nested.from, nested.to, type);
+        if (name === 'fontFamily') {
+          const family = attrs.family;
+          if (typeof family === 'string' && family !== DEFAULT_FONT_FAMILY) {
+            tr = tr.addMark(nested.from, nested.to, type.create({ family }));
+          }
+        } else {
+          const pt = Number(attrs.pt);
+          if (Number.isFinite(pt) && pt > 0 && pt !== DEFAULT_FONT_SIZE) {
+            tr = tr.addMark(nested.from, nested.to, type.create({ pt }));
+          }
+        }
+        if (dispatch) {
+          dispatch(tr);
+        }
+        return true;
+      }
       const index = caretBlockIndex(state);
       const node = state.doc.child(index);
       if (node.isTextblock && node.content.size > 0) {

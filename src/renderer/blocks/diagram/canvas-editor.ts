@@ -20,6 +20,7 @@ import {
   moveShape,
   resizeShape,
   snapDiagramBox,
+  setDiagramSnapSettings,
   setConnectorLabel,
   setConnectorStroke,
   setConnectorStyle,
@@ -39,7 +40,13 @@ import { blockGapCaretAfterBlock, clearBlockGapCaret } from '../../editor/block-
 import { enterAfterSelectedBlockCommand } from '../../editor/structured-block-caret.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
 import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
-import { diagramFrameHeightPx, diagramFrameWidthPx } from './document.js';
+import {
+  DEFAULT_DIAGRAM_GRID,
+  diagramFrameHeightPx,
+  diagramFrameWidthPx,
+  type DiagramBlockPayload,
+  type DiagramGridSettings,
+} from './document.js';
 import { updateDiagramFrameSizeCommand } from './commands.js';
 import {
   DIAGRAM_CANVAS_MAX,
@@ -59,6 +66,7 @@ import {
   DiagramBubble,
   type DiagramColorChannel,
   type DiagramTool,
+  type ShapeDiagramBubbleCallbacks,
 } from './diagram-bubble.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -77,6 +85,12 @@ type Selection =
   | { kind: 'none' }
   | { kind: 'shape'; id: string }
   | { kind: 'connector'; id: string };
+
+export interface EmbeddedDiagramHost {
+  readPayload: () => DiagramBlockPayload | null;
+  commitPayload: (payload: DiagramBlockPayload) => void;
+  commitFrameSize: (width: number, height: number) => void;
+}
 
 export class ShapeDiagramSession {
   readonly dom: HTMLElement;
@@ -119,6 +133,14 @@ export class ShapeDiagramSession {
 
   private shapeTextTap: { id: string; at: number } | null = null;
 
+  private gridSettings: DiagramGridSettings = { ...DEFAULT_DIAGRAM_GRID };
+
+  private readonly embedded: EmbeddedDiagramHost | null;
+
+  readonly frameElement: HTMLElement;
+
+  readonly toolbarElement: HTMLElement;
+
   private readonly onKeyDown: (event: KeyboardEvent) => void;
 
   private readonly onPointerDown: (event: PointerEvent) => void;
@@ -127,10 +149,16 @@ export class ShapeDiagramSession {
 
   private readonly onPointerUp: (event: PointerEvent) => void;
 
-  constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
+  constructor(
+    node: ProseNode,
+    view: EditorView,
+    getPos: () => number | undefined,
+    embedded: EmbeddedDiagramHost | null = null,
+  ) {
     this.node = node;
     this.view = view;
     this.getPos = getPos;
+    this.embedded = embedded;
     this.markerId = `diagram-arrow-${mintDiagramPartId('s')}`;
     this.dom = document.createElement('div');
     this.dom.className = 'diagram-block diagram-shape-block block-bubble-host';
@@ -152,6 +180,8 @@ export class ShapeDiagramSession {
       getConnectorStyle: () => this.connectorStyle,
       setConnectorStyle: (patch) => this.applyConnectorStyle(patch),
       deleteSelection: () => this.deleteSelection(),
+      getGrid: () => this.gridSettings,
+      setGrid: (patch) => this.applyGrid(patch),
     });
 
     const host = document.createElement('div');
@@ -176,8 +206,15 @@ export class ShapeDiagramSession {
     this.textEditor.setAttribute('aria-label', 'Shape text');
     host.append(this.svg, this.placeholder, this.textEditor);
     this.contentFrame.append(host);
-    this.dom.append(this.bubble.toolbar.root, this.contentFrame);
-    this.bubble.bindHost(this.dom);
+    this.frameElement = this.contentFrame;
+    this.toolbarElement = this.bubble.toolbar.root;
+    if (embedded === null) {
+      this.dom.append(this.bubble.toolbar.root, this.contentFrame);
+      this.bubble.bindHost(this.dom);
+    } else {
+      this.dom.append(this.contentFrame);
+      this.dom.classList.add('diagram-shape-embedded');
+    }
     this.detachFrameResize = attachStructuredFrameResize({
       host: this.contentFrame,
       minWidth: DIAGRAM_CANVAS_MIN,
@@ -199,6 +236,10 @@ export class ShapeDiagramSession {
         this.contentFrame.style.height = `${size.height}px`;
       },
       onCommit: (size) => {
+        if (this.embedded !== null) {
+          this.embedded.commitFrameSize(size.width, size.height);
+          return;
+        }
         updateDiagramFrameSizeCommand(size.width, size.height)(
           this.view.state,
           this.view.dispatch.bind(this.view),
@@ -221,7 +262,13 @@ export class ShapeDiagramSession {
     this.svg.addEventListener('pointerup', this.onPointerUp);
     this.svg.addEventListener('pointercancel', this.onPointerUp);
     this.svg.addEventListener('dblclick', (event) => this.onDoubleClick(event));
-    this.textEditor.addEventListener('keydown', (event) => this.onTextKey(event));
+    this.textEditor.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      this.onTextKey(event);
+    });
+    this.textEditor.addEventListener('beforeinput', (event) => {
+      event.stopPropagation();
+    });
     this.textEditor.addEventListener('blur', () => this.commitTextEdit());
     this.onKeyDown = (event) => this.onEditorKey(event);
     host.addEventListener('keydown', this.onKeyDown);
@@ -280,7 +327,7 @@ export class ShapeDiagramSession {
       && !gapAfter;
     if (nodeSelected) {
       this.selectNode();
-    } else {
+    } else if (this.textTarget === null) {
       this.deselectNode();
     }
     if (this.drag === null) {
@@ -298,6 +345,9 @@ export class ShapeDiagramSession {
   }
 
   stopEvent(event: Event): boolean {
+    if (event instanceof KeyboardEvent) {
+      return false;
+    }
     if (bubbleInteractionTarget(event.target)) {
       return true;
     }
@@ -328,7 +378,9 @@ export class ShapeDiagramSession {
     if (colorPickerOpen(this.view.dom.ownerDocument)) {
       return;
     }
-    this.commitTextEdit();
+    if (this.textTarget === null) {
+      this.commitTextEdit();
+    }
     this.bubble.closeColor();
     const root = this.bubble.toolbar.root;
     root.classList.remove('bubble--shown', 'bubble--docked', 'bubble--portaled');
@@ -351,11 +403,48 @@ export class ShapeDiagramSession {
     this.render();
   }
 
+  getDiagramTool(): DiagramTool {
+    return this.tool;
+  }
+
+  setDiagramTool(tool: DiagramTool): void {
+    this.setToolForTest(tool);
+  }
+
+  diagramDeleteSelection(): void {
+    this.deleteSelection();
+  }
+
+  isDiagramTextEditing(): boolean {
+    return this.textTarget !== null;
+  }
+
+  diagramHostToolbarCallbacks(): ShapeDiagramBubbleCallbacks {
+    return {
+      getTool: () => this.tool,
+      setTool: (tool) => {
+        this.tool = tool;
+        this.bubble.syncTool(tool);
+        this.render();
+      },
+      getColors: () => this.colors,
+      setColor: (channel, color) => this.applyColor(channel, color),
+      getConnectorStyle: () => this.connectorStyle,
+      setConnectorStyle: (patch) => this.applyConnectorStyle(patch),
+      deleteSelection: () => this.deleteSelection(),
+      getGrid: () => this.gridSettings,
+      setGrid: (patch) => this.applyGrid(patch),
+    };
+  }
+
   private canvas(): DiagramCanvas {
     return this.preview ?? this.readCanvas();
   }
 
   private readCanvas(): DiagramCanvas {
+    if (this.embedded !== null) {
+      return this.embedded.readPayload()?.canvas ?? emptyDiagramCanvas();
+    }
     return parseDiagramPayload(this.node.attrs)?.canvas ?? emptyDiagramCanvas();
   }
 
@@ -368,6 +457,41 @@ export class ShapeDiagramSession {
     if (this.selection.kind === 'connector') {
       this.commit(setConnectorStyle(this.readCanvas(), this.selection.id, patch));
     }
+  }
+
+  private applyGrid(patch: Partial<DiagramGridSettings>): void {
+    this.gridSettings = { ...this.gridSettings, ...patch };
+    setDiagramSnapSettings({ snap: this.gridSettings.snap, size: this.gridSettings.size });
+    this.bubble.syncGrid(this.gridSettings);
+    if (this.embedded !== null) {
+      const payload = this.embedded.readPayload();
+      if (payload !== null) {
+        this.embedded.commitPayload({ ...payload, grid: { ...this.gridSettings } });
+      }
+      this.render();
+      return;
+    }
+    const index = this.blockIndex();
+    if (index === null) {
+      this.render();
+      return;
+    }
+    const pos = blockStartPos(this.view.state.doc, index);
+    const payload = parseDiagramPayload(this.node.attrs);
+    if (payload === null) {
+      this.render();
+      return;
+    }
+    const tr = replaceDiagramPayload(this.view.state.tr, pos, this.node.attrs, {
+      ...payload,
+      grid: { ...this.gridSettings },
+    });
+    this.view.dispatch(tr);
+    const refreshed = this.view.state.doc.nodeAt(pos);
+    if (refreshed !== null) {
+      this.node = refreshed;
+    }
+    this.render();
   }
 
   private applyColor(channel: DiagramColorChannel, color: string): void {
@@ -403,6 +527,19 @@ export class ShapeDiagramSession {
       this.render();
       return;
     }
+    if (this.embedded !== null) {
+      const payload = this.embedded.readPayload();
+      if (payload !== null) {
+        this.embedded.commitPayload({
+          ...payload,
+          source: payload.source || 'shape',
+          canvas: next,
+        });
+      }
+      this.preview = null;
+      this.render();
+      return;
+    }
     const index = this.blockIndex();
     if (index === null) {
       return;
@@ -414,6 +551,7 @@ export class ShapeDiagramSession {
       canvas: next,
       align: payload?.align,
       indents: payload?.indents,
+      grid: payload?.grid,
     });
     this.preview = null;
     this.view.dispatch(tr);
@@ -611,7 +749,8 @@ export class ShapeDiagramSession {
         return;
       }
       this.textEditor.value = shape.text;
-      this.placeTextBox(shape.x, shape.y, shape.width, shape.height);
+      this.textEditor.rows = Math.max(3, Math.min(8, Math.ceil(shape.text.length / 24) + 2));
+      this.placeTextBox(shape.x, shape.y, Math.max(shape.width, 120), Math.max(shape.height, 40));
     } else {
       const connector = canvas.connectors.find((entry) => entry.id === target.id);
       const geometry = connector === undefined ? null : connectorGeometry(canvas, connector);
@@ -624,9 +763,9 @@ export class ShapeDiagramSession {
     this.textTarget = target;
     this.textEditor.hidden = false;
     this.textEditor.focus();
-    if (typeof this.textEditor.select === 'function') {
-      this.textEditor.select();
-    }
+    const end = this.textEditor.value.length;
+    this.textEditor.setSelectionRange(end, end);
+    this.bubble.syncTool(this.tool);
     this.render();
   }
 
@@ -673,7 +812,15 @@ export class ShapeDiagramSession {
   }
 
   private onEditorKey(event: KeyboardEvent): void {
-    if (this.textTarget !== null || !this.nodeIsSelected()) {
+    if (this.textTarget !== null) {
+      return;
+    }
+    if (this.embedded !== null) {
+      if (event.key === 'Delete' || event.key === 'Backspace' || (event.key === 'Enter' && !event.shiftKey)) {
+        return;
+      }
+    }
+    if (!this.nodeIsSelected()) {
       return;
     }
     if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -703,6 +850,9 @@ export class ShapeDiagramSession {
 
   private render(): void {
     const payload = parseDiagramPayload(this.node.attrs);
+    this.gridSettings = payload?.grid ?? { ...DEFAULT_DIAGRAM_GRID };
+    setDiagramSnapSettings({ snap: this.gridSettings.snap, size: this.gridSettings.size });
+    this.bubble.syncGrid(this.gridSettings);
     applyStructuredBlockLayoutStyles(this.dom, { align: payload?.align, indents: payload?.indents });
     if (payload !== null) {
       const frameWidth = diagramFrameWidthPx(payload);
@@ -737,6 +887,29 @@ export class ShapeDiagramSession {
     paper.setAttribute('height', String(canvas.height));
     this.svg.append(paper);
 
+    if (this.gridSettings.visible) {
+      const gridLayer = document.createElementNS(SVG_NS, 'g');
+      gridLayer.setAttribute('class', 'diagram-grid-lines');
+      const step = this.gridSettings.size;
+      for (let x = step; x < canvas.width; x += step) {
+        const line = document.createElementNS(SVG_NS, 'line');
+        line.setAttribute('x1', String(x));
+        line.setAttribute('y1', '0');
+        line.setAttribute('x2', String(x));
+        line.setAttribute('y2', String(canvas.height));
+        gridLayer.append(line);
+      }
+      for (let y = step; y < canvas.height; y += step) {
+        const line = document.createElementNS(SVG_NS, 'line');
+        line.setAttribute('x1', '0');
+        line.setAttribute('y1', String(y));
+        line.setAttribute('x2', String(canvas.width));
+        line.setAttribute('y2', String(y));
+        gridLayer.append(line);
+      }
+      this.svg.append(gridLayer);
+    }
+
     for (const connector of canvas.connectors) {
       this.svg.append(this.connectorNode(canvas, connector));
     }
@@ -750,7 +923,7 @@ export class ShapeDiagramSession {
       this.svg.append(this.handleGroup(selected));
     }
     const empty = canvas.shapes.length === 0 && canvas.connectors.length === 0 && this.drag === null;
-    this.placeholder.hidden = !empty;
+    this.placeholder.hidden = this.embedded !== null || !empty;
   }
 
   private connectorNode(canvas: DiagramCanvas, connector: DiagramConnector): SVGGElement {
@@ -1013,8 +1186,8 @@ export class ShapeDiagramSession {
   }
 
   private nodeIsSelected(): boolean {
-    const pos = this.getPos();
-    if (pos === undefined) {
+    const pos = this.selectionPos();
+    if (pos === null) {
       return false;
     }
     const selection = this.view.state.selection;

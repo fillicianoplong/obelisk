@@ -9,6 +9,9 @@ export type FrameHandle = FrameCorner | FrameEdge;
 export interface StructuredFrameSize {
   width: number;
   height: number;
+  /** Preview-only vertical shift when resizing from the top or left. */
+  offsetTop?: number;
+  offsetLeft?: number;
 }
 
 export interface StructuredFrameResizeOptions {
@@ -48,12 +51,15 @@ function verticalFactor(handle: FrameHandle): number {
 export function attachStructuredFrameResize(options: StructuredFrameResizeOptions): () => void {
   const handles = new Map<FrameHandle, HTMLButtonElement>();
   let active: FrameHandle | null = null;
-  let startX = 0;
-  let startY = 0;
   let startWidth = 0;
   let startHeight = 0;
+  let startOffsetTop = 0;
+  let startOffsetLeft = 0;
+  let startRect: DOMRect | null = null;
   let liveWidth = 0;
   let liveHeight = 0;
+  let liveOffsetTop = 0;
+  let liveOffsetLeft = 0;
 
   const clampW = (width: number) => Math.min(options.maxWidth, Math.max(options.minWidth, Math.round(width)));
   const clampH = (height: number) => Math.min(options.maxHeight, Math.max(options.minHeight, Math.round(height)));
@@ -80,13 +86,16 @@ export function attachStructuredFrameResize(options: StructuredFrameResizeOption
       event.preventDefault();
       event.stopPropagation();
       active = handleId;
-      startX = event.clientX;
-      startY = event.clientY;
       const size = options.readSize();
       startWidth = size.width;
       startHeight = size.height;
+      startOffsetTop = size.offsetTop ?? 0;
+      startOffsetLeft = size.offsetLeft ?? 0;
+      startRect = options.host.getBoundingClientRect();
       liveWidth = startWidth;
       liveHeight = startHeight;
+      liveOffsetTop = startOffsetTop;
+      liveOffsetLeft = startOffsetLeft;
       try {
         handle.setPointerCapture(event.pointerId);
       } catch {
@@ -95,44 +104,57 @@ export function attachStructuredFrameResize(options: StructuredFrameResizeOption
     });
 
     handle.addEventListener('pointermove', (event) => {
-      if (active !== handleId) {
-        return;
-      }
-      const rect = options.host.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) {
+      if (active !== handleId || startRect === null) {
         return;
       }
       const hx = horizontalFactor(handleId);
       const hy = verticalFactor(handleId);
+      const rect = startRect;
       let nextW = startWidth;
       let nextH = startHeight;
-      if (hx !== 0) {
-        const scaleX = 1 + ((event.clientX - startX) * hx) / rect.width;
-        nextW = clampW(startWidth * scaleX);
+
+      if (hy === -1) {
+        nextH = clampH(rect.bottom - event.clientY);
+      } else if (hy === 1) {
+        nextH = clampH(event.clientY - rect.top);
       }
-      if (hy !== 0) {
-        const scaleY = 1 + ((event.clientY - startY) * hy) / rect.height;
-        nextH = clampH(startHeight * scaleY);
+
+      if (hx === -1) {
+        nextW = clampW(rect.right - event.clientX);
+      } else if (hx === 1) {
+        nextW = clampW(event.clientX - rect.left);
       }
+
       const isCorner = FRAME_CORNERS.includes(handleId as FrameCorner);
-      if (isCorner && options.cornerLocksAspect !== false && startWidth > 0) {
+      if (isCorner && options.cornerLocksAspect !== false && startWidth > 0 && startHeight > 0) {
         const aspect = startHeight / startWidth;
-        if (hx !== 0 && hy === 0) {
-          nextH = clampH(nextW * aspect);
-        } else if (hy !== 0 && hx === 0) {
-          nextW = clampW(nextH / aspect);
-        } else if (hx !== 0 && hy !== 0) {
-          const scale = 1 + Math.max(
-            ((event.clientX - startX) * hx) / rect.width,
-            ((event.clientY - startY) * hy) / rect.height,
-          );
+        if (hx !== 0 && hy !== 0) {
+          const wFromPointer = hx === -1 ? rect.right - event.clientX : event.clientX - rect.left;
+          const hFromPointer = hy === -1 ? rect.bottom - event.clientY : event.clientY - rect.top;
+          const scale = Math.max(wFromPointer / startWidth, hFromPointer / startHeight);
           nextW = clampW(startWidth * scale);
-          nextH = clampH(startHeight * scale);
+          nextH = clampH(nextW * aspect);
         }
+      }
+
+      let nextOffsetTop = startOffsetTop;
+      let nextOffsetLeft = startOffsetLeft;
+      if (hy === -1) {
+        nextOffsetTop = startOffsetTop + (startHeight - nextH);
+      }
+      if (hx === -1) {
+        nextOffsetLeft = startOffsetLeft + (startWidth - nextW);
       }
       liveWidth = nextW;
       liveHeight = nextH;
-      options.onPreview({ width: liveWidth, height: liveHeight });
+      liveOffsetTop = nextOffsetTop;
+      liveOffsetLeft = nextOffsetLeft;
+      options.onPreview({
+        width: liveWidth,
+        height: liveHeight,
+        offsetTop: liveOffsetTop,
+        offsetLeft: liveOffsetLeft,
+      });
     });
 
     const finish = (event: PointerEvent) => {
@@ -145,7 +167,13 @@ export function attachStructuredFrameResize(options: StructuredFrameResizeOption
         // Ignore.
       }
       active = null;
-      options.onCommit({ width: liveWidth, height: liveHeight });
+      startRect = null;
+      options.onCommit({
+        width: liveWidth,
+        height: liveHeight,
+        offsetTop: liveOffsetTop,
+        offsetLeft: liveOffsetLeft,
+      });
     };
     handle.addEventListener('pointerup', finish);
     handle.addEventListener('pointercancel', finish);

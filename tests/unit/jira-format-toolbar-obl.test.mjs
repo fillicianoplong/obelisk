@@ -128,7 +128,7 @@ test('font and size changes keep the saved text selection (supplement to OBL-275
   }
 });
 
-test('Turn into Signature replaces the paragraph with a pending signature block', async () => {
+test('Turn into Canvas replaces the paragraph with a canvas block', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { applyBlockMenuAction } = await loadRenderer(gutterUrl);
   const { document, window } = parseHTML('<!DOCTYPE html><html><body></body></html>');
@@ -138,10 +138,11 @@ test('Turn into Signature replaces the paragraph with a pending signature block'
   const state = createTabEditorState();
   const view = new EditorView(host, { state });
   try {
-    assert.equal(applyBlockMenuAction(view.state, 0, 'block-turn-into-signature', view.dispatch.bind(view), view), true);
+    assert.equal(applyBlockMenuAction(view.state, 0, 'block-turn-into-canvas', view.dispatch.bind(view), view), true);
     const block = view.state.doc.child(0);
-    assert.equal(block.attrs.blockType, 'signature');
-    assert.equal(JSON.parse(block.attrs.payload).sha256, '');
+    assert.equal(block.attrs.blockType, 'canvas');
+    const payload = JSON.parse(block.attrs.payload);
+    assert.ok(Array.isArray(payload.objects));
   } finally {
     view.destroy();
     restore();

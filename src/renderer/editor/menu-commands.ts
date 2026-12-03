@@ -1,7 +1,8 @@
 import { redo, undo } from 'prosemirror-history';
 import type { Command, EditorState } from 'prosemirror-state';
 import { insertTextBlock } from './block-commands.js';
-import { withTrailingParagraphAfterStructured } from './structured-block-trailing.js';
+import { blockPosAtIndex } from './block-handle-plugin.js';
+import { finishStructuredBlockInsert, withTrailingParagraphAfterStructured } from './structured-block-trailing.js';
 import type { TextBlockKind } from './schema/index.js';
 import { newBlockId } from './block-id.js';
 import { applyBlockMenuAction, blockMenuActionEnabled, insertBlockMenuCommand } from './block-gutter.js';
@@ -24,7 +25,7 @@ import { dateTimeMenuCommand } from './date-time/commands.js';
 import { linkMenuCommand } from './link/commands.js';
 import { copyMenuCommand } from '../clipboard/editor-copy.js';
 import { pasteMenuCommand } from '../clipboard/editor-paste.js';
-import { insertDiagramCommand } from '../blocks/diagram/commands.js';
+import { canvasCommandEnabled, canvasMenuCommand } from '../blocks/canvas/commands.js';
 import { insertEquationCommand } from '../blocks/equation/commands.js';
 import { imageCommandEnabled, imageMenuCommand } from '../blocks/image/commands.js';
 import { drawingCommandEnabled, drawingMenuCommand } from '../blocks/drawing/commands.js';
@@ -62,7 +63,7 @@ function blockCommandIndex(state: EditorState, view?: EditorView): number {
   return caretBlockIndex(state);
 }
 
-const INSERT_KIND: Record<string, { kind: TextBlockKind; level?: number } | 'diagram' | null> = {
+const INSERT_KIND: Record<string, { kind: TextBlockKind; level?: number } | null> = {
   'insert-text': { kind: 'paragraph' },
   'insert-heading-1': { kind: 'heading', level: 1 },
   'insert-heading-2': { kind: 'heading', level: 2 },
@@ -75,10 +76,13 @@ const INSERT_KIND: Record<string, { kind: TextBlockKind; level?: number } | 'dia
   'insert-horizontal': { kind: 'divider' },
   'insert-page-break': { kind: 'page-break' },
   'insert-columns': null,
-  'insert-diagram': 'diagram',
 };
 
 export function editorMenuCommand(menuId: string): Command | null {
+  const canvasCommand = canvasMenuCommand(menuId);
+  if (canvasCommand !== null) {
+    return canvasCommand;
+  }
   const signatureCommand = signatureMenuCommand(menuId);
   if (signatureCommand !== null && !FORMAT_LAYOUT_MENU_IDS.has(menuId)) {
     return signatureCommand;
@@ -174,17 +178,17 @@ export function editorMenuCommand(menuId: string): Command | null {
     if (insert === null) {
       return null;
     }
-    if (insert === 'diagram') {
-      return insertDiagramCommand();
-    }
     return (state, dispatch, view) => {
       const index = caretBlockIndex(state);
       let tr = insertTextBlock(state.tr, insert.kind, newBlockId, {
         after: index,
         level: insert.level,
       });
+      const insertPos = blockPosAtIndex(tr.doc, index + 1);
       if (insert.kind === 'divider') {
         tr = withTrailingParagraphAfterStructured(tr, index + 1, newBlockId);
+      } else if (insert.kind === 'code') {
+        tr = finishStructuredBlockInsert(tr, insertPos, newBlockId);
       }
       if (dispatch) {
         dispatch(tr);
@@ -197,6 +201,9 @@ export function editorMenuCommand(menuId: string): Command | null {
 }
 
 export function editorMenuCommandEnabled(state: EditorState, menuId: string): boolean {
+  if (canvasCommandEnabled(state, menuId)) {
+    return true;
+  }
   if (signatureCommandEnabled(state, menuId)) {
     return true;
   }

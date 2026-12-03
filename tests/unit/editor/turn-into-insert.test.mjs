@@ -26,12 +26,9 @@ test('Turn into lists every block type and converts a paragraph', async () => {
     'Horizontal line',
     'Page break',
     'Table',
-    'Image',
     'Equation',
-    'Diagram',
+    'Canvas',
     'Columns',
-    'Drawing',
-    'Signature',
   ]) {
     assert.ok(labels.indexOf(label) > turnAt, label);
   }
@@ -43,10 +40,10 @@ test('Turn into lists every block type and converts a paragraph', async () => {
   assert.equal(next.doc.child(0).type.name, 'heading');
   assert.equal(next.doc.child(0).textContent, 'Hello');
   state = next;
-  assert.equal(editorMenuCommand('block-turn-into-image')(state, (tr) => {
+  assert.equal(editorMenuCommand('block-turn-into-canvas')(state, (tr) => {
     next = state.apply(tr);
   }), true);
-  assert.equal(next.doc.child(0).attrs.blockType, 'image');
+  assert.equal(next.doc.child(0).attrs.blockType, 'canvas');
   assert.equal(next.doc.childCount, 1);
   const { blockPosAtIndex } = await loadRenderer(new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url));
   const { assertComplexBlockSelected } = await import('./assert-complex-selection.mjs');
