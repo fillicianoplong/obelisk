@@ -158,7 +158,5 @@ test('OBL-361: docked toolbar omits heading style choices', async () => {
   const toolbar = new BubbleToolbar({ ariaLabel: 'Document formatting', ownerDocument: document });
   registerSharedTextFormatTools(toolbar, document, () => {}, undefined, { includeHeadingStyles: false });
   const styleSelect = toolbar.root.querySelector('select[aria-label="Text style"]');
-  assert.ok(styleSelect);
-  assert.equal(styleSelect.options.length, 1);
-  assert.equal(styleSelect.options[0].value, 'block-turn-into-text');
+  assert.equal(styleSelect, null);
 });

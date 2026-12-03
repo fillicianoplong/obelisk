@@ -1306,10 +1306,31 @@ export function blockHandleLayoutForBlock(
   let top = blockRect.top - layerRect.top;
   let height = blockHeight;
   if (pagesViewActive(view)) {
-    const centerY = blockRect.top + blockHeight / 2;
-    const page = pageNumberAtClientY(view, centerY);
-    if (page !== null) {
+    const frames = view.dom.ownerDocument.querySelectorAll('.page-frame[data-page]');
+    let bestPage: number | null = null;
+    let bestVisible = 0;
+    for (const frame of frames) {
+      if (!(frame instanceof HTMLElement)) {
+        continue;
+      }
+      const page = Number(frame.dataset.page);
+      if (!Number.isFinite(page) || page <= 0) {
+        continue;
+      }
       const band = pageTextBandForFrame(view, page);
+      if (band === null) {
+        continue;
+      }
+      const clipTop = Math.max(blockRect.top, band.top);
+      const clipBottom = Math.min(blockRect.bottom, band.bottom);
+      const visible = clipBottom - clipTop;
+      if (visible > bestVisible + 0.5) {
+        bestVisible = visible;
+        bestPage = page;
+      }
+    }
+    if (bestPage !== null) {
+      const band = pageTextBandForFrame(view, bestPage);
       if (band !== null) {
         const clipTop = Math.max(blockRect.top, band.top);
         const clipBottom = Math.min(blockRect.bottom, band.bottom);

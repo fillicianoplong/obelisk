@@ -1217,10 +1217,16 @@ export function EditorCore({
     layoutHost.onLayout(initialLayout);
     const region = view.dom.closest('.page-region');
     const savedScroll = initialViewScrollRef.current;
-    if (region instanceof HTMLElement && savedScroll !== undefined) {
+    const applySavedScroll = () => {
+      if (!(region instanceof HTMLElement) || savedScroll === undefined) {
+        return;
+      }
       region.scrollTop = savedScroll.scrollTop;
       region.scrollLeft = savedScroll.scrollLeft;
-    }
+    };
+    applySavedScroll();
+    queueMicrotask(applySavedScroll);
+    view.dom.ownerDocument.defaultView?.requestAnimationFrame(applySavedScroll);
     const onRegionScroll = () => {
       if (!(region instanceof HTMLElement)) {
         return;
