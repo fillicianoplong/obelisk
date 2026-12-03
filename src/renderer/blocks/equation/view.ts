@@ -65,9 +65,32 @@ export class EquationBlockView implements NodeView {
     this.source.addEventListener('focus', () => {
       this.dom.dataset.mode = 'edit';
     });
-    this.dom.addEventListener('mousedown', () => {
+    this.dom.addEventListener('mousedown', (event) => {
+      const target = event.target;
+      if (target === this.preview || (target instanceof Node && this.preview.contains(target))) {
+        this.dom.dataset.mode = 'edit';
+        this.source.focus();
+        return;
+      }
       this.dom.dataset.mode = 'edit';
     });
+    this.preview.addEventListener('dblclick', () => {
+      this.dom.dataset.mode = 'edit';
+      this.source.focus();
+    });
+  }
+
+  selectNode(): void {
+    this.dom.classList.add('ProseMirror-selectednode');
+    this.dom.dataset.mode = 'edit';
+    requestAnimationFrame(() => this.source.focus());
+  }
+
+  deselectNode(): void {
+    this.dom.classList.remove('ProseMirror-selectednode');
+    if (!this.dom.contains(document.activeElement)) {
+      this.dom.dataset.mode = 'display';
+    }
   }
 
   private blockIndex(): number | null {
@@ -117,14 +140,9 @@ export class EquationBlockView implements NodeView {
     if (target === this.source || (target instanceof Node && this.source.contains(target))) {
       return true;
     }
+    if (target === this.preview || (target instanceof Node && this.preview.contains(target))) {
+      return true;
+    }
     return false;
-  }
-
-  selectNode(): void {
-    this.dom.classList.add('ProseMirror-selectednode');
-  }
-
-  deselectNode(): void {
-    this.dom.classList.remove('ProseMirror-selectednode');
   }
 }

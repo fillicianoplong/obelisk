@@ -79,7 +79,10 @@ export class DiagramBubble {
     this.codeBtn.type = 'button';
     this.codeBtn.className = 'bubble-btn';
     this.codeBtn.textContent = 'Code';
-    this.codeBtn.addEventListener('click', () => this.callbacks.setMode('edit'));
+    this.codeBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      this.callbacks.setMode('edit');
+    });
     this.previewBtn = this.doc.createElement('button');
     this.previewBtn.type = 'button';
     this.previewBtn.className = 'bubble-btn is-on';

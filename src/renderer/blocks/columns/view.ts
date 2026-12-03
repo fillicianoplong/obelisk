@@ -245,6 +245,11 @@ export class ColumnsBlockView implements NodeView {
       }
     });
     editable.addEventListener('keydown', (keydown) => {
+      if (keydown.key === 'Enter' && keydown.shiftKey) {
+        keydown.preventDefault();
+        document.execCommand('insertLineBreak');
+        return;
+      }
       if (keydown.key === 'Enter' && !keydown.shiftKey) {
         keydown.preventDefault();
         const columnsNow = this.currentColumns();
