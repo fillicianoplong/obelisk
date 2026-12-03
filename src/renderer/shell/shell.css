@@ -14,6 +14,10 @@
   min-width: 0;
 }
 
+.shell:not([data-global-toolbar='on']) {
+  grid-template-rows: var(--size-titlebar) var(--size-menubar) 0px var(--size-tabstrip) minmax(0, 1fr) var(--size-statusbar);
+}
+
 .title-bar {
   -webkit-app-region: drag;
   align-items: center;

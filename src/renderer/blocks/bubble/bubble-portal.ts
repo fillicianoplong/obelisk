@@ -131,11 +131,17 @@ export function syncPortaledBubbles(view: EditorView): void {
       continue;
     }
     registration.onShow?.(view);
-    registration.toolbar.layout();
-    if (globalToolbarEnabled(view.dom.ownerDocument)) {
+    const doc = view.dom.ownerDocument;
+    if (globalToolbarEnabled(doc)) {
       dockBubbleRoot(registration.toolbar.root);
+      const row = doc.querySelector('[data-global-toolbar-row]');
+      if (row instanceof HTMLElement) {
+        registration.toolbar.bindHost(row);
+      }
+      registration.toolbar.layout();
       return;
     }
+    registration.toolbar.layout();
     const laidOutWidth = registration.toolbar.root.getBoundingClientRect().width;
     if (laidOutWidth > 0) {
       registration.toolbar.root.style.width = `${laidOutWidth}px`;
