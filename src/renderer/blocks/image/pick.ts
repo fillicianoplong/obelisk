@@ -1,6 +1,31 @@
 import type { EditorView } from 'prosemirror-view';
+import type { ImagePickResult } from '../../../shared/ipc/types.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
+import { applyPickedImage } from './commands.js';
 
+function reportImageNotice(view: EditorView, message: string): void {
+  requestShellCommand('image-notice', view.dom.ownerDocument.defaultView, message);
+}
+
+/** Insert > Image uses the main-process picker; tests force a path with OBELISK_IMAGE_PICK_PATH. */
 export function runImagePick(view: EditorView): void {
-  requestShellCommand('insert-image-dialog', view.dom.ownerDocument.defaultView);
+  void window.obelisk['image:pick']().then((result: ImagePickResult) => {
+    if (view.isDestroyed) {
+      return;
+    }
+    if (result.status === 'cancelled') {
+      return;
+    }
+    if (result.status === 'refused' || result.status === 'error') {
+      reportImageNotice(view, result.message);
+      return;
+    }
+    if (result.status === 'ok') {
+      applyPickedImage(result.image)(view.state, view.dispatch.bind(view), view);
+    }
+  }).catch(() => {
+    if (!view.isDestroyed) {
+      reportImageNotice(view, 'The image could not be opened.');
+    }
+  });
 }

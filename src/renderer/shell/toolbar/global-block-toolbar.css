@@ -20,6 +20,13 @@
   display: none !important;
 }
 
+.shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.drawing-toolbar.bubble--docked {
+  left: auto;
+  position: static;
+  right: auto;
+  top: auto;
+}
+
 .shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked {
   background: transparent;
   border: 0;
