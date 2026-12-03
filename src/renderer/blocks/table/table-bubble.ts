@@ -128,6 +128,7 @@ export class TableBubble {
       this.doc,
       (menuId) => runFormat(this.host.view, menuId),
       this.host.view,
+      { includeHeadingStyles: false },
     );
 
     this.toolbar.divider('div-extra');

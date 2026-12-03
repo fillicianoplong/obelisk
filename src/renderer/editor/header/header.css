@@ -24,18 +24,6 @@
   top: auto;
 }
 
-.page-band-footer {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-}
-
-.page-band-footer .page-band-hit {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-}
-
 .page-band-label {
   color: var(--color-text-secondary);
   font-family: var(--font-ui);

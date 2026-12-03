@@ -15,6 +15,7 @@ import {
 } from '../structured-block-caret.js';
 import { clickTargetsChecklistMarker } from '../checklist-click-plugin.js';
 import { pointerOverBlockPointerBand } from '../page-break-pointer.js';
+import { pointerHitsTextInk } from './text-ink-pointer.js';
 
 const LIST_ITEM_SELECTOR = 'li[data-list-item], li[data-checklist-item]';
 
@@ -258,6 +259,40 @@ export function pageNumberAtClientY(view: EditorView, clientY: number): number |
   return null;
 }
 
+/** Header/footer margin click (inside the page frame, outside the body text band). */
+export function pageBandMarginAtPoint(
+  view: EditorView,
+  clientX: number,
+  clientY: number,
+): { part: 'header' | 'footer'; page: number } | null {
+  if (!pagesViewActive(view)) {
+    return null;
+  }
+  const page = pageNumberAtClientY(view, clientY);
+  if (page === null) {
+    return null;
+  }
+  const frame = view.dom.ownerDocument.querySelector(`.page-frame[data-page="${page}"]`);
+  if (!(frame instanceof HTMLElement)) {
+    return null;
+  }
+  const frameRect = frame.getBoundingClientRect();
+  if (clientX < frameRect.left + 1 || clientX > frameRect.right - 1) {
+    return null;
+  }
+  const band = pageTextBandForFrame(view, page);
+  if (band === null) {
+    return null;
+  }
+  if (clientY >= frameRect.top && clientY < band.top - 2) {
+    return { part: 'header', page };
+  }
+  if (clientY > band.bottom + 2 && clientY <= frameRect.bottom) {
+    return { part: 'footer', page };
+  }
+  return null;
+}
+
 export function pageTextBandForFrame(
   view: EditorView,
   pageNumber: number,
@@ -445,7 +480,9 @@ export function posAtCoordsForEditor(
     const onBox = pointerOverBlockContentBox(view, index, clientX, clientY);
     const onPage = !pages || clickPage === null || blockOverlapsPageFrame(view, index, clickPage);
     if (onPage && onBox && node.isTextblock) {
-      return raw;
+      if (pointerHitsTextInk(view, clientX, clientY, raw.pos)) {
+        return raw;
+      }
     }
     if (onPage && onBox && pointerPosInListItem(view.state.doc, index, raw.pos)) {
       return raw;

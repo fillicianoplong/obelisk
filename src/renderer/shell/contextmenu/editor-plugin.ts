@@ -296,6 +296,10 @@ function multiBlockSelectionIncludes(state: EditorState, blockIndex: number): bo
   return indices.length > 1 && indices.includes(blockIndex);
 }
 
+function multiBlockGripIncludes(indices: readonly number[], blockIndex: number): boolean {
+  return indices.length > 1 && indices.includes(blockIndex);
+}
+
 function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEvent): void {
   event.preventDefault();
   view.dom.ownerDocument.querySelectorAll('.block-gutter-tooltip').forEach((tip) => {
@@ -305,6 +309,7 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
   });
   noteLiveSelection();
   try {
+    const gripBeforeOpen = selectedBlockIndices(view.state);
     const grip = anchorFromBlockGrip(view, event.target, event);
     const inTextContent = pointerInTextContent(event.target) && grip === null;
     let target = resolveContextTarget(view, event.clientX, event.clientY, event.target, false);
@@ -331,9 +336,10 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
       view.dispatch(view.state.tr.setMeta('tableContextMenu', true));
       queueMicrotask(() => paintTableSelectionInDom(view.dom, view.state));
     } else if (
-      target.kind === 'block'
+      gripBeforeOpen.length <= 1
+      && target.kind === 'block'
       && target.blockIndex !== null
-      && !multiBlockSelectionIncludes(view.state, target.blockIndex)
+      && !multiBlockGripIncludes(gripBeforeOpen, target.blockIndex)
     ) {
       const tr = selectBlockByIndex(view.state, target.blockIndex, false);
       if (tr !== null) {
@@ -341,10 +347,10 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
         clearNativeTextSelection(view);
       }
     } else if (
-      target.blockIndex !== null
+      gripBeforeOpen.length <= 1
+      && target.blockIndex !== null
       && imageBlockIndexFromDom(view, event.target) === target.blockIndex
-      && !multiBlockSelectionIncludes(view.state, target.blockIndex)
-      && selectedBlockIndices(view.state).length <= 1
+      && !multiBlockGripIncludes(gripBeforeOpen, target.blockIndex)
       && !inTextContent
     ) {
       const tr = selectBlockByIndex(view.state, target.blockIndex, false);
@@ -353,7 +359,7 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
         clearNativeTextSelection(view);
       }
     } else if (
-      selectedBlockIndices(view.state).length === 0
+      gripBeforeOpen.length === 0
       && selectedBlockRange(view.state) === null
       && !pointerInsideTextSelection(view, event)
     ) {
@@ -367,7 +373,9 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
       target = { ...target, ...gripRestore };
     }
     lockGutterForBlockMenu(view, target, grip !== null);
-    const gripBlockIndices = selectedBlockIndices(view.state);
+    const gripBlockIndices = gripBeforeOpen.length > 1
+      ? gripBeforeOpen
+      : selectedBlockIndices(view.state);
     void publishContextMenu(view, {
       tabId,
       ...target,

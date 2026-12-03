@@ -89,6 +89,9 @@ export class TableBlockView implements NodeView {
 
   private focusingCell = false;
 
+  /** Avoid handling the same programmatic cell-focus meta on every node view update. */
+  private consumedProgrammaticFocusKey: string | null = null;
+
   private readonly endRangeDrag: () => void;
 
   private readonly bubble: TableBubble;
@@ -487,7 +490,11 @@ export class TableBlockView implements NodeView {
     this.focusingCell = true;
     try {
       if (editable.ownerDocument.activeElement !== editable) {
-        editable.focus();
+        const page = editable.closest('.page-sheet');
+        if (page instanceof HTMLElement && editable.ownerDocument.activeElement === page) {
+          page.blur();
+        }
+        editable.focus({ preventScroll: true });
       }
       const range = editable.ownerDocument.createRange();
       const text = editable.textContent ?? '';
@@ -993,12 +1000,26 @@ export class TableBlockView implements NodeView {
     const blockIndex = this.blockIndex();
     if (pendingFocus !== null && blockIndex !== null && pendingFocus.blockIndex === blockIndex) {
       const { row, col } = pendingFocus;
-      this.focusCell(row, col, false);
-      queueMicrotask(() => {
-        if (!this.view.isDestroyed) {
-          this.view.dispatch(this.view.state.tr.setMeta(tableProgrammaticFocusKey, null));
-        }
-      });
+      const focusKey = `${blockIndex}:${row}:${col}`;
+      if (this.consumedProgrammaticFocusKey !== focusKey) {
+        this.consumedProgrammaticFocusKey = focusKey;
+        this.editing = { row, col };
+        this.dom.classList.remove('ProseMirror-selectednode');
+        syncBlockFocusRing(this.dom, { selected: false });
+        suppressPageFocusRing();
+        this.placeCaretInCell(row, col, { selectAll: false });
+        const win = this.view.dom.ownerDocument.defaultView;
+        win?.setTimeout(() => {
+          if (!this.view.isDestroyed) {
+            this.placeCaretInCell(row, col, { selectAll: false });
+          }
+        }, 0);
+        queueMicrotask(() => {
+          if (!this.view.isDestroyed && tableProgrammaticFocusKey.getState(this.view.state) !== null) {
+            this.view.dispatch(this.view.state.tr.setMeta(tableProgrammaticFocusKey, null));
+          }
+        });
+      }
     }
     requestAnimationFrame(() => {
       this.bubble.relayout();

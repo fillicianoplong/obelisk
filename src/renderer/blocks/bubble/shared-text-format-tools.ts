@@ -247,9 +247,7 @@ export function registerSharedTextFormatTools(
   options: SharedTextFormatToolsOptions = {},
 ): SharedTextFormatControls {
   const includeHeadingStyles = options.includeHeadingStyles !== false;
-  const textStyleRows = includeHeadingStyles
-    ? TEXT_STYLE_TOOL_OPTIONS
-    : TEXT_STYLE_TOOL_OPTIONS.filter((row) => row.menu === 'block-turn-into-text');
+  const textStyleRows = includeHeadingStyles ? TEXT_STYLE_TOOL_OPTIONS : [];
   let styleSelect: HTMLSelectElement | null = null;
   if (textStyleRows.length > 0) {
     const styleWrap = doc.createElement('span');

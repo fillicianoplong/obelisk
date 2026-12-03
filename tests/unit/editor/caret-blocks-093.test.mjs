@@ -102,6 +102,7 @@ test('page pointer prefers the block band under the click before page snapping',
 
 test('multi-select context menu keeps selection when more than one block is active', async () => {
   const source = await readFile(path.join(root, 'src/renderer/shell/contextmenu/editor-plugin.ts'), 'utf8');
-  assert.match(source, /selectedBlockIndices\(view\.state\)\.length === 0/);
-  assert.match(source, /selectedBlockIndices\(view\.state\)\.length <= 1/);
+  assert.match(source, /gripBeforeOpen\.length === 0/);
+  assert.match(source, /gripBeforeOpen\.length <= 1/);
+  assert.match(source, /gripBeforeOpen\.length > 1/);
 });
