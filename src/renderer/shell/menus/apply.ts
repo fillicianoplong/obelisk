@@ -134,7 +134,7 @@ function leafEnabled(item: MenuItem, context: LiveMenuContext): boolean {
   if (item.id === 'format-page-setup') {
     return context.documentView !== 'pageless';
   }
-  if (item.id === 'format-header') {
+  if (item.id === 'format-header' || item.id === 'insert-header-footer' || item.id === 'view-header-footer') {
     return context.documentView !== 'pageless';
   }
   if (

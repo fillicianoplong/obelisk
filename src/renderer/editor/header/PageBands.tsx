@@ -144,11 +144,11 @@ function Band({
           if (active || event.button !== 0) {
             return;
           }
+          event.preventDefault();
+          event.stopPropagation();
           if (event.detail > 1) {
             return;
           }
-          event.preventDefault();
-          event.stopPropagation();
           onSelect(part, page);
         }}
         onDoubleClick={(event) => {

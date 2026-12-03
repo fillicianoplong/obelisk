@@ -25,18 +25,28 @@ import {
 import { blockStartPos } from './position.js';
 import { selectionAfterStructureChange } from './format-commands.js';
 import { setTableSelection, tableProgrammaticFocusKey, tableSelectionState } from './selection.js';
+import { blockPosAtIndex } from '../../editor/block-handle-plugin.js';
+import { textCaretBesideExitBlock } from '../../editor/structured-block-caret.js';
 
 /** Table cell selection after insert (slash paths that keep editing inside the grid). */
 export function focusFirstTableCellAfterInsert(tr: Transaction, blockIndex: number): Transaction {
   const head = { blockIndex, row: 0, col: 0 };
-  return setTableSelection(clearBlockGapCaret(tr), {
+  let next = setTableSelection(clearBlockGapCaret(tr), {
     active: head,
     anchor: head,
     head,
   })
     .setMeta(tableProgrammaticFocusKey, head)
-    .setMeta('tableFocusCell', true)
-    .scrollIntoView();
+    .setMeta('tableFocusCell', true);
+  const beside = textCaretBesideExitBlock(next.doc, blockIndex, 'after')
+    ?? textCaretBesideExitBlock(next.doc, blockIndex, 'before');
+  if (beside !== null) {
+    next = next.setSelection(TextSelection.create(next.doc, beside));
+  } else {
+    const pos = blockPosAtIndex(next.doc, blockIndex);
+    next = next.setSelection(TextSelection.near(next.doc.resolve(Math.min(pos + 1, next.doc.content.size)), 1));
+  }
+  return next.scrollIntoView();
 }
 
 function insertTablePos(tr: Transaction, after: number | undefined): number {

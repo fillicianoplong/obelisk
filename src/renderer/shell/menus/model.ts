@@ -290,6 +290,12 @@ export const APP_MENUS: readonly AppMenu[] = [
       item({ id: 'insert-link', label: 'Link', accessKey: 'l', shortcut: 'Ctrl+K', ellipsis: true, command: 'insert-link' }),
       separator('insert-sep-6'),
       item({ id: 'insert-horizontal', label: 'Horizontal line', accessKey: 'h', command: 'insert-horizontal' }),
+      item({
+        id: 'insert-header-footer',
+        label: 'Header and footer',
+        accessKey: 'f',
+        command: 'format-header',
+      }),
       item({ id: 'insert-page-break', label: 'Page break', accessKey: 'p', shortcut: 'Ctrl+Enter', command: 'insert-page-break' }),
       separator('insert-sep-7'),
       submenu('insert-page-number', 'Page number', 'r', [
@@ -383,6 +389,13 @@ export const APP_MENUS: readonly AppMenu[] = [
         radio: true,
       }),
       separator('view-sep-1'),
+      item({
+        id: 'view-header-footer',
+        label: 'Header and footer',
+        accessKey: 'h',
+        command: 'format-header',
+      }),
+      separator('view-header-footer-sep'),
       item({ id: 'view-zoom-in', label: 'Zoom in', accessKey: 'i', shortcut: 'Ctrl++', command: 'view-zoom-in' }),
       item({ id: 'view-zoom-out', label: 'Zoom out', accessKey: 'o', accessOccurrence: 2, shortcut: 'Ctrl+-', command: 'view-zoom-out' }),
       item({ id: 'view-zoom-100', label: 'Zoom to 100%', accessKey: '1', shortcut: 'Ctrl+0', command: 'view-zoom-100' }),

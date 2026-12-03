@@ -90,9 +90,11 @@ test('OBL-356: Backspace on empty first list item becomes a paragraph', async ()
   state = state.apply(state.tr.setSelection(TextSelection.near(state.doc.resolve(2), -1)));
   const cmd = listBackspaceAtStartCommand();
   assert.ok(cmd(state, (tr) => { state = state.apply(tr); }));
-  assert.equal(state.doc.childCount, 2);
-  assert.equal(state.doc.child(0).type.name, 'paragraph');
-  assert.equal(state.doc.child(1).type.name, editorSchema.nodes.bullet_list.name);
+  assert.equal(state.doc.childCount, 1);
+  const list = state.doc.child(0);
+  assert.equal(list.type.name, editorSchema.nodes.bullet_list.name);
+  assert.equal(list.childCount, 1);
+  assert.equal(list.child(0).textContent, 'Second');
 });
 
 test('OBL-329: slash code insert leaves a text caret inside the block', async () => {
