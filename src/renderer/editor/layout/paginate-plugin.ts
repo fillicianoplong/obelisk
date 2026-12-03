@@ -4,9 +4,11 @@ import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { EditorView } from 'prosemirror-view';
 import {
-  pointerSelectionNeedsPageClamp,
+  pagesViewActive,
+  pointerOverBlockContentBox,
   posAtCoordsForEditor,
 } from './page-pointer.js';
+import { blockIndexAtPos } from '../block-handle-plugin.js';
 import { caretLineVisible } from '../../../shared/zoom.js';
 import type { FlowUnit, PageBox, PageLayout } from './paginate.js';
 import { applyColumnPageFlow, clearColumnPageFlow } from '../../blocks/columns/column-paging.js';
@@ -161,11 +163,19 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           if (event.target.closest('.block-handle') !== null) {
             return false;
           }
-          if (!pointerSelectionNeedsPageClamp(view, event.clientX, event.clientY)) {
+          if (!pagesViewActive(view)) {
             return false;
           }
           const hit = posAtCoordsForEditor(view, event.clientX, event.clientY);
           if (hit === null) {
+            return false;
+          }
+          const index = blockIndexAtPos(view.state.doc, hit.pos);
+          if (!pointerOverBlockContentBox(view, index, event.clientX, event.clientY)) {
+            return false;
+          }
+          const node = view.state.doc.child(index);
+          if (!node.isTextblock) {
             return false;
           }
           const { doc } = view.state;
@@ -415,6 +425,15 @@ function marginBeforeBreak(view: EditorView, pos: number): number {
     previous = previous.previousElementSibling;
   }
   if (!(previous instanceof HTMLElement)) {
+    return 0;
+  }
+  if (
+    previous.classList.contains('structured-block')
+    || previous.dataset.blockType === 'table'
+    || previous.dataset.blockType === 'image'
+    || previous.classList.contains('table-block')
+    || previous.classList.contains('image-block')
+  ) {
     return 0;
   }
   const style = view.dom.ownerDocument.defaultView?.getComputedStyle(previous);

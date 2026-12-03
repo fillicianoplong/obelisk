@@ -14,6 +14,7 @@ import type {
   ImageBlock,
   PlainListItem,
 } from '../../shared/schema/types.js';
+import { clampImageWidthInches } from '../blocks/image/layout.js';
 import { cleanAlt, displayInches, imageBytesFromDataUrl, rememberImage } from './image-bytes.js';
 import { allowedLinkAddress } from './link.js';
 import type { PastedImageAsset } from './types.js';
@@ -423,7 +424,7 @@ export async function imageBlockFromBytes(
     type: 'image',
     id: read.ids(),
     sha256: asset.sha256,
-    width: displayInches(asset.pixelWidth),
+    width: clampImageWidthInches(displayInches(asset.pixelWidth)),
     rotation: 0,
     flipHorizontal: false,
     flipVertical: false,

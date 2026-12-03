@@ -212,8 +212,7 @@ function confirmSlashMenuItem(): Command {
 function applyExactSlashCommand(state: EditorState, menu: SlashMenuState, view?: EditorView): Transaction | null {
   const { slashPos } = menu;
   const item = exactSlashCommandItem(state, slashPos, menu.typed);
-  if (item === null || item.block === null) {
-    // Command items like Link run from the menu or /link plus Space or Enter.
+  if (item === null) {
     return null;
   }
   return applySlashMenuItem(state, slashPos, item, view);
@@ -544,10 +543,14 @@ export function slashMenuPlugin(): Plugin {
         const menu = slashMenuState(view.state);
         if (menu.open) {
           if (text === ' ') {
+            const item = exactSlashCommandItem(view.state, menu.slashPos, menu.typed);
             const applied = applyExactSlashCommand(view.state, menu, view);
             if (applied !== null) {
               view.dispatch(closeSlashMenu(applied));
               view.focus();
+              if (item !== null) {
+                runSlashItemCommand(item, view);
+              }
               return true;
             }
           }
@@ -623,7 +626,7 @@ export function slashMenuPlugin(): Plugin {
         if (!menu.open) {
           return;
         }
-        const applied = applySlashMenuItem(editorView.state, menu.slashPos, row.item);
+        const applied = applySlashMenuItem(editorView.state, menu.slashPos, row.item, editorView);
         if (applied !== null) {
           editorView.dispatch(closeSlashMenu(applied));
           editorView.focus();
