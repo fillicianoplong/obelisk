@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { JsonObject } from '../../../shared/ipc/types.js';
 import { HeaderEditor, type HeaderEditorApi } from './HeaderEditor.js';
 import { HeaderText } from './HeaderText.js';
@@ -119,6 +119,26 @@ function Band({
 }) {
   const apiRef = useRef<HeaderEditorApi | null>(null);
   const active = editing?.part === part && editing.page === page;
+
+  useLayoutEffect(() => {
+    if (!active) {
+      return undefined;
+    }
+    const focusBand = () => {
+      apiRef.current?.focus();
+    };
+    focusBand();
+    queueMicrotask(focusBand);
+    const timer = window.setTimeout(focusBand, 0);
+    const frame = window.requestAnimationFrame(() => {
+      focusBand();
+      window.requestAnimationFrame(focusBand);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      window.cancelAnimationFrame(frame);
+    };
+  }, [active]);
   const isSelected = selected?.part === part && selected.page === page;
   const mirror = editing?.part === part && editing.page !== page;
   const label = part === 'header' ? 'Header' : 'Footer';

@@ -14,6 +14,7 @@ import {
   unbindBubblePortalListeners,
 } from '../bubble/bubble-portal.js';
 import { bubbleInteractionTarget, isElementNode } from '../bubble/block-focus.js';
+import { suppressPageFocusRing } from '../../shell/page-focus.js';
 
 export interface TableCellAddress {
   blockIndex: number;
@@ -40,6 +41,59 @@ export const tableSelectionKey = new PluginKey<TableSelectionState>('tableSelect
 export const tableProgrammaticFocusKey = new PluginKey<TableCellAddress | null>('tableProgrammaticFocus');
 
 const EMPTY: TableSelectionState = { active: null, anchor: null, head: null };
+
+function focusTableCellInput(view: EditorView, address: TableCellAddress): void {
+  for (const block of view.dom.querySelectorAll<HTMLElement>('.table-block')) {
+    let index: number;
+    try {
+      index = view.state.doc.resolve(view.posAtDOM(block, 0)).index(0);
+    } catch {
+      continue;
+    }
+    if (index !== address.blockIndex) {
+      continue;
+    }
+    block.classList.remove('ProseMirror-selectednode');
+    const input = block.querySelector<HTMLElement>(
+      `[data-table-cell][data-row="${address.row}"][data-col="${address.col}"] .table-cell-input`,
+    );
+    if (input === null) {
+      return;
+    }
+    suppressPageFocusRing();
+    const page = view.dom;
+    if (page.ownerDocument.activeElement === page) {
+      page.blur();
+    }
+    input.focus({ preventScroll: true });
+    try {
+      const selection = page.ownerDocument.getSelection?.();
+      if (selection !== null && selection !== undefined) {
+        const range = page.ownerDocument.createRange();
+        range.selectNodeContents(input);
+        if (typeof range.collapse === 'function') {
+          range.collapse(true);
+        }
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    } catch {
+      // linkedom and some hosts omit full Selection APIs.
+    }
+    return;
+  }
+}
+
+function scheduleProgrammaticTableCellFocus(view: EditorView, address: TableCellAddress): void {
+  const run = () => {
+    if (!view.isDestroyed) {
+      focusTableCellInput(view, address);
+    }
+  };
+  run();
+  queueMicrotask(run);
+  view.dom.ownerDocument.defaultView?.setTimeout(run, 0);
+}
 
 /** Suppress stale reaffirm timers after an intentional click outside the table. */
 let tableOutsideDismissedAt = 0;
@@ -582,6 +636,17 @@ export function tableSelectionPlugin(): Plugin {
       syncPortaledBubbles(view);
       return {
         update(nextView, prevState) {
+          const pendingFocus = tableProgrammaticFocusKey.getState(nextView.state) ?? null;
+          const prevPending = tableProgrammaticFocusKey.getState(prevState) ?? null;
+          if (
+            pendingFocus !== null
+            && (prevPending === null
+              || prevPending.blockIndex !== pendingFocus.blockIndex
+              || prevPending.row !== pendingFocus.row
+              || prevPending.col !== pendingFocus.col)
+          ) {
+            scheduleProgrammaticTableCellFocus(nextView, pendingFocus);
+          }
           const active = tableSelectionState(nextView.state).active;
           if (active !== null && !prevState.selection.eq(nextView.state.selection)) {
             let blockIndex: number | null = null;
@@ -592,6 +657,13 @@ export function tableSelectionPlugin(): Plugin {
               blockIndex = nextView.state.doc.resolve(sel.from).index(0);
             }
             if (blockIndex !== null && blockIndex !== active.blockIndex) {
+              const pendingFocus = tableProgrammaticFocusKey.getState(nextView.state) ?? null;
+              if (
+                pendingFocus != null
+                && pendingFocus.blockIndex === active.blockIndex
+              ) {
+                return;
+              }
               nextView.dispatch(setTableSelection(nextView.state.tr, null));
               syncPortaledBubbles(nextView);
             }
