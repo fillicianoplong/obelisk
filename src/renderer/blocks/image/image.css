@@ -9,6 +9,11 @@
   width: fit-content;
 }
 
+.page-sheet .structured-block + .image-block,
+.page-sheet .structured-block + p[data-caret-only='true'] + .image-block {
+  margin-top: 0;
+}
+
 .image-block.ProseMirror-selectednode,
 .image-block.image-block--draw-mode {
   outline: none;

@@ -61,7 +61,15 @@ function sanitizeTableRows(rows: unknown): JsonValue[] {
       if (typeof cell !== 'object' || cell === null || Array.isArray(cell)) {
         return cell;
       }
-      if ((cell as { kind?: string }).kind !== 'text') {
+      const kind = (cell as { kind?: string }).kind;
+      if (kind === 'formula') {
+        const source = String((cell as { source?: unknown }).source ?? '').trim();
+        if (source.length === 0) {
+          return { kind: 'text', content: [] };
+        }
+        return { kind: 'formula', source };
+      }
+      if (kind !== 'text') {
         return cell;
       }
       const content = stripEmptyInlineRuns((cell as { content?: unknown }).content);

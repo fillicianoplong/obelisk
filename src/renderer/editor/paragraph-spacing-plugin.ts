@@ -112,9 +112,18 @@ export function paragraphSpacingPlugin(document: () => DocumentMessage): Plugin 
   });
 }
 
+function emptyParagraphBetweenStructured(doc: ProseNode, blockIndex: number, node: ProseNode): boolean {
+  if (node.type.name !== 'paragraph' || node.content.size > 0) {
+    return false;
+  }
+  const prev = blockIndex > 0 ? doc.child(blockIndex - 1) : null;
+  const next = blockIndex < doc.childCount - 1 ? doc.child(blockIndex + 1) : null;
+  return prev?.type.name === 'structured_block' || next?.type.name === 'structured_block';
+}
+
 export function syncParagraphSpacingDom(view: EditorView, document: DocumentMessage): number {
-  const paragraphs: Array<{ el: HTMLElement; format: ParagraphFormatValue }> = [];
-  view.state.doc.forEach((node, offset) => {
+  const paragraphs: Array<{ el: HTMLElement; format: ParagraphFormatValue; node: ProseNode; blockIndex: number }> = [];
+  view.state.doc.forEach((node, offset, blockIndex) => {
     if (node.type.name !== 'paragraph') {
       return;
     }
@@ -123,11 +132,18 @@ export function syncParagraphSpacingDom(view: EditorView, document: DocumentMess
     if (el === null) {
       return;
     }
-    paragraphs.push({ el, format: formatFromNode(node, document) });
+    paragraphs.push({ el, format: formatFromNode(node, document), node, blockIndex });
   });
 
   for (let index = 0; index < paragraphs.length; index += 1) {
-    const { el, format } = paragraphs[index];
+    const { el, format, node, blockIndex } = paragraphs[index];
+    if (emptyParagraphBetweenStructured(view.state.doc, blockIndex, node)) {
+      el.dataset.effectiveSpaceBefore = '0';
+      el.dataset.effectiveSpaceAfter = '0';
+      el.dataset.caretOnly = 'true';
+      continue;
+    }
+    delete el.dataset.caretOnly;
     const prev = index > 0 ? paragraphs[index - 1] : null;
     let spaceBefore: SpacePt = format.spaceBefore;
     let spaceAfter: SpacePt = format.spaceAfter;
