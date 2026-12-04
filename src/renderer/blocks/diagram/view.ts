@@ -57,6 +57,10 @@ export class DiagramBlockView implements NodeView {
 
   private zoomPct = 100;
 
+  private holdSourceEdit = false;
+
+  private readonly onDocPointerDown: (event: Event) => void;
+
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
     this.view = view;
@@ -84,9 +88,17 @@ export class DiagramBlockView implements NodeView {
     this.bubble = new DiagramBubble(view, {
       getMode: () => this.mode,
       setMode: (mode) => {
-        this.setMode(mode);
         if (mode === 'edit') {
+          this.holdSourceEdit = true;
+          this.setMode('edit');
+          this.dockToolbar();
           this.source.focus();
+          return;
+        }
+        this.holdSourceEdit = false;
+        this.setMode('display');
+        if (this.view.dom.ownerDocument.activeElement === this.source) {
+          this.source.blur();
         }
       },
       getZoom: () => this.zoomPct,
@@ -109,11 +121,40 @@ export class DiagramBlockView implements NodeView {
       void this.commitSource();
     });
     this.source.addEventListener('focus', () => {
+      this.holdSourceEdit = true;
       this.setMode('edit');
+      this.dockToolbar();
     });
     this.source.addEventListener('blur', () => {
-      void this.onSourceBlur();
+      const win = this.view.dom.ownerDocument.defaultView;
+      if (win !== null && typeof win.requestAnimationFrame === 'function') {
+        win.requestAnimationFrame(() => {
+          void this.onSourceBlur();
+        });
+        return;
+      }
+      setTimeout(() => {
+        void this.onSourceBlur();
+      }, 0);
     });
+    this.onDocPointerDown = (event: Event) => {
+      if (!this.holdSourceEdit) {
+        return;
+      }
+      const target = event.target;
+      if (!(target instanceof Node)) {
+        return;
+      }
+      if (this.dom.contains(target) || bubbleInteractionTarget(target)) {
+        return;
+      }
+      this.holdSourceEdit = false;
+      if (this.view.dom.ownerDocument.activeElement === this.source) {
+        this.source.blur();
+      }
+      this.maybeEnterDisplayMode();
+    };
+    this.view.dom.ownerDocument.addEventListener('pointerdown', this.onDocPointerDown, true);
     const selectDiagramBlock = (): void => {
       const index = this.blockIndex();
       if (index === null) {
@@ -169,6 +210,7 @@ export class DiagramBlockView implements NodeView {
   }
 
   destroy(): void {
+    this.view.dom.ownerDocument.removeEventListener('pointerdown', this.onDocPointerDown, true);
     this.unsubscribeTheme();
     this.bubble.destroy();
   }
@@ -180,7 +222,7 @@ export class DiagramBlockView implements NodeView {
   }
 
   private maybeEnterDisplayMode(): void {
-    if (this.hasDiagramError || document.activeElement === this.source) {
+    if (this.holdSourceEdit || this.hasDiagramError || document.activeElement === this.source) {
       return;
     }
     const hasPreview = this.preview.querySelector('svg') !== null;
@@ -192,10 +234,25 @@ export class DiagramBlockView implements NodeView {
   private async onSourceBlur(): Promise<void> {
     await this.commitSource();
     await this.latestPaint;
-    if (document.activeElement === this.source) {
+    if (this.holdSourceEdit || document.activeElement === this.source) {
       return;
     }
     this.maybeEnterDisplayMode();
+  }
+
+  private dockToolbar(): void {
+    const doc = this.view.dom.ownerDocument;
+    this.bubble.toolbar.setPortaledVisible(true);
+    if (!globalToolbarEnabled(doc)) {
+      return;
+    }
+    dockBubbleRoot(this.bubble.toolbar.root);
+    const row = doc.querySelector('[data-global-toolbar-row]');
+    if (row instanceof HTMLElement) {
+      this.bubble.bindHost(row);
+      this.bubble.toolbar.root.style.maxWidth = `${row.clientWidth}px`;
+    }
+    this.bubble.toolbar.layout();
   }
 
   private blockIndex(): number | null {
@@ -335,16 +392,11 @@ export class DiagramBlockView implements NodeView {
     }
     this.maybeEnterDisplayMode();
     const doc = this.view.dom.ownerDocument;
-    this.bubble.toolbar.setPortaledVisible(true);
     if (globalToolbarEnabled(doc)) {
-      dockBubbleRoot(this.bubble.toolbar.root);
-      const row = doc.querySelector('[data-global-toolbar-row]');
-      if (row instanceof HTMLElement) {
-        this.bubble.bindHost(row);
-      }
-      this.bubble.toolbar.layout();
+      this.dockToolbar();
       return;
     }
+    this.bubble.toolbar.setPortaledVisible(true);
     requestAnimationFrame(() => {
       this.bubble.syncPlacement(this.dom);
       this.bubble.toolbar.layout();
@@ -352,12 +404,14 @@ export class DiagramBlockView implements NodeView {
   }
 
   deselectNode(): void {
+    if (this.holdSourceEdit || document.activeElement === this.source) {
+      this.dockToolbar();
+      return;
+    }
     this.bubble.toolbar.setPortaledVisible(false);
     syncBlockFocusRing(this.dom, { selected: false });
     this.dom.classList.remove('ProseMirror-selectednode');
-    if (document.activeElement !== this.source) {
-      this.maybeEnterDisplayMode();
-    }
+    this.maybeEnterDisplayMode();
   }
 
   ignoreMutation(): boolean {
