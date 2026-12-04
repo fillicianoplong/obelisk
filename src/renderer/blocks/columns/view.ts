@@ -1,10 +1,12 @@
 import type { Node as ProseNode } from 'prosemirror-model';
+import { NodeSelection } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import type { ColumnsBlock, NestedBlock } from '../../../shared/schema/types.js';
 import { COLUMN_GAP_IN } from '../../../shared/schema/limits.js';
 import { cssPixelsAt96Dpi } from '../../editor/layout/page.js';
 import { blockHandleState } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
+import { landCaretBesideExitBlockCommand } from '../../editor/structured-block-caret.js';
 import { stringifyPayload } from '../structured/payload.js';
 import {
   commitNestedColumnChange,
@@ -38,6 +40,8 @@ export class ColumnsBlockView implements NodeView {
 
   private suppressRender = false;
 
+  private structuralEdit = false;
+
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
     this.view = view;
@@ -56,6 +60,9 @@ export class ColumnsBlockView implements NodeView {
       }
     });
     this.dom.addEventListener('focusout', (event) => {
+      if (this.structuralEdit) {
+        return;
+      }
       const next = event.relatedTarget;
       if (next instanceof HTMLElement && this.dom.contains(next)) {
         return;
@@ -257,28 +264,52 @@ export class ColumnsBlockView implements NodeView {
         if (columnsNow === null || blockIndex === null) {
           return;
         }
-        this.flushEdits(false);
-        const fresh = this.currentColumns();
-        if (fresh === null) {
-          return;
+        if (this.commitTimer !== null) {
+          clearTimeout(this.commitTimer);
+          this.commitTimer = null;
         }
-        const currentBlocks = fresh.columns[columnIndex]?.blocks ?? [];
-        const at = currentBlocks.findIndex((entry) => entry.id === block.id);
-        const insertAt = at < 0 ? currentBlocks.length : at + 1;
-        const next = commitNestedColumnChange(fresh, columnIndex, [
-          ...currentBlocks.slice(0, insertAt),
-          emptyParagraph(newBlockId()),
-          ...currentBlocks.slice(insertAt),
-        ]);
-        this.suppressRender = false;
-        this.commit(next);
-        window.requestAnimationFrame(() => {
+        this.structuralEdit = true;
+        try {
+          this.flushEdits(false);
+          const fresh = this.currentColumns();
+          if (fresh === null) {
+            return;
+          }
+          const currentBlocks = fresh.columns[columnIndex]?.blocks ?? [];
+          const at = currentBlocks.findIndex((entry) => entry.id === block.id);
+          const insertAt = at < 0 ? currentBlocks.length : at + 1;
+          const next = commitNestedColumnChange(fresh, columnIndex, [
+            ...currentBlocks.slice(0, insertAt),
+            emptyParagraph(newBlockId()),
+            ...currentBlocks.slice(insertAt),
+          ]);
+          // A focused nested field suppresses redraws so typing does not reset the caret.
+          // Adding a line has to redraw, or the new paragraph never appears.
+          this.focusedEditor = null;
+          this.suppressRender = false;
+          this.commit(next);
+          if (this.view.state.selection instanceof NodeSelection && blockIndex !== null) {
+            landCaretBesideExitBlockCommand(blockIndex, 'after')(this.view.state, (tr) => {
+              this.structuralEdit = true;
+              this.view.dispatch(tr);
+            });
+          }
           const stacks = this.row.querySelectorAll<HTMLElement>('.column-stack');
-          const stack = stacks[columnIndex];
-          const editables = stack?.querySelectorAll<HTMLElement>('[data-nested-editable]');
-          const target = editables?.[insertAt];
-          target?.focus();
-        });
+          const inserted = stacks[columnIndex]?.querySelectorAll<HTMLElement>('[data-nested-editable]')[insertAt];
+          if (inserted !== undefined) {
+            const range = inserted.ownerDocument.createRange();
+            if (typeof range.collapse === 'function') {
+              inserted.focus();
+              range.selectNodeContents(inserted);
+              range.collapse(true);
+              const selection = inserted.ownerDocument.getSelection();
+              selection?.removeAllRanges();
+              selection?.addRange(range);
+            }
+          }
+        } finally {
+          this.structuralEdit = false;
+        }
       }
     });
   }
