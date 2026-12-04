@@ -59,6 +59,7 @@ import {
   watchSelectionDrag,
 } from './select-word.js';
 import {
+  blockGripSelectionActive,
   blockHandlePluginKey,
   emptyBlockHandleState,
   selectBlockByIndex,
@@ -903,6 +904,21 @@ export function EditorCore({
         // Chromium moves a contenteditable caret to the end when the page is
         // focused. That selection has no key, click, or composition behind it.
         // Applying it drops the caret this tab was showing.
+        // A block selection has no DOM range. Chromium then parks a caret and
+        // that selection would drop the blocks before Ctrl+C or Ctrl+X.
+        if (
+          !placing
+          && blockGripSelectionActive(view.state)
+          && transaction.selectionSet
+          && !transaction.docChanged
+          && !transaction.getMeta('pointer')
+          && transaction.getMeta('uiEvent') == null
+          && transaction.getMeta('composition') == null
+          && !transaction.getMeta('blockHandleKeep')
+          && transaction.getMeta(blockHandlePluginKey) === undefined
+        ) {
+          return;
+        }
         if (!placing && isUnpromptedEdgeSelection(transaction, view.state.selection)) {
           if (places < 5 && !placeQueued) {
             places += 1;

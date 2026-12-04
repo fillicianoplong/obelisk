@@ -37,7 +37,7 @@ function tableBlock(blockId = id(5)) {
     type: 'table',
     id: blockId,
     headerRow: true,
-    columnWidths: [2, 2, 2],
+    columnWidths: [2, 2],
     rows: [
       { cells: [{ kind: 'text', content: [{ type: 'text', text: 'A' }] }, { kind: 'text', content: [{ type: 'text', text: 'B' }] }] },
       { cells: [{ kind: 'text', content: [{ type: 'text', text: '1' }] }, { kind: 'text', content: [{ type: 'text', text: '2' }] }] },
@@ -212,4 +212,269 @@ test('rich HTML and plain text flavors are written for copied blocks', async () 
     view.destroy();
     restore();
   }
+});
+
+function selectBlocks(view, blockHandlePluginKey, finishBlockRangeTransaction, from, to) {
+  let tr = finishBlockRangeTransaction(view.state.tr, from, to);
+  tr = tr.setMeta(blockHandlePluginKey, {
+    anchor: from,
+    from,
+    to,
+    drag: null,
+    hoverBlock: null,
+    hoverPinned: false,
+  });
+  view.dispatch(tr);
+}
+
+test('AC-15: Ctrl+X on the only selected block removes it and it can be pasted', async () => {
+  const { blockHandlePluginKey } = await loadRenderer(blockHandleUrl);
+  const { finishBlockRangeTransaction } = await loadRenderer(blockMoveUrl);
+  const { isBlockId } = await loadRenderer(blockIdUrl);
+  const { applySanitizedPaste } = await loadRenderer(editorPasteUrl);
+  const sourceId = id(30);
+  const { view, restore } = await editorView([paragraph('Gone', sourceId)]);
+  const { view: target, restore: restoreTarget } = await editorView([paragraph('Stay', id(31))]);
+  try {
+    selectBlocks(view, blockHandlePluginKey, finishBlockRangeTransaction, 0, 0);
+    const { data, store } = clipboardStore();
+    const event = new view.dom.ownerDocument.defaultView.Event('cut', { bubbles: true, cancelable: true });
+    event.clipboardData = data;
+    view.dom.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(view.state.doc.childCount, 1);
+    assert.equal(view.state.doc.textContent, '');
+    assert.notEqual(view.state.doc.child(0).attrs.blockId, sourceId);
+    assert.match(store.get('text/plain'), /Gone/);
+
+    await applySanitizedPaste(target, {
+      html: store.get('text/html'),
+      text: store.get('text/plain'),
+      obeliskBlocks: store.get(OBELISK_BLOCKS_MIME),
+      plain: false,
+    }, null);
+    assert.match(target.state.doc.textContent, /Gone/);
+    assert.match(target.state.doc.textContent, /Stay/);
+    let pastedId = '';
+    target.state.doc.forEach((node) => {
+      if (node.textContent === 'Gone') {
+        pastedId = node.attrs.blockId;
+      }
+    });
+    assert.equal(isBlockId(pastedId), true);
+    assert.notEqual(pastedId, sourceId);
+  } finally {
+    view.destroy();
+    target.destroy();
+    restore();
+    restoreTarget();
+  }
+});
+
+test('AC-15: Ctrl+X on every selected block removes them', async () => {
+  const { blockHandlePluginKey } = await loadRenderer(blockHandleUrl);
+  const { finishBlockRangeTransaction } = await loadRenderer(blockMoveUrl);
+  const { view, restore } = await editorView([paragraph('One', id(40)), paragraph('Two', id(41))]);
+  try {
+    selectBlocks(view, blockHandlePluginKey, finishBlockRangeTransaction, 0, 1);
+    const { data, store } = clipboardStore();
+    const event = new view.dom.ownerDocument.defaultView.Event('cut', { bubbles: true, cancelable: true });
+    event.clipboardData = data;
+    view.dom.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(view.state.doc.textContent, '');
+    assert.match(store.get('text/plain'), /One/);
+    assert.match(store.get('text/plain'), /Two/);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('AC-15: Ctrl+C copies a table onto rich HTML and plain text, and paste mints a new id', async () => {
+  const { blockHandlePluginKey } = await loadRenderer(blockHandleUrl);
+  const { finishBlockRangeTransaction } = await loadRenderer(blockMoveUrl);
+  const { isBlockId } = await loadRenderer(blockIdUrl);
+  const { applySanitizedPaste } = await loadRenderer(editorPasteUrl);
+  const { parseTablePayload } = await loadRenderer(new URL('../../../src/renderer/blocks/table/document.ts', import.meta.url));
+  const sourceId = id(50);
+  const bold = {
+    ...paragraph('Hello', id(51)),
+    content: [{ type: 'text', text: 'Hello', marks: { bold: true } }],
+  };
+  const table = {
+    type: 'table',
+    id: sourceId,
+    headerRow: true,
+    columnWidths: [3, 3],
+    rows: [
+      { cells: [{ kind: 'text', content: [{ type: 'text', text: 'A' }] }, { kind: 'text', content: [{ type: 'text', text: 'B' }] }] },
+      { cells: [{ kind: 'text', content: [{ type: 'text', text: '1' }] }, { kind: 'formula', source: '=A2+1' }] },
+    ],
+  };
+  const { view: source, restore: restoreSource } = await editorView([bold, table]);
+  const { view: target, restore: restoreTarget } = await editorView([paragraph('Other', id(52))]);
+  try {
+    selectBlocks(source, blockHandlePluginKey, finishBlockRangeTransaction, 1, 1);
+    const clip = clipboardStore();
+    const copied = copyEvent(source, clip);
+    source.dom.dispatchEvent(copied);
+    assert.equal(copied.defaultPrevented, true);
+    const html = clip.store.get('text/html');
+    const text = clip.store.get('text/plain');
+    assert.match(html, /<table>/);
+    assert.match(html, /<th>/);
+    assert.match(html, />A</);
+    assert.equal(html.includes('<script'), false);
+    assert.equal(text.includes('A'), true);
+    assert.equal(text.includes('\t'), true);
+    assert.equal(text.includes('<'), false);
+    assert.equal(text.includes('=A2+1'), true);
+
+    await applySanitizedPaste(target, {
+      html,
+      text,
+      obeliskBlocks: clip.store.get(OBELISK_BLOCKS_MIME),
+      plain: false,
+    }, null);
+    let pasted = null;
+    target.state.doc.forEach((node) => {
+      if (node.attrs.blockType === 'table') {
+        pasted = node;
+      }
+    });
+    assert.ok(pasted);
+    assert.notEqual(pasted.attrs.blockId, sourceId);
+    assert.equal(isBlockId(pasted.attrs.blockId), true);
+    const parsed = parseTablePayload(pasted.attrs);
+    assert.equal(parsed.headerRow, true);
+    assert.equal(parsed.rows[0].cells[0].content[0].text, 'A');
+    assert.equal(parsed.rows[1].cells[1].kind, 'formula');
+    assert.equal(parsed.rows[1].cells[1].source, '=A2+1');
+    assert.match(target.state.doc.textContent, /Other/);
+  } finally {
+    source.destroy();
+    target.destroy();
+    restoreSource();
+    restoreTarget();
+  }
+});
+
+test('AC-15: copied bold text is rich HTML for Word and plain text for Notepad', async () => {
+  const { blockHandlePluginKey } = await loadRenderer(blockHandleUrl);
+  const { finishBlockRangeTransaction } = await loadRenderer(blockMoveUrl);
+  const bold = {
+    ...paragraph('Bold note', id(60)),
+    content: [{ type: 'text', text: 'Bold note', marks: { bold: true } }],
+  };
+  const { view, restore } = await editorView([bold]);
+  try {
+    selectBlocks(view, blockHandlePluginKey, finishBlockRangeTransaction, 0, 0);
+    const clip = clipboardStore();
+    const copied = copyEvent(view, clip);
+    view.dom.dispatchEvent(copied);
+    assert.equal(copied.defaultPrevented, true);
+    assert.match(clip.store.get('text/html'), /<b>Bold note<\/b>/);
+    assert.equal(clip.store.get('text/plain'), 'Bold note');
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('copied columns get new ids on the nested blocks too', async () => {
+  const { serializeObeliskClipboard, parseObeliskClipboard, remintObeliskBlocks } = await loadRenderer(clipboardUrl);
+  const outer = id(70);
+  const left = id(71);
+  const right = id(72);
+  const blocks = [{
+    type: 'columns',
+    id: outer,
+    columns: [
+      { share: 0.5, blocks: [paragraph('Left', left)] },
+      { share: 0.5, blocks: [paragraph('Right', right)] },
+    ],
+  }];
+  const parsed = parseObeliskClipboard(serializeObeliskClipboard(blocks));
+  assert.ok(parsed);
+  const reminted = remintObeliskBlocks(parsed);
+  assert.notEqual(reminted[0].id, outer);
+  assert.notEqual(reminted[0].columns[0].blocks[0].id, left);
+  assert.notEqual(reminted[0].columns[1].blocks[0].id, right);
+  assert.equal(reminted[0].columns[0].blocks[0].content[0].text, 'Left');
+});
+
+function keyEvent(view, key) {
+  const event = new view.dom.ownerDocument.defaultView.Event('keydown', { bubbles: true, cancelable: true });
+  event.key = key;
+  event.ctrlKey = true;
+  event.metaKey = false;
+  event.altKey = false;
+  event.shiftKey = false;
+  event.repeat = false;
+  event.isComposing = false;
+  return event;
+}
+
+test('Ctrl+C on a block selection copies when the browser emits no copy event', async () => {
+  const { blockHandlePluginKey } = await loadRenderer(blockHandleUrl);
+  const { finishBlockRangeTransaction } = await loadRenderer(blockMoveUrl);
+  const { view, restore } = await editorView([paragraph('Alpha block', id(90))]);
+  const writes = [];
+  try {
+    selectBlocks(view, blockHandlePluginKey, finishBlockRangeTransaction, 0, 0);
+    view.dom.ownerDocument.defaultView.obelisk = {
+      'clipboard:write': async (payload) => {
+        writes.push(payload);
+        return { status: 'ok' };
+      },
+    };
+    view.dom.ownerDocument.execCommand = () => false;
+    const event = keyEvent(view, 'c');
+    view.dom.dispatchEvent(event);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].text, 'Alpha block');
+    assert.match(writes[0].html, /Alpha block/);
+    assert.match(writes[0].html, /<p>/);
+    assert.equal(writes[0].html.includes('<'), true);
+    assert.equal(view.state.doc.textContent, 'Alpha block');
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('Ctrl+X on a block selection removes it when the browser emits no cut event', async () => {
+  const { blockHandlePluginKey } = await loadRenderer(blockHandleUrl);
+  const { finishBlockRangeTransaction } = await loadRenderer(blockMoveUrl);
+  const { view, restore } = await editorView([paragraph('Cut me', id(91)), paragraph('Stay', id(92))]);
+  const writes = [];
+  try {
+    selectBlocks(view, blockHandlePluginKey, finishBlockRangeTransaction, 0, 0);
+    view.dom.ownerDocument.defaultView.obelisk = {
+      'clipboard:write': async (payload) => {
+        writes.push(payload);
+        return { status: 'ok' };
+      },
+    };
+    view.dom.ownerDocument.execCommand = () => false;
+    const event = keyEvent(view, 'x');
+    view.dom.dispatchEvent(event);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(writes.length, 1);
+    assert.match(writes[0].text, /Cut me/);
+    assert.equal(view.state.doc.textContent, 'Stay');
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('a clipboard payload that fails the file check is not Obelisk blocks', async () => {
+  const { serializeObeliskClipboard, parseObeliskClipboard } = await loadRenderer(clipboardUrl);
+  const raw = serializeObeliskClipboard([{ type: 'paragraph', id: id(80) }]);
+  assert.equal(parseObeliskClipboard(raw), null);
 });
