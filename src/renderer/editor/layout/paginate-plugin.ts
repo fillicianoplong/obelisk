@@ -1,5 +1,5 @@
 import type { Node as ProseNode } from 'prosemirror-model';
-import { TextSelection } from 'prosemirror-state';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { EditorView } from 'prosemirror-view';
@@ -165,6 +165,26 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           }
           if (!pagesViewActive(view)) {
             return false;
+          }
+          const hitTarget = view.dom.ownerDocument.elementFromPoint(event.clientX, event.clientY);
+          const drawingEl = hitTarget instanceof Element ? hitTarget.closest('.drawing-block') : null;
+          if (drawingEl instanceof HTMLElement && view.dom.contains(drawingEl)) {
+            const drawingPos = view.posAtDOM(drawingEl, 0);
+            if (drawingPos >= 0) {
+              const drawingNode = view.state.doc.nodeAt(drawingPos);
+              if (
+                drawingNode !== null
+                && drawingNode.type.name === 'structured_block'
+                && drawingNode.attrs.blockType === 'drawing'
+              ) {
+                view.dispatch(
+                  view.state.tr
+                    .setSelection(NodeSelection.create(view.state.doc, drawingPos))
+                    .setMeta('pointer', true),
+                );
+                return true;
+              }
+            }
           }
           const hit = posAtCoordsForEditor(view, event.clientX, event.clientY);
           if (hit === null) {
