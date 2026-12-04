@@ -3,6 +3,13 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 export async function load(url, context, nextLoad) {
+  if (url.endsWith('.css')) {
+    return {
+      format: 'module',
+      source: 'export default {};',
+      shortCircuit: true,
+    };
+  }
   if (!url.endsWith('.tsx')) {
     return nextLoad(url, context);
   }
@@ -24,6 +31,12 @@ export async function load(url, context, nextLoad) {
 }
 
 export async function resolve(specifier, context, nextResolve) {
+  if (specifier.endsWith('.css')) {
+    return {
+      url: new URL(specifier, context.parentURL).href,
+      shortCircuit: true,
+    };
+  }
   const parent = context.parentURL ?? '';
   const fromRenderer = parent.includes('/src/renderer/')
     || parent.includes('/src/templates/')

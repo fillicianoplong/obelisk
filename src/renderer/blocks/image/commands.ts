@@ -1,5 +1,6 @@
 import { NodeSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { isStoredSha256 } from '../../../shared/images/asset.js';
 import type { ImageBlock } from '../../../shared/schema/types.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
@@ -155,6 +156,48 @@ export function applyPickedImage(image: {
   const asset = assetFromPicked(image);
   activeImageStore().put(asset);
   return insertImageAssetCommand(asset);
+}
+
+function imageBlockIndexById(state: EditorState, blockId: string): number | null {
+  for (let index = 0; index < state.doc.childCount; index += 1) {
+    const node = state.doc.child(index);
+    if (node.type.name === 'structured_block'
+      && node.attrs.blockType === 'image'
+      && node.attrs.blockId === blockId) {
+      return index;
+    }
+  }
+  return null;
+}
+
+/** Replace an empty image drop area with a file or pasted image, keeping the block. */
+export async function fillImagePlaceholder(
+  view: EditorView,
+  blockId: string,
+  bytes: Uint8Array,
+): Promise<string | null> {
+  const asset = await assetFromRawBytes(bytes);
+  if (asset === null) {
+    return 'That file is not a supported image (PNG, JPEG, GIF, or WebP).';
+  }
+  const index = imageBlockIndexById(view.state, blockId);
+  if (index === null) {
+    return 'The image block is no longer in the document.';
+  }
+  const image = parseImagePayload(view.state.doc.child(index).attrs);
+  if (image === null || isStoredSha256(image.sha256)) {
+    return null;
+  }
+  activeImageStore().put(asset);
+  const tr = updateImageAt(view.state, index, {
+    sha256: asset.sha256,
+    width: clampImageWidthInches(defaultImageWidth(asset.pixelWidth)),
+  });
+  if (tr === null) {
+    return 'The image could not be added.';
+  }
+  view.dispatch(tr);
+  return null;
 }
 
 export async function insertPastedImageBytes(

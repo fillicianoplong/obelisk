@@ -4,11 +4,13 @@ import { TextSelection } from 'prosemirror-state';
 import { blockIndexAtPos } from '../block-handle-plugin.js';
 import { createEquationNode } from '../../blocks/equation/commands.js';
 import { defaultFormulaLatex } from '../../blocks/equation/document.js';
+import { createImageNode } from '../../blocks/image/commands.js';
+import { createSignatureNode } from '../../blocks/signature/commands.js';
+import { DEFAULT_SIGNATURE_WIDTH } from '../../blocks/signature/document.js';
 import { createDiagramNode } from '../../blocks/diagram/commands.js';
 import { defaultDiagramSource } from '../../blocks/diagram/document.js';
 import { createDrawingNode } from '../../blocks/drawing/commands.js';
 import { defaultDrawingBody } from '../../blocks/drawing/document.js';
-import { requestShellCommand } from '../editor-command-event.js';
 import { createTableNode } from '../../blocks/table/commands.js';
 import { defaultTableBody } from '../../blocks/table/document.js';
 import { createColumnsNode } from '../../blocks/columns/commands.js';
@@ -215,7 +217,7 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
   } else if (ref.kind === 'equation') {
     node = createEquationNode(
       tr.doc.type.schema,
-      { type: 'formula', id: priorBlockId, latex: defaultFormulaLatex() },
+      { type: 'formula', id: priorBlockId, latex: defaultFormulaLatex(), editing: true },
       priorBlockId,
     );
   } else if (ref.kind === 'diagram') {
@@ -231,17 +233,43 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
   } else if (ref.kind === 'drawing') {
     const body = defaultDrawingBody();
     node = createDrawingNode(tr.doc.type.schema, { type: 'drawing', id: priorBlockId, ...body } as never, priorBlockId);
-  } else if (ref.kind === 'image' || ref.kind === 'signature') {
-    return tr;
+  } else if (ref.kind === 'image') {
+    node = createImageNode(tr.doc.type.schema, {
+      type: 'image',
+      id: priorBlockId,
+      sha256: '',
+      width: 4,
+      rotation: 0,
+      flipHorizontal: false,
+      flipVertical: false,
+      alt: '',
+    }, priorBlockId);
+  } else if (ref.kind === 'signature') {
+    node = createSignatureNode(tr.doc.type.schema, {
+      type: 'signature',
+      id: priorBlockId,
+      sha256: '',
+      line: true,
+      width: DEFAULT_SIGNATURE_WIDTH,
+      labels: [],
+      align: 'left',
+      blank: false,
+    }, priorBlockId);
   } else {
     const { kind, level } = blockRefToKind(ref);
     node = createTextBlockNode(kind, tr.doc.type.schema, () => priorBlockId, { level });
   }
   const replaced = tr.replaceWith(pos, pos + old.nodeSize, node);
-  if (ref.kind === 'divider' || ref.kind === 'page-break') {
+  if (
+    ref.kind === 'divider'
+    || ref.kind === 'page-break'
+    || ref.kind === 'image'
+    || ref.kind === 'signature'
+    || ref.kind === 'equation'
+  ) {
     return withTrailingParagraphAfterStructured(replaced, blockIndex, newBlockId);
   }
-  if (ref.kind === 'table' || ref.kind === 'equation' || ref.kind === 'diagram' || ref.kind === 'columns' || ref.kind === 'drawing') {
+  if (ref.kind === 'table' || ref.kind === 'diagram' || ref.kind === 'columns' || ref.kind === 'drawing') {
     return replaced;
   }
   const selection = caretInsideBlock(replaced.doc, blockIndex, 0);
@@ -252,7 +280,7 @@ export function applySlashMenuItem(
   state: EditorState,
   slashPos: number,
   item: SlashMenuItem,
-  view?: import('prosemirror-view').EditorView,
+  _view?: import('prosemirror-view').EditorView,
 ): Transaction | null {
   if (item.block === null) {
     if (item.command === undefined) {
@@ -265,22 +293,6 @@ export function applySlashMenuItem(
   }
   const head = state.selection.head;
   const tr = state.tr.delete(slashPos, head);
-  if (item.block.kind === 'image') {
-    if (view) {
-      queueMicrotask(() => {
-        requestShellCommand('insert-image-dialog', view.dom.ownerDocument.defaultView);
-      });
-    }
-    return tr;
-  }
-  if (item.block.kind === 'signature') {
-    if (view) {
-      queueMicrotask(() => {
-        requestShellCommand('insert-signature', view.dom.ownerDocument.defaultView);
-      });
-    }
-    return tr;
-  }
   const blockIndex = blockIndexAtPos(tr.doc, slashPos);
   return replaceTopLevelBlock(tr, blockIndex, item.block, newBlockId);
 }

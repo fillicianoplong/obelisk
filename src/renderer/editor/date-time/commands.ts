@@ -1,6 +1,8 @@
 import type { Node as ProseNode } from 'prosemirror-model';
 import type { Command, EditorState } from 'prosemirror-state';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
+import { canSplit } from 'prosemirror-transform';
+import { newBlockId } from '../block-id.js';
 import {
   formatDateTime,
   isRealDateTime,
@@ -184,6 +186,59 @@ export function removeDateTimeChipCommand(): Command {
     tr = tr.setSelection(TextSelection.create(tr.doc, chip.from));
     if (dispatch) {
       dispatch(markCloseHistoryGroup(tr));
+    }
+    return true;
+  };
+}
+
+/**
+ * Enter after a date chip, or while the chip itself is selected, opens a new
+ * paragraph and puts the caret there. One Enter is enough for `/` on that line.
+ */
+export function enterAfterDateChipCommand(): Command {
+  return (state, dispatch) => {
+    const type = dateChipType(state);
+    if (type === undefined) {
+      return false;
+    }
+    const { selection } = state;
+    let splitAt: number | null = null;
+    let parent: ProseNode | null = null;
+    if (selection instanceof NodeSelection && selection.node.type === type) {
+      splitAt = selection.to;
+      parent = selection.$from.parent;
+    } else if (selection instanceof TextSelection && selection.empty) {
+      const { $from } = selection;
+      if (!$from.parent.isTextblock || $from.parent.type.name !== 'paragraph') {
+        return false;
+      }
+      if ($from.parentOffset !== $from.parent.content.size) {
+        return false;
+      }
+      if ($from.nodeBefore?.type !== type) {
+        return false;
+      }
+      splitAt = $from.pos;
+      parent = $from.parent;
+    }
+    if (splitAt === null || parent === null || !parent.isTextblock) {
+      return false;
+    }
+    const paragraph = parent.type.name === 'paragraph' ? parent.type : state.schema.nodes.paragraph;
+    if (paragraph === undefined) {
+      return false;
+    }
+    const attrs = parent.type === paragraph
+      ? { ...parent.attrs, blockId: newBlockId() }
+      : { blockId: newBlockId() };
+    if (!canSplit(state.doc, splitAt, 1, [{ type: paragraph, attrs }])) {
+      return false;
+    }
+    if (dispatch) {
+      let tr = state.tr.split(splitAt, 1, [{ type: paragraph, attrs }]);
+      const caret = tr.mapping.map(splitAt, 1);
+      tr = tr.setSelection(TextSelection.near(tr.doc.resolve(caret), 1));
+      dispatch(markCloseHistoryGroup(tr.scrollIntoView()));
     }
     return true;
   };

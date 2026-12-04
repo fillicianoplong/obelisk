@@ -284,3 +284,57 @@
 .image-block.image-block--draw-mode > .bubble:not(.image-drawing-toolbar) {
   display: flex;
 }
+
+.image-block--empty .image-block-frame {
+  min-height: 1.75in;
+  min-width: 3.25in;
+}
+
+.image-placeholder {
+  align-items: center;
+  background: var(--color-surface-subtle);
+  border: calc(var(--space-2xs) / 2) dashed var(--color-border-control);
+  box-sizing: border-box;
+  color: var(--color-text-primary);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  height: 100%;
+  justify-content: center;
+  line-height: 1.35;
+  padding: var(--space-s);
+  text-align: center;
+  width: 100%;
+}
+
+.image-placeholder[hidden] {
+  display: none;
+}
+
+.image-placeholder--active {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-surface-subtle) 80%, var(--color-accent));
+}
+
+.image-placeholder-text {
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body-small);
+  margin: 0;
+}
+
+.image-placeholder-pick {
+  background: none;
+  border: 0;
+  color: var(--color-text-link);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.image-placeholder-error {
+  color: var(--color-error, #c62828);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body-small);
+  margin: 0;
+}
