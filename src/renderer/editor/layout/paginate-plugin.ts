@@ -18,11 +18,7 @@ import { pointerPosInListItem } from '../structured-block-caret.js';
 import { caretLineVisible } from '../../../shared/zoom.js';
 import type { FlowUnit, LayoutSpacer, PageBox, PageLayout } from './paginate.js';
 import { applyColumnPageFlow, clearColumnPageFlow } from '../../blocks/columns/column-paging.js';
-import {
-  applyTablePageFlow,
-  clearTablePageFlow,
-  viewHasSplittableTable,
-} from '../../blocks/table/table-paging.js';
+import { applyTablePageFlow, clearTablePageFlow } from '../../blocks/table/table-paging.js';
 import {
   type BlockSegment,
   caretBlockIndex,
@@ -418,7 +414,6 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
   const layoutBox = pageBoxAtZoom100(box, zoomFactor);
   const boxKey = `${layoutBox.pageWidth}:${layoutBox.pageHeight}:${layoutBox.marginTop}:${layoutBox.marginRight}:${layoutBox.marginBottom}:${layoutBox.marginLeft}:${layoutBox.gap}:${zoomFactor}`;
   const hasColumns = view.dom.querySelector('.columns-block') !== null;
-  const hasSplittableTable = mode === 'pages' && viewHasSplittableTable(view);
   clearColumnPageFlow(view);
   clearTablePageFlow(view);
   let units: FlowUnit[];
@@ -433,7 +428,6 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
     && cached.width === width
     && cached.boxKey === boxKey
     && !hasColumns
-    && !hasSplittableTable
   ) {
     units = cached.units;
     layout = cached.layout;
@@ -442,7 +436,6 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
     const structureUnchanged = cached !== undefined
       && docStructureUnchanged(cached.doc, view.state.doc);
     const reusable = hasColumns
-      || hasSplittableTable
       || cached?.boxKey !== boxKey
       || breakCountChanged
       || !structureUnchanged
@@ -452,10 +445,6 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
     if (mode === 'pages' && hasColumns) {
       const initial = paginateFlow(measured.units, layoutBox);
       applyColumnPageFlow(view, box, initial.pageCount, mode);
-      measured = measureFlow(view, layoutBox, undefined, view.state.selection.head, zoomFactor);
-    } else if (mode === 'pages' && hasSplittableTable) {
-      const initial = paginateFlow(measured.units, layoutBox);
-      applyTablePageFlow(view, box, initial, measured.units);
       measured = measureFlow(view, layoutBox, undefined, view.state.selection.head, zoomFactor);
     }
     units = measured.units;

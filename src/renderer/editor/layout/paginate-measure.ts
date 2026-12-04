@@ -82,10 +82,12 @@ export function measureTableRows(
   pageContentBottom: number | null,
 ): RawFlowUnit[] {
   const raw: RawFlowUnit[] = [];
-  const rows = dom.querySelectorAll('.obelisk-table tr');
+  const rows = [...dom.querySelectorAll('.obelisk-table tr')].filter(
+    (row) => !row.classList.contains('table-page-spacer-row'),
+  );
   const multiRow = rows.length > 1;
   rows.forEach((row, index) => {
-    if (!(row instanceof HTMLElement)) {
+    if (typeof row.getBoundingClientRect !== 'function') {
       return;
     }
     const rect = row.getBoundingClientRect();
