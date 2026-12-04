@@ -3,14 +3,25 @@
   line-height: 0;
   margin: 0.25in 0;
   max-width: 100%;
+  min-width: 0;
   overflow: visible;
   position: relative;
   user-select: none;
   width: fit-content;
 }
 
+.page-sheet .image-block,
+.page-sheet .image-block-frame,
+.page-sheet .image-block-orient,
+.page-sheet .image-block-figure,
+.page-sheet .image-block-img {
+  max-width: 100%;
+}
+
 .page-sheet .structured-block + .image-block,
-.page-sheet .structured-block + p[data-caret-only='true'] + .image-block {
+.page-sheet .structured-block + p[data-caret-only='true'] + .image-block,
+.page-sheet .structured-block + p[data-caret-only='true'] + .page-flow-spacer + .image-block,
+.page-sheet .page-flow-spacer + .image-block {
   margin-top: 0;
 }
 

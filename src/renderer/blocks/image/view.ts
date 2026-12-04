@@ -516,12 +516,21 @@ export class ImageBlockView implements NodeView {
     const rotated = image.rotation === 90 || image.rotation === 270;
     const frameWidthIn = rotated ? contentHeightIn : contentWidthIn;
     const frameHeightIn = rotated ? contentWidthIn : contentHeightIn;
-    this.frame.style.width = `${frameWidthIn}in`;
-    this.frame.style.height = `${frameHeightIn}in`;
-    this.orient.style.width = `${contentWidthIn}in`;
+    const fitted = `min(${frameWidthIn}in, 100%)`;
+    this.dom.style.width = fitted;
+    this.dom.style.maxWidth = '100%';
+    this.frame.style.width = '100%';
+    this.frame.style.maxWidth = '100%';
+    this.frame.style.height = 'auto';
+    this.frame.style.aspectRatio = frameHeightIn > 0 ? `${frameWidthIn} / ${frameHeightIn}` : 'auto';
+    const orientShare = frameWidthIn > 0 ? (contentWidthIn / frameWidthIn) * 100 : 100;
+    this.orient.style.width = rotated ? `${orientShare}%` : '100%';
+    this.orient.style.maxWidth = '100%';
     this.orient.style.transform = orientationTransform(image);
     this.figure.style.width = '100%';
+    this.figure.style.maxWidth = '100%';
     this.img.style.width = '100%';
+    this.img.style.maxWidth = '100%';
     this.img.style.height = 'auto';
     this.img.style.transform = '';
   }

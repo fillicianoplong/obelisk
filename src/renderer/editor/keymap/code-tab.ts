@@ -92,11 +92,8 @@ function codeTabCommand(outdent: boolean): Command {
   };
 }
 
-function codeArrowFocus(edge: 'start' | 'end'): Command {
+function enterCodeBlock(edge: 'start' | 'end'): Command {
   return (state, dispatch) => {
-    if (state.selection instanceof TextSelection && codeBlock(state) !== null) {
-      return false;
-    }
     if (!(state.selection instanceof NodeSelection)) {
       return false;
     }
@@ -112,12 +109,73 @@ function codeArrowFocus(edge: 'start' | 'end'): Command {
   };
 }
 
+/** Move inside the code text by character or line. Coordinate hits miss after typing. */
+function codeArrowMove(direction: 'left' | 'right' | 'up' | 'down'): Command {
+  return (state, dispatch) => {
+    const block = codeBlock(state);
+    if (block === null || !(state.selection instanceof TextSelection) || !state.selection.empty) {
+      return enterCodeBlock(direction === 'left' || direction === 'up' ? 'start' : 'end')(state, dispatch);
+    }
+    const offset = state.selection.from - block.start;
+    const text = block.text;
+    const lines = lineSpans(text);
+    let next: number;
+    if (direction === 'left') {
+      if (offset <= 0) {
+        return false;
+      }
+      next = offset - 1;
+    } else if (direction === 'right') {
+      if (offset >= text.length) {
+        return false;
+      }
+      next = offset + 1;
+    } else {
+      const lineIndex = lines.findIndex((line) => offset >= line.start && offset <= line.end);
+      if (lineIndex < 0) {
+        return false;
+      }
+      const line = lines[lineIndex];
+      if (line === undefined) {
+        return false;
+      }
+      const column = offset - line.start;
+      if (direction === 'up') {
+        if (lineIndex === 0) {
+          return false;
+        }
+        const prev = lines[lineIndex - 1];
+        if (prev === undefined) {
+          return false;
+        }
+        next = prev.start + Math.min(column, prev.end - prev.start);
+      } else {
+        if (lineIndex === lines.length - 1) {
+          return false;
+        }
+        const following = lines[lineIndex + 1];
+        if (following === undefined) {
+          return false;
+        }
+        next = following.start + Math.min(column, following.end - following.start);
+      }
+    }
+    if (next === offset) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(state.tr.setSelection(TextSelection.create(state.doc, block.start + next)).scrollIntoView());
+    }
+    return true;
+  };
+}
+
 export function codeBlockKeymap(): Record<string, Command> {
   return {
-    ArrowLeft: codeArrowFocus('start'),
-    ArrowRight: codeArrowFocus('end'),
-    ArrowUp: codeArrowFocus('start'),
-    ArrowDown: codeArrowFocus('end'),
+    ArrowLeft: codeArrowMove('left'),
+    ArrowRight: codeArrowMove('right'),
+    ArrowUp: codeArrowMove('up'),
+    ArrowDown: codeArrowMove('down'),
     Tab: codeTabCommand(false),
     'Shift-Tab': codeTabCommand(true),
     'Shift-Enter': (state, dispatch) => {
