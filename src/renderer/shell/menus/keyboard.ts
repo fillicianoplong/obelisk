@@ -93,6 +93,7 @@ export function pointerHoverItem(
   menus: readonly AppMenu[],
   session: MenuSession,
   itemId: string,
+  openSubmenu = true,
 ): MenuResult {
   if (session.menuId === null || session.panels.length === 0) {
     return ignore(session);
@@ -101,10 +102,13 @@ export function pointerHoverItem(
   if (located === null) {
     return ignore(session);
   }
-  // The pointer owns the highlight. A submenu opens under the hovered item.
-  // A sibling closes the previous submenu so only this item stays highlighted.
+  // The pointer owns the highlight. A submenu opens under the hovered item
+  // only after the caller asks; a sibling closes the previous submenu.
   const panels =
-    located.item.enabled && located.item.submenu !== undefined && located.item.submenu.length > 0
+    openSubmenu
+    && located.item.enabled
+    && located.item.submenu !== undefined
+    && located.item.submenu.length > 0
       ? [...located.path, firstEnabled(located.item.submenu)]
       : located.path;
   if (!session.keyboard && sameIds(session.panels, panels)) {

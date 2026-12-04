@@ -7,7 +7,23 @@ import type { MenuSession } from './keyboard.js';
 
 export type MenuTreeVariant = 'bar' | 'context';
 
-const SUBMENU_HOVER_DELAY_MS = 400;
+/** VS Code waits briefly before a hover opens a nested menu, so a click still means open. */
+export const SUBMENU_HOVER_DELAY_MS = 300;
+
+export function scheduleSubmenuHover(
+  hasSubmenu: boolean,
+  openNow: (openSubmenu: boolean) => void,
+  later: (callback: () => void, delay: number) => void,
+): void {
+  if (!hasSubmenu) {
+    openNow(true);
+    return;
+  }
+  openNow(false);
+  later(() => {
+    openNow(true);
+  }, SUBMENU_HOVER_DELAY_MS);
+}
 
 export function focusMenuItemId(session: MenuSession, topButtonPrefix = 'menu-top'): string | null {
   if (!session.keyboard) {
@@ -117,7 +133,7 @@ function MenuFlyout({
   variant: MenuTreeVariant;
   flyoutLayer: HTMLElement;
   onActivate: (itemId: string) => void;
-  onHoverItem: (itemId: string) => void;
+  onHoverItem: (itemId: string, openSubmenu?: boolean) => void;
 }) {
   const flyoutRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -178,7 +194,7 @@ export function MenuItems({
   rootPanel?: boolean;
   bare?: boolean;
   onActivate: (itemId: string) => void;
-  onHoverItem: (itemId: string) => void;
+  onHoverItem: (itemId: string, openSubmenu?: boolean) => void;
 }) {
   const focusedId = panels[depth] ?? null;
   const submenuOwner = panels.length > depth + 1 ? panels[depth] : null;
@@ -200,7 +216,28 @@ export function MenuItems({
         const hasSubmenu = entry.submenu !== undefined && entry.submenu.length > 0;
         const flyout = variant === 'context' && hasSubmenu && open && flyoutLayer !== null && flyoutLayer !== undefined;
         return (
-          <div key={entry.id} className="menu-item-slot">
+          <div
+            key={entry.id}
+            className="menu-item-slot"
+            onPointerEnter={() => {
+              clearSubmenuHoverTimer();
+              scheduleSubmenuHover(hasSubmenu, (openSubmenu) => {
+                onHoverItem(entry.id, openSubmenu);
+              }, (callback, delay) => {
+                submenuHoverTimer.current = setTimeout(() => {
+                  submenuHoverTimer.current = null;
+                  callback();
+                }, delay);
+              });
+            }}
+            onPointerLeave={(event) => {
+              const next = event.relatedTarget;
+              if (next instanceof Node && event.currentTarget.contains(next)) {
+                return;
+              }
+              clearSubmenuHoverTimer();
+            }}
+          >
             <button
               type="button"
               className="menu-item"
@@ -220,21 +257,8 @@ export function MenuItems({
               onMouseDown={(event) => {
                 event.preventDefault();
               }}
-              onMouseEnter={() => {
-                clearSubmenuHoverTimer();
-                if (variant === 'bar' && hasSubmenu) {
-                  submenuHoverTimer.current = setTimeout(() => {
-                    submenuHoverTimer.current = null;
-                    onHoverItem(entry.id);
-                  }, SUBMENU_HOVER_DELAY_MS);
-                  return;
-                }
-                onHoverItem(entry.id);
-              }}
-              onMouseLeave={() => {
-                clearSubmenuHoverTimer();
-              }}
               onClick={() => {
+                clearSubmenuHoverTimer();
                 onActivate(entry.id);
               }}
             >
