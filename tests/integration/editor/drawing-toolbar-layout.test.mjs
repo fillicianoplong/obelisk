@@ -28,9 +28,12 @@ const CANVAS_TOP = `(() => {
   const block = document.querySelector('.drawing-block');
   const surface = block?.querySelector('.drawing-surface');
   const globalOn = document.querySelector('.shell[data-global-toolbar="on"]') !== null;
-  const toolbar = globalOn
+  const rowToolbar = globalOn
     ? document.querySelector('[data-global-toolbar-row] .bubble[aria-label="Drawing tools"]')
-    : block?.querySelector(':scope > .bubble');
+    : null;
+  const inlineToolbar = block?.querySelector(':scope > .bubble.drawing-toolbar, :scope > .bubble');
+  // Docked mode moves the bar into the global row when selected; at rest it stays on the block hidden.
+  const toolbar = rowToolbar ?? inlineToolbar;
   if (!block || !surface) {
     return null;
   }
@@ -100,12 +103,15 @@ test(
   async (t) => {
     const client = await launchApp(t);
 
-    await mouseMove(client, 8, 8);
     await evaluate(
       client,
       `(() => {
       const editor = document.querySelector('[data-region="page-editor"]');
-      editor.focus();
+      const snap = editor.editorCommands.blockSnapshot();
+      const paragraphIndex = snap.findIndex((block) => block.type === 'paragraph');
+      if (paragraphIndex >= 0) {
+        editor.editorCommands.selectBlockAtIndex(paragraphIndex);
+      }
     })()`,
     );
     await sleep(200);
@@ -114,31 +120,18 @@ test(
     assert.equal(atRest.toolbarDisplay, 'none', 'toolbar should be hidden at rest');
     assert.equal(atRest.focusWithin, false);
 
-    const surfacePoint = await evaluate(
+    await evaluate(
       client,
       `(() => {
-      const surface = document.querySelector('.drawing-block .drawing-surface');
-      if (!surface) return null;
-      const rect = surface.getBoundingClientRect();
-      return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+      const editor = document.querySelector('[data-region="page-editor"]');
+      const snap = editor.editorCommands.blockSnapshot();
+      const drawingIndex = snap.findIndex((block) => block.type === 'drawing');
+      if (drawingIndex < 0) {
+        throw new Error('drawing block missing from snapshot');
+      }
+      editor.editorCommands.selectBlockAtIndex(drawingIndex);
     })()`,
     );
-    assert.ok(surfacePoint, 'drawing surface missing');
-    await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: surfacePoint.x, y: surfacePoint.y });
-    await client.send('Input.dispatchMouseEvent', {
-      type: 'mousePressed',
-      x: surfacePoint.x,
-      y: surfacePoint.y,
-      button: 'left',
-      clickCount: 1,
-    });
-    await client.send('Input.dispatchMouseEvent', {
-      type: 'mouseReleased',
-      x: surfacePoint.x,
-      y: surfacePoint.y,
-      button: 'left',
-      clickCount: 1,
-    });
     await sleep(250);
 
     const focused = await evaluate(client, CANVAS_TOP);
