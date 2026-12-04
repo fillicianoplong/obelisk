@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { liveMenuEntries, type LiveMenuContext } from '../menus/apply.js';
 import { noteLiveSelection, withLiveEditor } from '../menus/live-editor.js';
-import { clampedMenuPoint, keepMenuPoint, type MenuPoint } from '../menus/place-menu.js';
+import { clampedMenuPoint, menuPointOrReflip, type MenuPoint } from '../menus/place-menu.js';
 import { watchWindowDisposition } from '../outside-press.js';
 import {
   keyboardOpenContextMenu,
@@ -269,7 +269,8 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
       if (current === null) {
         return;
       }
-      const box = host.getBoundingClientRect();
+      const panel = host.querySelector('.menu-panel--root');
+      const box = (panel instanceof HTMLElement ? panel : host).getBoundingClientRect();
       if (box.height < 8) {
         return;
       }
@@ -281,10 +282,12 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
         window.innerWidth,
         window.innerHeight,
       );
-      const previous = placedPoint.current;
-      const snapToPointer = previous !== null
-        && Math.abs(previous.top - current.target.clientY) > 80;
-      const point = snapToPointer ? next : keepMenuPoint(previous, next);
+      const point = menuPointOrReflip(
+        placedPoint.current,
+        next,
+        box.height,
+        window.innerHeight,
+      );
       placedPoint.current = point;
       applyMenuPoint(host, point);
     };
@@ -395,12 +398,12 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
           }
           applyRef.current(pointerActivate(menus, current.session, itemId));
         }}
-        onHoverItem={(itemId) => {
+        onHoverItem={(itemId, openSubmenu) => {
           const current = openRef.current;
           if (current === null) {
             return;
           }
-          applyRef.current(pointerHoverItem(menus, current.session, itemId));
+          applyRef.current(pointerHoverItem(menus, current.session, itemId, openSubmenu !== false));
         }}
       />
       ) : null}

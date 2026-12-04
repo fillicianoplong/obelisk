@@ -449,6 +449,22 @@ function marginBeforeBreak(view: EditorView, pos: number): number {
   return style === undefined ? 0 : Number.parseFloat(style.marginBottom) || 0;
 }
 
+function markCollapsedCaretParagraphs(view: EditorView): void {
+  view.state.doc.forEach((node, offset, index) => {
+    const dom = view.nodeDOM(offset);
+    if (!(dom instanceof HTMLElement) || dom.tagName !== 'P') {
+      return;
+    }
+    if (!emptyParagraphBetweenStructured(view.state.doc, index, node)) {
+      delete dom.dataset.caretOnly;
+      return;
+    }
+    dom.dataset.caretOnly = 'true';
+    dom.dataset.effectiveSpaceBefore = '0';
+    dom.dataset.effectiveSpaceAfter = '0';
+  });
+}
+
 function measureFlow(
   view: EditorView,
   box: PageBox,
@@ -457,6 +473,9 @@ function measureFlow(
 ): MeasureFlowResult {
   const sheet = view.dom;
   sheet.classList.add('page-measuring');
+  // Collapse the empty caret between blocks before reading line boxes, so a
+  // table and the image on the next page are not separated by that line.
+  markCollapsedCaretParagraphs(view);
   // Spacers and page-break gaps are hidden so line heights stay the unpaginated flow.
   void sheet.offsetHeight;
   try {

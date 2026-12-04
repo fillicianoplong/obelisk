@@ -174,8 +174,24 @@
 }
 
 .page-sheet pre[data-code-block].block-is-hovered {
-  border-color: var(--color-border-control);
-  box-shadow: var(--shadow-block-hover-fill);
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border-strong);
+  box-shadow: none;
+}
+
+/* The caret between two blocks is for typing, not a blank line on the page. */
+.page-sheet p[data-caret-only='true'] {
+  font-size: 0;
+  height: 0;
+  line-height: 0;
+  margin: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.page-sheet p[data-caret-only='true'] br {
+  display: none;
 }
 
 .page-sheet pre[data-code-block].block-is-selected:not(:focus-within) {
