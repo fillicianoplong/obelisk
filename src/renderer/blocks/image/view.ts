@@ -785,6 +785,8 @@ export class ImageBlockView implements NodeView {
       syncBlockFocusRing(this.dom, { selected: true });
     }
     this.dom.classList.add('ProseMirror-selectednode');
+    this.syncToolbarPlacement();
+    this.imageBubble.layout();
     scheduleFrame(this.view.dom.ownerDocument, () => {
       this.syncToolbarPlacement();
       this.imageBubble.layout();

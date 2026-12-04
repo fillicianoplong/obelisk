@@ -1,4 +1,5 @@
 import { createLucideIcon } from './lucide.js';
+import { placeMenuInFront, restoreParkedMenu } from './place-floating-menu.js';
 
 export interface BubbleDropdownItem {
   id: string;
@@ -80,19 +81,17 @@ export class BubbleDropdown {
 
   setOpen(next: boolean): void {
     this.open = next;
-    this.menu.hidden = !next;
-    if (next) {
-      this.menu.setAttribute('role', 'menu');
-    } else {
-      this.menu.removeAttribute('role');
-    }
     this.button.setAttribute('aria-expanded', next ? 'true' : 'false');
     this.button.classList.toggle('is-on', next);
     if (!next) {
+      this.menu.removeAttribute('role');
       this.unbindOutside();
-    } else {
-      this.bindOutside();
+      restoreParkedMenu(this.menu, this.root);
+      return;
     }
+    this.menu.setAttribute('role', 'menu');
+    placeMenuInFront(this.menu, this.button);
+    this.bindOutside();
   }
 
   close(): void {
@@ -108,7 +107,7 @@ export class BubbleDropdown {
       if (!(target instanceof Node)) {
         return;
       }
-      if (this.root.contains(target)) {
+      if (this.root.contains(target) || this.menu.contains(target)) {
         return;
       }
       this.setOpen(false);

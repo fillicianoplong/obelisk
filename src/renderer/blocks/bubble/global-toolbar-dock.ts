@@ -9,6 +9,15 @@ function toolbarRow(doc: Document): HTMLElement | null {
   return host instanceof HTMLElement ? host : null;
 }
 
+/** Keep a bubble in the document when it leaves the row, so it can dock again. */
+export function parkBubble(root: HTMLElement): void {
+  root.classList.remove('bubble--docked');
+  const doc = root.ownerDocument;
+  if (root.parentElement !== doc.body) {
+    doc.body.append(root);
+  }
+}
+
 export function dockBubbleRoot(root: HTMLElement): boolean {
   const doc = root.ownerDocument;
   if (!globalToolbarEnabled(doc)) {
@@ -18,6 +27,14 @@ export function dockBubbleRoot(root: HTMLElement): boolean {
   if (host === null) {
     return false;
   }
+  if (!root.isConnected) {
+    doc.body.append(root);
+  }
+  for (const child of [...host.children]) {
+    if (child !== root && child instanceof HTMLElement) {
+      parkBubble(child);
+    }
+  }
   root.classList.add('bubble--docked');
   root.classList.remove('bubble--dock-left', 'bubble--dock-right');
   root.style.removeProperty('bottom');
@@ -26,6 +43,7 @@ export function dockBubbleRoot(root: HTMLElement): boolean {
   root.style.removeProperty('transform');
   root.style.removeProperty('position');
   root.style.removeProperty('width');
+  root.style.minWidth = '0';
   if (root.parentElement !== host) {
     host.append(root);
   }

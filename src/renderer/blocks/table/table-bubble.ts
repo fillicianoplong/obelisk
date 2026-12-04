@@ -90,7 +90,8 @@ export class TableBubble {
       (menuId) => runFormat(this.host.view, menuId),
     );
 
-    this.toolbar.divider('div-structure');
+    this.toolbar.divider('div-structure', true);
+    this.toolbar.section('table-section', 'Table');
 
     const rowsDropdown = new BubbleDropdown({
       label: 'Rows',
