@@ -292,7 +292,16 @@ function onEscape(session: MenuSession): MenuResult {
     return accept({ ...session, keyboard: true, panels: session.panels.slice(0, -1) });
   }
   if (session.panels.length === 1) {
-    return closeSession(session, null, true);
+    const panel = session.panels[0];
+    if (
+      session.menuId === 'context'
+      || session.altChord
+      || (panel !== null && panel.includes('-template'))
+      || !session.keyboard
+    ) {
+      return closeSession(session, null, true);
+    }
+    return accept({ ...session, keyboard: true, panels: [] });
   }
   return closeSession(session, null, true);
 }

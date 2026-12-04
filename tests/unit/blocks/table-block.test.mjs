@@ -19,7 +19,7 @@ const commandsUrl = new URL('../../../src/renderer/blocks/table/commands.ts', im
 const mappingUrl = new URL('../../../src/renderer/editor/schema/mapping.ts', import.meta.url);
 const slashUrl = new URL('../../../src/renderer/editor/slash/slash-commands.ts', import.meta.url);
 
-const { defaultTableBody } = await loadRenderer(defaultUrl);
+const { defaultTableBody, tablePayloadFromBlock } = await loadRenderer(defaultUrl);
 const model = await loadRenderer(modelUrl);
 const { sortTableRows } = await loadRenderer(sortUrl);
 const commands = await loadRenderer(commandsUrl);
@@ -51,6 +51,76 @@ function tableBlock(rows, options = {}) {
     rows: rows.map((line) => ({ cells: line.map((cell) => (cell.startsWith('=') ? formula(cell) : textCell(cell))) })),
   };
 }
+
+test('table payload converts empty formula cells to blank text cells on save', () => {
+  const payload = tablePayloadFromBlock({
+    headerRow: false,
+    columnWidths: [2],
+    rows: [{ cells: [formula(''), { kind: 'formula', source: '   ' }] }],
+  });
+  assert.equal(payload.rows[0].cells[0].kind, 'text');
+  assert.deepEqual(payload.rows[0].cells[0].content, []);
+  assert.equal(payload.rows[0].cells[1].kind, 'text');
+});
+
+test('tableBlockJsonFromAttrs sanitizes empty formula cells', () => {
+  const blockId = newBlockId();
+  const node = commands.createTableNode(
+    createTabEditorState().schema,
+    {
+      type: 'table',
+      id: blockId,
+      headerRow: false,
+      columnWidths: [2],
+      rows: [{ cells: [formula('')] }],
+    },
+    blockId,
+  );
+  const json = commands.tableBlockJsonFromAttrs(blockId, node.attrs);
+  assert.equal(json.rows[0].cells[0].kind, 'text');
+  assert.deepEqual(json.rows[0].cells[0].content, []);
+});
+
+test('encode accepts a table whose empty formula cells were sanitized on export', async () => {
+  const blockId = newBlockId();
+  let state = createTabEditorState();
+  const tableNode = commands.createTableNode(
+    state.schema,
+    {
+      type: 'table',
+      id: blockId,
+      headerRow: false,
+      columnWidths: [2],
+      rows: [{ cells: [formula('')] }],
+    },
+    blockId,
+  );
+  state = state.apply(state.tr.replaceWith(0, state.doc.content.size, [tableNode]));
+  const base = {
+    view: 'pages',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    footer: { id: newBlockId(), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    blocks: [],
+  };
+  const built = mapping.documentFromEditorDoc(base, state.doc, newBlockId);
+  const encoded = await encodeObk(built.document, emptyManifest('0.1.49.0'));
+  assert.equal(encoded.ok, true, encoded.ok ? '' : encoded.message);
+});
+
+test('table payload strips empty text runs from cells on save', () => {
+  const payload = tablePayloadFromBlock({
+    headerRow: false,
+    columnWidths: [2],
+    rows: [{
+      cells: [{
+        kind: 'text',
+        content: [{ type: 'text', text: '' }, { type: 'text', text: 'ok' }],
+      }],
+    }],
+  });
+  assert.deepEqual(payload.rows[0].cells[0].content, [{ type: 'text', text: 'ok' }]);
+});
 
 test('insert-table builds a 3 by 4 table with a header row', () => {
   const body = defaultTableBody();

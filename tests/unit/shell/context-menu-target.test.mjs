@@ -34,16 +34,16 @@ test('proseBlockType maps top-level editor blocks', async () => {
       commands.insertTextBlock(editorState.tr, row.kind, newBlockId, { ...(row.options ?? {}), after: 0 }),
     );
     assert.equal(proseBlockType(editorState.doc.child(1)), row.blockType);
-    assert.equal(resolveMenuKind(editorState, row.blockType, { closest() { return null; } }), 'text');
+    assert.equal(resolveMenuKind(editorState, row.blockType, { closest() { return null; } }), 'block');
   }
 });
 
-test('paragraph uses the text menu unless a block is selected', async () => {
+test('paragraph uses the block menu unless a block is selected', async () => {
   const state = await loadRenderer(stateUrl);
   const { proseBlockType, resolveMenuKind } = await loadRenderer(targetUrl);
   const editorState = state.createTabEditorState();
   assert.equal(proseBlockType(editorState.doc.child(0)), 'paragraph');
-  assert.equal(resolveMenuKind(editorState, 'paragraph', null), 'text');
+  assert.equal(resolveMenuKind(editorState, 'paragraph', null), 'block');
   const selected = editorState.apply(editorState.tr.setSelection(NodeSelection.create(editorState.doc, 0)));
   assert.equal(resolveMenuKind(selected, 'paragraph', null, true), 'block');
 });
@@ -56,7 +56,7 @@ test('table context menus require a cell hit target', async () => {
   const editorState = state.createTabEditorState();
   const cell = document.createElement('td');
   cell.dataset.tableCell = 'true';
-  assert.equal(resolveMenuKind(editorState, 'table', null), 'text');
+  assert.equal(resolveMenuKind(editorState, 'table', null), 'table-cell');
   assert.equal(resolveMenuKind(editorState, 'table', cell), 'table-cell');
   restore();
 });

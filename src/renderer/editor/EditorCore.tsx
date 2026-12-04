@@ -44,6 +44,14 @@ import {
   takeScrollAnchor,
 } from './layout/paginate-plugin.js';
 import { posAtCoordsForEditor } from './layout/page-pointer.js';
+import {
+  clearTableBubbleOutsideSuppression,
+  paintTableSelectionInDom,
+  setTableSelection,
+  setTableBubbleOutsideSuppressed,
+} from '../blocks/table/selection.js';
+import { syncPortaledBubbles } from '../blocks/bubble/bubble-portal.js';
+import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
 import { bindPageOriginScroll } from './layout/page-scroll.js';
 import {
   createWordClickSession,
@@ -60,7 +68,6 @@ import {
   releaseBlockSelectionForParagraphDialog,
 } from './block-handle-plugin.js';
 import {
-  isSpuriousBlockEdgeDomSelection,
   isUnpromptedEdgeSelection,
   paragraphCaret,
   paragraphPosition,
@@ -107,7 +114,7 @@ import { updateEquationLatexCommand } from '../blocks/equation/commands.js';
 import '../blocks/image/image.css';
 import '../blocks/signature/signature.css';
 import { activeImageStore, assetFromRawBytes, setActiveImageTabId } from '../blocks/image/assets.js';
-import { applyImageAltCommand, imageAltDraftFromState } from '../blocks/image/commands.js';
+import { applyImageAltCommand, imageAltDraftFromState, insertPastedImageBytes } from '../blocks/image/commands.js';
 import {
   insertSignatureAssetCommand,
   replaceSignatureImage,
@@ -286,6 +293,50 @@ function installEditorCommands(
       runWithSynchronousEditorUpdate(() => {
         const tr = pasteBlockJson(view.state.tr, block, newBlockId, after);
         view.dispatch(tr);
+      });
+    },
+    clearTableSelection() {
+      runWithSynchronousEditorUpdate(() => {
+        view.dispatch(setTableSelection(view.state.tr, null));
+        setTableBubbleOutsideSuppressed(view, true);
+        paintTableSelectionInDom(view.dom, view.state);
+        syncPortaledBubbles(view);
+        const doc = view.dom.ownerDocument;
+        for (const portaled of doc.querySelectorAll<HTMLElement>('.bubble-layer .bubble[aria-label="Table"]')) {
+          portaled.classList.remove('bubble--shown');
+        }
+      });
+    },
+    selectBlockAtIndex(blockIndex: number) {
+      runWithSynchronousEditorUpdate(() => {
+        const tr = selectBlockByIndex(view.state, blockIndex, false);
+        if (tr !== null) {
+          view.dispatch(tr.setMeta('pointer', true));
+        }
+      });
+    },
+    selectTableCellRange(
+      blockIndex: number,
+      fromRow: number,
+      fromCol: number,
+      toRow: number,
+      toCol: number,
+    ) {
+      runWithSynchronousEditorUpdate(() => {
+        const anchor = { blockIndex, row: fromRow, col: fromCol };
+        const head = { blockIndex, row: toRow, col: toCol };
+        clearTableBubbleOutsideSuppression(view);
+        view.dispatch(
+          setTableSelection(view.state.tr, { active: head, anchor, head }).setMeta('tablePointer', true),
+        );
+        paintTableSelectionInDom(view.dom, view.state);
+        syncPortaledBubbles(view);
+        const syncAgain = () => {
+          paintTableSelectionInDom(view.dom, view.state);
+          syncPortaledBubbles(view);
+        };
+        queueMicrotask(syncAgain);
+        scheduleFrame(view.dom.ownerDocument, syncAgain);
       });
     },
     setChecklistChecked(blockIndex: number, itemIndex: number, checked: boolean) {
@@ -510,6 +561,9 @@ function installEditorCommands(
         applied = applyDateTimeChipCommand(dateTime, format, mode)(view.state, dispatch);
       });
       return applied;
+    },
+    async insertImageFromBytes(bytes: Uint8Array) {
+      return insertPastedImageBytes(view, bytes, null);
     },
     async insertSignaturePng(bytes: Uint8Array, replace = false) {
       const asset = await assetFromRawBytes(bytes);
@@ -977,17 +1031,6 @@ export function EditorCore({
     const onSelectionChange = () => {
       if (!placing) {
         wordClicks.onSelectionChange(view);
-      }
-      if (view.hasFocus() && !placing) {
-        const live = selectionFromEditorDom(view);
-        if (
-          live !== null
-          && view.state.selection instanceof TextSelection
-          && isSpuriousBlockEdgeDomSelection(view.state.selection, live)
-        ) {
-          placeSelectionInDom(view);
-          return;
-        }
       }
       // Arrow keys move the DOM caret before ProseMirror records them. After
       // the page blurs, ProseMirror drops that event, so copy it into the tab.

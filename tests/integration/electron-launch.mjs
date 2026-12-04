@@ -190,10 +190,6 @@ export function bindLaunchedApp(t, resources) {
     } catch {
       // The DevTools socket may already be closed.
     }
-    // The child may not be stored yet when a launch step is still waiting.
-    for (const child of liveChildren) {
-      killElectronTree(child);
-    }
     killElectronTree(resources.child);
   };
   t.signal.addEventListener('abort', killTree);
@@ -268,6 +264,18 @@ function startElectron(binary, args, env) {
 
 export function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function openPage(port, session) {
+  const page = (await debuggerTargets(port)).find((target) => target.type === 'page' && target.webSocketDebuggerUrl);
+  if (!page) {
+    throw new Error('the page has no DevTools socket');
+  }
+  if (!session.client || session.client.url !== page.webSocketDebuggerUrl) {
+    session.client?.close();
+    session.client = openCdp(page.webSocketDebuggerUrl);
+  }
+  return session.client;
 }
 
 export async function debuggerTargets(port, timeoutMs = 2_000) {
@@ -418,6 +426,14 @@ export async function focusPage(client) {
   await evaluate(client, `(() => { window.focus(); return document.hasFocus(); })()`);
 }
 
+function evaluateErrorMessage(details) {
+  return JSON.stringify(details);
+}
+
+function frameLooksDisposed(message) {
+  return /disposed|WebFrameMain|Execution context was destroyed/i.test(message);
+}
+
 export async function evaluate(client, expression) {
   const result = await client.send('Runtime.evaluate', {
     expression,
@@ -425,9 +441,34 @@ export async function evaluate(client, expression) {
     returnByValue: true,
   });
   if (result.exceptionDetails) {
-    throw new Error(JSON.stringify(result.exceptionDetails));
+    throw new Error(evaluateErrorMessage(result.exceptionDetails));
   }
   return result.result.value;
+}
+
+/** Reopen the DevTools page socket when a navigation or frame swap invalidates the client. */
+export async function evaluateOnSession(port, session, expression) {
+  const attempts = 5;
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    let client = session.client;
+    if (!client) {
+      client = await openPage(port, session);
+    }
+    try {
+      return await evaluate(client, expression);
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : String(error);
+      if (!frameLooksDisposed(message)) {
+        throw error;
+      }
+      session.client?.close();
+      session.client = undefined;
+      await sleep(Math.min(250, 50 * (attempt + 1)));
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
 export async function waitFor(child, check, timeoutMs) {

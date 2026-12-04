@@ -1,4 +1,5 @@
 import type { Command, EditorState } from 'prosemirror-state';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
 
 const TAB = '\t';
 const TAB_SPACES = 4;
@@ -91,9 +92,44 @@ function codeTabCommand(outdent: boolean): Command {
   };
 }
 
+function codeArrowFocus(edge: 'start' | 'end'): Command {
+  return (state, dispatch) => {
+    if (state.selection instanceof TextSelection && codeBlock(state) !== null) {
+      return false;
+    }
+    if (!(state.selection instanceof NodeSelection)) {
+      return false;
+    }
+    const { node, from } = state.selection;
+    if (!node.type.spec.code) {
+      return false;
+    }
+    const inner = edge === 'start' ? from + 1 : from + node.nodeSize - 1;
+    if (dispatch) {
+      dispatch(state.tr.setSelection(TextSelection.create(state.doc, inner)).scrollIntoView());
+    }
+    return true;
+  };
+}
+
 export function codeBlockKeymap(): Record<string, Command> {
   return {
+    ArrowLeft: codeArrowFocus('start'),
+    ArrowRight: codeArrowFocus('end'),
+    ArrowUp: codeArrowFocus('start'),
+    ArrowDown: codeArrowFocus('end'),
     Tab: codeTabCommand(false),
     'Shift-Tab': codeTabCommand(true),
+    'Shift-Enter': (state, dispatch) => {
+      const block = codeBlock(state);
+      if (block === null) {
+        return false;
+      }
+      if (dispatch) {
+        const tr = state.tr.insertText('\n', state.selection.from, state.selection.to).scrollIntoView();
+        dispatch(tr);
+      }
+      return true;
+    },
   };
 }

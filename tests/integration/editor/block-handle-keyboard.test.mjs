@@ -112,6 +112,7 @@ async function readHandle(client) {
     const grip = document.querySelector('.block-gutter-grip');
     const menu = document.querySelector('.block-menu');
     const gutter = document.querySelector('.block-handle');
+    const context = document.querySelector('[data-region="context-menu"]');
     return {
       activeGrip: document.activeElement === grip,
       activeEditor: document.activeElement === document.querySelector('[data-region="page-editor"]'),
@@ -119,7 +120,7 @@ async function readHandle(client) {
       gripShortcut: grip?.getAttribute('aria-keyshortcuts') ?? null,
       gutterBlock: gutter ? Number(gutter.getAttribute('data-block-index')) : null,
       menuOpen: menu !== null && menu.isConnected && !menu.hidden,
-      menuInput: menu?.dataset.input ?? null,
+      contextKind: context ? context.getAttribute('data-context-kind') : null,
     };
   })()`);
 }
@@ -137,7 +138,7 @@ async function waitForHandle(client, predicate, label) {
   throw new Error(`${label}: ${JSON.stringify(last)}`);
 }
 
-test('Ctrl+Shift+. focuses the grip, Enter opens the menu, and Escape restores the caret', { timeout: 90_000 }, async (t) => {
+test('Ctrl+Shift+. focuses the grip, Enter opens the block context menu, and Escape restores the caret', { timeout: 90_000 }, async (t) => {
   const { client } = await launchApp(t);
   const point = await evaluate(client, linePoint(1));
   await click(client, point);
@@ -154,15 +155,15 @@ test('Ctrl+Shift+. focuses the grip, Enter opens the menu, and Escape restores t
   assert.equal(focused.menuOpen, false);
 
   await pressKey(client, 'Enter', 'Enter', 13);
-  const open = await waitForHandle(client, (state) => state.menuOpen, 'block menu open');
-  assert.equal(open.menuInput, 'keyboard');
+  const open = await waitForHandle(client, (state) => state.contextKind === 'block', 'block context menu open');
+  assert.equal(open.menuOpen, false);
 
   await pressKey(client, 'ArrowDown', 'ArrowDown', 40);
   await pressKey(client, 'ArrowDown', 'ArrowDown', 40);
   await pressKey(client, 'ArrowUp', 'ArrowUp', 38);
 
   await pressKey(client, 'Escape', 'Escape', 27);
-  await waitForHandle(client, (state) => !state.menuOpen, 'menu closed');
+  await waitForHandle(client, (state) => state.contextKind === null, 'menu closed');
   await sleep(150);
   const after = await readCaret(client);
   const end = await readHandle(client);

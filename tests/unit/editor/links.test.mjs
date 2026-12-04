@@ -156,7 +156,21 @@ test('Insert Link and Open link follow the selection', async () => {
     selectionEmpty: true,
     editorState: inside,
   });
-  const open = entries.find((entry) => entry.id === 'link-open');
+  const findEntry = (rows, id) => {
+    for (const entry of rows) {
+      if (entry.id === id) {
+        return entry;
+      }
+      if (entry.submenu) {
+        const nested = findEntry(entry.submenu, id);
+        if (nested) {
+          return nested;
+        }
+      }
+    }
+    return undefined;
+  };
+  const open = findEntry(entries, 'link-open');
   assert.equal(open.label, 'Open link');
   assert.equal(open.enabled, true);
   assert.equal(open.command, 'link-open');
@@ -167,8 +181,8 @@ test('Insert Link and Open link follow the selection', async () => {
     selectionEmpty: true,
     editorState: plain,
   });
-  assert.equal(plainEntries.find((entry) => entry.id === 'link-open').enabled, false);
-  assert.equal(resolveMenuKind(plain, 'paragraph', null, true), 'text');
+  assert.equal(findEntry(plainEntries, 'link-open').enabled, false);
+  assert.equal(resolveMenuKind(plain, 'paragraph', null, true), 'block');
 });
 
 const bubbleUrl = new URL('../../../src/renderer/editor/link/link-bubble-plugin.ts', import.meta.url);

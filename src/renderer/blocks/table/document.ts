@@ -1,4 +1,4 @@
-import type { JsonObject } from '../../../shared/ipc/types.js';
+import type { JsonObject, JsonValue } from '../../../shared/ipc/types.js';
 import type { TableBlock, TableCell, TableRow } from '../../../shared/schema/types.js';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
 
@@ -29,11 +29,61 @@ export function defaultTableBody(): Omit<TableBlock, 'id' | 'type'> {
   };
 }
 
+function stripEmptyInlineRuns(content: unknown): JsonValue[] {
+  if (!Array.isArray(content)) {
+    return [];
+  }
+  return content.filter((run) => {
+    if (typeof run !== 'object' || run === null || Array.isArray(run)) {
+      return false;
+    }
+    const type = (run as { type?: string }).type;
+    if (type === 'text' || type === 'link') {
+      return String((run as { text?: string }).text ?? '').length > 0;
+    }
+    return true;
+  });
+}
+
+function sanitizeTableRows(rows: unknown): JsonValue[] {
+  if (!Array.isArray(rows)) {
+    return [];
+  }
+  return rows.map((row) => {
+    if (typeof row !== 'object' || row === null || Array.isArray(row)) {
+      return row;
+    }
+    const cells = (row as { cells?: unknown }).cells;
+    if (!Array.isArray(cells)) {
+      return row;
+    }
+    const nextCells = cells.map((cell) => {
+      if (typeof cell !== 'object' || cell === null || Array.isArray(cell)) {
+        return cell;
+      }
+      const kind = (cell as { kind?: string }).kind;
+      if (kind === 'formula') {
+        const source = String((cell as { source?: unknown }).source ?? '').trim();
+        if (source.length === 0) {
+          return { kind: 'text', content: [] };
+        }
+        return { kind: 'formula', source };
+      }
+      if (kind !== 'text') {
+        return cell;
+      }
+      const content = stripEmptyInlineRuns((cell as { content?: unknown }).content);
+      return { ...cell, content };
+    });
+    return { ...row, cells: nextCells } as JsonValue;
+  });
+}
+
 export function tablePayloadFromBlock(block: JsonObject): JsonObject {
   return {
     headerRow: block.headerRow === true,
     columnWidths: Array.isArray(block.columnWidths) ? block.columnWidths : [],
-    rows: Array.isArray(block.rows) ? block.rows : [],
+    rows: sanitizeTableRows(block.rows),
   };
 }
 

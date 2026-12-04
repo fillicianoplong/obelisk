@@ -1,7 +1,5 @@
-import path from 'node:path';
-
 /** Explorer and second-instance argv can include Chromium switches before paths. */
-const FLAG_WITH_VALUE = new Set(['--output', '--report']);
+const FLAG_WITH_VALUE = new Set(['--output', '--report', '--user-data-dir']);
 
 export const LAUNCH_FILE_MAX = 20;
 
@@ -24,7 +22,8 @@ export function candidatePathsFromArgv(argv: readonly string[]): string[] {
 }
 
 export function isObkLaunchPath(filePath: string): boolean {
-  return path.win32.extname(filePath).toLowerCase() === '.obk';
+  const trimmed = filePath.replace(/[/\\]+$/, '');
+  return /\.obk$/i.test(trimmed);
 }
 
 export function launchPathsFromArgv(argv: readonly string[]): string[] {

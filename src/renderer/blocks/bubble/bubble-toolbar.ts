@@ -1,4 +1,6 @@
 import { createLucideIcon } from './lucide.js';
+import { bubbleLayoutPaused } from './bubble-pointer-lock.js';
+import { scheduleFrame } from './schedule-frame.js';
 
 export interface BubbleToolRegistration {
   id: string;
@@ -51,7 +53,7 @@ export class BubbleToolbar {
     this.root.setAttribute('role', 'toolbar');
     this.root.setAttribute('aria-label', options.ariaLabel);
     this.overflowHost = this.doc.createElement('span');
-    this.overflowHost.className = 'overflow-host';
+    this.overflowHost.className = 'overflow-host bubble-overflow';
     this.overflowHost.hidden = true;
     this.moreButton = this.doc.createElement('button');
     this.moreButton.type = 'button';
@@ -67,11 +69,13 @@ export class BubbleToolbar {
     });
     this.overflowMenu = this.doc.createElement('div');
     this.overflowMenu.className = 'overflow-menu';
-    this.overflowMenu.setAttribute('role', 'menu');
     this.overflowMenu.setAttribute('aria-label', `${options.ariaLabel} overflow`);
     this.overflowMenu.hidden = true;
     this.overflowHost.append(this.moreButton, this.overflowMenu);
     this.root.append(this.overflowHost);
+    this.root.addEventListener('obelisk-bubble-layout', () => {
+      this.layout();
+    });
   }
 
   bindHost(host: HTMLElement): void {
@@ -81,10 +85,7 @@ export class BubbleToolbar {
       this.resizeObserver = new ResizeObserver(() => this.layout());
       this.resizeObserver.observe(host);
     }
-    const schedule = typeof requestAnimationFrame === 'function'
-      ? requestAnimationFrame
-      : (fn: () => void) => setTimeout(fn, 0);
-    schedule(() => this.layout());
+    scheduleFrame(this.doc, () => this.layout());
   }
 
   register(tool: BubbleToolRegistration): void {
@@ -107,10 +108,7 @@ export class BubbleToolbar {
       slot,
     });
     this.ordered.push(tool.id);
-    const schedule = typeof requestAnimationFrame === 'function'
-      ? requestAnimationFrame
-      : (fn: () => void) => setTimeout(fn, 0);
-    schedule(() => this.layout());
+    scheduleFrame(this.doc, () => this.layout());
   }
 
   divider(id: string, pinned = false): void {
@@ -126,6 +124,9 @@ export class BubbleToolbar {
   }
 
   layout(): void {
+    if (bubbleLayoutPaused()) {
+      return;
+    }
     const host = this.hostElement;
     const hostBox = host?.getBoundingClientRect().width ?? 0;
     const hostClient = host?.clientWidth ?? 0;
@@ -302,6 +303,11 @@ export class BubbleToolbar {
   setMoreOpen(open: boolean): void {
     this.moreOpen = open;
     this.overflowMenu.hidden = !open;
+    if (open) {
+      this.overflowMenu.setAttribute('role', 'menu');
+    } else {
+      this.overflowMenu.removeAttribute('role');
+    }
     this.moreButton.setAttribute('aria-expanded', open ? 'true' : 'false');
     this.moreButton.classList.toggle('is-on', open);
     if (!open) {

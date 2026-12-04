@@ -16,11 +16,13 @@ import type { MenuResult, MenuSession } from '../menus/keyboard.js';
 import type { AppMenu } from '../menus/model.js';
 import { focusMenuItemId, MenuItems } from '../menus/MenuTree.js';
 import {
+  CONTEXT_MENU_DISMISS,
   CONTEXT_MENU_REQUEST,
   dispatchContextMenuRestoreFocus,
   type ContextMenuRequestDetail,
 } from './events.js';
 import { composeContextMenu, withSpellingSuggestions } from './model.js';
+import { scheduleFrame } from '../../blocks/bubble/schedule-frame.js';
 import { rememberSpellingTarget } from '../spellcheck/context.js';
 
 export const CONTEXT_MENU_ID = 'context';
@@ -94,7 +96,10 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
       return menuContext;
     }
     const live = withLiveEditor(menuContext);
-    if (open.target.kind !== 'block' || open.target.blockIndex === null) {
+    if (
+      open.target.blockIndex === null
+      || (open.target.kind !== 'block' && open.target.kind !== 'table-cell')
+    ) {
       return live;
     }
     return { ...live, contextBlockIndex: open.target.blockIndex };
@@ -154,6 +159,20 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
   };
 
   useEffect(() => {
+    function onDismissRequest() {
+      const current = openRef.current;
+      if (current === null) {
+        return;
+      }
+      applyRef.current(pointerDismissContextMenu(current.session));
+    }
+    window.addEventListener(CONTEXT_MENU_DISMISS, onDismissRequest);
+    return () => {
+      window.removeEventListener(CONTEXT_MENU_DISMISS, onDismissRequest);
+    };
+  }, []);
+
+  useEffect(() => {
     function onRequest(event: Event) {
       if (!(event instanceof CustomEvent)) {
         return;
@@ -184,7 +203,16 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
     }
     function onKey(event: KeyboardEvent) {
       const current = openRef.current;
-      if (event.isComposing || current === null || menus.length === 0) {
+      if (event.isComposing || current === null) {
+        return;
+      }
+      if (event.key === 'Escape') {
+        applyRef.current(pointerDismissContextMenu(current.session));
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (menus.length === 0) {
         return;
       }
       const result = reduceMenuKey(menus, current.session, {
@@ -232,26 +260,40 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
       placedPoint.current = null;
       return;
     }
-    if (!flyoutLayerReady || placedPoint.current !== null) {
-      return;
-    }
     const host = hostRef.current;
     if (host === null) {
       return;
     }
-    const rect = host.getBoundingClientRect();
-    const next = clampedMenuPoint(
-      open.target.clientX,
-      open.target.clientY,
-      rect.width,
-      rect.height,
-      window.innerWidth,
-      window.innerHeight,
-    );
-    const point = keepMenuPoint(placedPoint.current, next);
-    placedPoint.current = point;
-    applyMenuPoint(host, point);
-  }, [flyoutLayerReady, open]);
+    const place = (): void => {
+      const current = openRef.current;
+      if (current === null) {
+        return;
+      }
+      const box = host.getBoundingClientRect();
+      if (box.height < 8) {
+        return;
+      }
+      const next = clampedMenuPoint(
+        current.target.clientX,
+        current.target.clientY,
+        box.width,
+        box.height,
+        window.innerWidth,
+        window.innerHeight,
+      );
+      const previous = placedPoint.current;
+      const snapToPointer = previous !== null
+        && Math.abs(previous.top - current.target.clientY) > 80;
+      const point = snapToPointer ? next : keepMenuPoint(previous, next);
+      placedPoint.current = point;
+      applyMenuPoint(host, point);
+    };
+    if (!flyoutLayerReady) {
+      return undefined;
+    }
+    place();
+    scheduleFrame(document, place);
+  }, [flyoutLayerReady, open, entries]);
 
   useLayoutEffect(() => {
     if (open === null) {

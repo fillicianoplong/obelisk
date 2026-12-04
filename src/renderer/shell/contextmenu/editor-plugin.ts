@@ -1,7 +1,10 @@
 import { Plugin, TextSelection } from 'prosemirror-state';
+import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
-  blockPosAtIndex,
+  blockHandlePluginKey,
+  blockHandleState,
+  emptyBlockHandleState,
   lockBlockMenuGutter,
   selectBlockByIndex,
   selectedBlockRange,
@@ -17,14 +20,39 @@ import { resetPageFocusToPointer } from '../page-focus.js';
 import type { SpellingTarget } from '../spellcheck/context.js';
 import {
   CONTEXT_MENU_RESTORE_FOCUS,
+  OPEN_GRIP_CONTEXT_MENU,
   dispatchContextMenuRequest,
+  requestContextMenuDismiss,
+  type OpenGripContextMenuDetail,
   type ContextMenuRestoreDetail,
 } from './events.js';
-import { setTableSelection } from '../../blocks/table/selection.js';
-import { proseBlockType, resolveContextTarget } from './target.js';
+import {
+  paintTableSelectionInDom,
+  setTableSelection,
+  tableSelectionRange,
+  tableSelectionState,
+} from '../../blocks/table/selection.js';
+import { scheduleFrame } from '../../blocks/bubble/schedule-frame.js';
+import { pointerInTextContent, proseBlockType, resolveContextTarget, resolveMenuKind } from './target.js';
 
 function clearNativeTextSelection(view: EditorView): void {
   view.dom.ownerDocument.getSelection()?.removeAllRanges();
+}
+
+function blockGripRestoreSelection(state: EditorState, blockIndex: number): {
+  selectionAnchor: number;
+  selectionHead: number;
+} {
+  const { selection } = state;
+  if (selection instanceof TextSelection && selection.empty && selection.$from.index(0) === blockIndex) {
+    return { selectionAnchor: selection.anchor, selectionHead: selection.head };
+  }
+  let pos = 0;
+  for (let index = 0; index < blockIndex; index += 1) {
+    pos += state.doc.child(index).nodeSize;
+  }
+  const inside = Math.min(pos + 1, Math.max(0, state.doc.content.size - 1));
+  return { selectionAnchor: inside, selectionHead: inside };
 }
 
 function armTableCellSelection(
@@ -44,7 +72,39 @@ function armTableCellSelection(
   if (!Number.isInteger(row) || !Number.isInteger(col)) {
     return;
   }
-  view.dispatch(setTableSelection(view.state.tr, { blockIndex, row, col }));
+  const address = { blockIndex, row, col };
+  const range = tableSelectionRange(view.state);
+  if (
+    range !== null
+    && range.blockIndex === blockIndex
+    && row >= range.top
+    && row <= range.bottom
+    && col >= range.left
+    && col <= range.right
+  ) {
+    return;
+  }
+  const current = tableSelectionState(view.state);
+  if (
+    current.anchor !== null
+    && current.head !== null
+    && current.anchor.blockIndex === blockIndex
+    && (current.anchor.row !== current.head.row || current.anchor.col !== current.head.col)
+  ) {
+    view.dispatch(
+      setTableSelection(view.state.tr, {
+        active: address,
+        anchor: current.anchor,
+        head: current.head,
+      }),
+    );
+    return;
+  }
+  view.dispatch(setTableSelection(view.state.tr, {
+    active: address,
+    anchor: address,
+    head: address,
+  }));
 }
 
 export async function publishContextMenu(
@@ -111,8 +171,13 @@ function restoreEditorAfterContextMenu(view: EditorView, detail: ContextMenuRest
     const { doc } = view.state;
     const anchor = Math.max(0, Math.min(detail.selectionAnchor, doc.content.size));
     const head = Math.max(0, Math.min(detail.selectionHead, doc.content.size));
-    view.dispatch(view.state.tr.setSelection(textSelectionFromDocumentCoords(doc, anchor, head)));
+    let tr = view.state.tr.setSelection(textSelectionFromDocumentCoords(doc, anchor, head));
+    const drag = blockHandleState(view.state).drag;
+    tr = tr.setMeta(blockHandlePluginKey, drag === null ? emptyBlockHandleState() : { ...emptyBlockHandleState(), drag });
+    view.dispatch(tr);
+    clearNativeTextSelection(view);
   }
+  paintTableSelectionInDom(view.dom, view.state);
   const active = view.dom.ownerDocument.activeElement;
   if (active instanceof HTMLElement && active !== view.dom && !view.dom.contains(active)) {
     active.blur();
@@ -123,41 +188,17 @@ function restoreEditorAfterContextMenu(view: EditorView, detail: ContextMenuRest
   queueMicrotask(() => {
     resetPageFocusToPointer(view.dom);
   });
-  view.dom.ownerDocument.defaultView?.requestAnimationFrame(() => {
+  scheduleFrame(view.dom.ownerDocument, () => {
     if (!view.isDestroyed) {
       resetPageFocusToPointer(view.dom);
     }
   });
 }
 
-/**
- * A right-click menu keeps its block's add and grip controls showing until it closes.
- * The menu opens under the pointer, so without the lock the editor's mouseleave
- * would hide them. Only the block menu gives the grip its pressed look.
- */
-function blockContextMenuAnchor(
-  view: EditorView,
-  blockIndex: number,
-  gripRect: DOMRect,
-): { clientX: number; clientY: number } {
-  const pos = blockPosAtIndex(view.state.doc, blockIndex) + 1;
-  const blockEl = view.nodeDOM(pos);
-  if (blockEl instanceof HTMLElement) {
-    const blockRect = blockEl.getBoundingClientRect();
-    return {
-      clientX: gripRect.right,
-      clientY: blockRect.bottom + 10,
-    };
-  }
-  return {
-    clientX: gripRect.right,
-    clientY: gripRect.bottom,
-  };
-}
-
 function anchorFromBlockGrip(
   view: EditorView,
   domTarget: EventTarget | null,
+  event?: MouseEvent,
 ): { blockIndex: number; clientX: number; clientY: number } | null {
   if (!(domTarget instanceof HTMLElement)) {
     return null;
@@ -170,28 +211,104 @@ function anchorFromBlockGrip(
   if (!Number.isInteger(blockIndex) || blockIndex < 0 || blockIndex >= view.state.doc.childCount) {
     return null;
   }
+  if (event instanceof MouseEvent) {
+    return {
+      blockIndex,
+      clientX: event.clientX,
+      clientY: event.clientY,
+    };
+  }
   const rect = handle.getBoundingClientRect();
-  const anchor = blockContextMenuAnchor(view, blockIndex, rect);
   return {
     blockIndex,
-    clientX: anchor.clientX,
-    clientY: anchor.clientY,
+    clientX: rect.left + rect.width / 2,
+    clientY: rect.top + rect.height / 2,
   };
 }
 
 function lockGutterForBlockMenu(
   view: EditorView,
   target: { kind: string; blockIndex: number | null; keyboard: boolean },
+  fromGrip: boolean,
 ): void {
   // Shift+F10 on text has no pointer on the block, so only its block menu shows the controls.
-  if (target.blockIndex !== null && (target.kind === 'block' || !target.keyboard)) {
-    lockBlockMenuGutter(view, target.blockIndex, 'context', target.kind === 'block' ? 'grip' : null);
+  if (
+    target.blockIndex !== null
+    && (target.kind === 'block' || target.kind === 'table-cell' || !target.keyboard)
+  ) {
+    lockBlockMenuGutter(view, target.blockIndex, 'context', fromGrip ? 'grip' : null);
+  }
+}
+
+function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEvent): void {
+  event.preventDefault();
+  noteLiveSelection();
+  try {
+    const grip = anchorFromBlockGrip(view, event.target, event);
+    const inTextContent = pointerInTextContent(event.target) && grip === null;
+    let target = resolveContextTarget(view, event.clientX, event.clientY, event.target, false);
+    if (grip !== null) {
+      const node = view.state.doc.child(grip.blockIndex);
+      const blockType = proseBlockType(node);
+      const kind = resolveMenuKind(view.state, blockType, event.target, false);
+      target = {
+        ...target,
+        kind,
+        blockType,
+        blockIndex: grip.blockIndex,
+        clientX: grip.clientX,
+        clientY: grip.clientY,
+      };
+    }
+    let gripRestore: ReturnType<typeof blockGripRestoreSelection> | null = null;
+    if (grip !== null && target.kind === 'block' && target.blockIndex !== null) {
+      gripRestore = blockGripRestoreSelection(view.state, target.blockIndex);
+    }
+    if (target.kind === 'table-cell') {
+      armTableCellSelection(view, event.target, target.blockIndex);
+      view.dispatch(view.state.tr.setMeta('tableContextMenu', true));
+      queueMicrotask(() => paintTableSelectionInDom(view.dom, view.state));
+    } else if (target.kind === 'block' && target.blockIndex !== null && !inTextContent) {
+      const tr = selectBlockByIndex(view.state, target.blockIndex, false);
+      if (tr !== null) {
+        view.dispatch(tr);
+        clearNativeTextSelection(view);
+      }
+    } else if (selectedBlockRange(view.state) === null && !pointerInsideTextSelection(view, event)) {
+      try {
+        view.dispatch(textSelectionForEditorPointer(view, event));
+      } catch {
+        // Selection at block edges can fail; still open a context target.
+      }
+    }
+    if (grip !== null && gripRestore !== null) {
+      target = { ...target, ...gripRestore };
+    }
+    lockGutterForBlockMenu(view, target, grip !== null);
+    void publishContextMenu(view, { tabId, ...target });
+  } catch {
+    // Ignore bad hit targets so the renderer does not crash.
   }
 }
 
 export function contextMenuEditorPlugin(tabId: string) {
   return new Plugin({
     view(view) {
+      const onTableCellContextMenu = (event: Event) => {
+        if (!(event instanceof MouseEvent)) {
+          return;
+        }
+        if (!(event.target instanceof HTMLElement)) {
+          return;
+        }
+        if (event.target.closest('[data-table-cell]') === null) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        openEditorContextMenu(view, tabId, event);
+      };
+      view.dom.addEventListener('contextmenu', onTableCellContextMenu, true);
       function onRestore(event: Event) {
         if (!(event instanceof CustomEvent)) {
           return;
@@ -203,42 +320,61 @@ export function contextMenuEditorPlugin(tabId: string) {
         lockBlockMenuGutter(view, null, 'context');
         restoreEditorAfterContextMenu(view, detail);
       }
-      function onHandleContextMenu(event: MouseEvent) {
-        if (!(event.target instanceof HTMLElement)) {
+      function onOpenGripContextMenu(event: Event) {
+        if (!(event instanceof CustomEvent)) {
           return;
         }
-        const handle = event.target.closest('.block-handle');
-        if (handle === null) {
+        const detail = event.detail as OpenGripContextMenuDetail;
+        if (
+          view.isDestroyed
+          || !Number.isInteger(detail.blockIndex)
+          || detail.blockIndex < 0
+          || detail.blockIndex >= view.state.doc.childCount
+        ) {
+          return;
+        }
+        const restoreBeforeBlock = blockGripRestoreSelection(view.state, detail.blockIndex);
+        const node = view.state.doc.child(detail.blockIndex);
+        const blockType = proseBlockType(node);
+        let kind = resolveMenuKind(view.state, blockType, null, detail.keyboard);
+        if (blockType === 'table') {
+          kind = 'table-cell';
+        }
+        if (kind === 'block') {
+          const tr = selectBlockByIndex(view.state, detail.blockIndex, false);
+          if (tr !== null) {
+            view.dispatch(tr);
+            clearNativeTextSelection(view);
+          }
+        }
+        lockBlockMenuGutter(view, detail.blockIndex, 'context', 'grip');
+        dispatchContextMenuRequest({
+          tabId,
+          kind,
+          blockType,
+          blockIndex: detail.blockIndex,
+          clientX: detail.clientX,
+          clientY: detail.clientY,
+          keyboard: detail.keyboard,
+          selectionAnchor: detail.selectionAnchor ?? restoreBeforeBlock.selectionAnchor,
+          selectionHead: detail.selectionHead ?? restoreBeforeBlock.selectionHead,
+          spelling: null,
+        });
+      }
+      const onEscapeDismissContext = (event: Event) => {
+        if (!(event instanceof KeyboardEvent) || event.key !== 'Escape') {
+          return;
+        }
+        const doc = view.dom.ownerDocument;
+        if (doc.querySelector('[data-region="context-menu"]') === null) {
           return;
         }
         event.preventDefault();
         event.stopPropagation();
-        const blockIndex = Number(handle.getAttribute('data-block-index'));
-        if (!Number.isInteger(blockIndex)) {
-          return;
-        }
-        const tr = selectBlockByIndex(view.state, blockIndex, false);
-        if (tr !== null) {
-          view.dispatch(tr);
-          clearNativeTextSelection(view);
-        }
-        const node = view.state.doc.child(blockIndex);
-        lockBlockMenuGutter(view, blockIndex, 'context');
-        const rect = handle.getBoundingClientRect();
-        const anchor = blockContextMenuAnchor(view, blockIndex, rect);
-        const selection = { selectionAnchor: view.state.selection.anchor, selectionHead: view.state.selection.head };
-        void publishContextMenu(view, {
-          tabId,
-          kind: 'block',
-          blockType: proseBlockType(node),
-          blockIndex,
-          clientX: anchor.clientX,
-          clientY: anchor.clientY,
-          keyboard: false,
-          ...selection,
-        });
-      }
-      view.dom.ownerDocument.addEventListener('contextmenu', onHandleContextMenu, true);
+        requestContextMenuDismiss();
+      };
+      view.dom.ownerDocument.addEventListener('keydown', onEscapeDismissContext, true);
+      view.dom.addEventListener(OPEN_GRIP_CONTEXT_MENU, onOpenGripContextMenu);
       function openContextMenuAtPointer(
         clientX: number,
         clientY: number,
@@ -246,16 +382,17 @@ export function contextMenuEditorPlugin(tabId: string) {
       ): void {
         try {
           const target = resolveContextTarget(view, clientX, clientY, domTarget, false);
+          const inTextContent = pointerInTextContent(domTarget);
           if (target.kind === 'table-cell') {
             armTableCellSelection(view, domTarget, target.blockIndex);
-          } else if (target.kind === 'block' && target.blockIndex !== null) {
+          } else if (target.kind === 'block' && target.blockIndex !== null && !inTextContent) {
             const tr = selectBlockByIndex(view.state, target.blockIndex, false);
             if (tr !== null) {
               view.dispatch(tr);
               clearNativeTextSelection(view);
             }
           }
-          lockGutterForBlockMenu(view, target);
+          lockGutterForBlockMenu(view, target, false);
           void publishContextMenu(view, { tabId, ...target });
         } catch {
           // Keep the editor alive if targeting fails for an odd hit target.
@@ -284,7 +421,9 @@ export function contextMenuEditorPlugin(tabId: string) {
       window.addEventListener(CONTEXT_MENU_RESTORE_FOCUS, onRestore);
       return {
         destroy() {
-          view.dom.ownerDocument.removeEventListener('contextmenu', onHandleContextMenu, true);
+          view.dom.removeEventListener('contextmenu', onTableCellContextMenu, true);
+          view.dom.ownerDocument.removeEventListener('keydown', onEscapeDismissContext, true);
+          view.dom.removeEventListener(OPEN_GRIP_CONTEXT_MENU, onOpenGripContextMenu);
           pageRegion?.removeEventListener('contextmenu', onPageRegionContextMenu, true);
           window.removeEventListener(CONTEXT_MENU_RESTORE_FOCUS, onRestore);
         },
@@ -293,41 +432,13 @@ export function contextMenuEditorPlugin(tabId: string) {
     props: {
       handleDOMEvents: {
         contextmenu(view, event) {
-          noteLiveSelection();
-          try {
-            const grip = anchorFromBlockGrip(view, event.target);
-            let target = resolveContextTarget(view, event.clientX, event.clientY, event.target, false);
-            if (grip !== null) {
-              const node = view.state.doc.child(grip.blockIndex);
-              target = {
-                ...target,
-                kind: 'block',
-                blockType: proseBlockType(node),
-                blockIndex: grip.blockIndex,
-                clientX: grip.clientX,
-                clientY: grip.clientY,
-              };
-            }
-            if (target.kind === 'table-cell') {
-              armTableCellSelection(view, event.target, target.blockIndex);
-            } else if (target.kind === 'block' && target.blockIndex !== null) {
-              const tr = selectBlockByIndex(view.state, target.blockIndex, false);
-              if (tr !== null) {
-                view.dispatch(tr);
-                clearNativeTextSelection(view);
-              }
-            } else if (selectedBlockRange(view.state) === null && !pointerInsideTextSelection(view, event)) {
-              try {
-                view.dispatch(textSelectionForEditorPointer(view, event));
-              } catch {
-                // Selection at block edges can fail; still open a context target.
-              }
-            }
-            lockGutterForBlockMenu(view, target);
-            void publishContextMenu(view, { tabId, ...target });
-          } catch {
-            // Ignore bad hit targets so the renderer does not crash.
+          if (!(event instanceof MouseEvent)) {
+            return false;
           }
+          if (event.target instanceof HTMLElement && event.target.closest('[data-table-cell]') !== null) {
+            return true;
+          }
+          openEditorContextMenu(view, tabId, event);
           return true;
         },
       },
@@ -341,7 +452,7 @@ export function contextMenuEditorPlugin(tabId: string) {
         noteLiveSelection();
         const anchor = anchorFromKeyboard(view);
         const target = resolveContextTarget(view, anchor.x, anchor.y, null, true);
-        lockGutterForBlockMenu(view, target);
+        lockGutterForBlockMenu(view, target, false);
         void publishContextMenu(view, { tabId, ...target });
         return true;
       },

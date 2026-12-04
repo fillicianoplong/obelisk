@@ -262,17 +262,27 @@ test('Pages view flows text onto Letter sheets and Pageless switches from the Vi
     assert.equal(checked.pagesChecked, 'true');
     assert.equal(checked.pagelessChecked, 'false');
     await clickSelector(client, '[data-item="view-pages"]');
-    await sleep(50);
-    chrome = await readChrome(client);
+    chrome = await waitFor(
+      session.child,
+      async () => {
+        const next = await readChrome(client);
+        return next.viewMode === 'pages' ? next : null;
+      },
+      10_000,
+    );
     assert.equal(chrome.save, 'saved');
     assert.equal(chrome.unsaved, 'false');
-    assert.equal(chrome.viewMode, 'pages');
 
     await clickMenu(client, 'View');
     await clickSelector(client, '[data-item="view-pageless"]');
-    await sleep(50);
-    chrome = await readChrome(client);
-    assert.equal(chrome.viewMode, 'pageless');
+    chrome = await waitFor(
+      session.child,
+      async () => {
+        const next = await readChrome(client);
+        return next.viewMode === 'pageless' ? next : null;
+      },
+      10_000,
+    );
     const tabEdge = await evaluate(
       client,
       `(() => {
@@ -441,7 +451,7 @@ test('Pages view flows text onto Letter sheets and Pageless switches from the Vi
     assert.ok(mark, 'pageless page break is missing');
     assert.equal(mark.frames, 0);
     assert.equal(mark.text, '');
-    assert.equal(mark.label, '"Page break"');
+    assert.equal(mark.label, 'none', 'pageless breaks show a rule without a label band');
     assert.equal(mark.border, 'dashed');
     assert.ok(mark.height > 8 && mark.height < 40, `break row ${mark.height}`);
     assert.match(mark.labelText, /^Page \d+ of \d+$/);

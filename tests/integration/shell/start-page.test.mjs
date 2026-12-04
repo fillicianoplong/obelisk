@@ -22,11 +22,27 @@ const READ_START = `(() => {
   const start = document.querySelector('[data-page="start"]');
   const list = document.querySelector('[role="tablist"]');
   const tabs = list ? [...list.querySelectorAll('[role="tab"]')] : [];
+  const startPage = document.querySelector('.start-page');
+  const shell = document.querySelector('.shell');
+  const startRect = startPage ? startPage.getBoundingClientRect() : null;
+  const shellRect = shell ? shell.getBoundingClientRect() : null;
+  const status = document.querySelector('[data-region="status-bar"]');
+  const statusRect = status ? status.getBoundingClientRect() : null;
+  const startStyle = startPage ? getComputedStyle(startPage) : null;
   return {
     start: start !== null,
     tabCount: tabs.length,
     newTab: Boolean(document.querySelector('[aria-label="New tab"]')),
     stripCount: strip ? strip.getAttribute('data-tab-count') : null,
+    startHeight: startRect ? Math.round(startRect.height) : 0,
+    contentHeight: shellRect && statusRect
+      ? Math.round(statusRect.top - startRect.top)
+      : 0,
+    gridRow: startStyle ? startStyle.gridRow : '',
+    globalToolbar: shell?.getAttribute('data-global-toolbar') ?? '',
+    brandVisible: Boolean(document.querySelector('.start-title')),
+    ledeVisible: Boolean(document.querySelector('.start-lede')),
+    newDocVisible: Boolean(document.querySelector('.start-action-primary')),
   };
 })()`;
 
@@ -66,6 +82,13 @@ test('launch with no file shows the start page and an empty tab strip', { timeou
     assert.equal(state.tabCount, 0);
     assert.equal(state.stripCount, '0');
     assert.equal(state.newTab, true);
+    assert.equal(state.globalToolbar, 'off');
+    assert.ok(state.startHeight > 200, `start page height was ${state.startHeight}px`);
+    assert.ok(state.contentHeight > 200, `start content area was ${state.contentHeight}px`);
+    assert.equal(state.gridRow, '4', `start page grid row was ${state.gridRow}`);
+    assert.equal(state.brandVisible, true);
+    assert.equal(state.ledeVisible, true);
+    assert.equal(state.newDocVisible, true);
 
     await evaluate(
       session.client,

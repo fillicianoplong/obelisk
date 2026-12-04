@@ -76,7 +76,15 @@ function parentIsCodeBlock($pos: EditorState['selection']['$from']): boolean {
 
 function lineIsEmptyForSlash(state: EditorState): boolean {
   const { $from } = state.selection;
-  return $from.parent.isTextblock && $from.parentOffset === 0 && $from.parent.content.size === 0;
+  if (!$from.parent.isTextblock) {
+    return false;
+  }
+  if ($from.parentOffset === 0 && $from.parent.content.size === 0) {
+    return true;
+  }
+  const lineStart = $from.start();
+  const before = state.doc.textBetween(lineStart, $from.pos, '\0', '\0');
+  return before.length === 0 || /^\s*$/.test(before);
 }
 
 export function shouldOpenSlashMenu(state: EditorState): boolean {
@@ -204,8 +212,7 @@ function confirmSlashMenuItem(): Command {
 function applyExactSlashCommand(state: EditorState, menu: SlashMenuState, view?: EditorView): Transaction | null {
   const { slashPos } = menu;
   const item = exactSlashCommandItem(state, slashPos, menu.typed);
-  if (item === null || item.block === null) {
-    // Command items like Link run from the menu or /link plus Space or Enter.
+  if (item === null) {
     return null;
   }
   return applySlashMenuItem(state, slashPos, item, view);
@@ -536,10 +543,14 @@ export function slashMenuPlugin(): Plugin {
         const menu = slashMenuState(view.state);
         if (menu.open) {
           if (text === ' ') {
+            const item = exactSlashCommandItem(view.state, menu.slashPos, menu.typed);
             const applied = applyExactSlashCommand(view.state, menu, view);
             if (applied !== null) {
               view.dispatch(closeSlashMenu(applied));
               view.focus();
+              if (item !== null) {
+                runSlashItemCommand(item, view);
+              }
               return true;
             }
           }
@@ -615,7 +626,7 @@ export function slashMenuPlugin(): Plugin {
         if (!menu.open) {
           return;
         }
-        const applied = applySlashMenuItem(editorView.state, menu.slashPos, row.item);
+        const applied = applySlashMenuItem(editorView.state, menu.slashPos, row.item, editorView);
         if (applied !== null) {
           editorView.dispatch(closeSlashMenu(applied));
           editorView.focus();

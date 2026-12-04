@@ -18,7 +18,10 @@ import '../drawing/drawing.css';
 import './image.css';
 import '../bubble/bubble.css';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
-import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
+import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { scheduleFrame } from '../bubble/schedule-frame.js';
+import { syncBlockFocusRing, bubbleInteractionTarget, isElementNode } from '../bubble/block-focus.js';
+import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { SignatureBlockView } from '../signature/view.js';
 
@@ -251,49 +254,51 @@ export class ImageBlockView implements NodeView {
     this.orient.append(this.figure);
     this.frame.append(this.orient);
     this.dom.append(this.imageBubble.root, this.frame, this.drawingToolbar.root);
+    this.dom.addEventListener(
+      'mousedown',
+      (event: MouseEvent) => {
+        if (event.button !== 0 || !(event.target instanceof HTMLElement)) {
+          return;
+        }
+        if (bubbleInteractionTarget(event.target)) {
+          return;
+        }
+        if (event.target.closest('.image-resize-handle') !== null) {
+          return;
+        }
+        this.selectImageBlock();
+      },
+      true,
+    );
     this.imageBubble.bindHost(this.frame);
     this.drawingToolbar.bindHost(this.frame);
-    this.dom.addEventListener('mousedown', this.onSelectMouseDown);
+    this.frame.addEventListener('mousedown', (event: MouseEvent) => {
+      if (event.button !== 0) {
+        return;
+      }
+      if (!(event.target instanceof HTMLElement)) {
+        return;
+      }
+      if (bubbleInteractionTarget(event.target)) {
+        return;
+      }
+      if (event.target.closest('.image-resize-handle') !== null) {
+        return;
+      }
+      this.selectImageBlock();
+    });
+    this.bindDrawOnImageActivation();
     this.drawModeUnsub = subscribeImageDrawMode(() => this.syncDrawMode());
     void this.render(node);
     this.syncDrawMode();
   }
 
-  private onSelectMouseDown = (event: MouseEvent): void => {
-    if (event.button !== 0) {
-      return;
-    }
-    const target = event.target;
-    if (!(target instanceof HTMLElement)) {
-      return;
-    }
-    if (
-      target.closest('.bubble') !== null
-      || target.closest('.image-resize-handle') !== null
-      || target.closest('.image-draw-surface') !== null
-    ) {
-      return;
-    }
-    const index = this.blockIndex();
-    if (index === null) {
-      return;
-    }
-    let pos = 0;
-    for (let i = 0; i < index; i += 1) {
-      pos += this.view.state.doc.child(i).nodeSize;
-    }
-    const tr = this.view.state.tr
-      .setSelection(NodeSelection.create(this.view.state.doc, pos))
-      .setMeta('pointer', true);
-    this.view.dispatch(tr);
-  };
-
   private blockIndex(): number | null {
-    const pos = this.getPos();
-    if (pos === undefined) {
+    const resolved = this.getPos() ?? this.view.posAtDOM(this.dom, 0);
+    if (resolved < 0) {
       return null;
     }
-    return this.view.state.doc.resolve(pos).index(0);
+    return this.view.state.doc.resolve(resolved).index(0);
   }
 
   private runImageCommand(commandId: string): void {
@@ -301,6 +306,78 @@ export class ImageBlockView implements NodeView {
     if (command !== null) {
       command(this.view.state, this.view.dispatch.bind(this.view), this.view);
     }
+  }
+
+  private drawPressArmed = false;
+
+  private bindDrawOnImageActivation(): void {
+    const isDrawControl = (target: EventTarget | null): boolean => {
+      if (!isElementNode(target)) {
+        return false;
+      }
+      return target.closest('button[aria-label^="Draw on image"]') !== null;
+    };
+    const ensureSelected = (): void => {
+      const index = this.blockIndex();
+      if (index === null) {
+        return;
+      }
+      let pos = 0;
+      for (let i = 0; i < index; i += 1) {
+        pos += this.view.state.doc.child(i).nodeSize;
+      }
+      const sel = this.view.state.selection;
+      if (!(sel instanceof NodeSelection) || sel.from !== pos) {
+        const tr = this.view.state.tr
+          .setSelection(NodeSelection.create(this.view.state.doc, pos))
+          .setMeta('pointer', true);
+        this.view.dispatch(tr);
+      }
+    };
+    const activateDraw = () => {
+      this.runImageCommand('image-draw');
+    };
+    this.imageBubble.root.addEventListener(
+      'mousedown',
+      (event: MouseEvent) => {
+        if (event.button !== 0 || !isDrawControl(event.target)) {
+          return;
+        }
+        event.stopPropagation();
+        ensureSelected();
+        this.drawPressArmed = true;
+      },
+      true,
+    );
+    this.imageBubble.root.addEventListener(
+      'mouseup',
+      (event: MouseEvent) => {
+        if (event.button !== 0 || !this.drawPressArmed) {
+          return;
+        }
+        this.drawPressArmed = false;
+        event.stopPropagation();
+        activateDraw();
+      },
+      true,
+    );
+    this.drawToolbarBtn.addEventListener('click', (event: MouseEvent) => {
+      event.stopPropagation();
+      if (this.drawPressArmed) {
+        this.drawPressArmed = false;
+        return;
+      }
+      ensureSelected();
+      activateDraw();
+    });
+    this.drawToolbarBtn.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        event.stopPropagation();
+        ensureSelected();
+        activateDraw();
+      }
+    });
   }
 
   private imageData(): ImageBlock | null {
@@ -377,9 +454,13 @@ export class ImageBlockView implements NodeView {
       handle.style.display = active ? 'none' : '';
     }
     if (active) {
+      this.dom.classList.add('ProseMirror-selectednode');
+      this.drawingToolbar.root.hidden = false;
       this.drawSurface.focus({ preventScroll: true });
-      requestAnimationFrame(() => {
+      scheduleFrame(this.view.dom.ownerDocument, () => {
         this.syncToolbarPlacement();
+        this.imageBubble.layout();
+        this.drawingToolbar.layout();
       });
     } else {
       this.drawingToolbar.closePopover();
@@ -404,9 +485,6 @@ export class ImageBlockView implements NodeView {
     bubble.register({ id: 'flip-v', node: flipV });
     bubble.divider('div-1');
     const draw = bubbleButton(doc, { label: 'Draw on image', icon: 'Pencil', pressed: false });
-    draw.addEventListener('mousedown', (event) => {
-      event.preventDefault();
-    });
     this.drawToolbarBtn = draw;
     bubble.register({ id: 'draw', node: draw, pinned: true });
     const alt = bubbleButton(doc, { label: 'Alt text…', icon: 'LetterText' });
@@ -527,8 +605,40 @@ export class ImageBlockView implements NodeView {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 8;
   }
 
+  private selectImageBlock(): void {
+    const index = this.blockIndex();
+    if (index === null) {
+      return;
+    }
+    let pos = 0;
+    for (let i = 0; i < index; i += 1) {
+      pos += this.view.state.doc.child(i).nodeSize;
+    }
+    const sel = this.view.state.selection;
+    if (sel instanceof NodeSelection && sel.from === pos) {
+      this.selectNode();
+      return;
+    }
+    const tr = this.view.state.tr
+      .setSelection(NodeSelection.create(this.view.state.doc, pos))
+      .setMeta('pointer', true);
+    this.view.dispatch(tr);
+    this.selectNode();
+  }
+
   private syncToolbarPlacement(): void {
-    if (!this.dom.classList.contains('ProseMirror-selectednode')) {
+    const index = this.blockIndex();
+    if (index !== null) {
+      let pos = 0;
+      for (let i = 0; i < index; i += 1) {
+        pos += this.view.state.doc.child(i).nodeSize;
+      }
+      const sel = this.view.state.selection;
+      const selected = sel instanceof NodeSelection && sel.from === pos;
+      if (!selected && !this.dom.classList.contains('ProseMirror-selectednode')) {
+        return;
+      }
+    } else if (!this.dom.classList.contains('ProseMirror-selectednode')) {
       return;
     }
     const frameRect = this.frame.getBoundingClientRect();
@@ -538,9 +648,14 @@ export class ImageBlockView implements NodeView {
     const toolbarHeight = this.imageBubble.root.offsetHeight || 36;
     const needed = toolbarHeight + this.toolbarGapPx();
     this.frame.classList.toggle('image-block-frame--toolbar-below', roomAbove < needed);
-    this.imageBubble.placeAboveOrBelow(roomAbove, toolbarHeight, this.toolbarGapPx());
     const column = this.view.dom.closest('.page-sheet') ?? this.view.dom;
-    this.imageBubble.syncHorizontalClamp(column instanceof HTMLElement ? column : null);
+    if (globalToolbarEnabled(this.view.dom.ownerDocument)) {
+      this.imageBubble.setPortaledVisible(true);
+      dockBubbleRoot(this.imageBubble.root);
+    } else {
+      this.imageBubble.placeAboveOrBelow(roomAbove, toolbarHeight, this.toolbarGapPx());
+      this.imageBubble.syncHorizontalClamp(column instanceof HTMLElement ? column : null);
+    }
     this.imageBubble.layout();
     if (this.dom.classList.contains('image-block--draw-mode')) {
       const stackGap = this.toolbarGapPx();
@@ -571,7 +686,7 @@ export class ImageBlockView implements NodeView {
     }
     tr = markCloseHistoryGroup(tr.setSelection(NodeSelection.create(tr.doc, pos)).setMeta('pointer', true));
     this.view.dispatch(tr);
-    requestAnimationFrame(() => {
+    scheduleFrame(this.view.dom.ownerDocument, () => {
       this.syncToolbarPlacement();
     });
   }
@@ -629,7 +744,6 @@ export class ImageBlockView implements NodeView {
   }
 
   destroy(): void {
-    this.dom.removeEventListener('mousedown', this.onSelectMouseDown);
     this.strokeUnbind?.();
     this.drawModeUnsub?.();
     this.drawingToolbar.destroy();
@@ -658,9 +772,13 @@ export class ImageBlockView implements NodeView {
   }
 
   selectNode(): void {
-    syncBlockFocusRing(this.dom, { selected: true });
-    requestAnimationFrame(() => {
+    if (blockGripSelectionActive(this.view.state)) {
+      syncBlockFocusRing(this.dom, { selected: true });
+    }
+    this.dom.classList.add('ProseMirror-selectednode');
+    scheduleFrame(this.view.dom.ownerDocument, () => {
       this.syncToolbarPlacement();
+      this.imageBubble.layout();
     });
   }
 

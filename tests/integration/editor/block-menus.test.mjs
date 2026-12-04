@@ -174,26 +174,26 @@ async function poll(check, label) {
   throw new Error(`${label} did not appear within ${STEP_TIMEOUT_MS} ms`);
 }
 
-async function openGripMenu(client, line = 0) {
+async function openGripContextMenu(client, line = 0) {
   const point = await linePoint(client, line);
   await mouse(client, 'mouseMoved', point);
   await waitState(client, (state) => state.gutterShown && state.gutterBlock === line, 'gutter on the line');
   const grip = await centerOf(client, '.block-gutter-grip');
   await glide(client, point, grip, 6);
-  await click(client, grip);
-  await waitState(client, (state) => state.menuOpen, 'grip menu open');
+  await click(client, grip, 'right');
+  await waitState(client, (state) => state.contextKind === 'block', 'grip context menu open');
   return grip;
 }
 
 test('grip Copy then grip Paste puts the block text on the next line', { timeout: 60_000 }, async (t) => {
   const { client } = await launchApp(t);
-  await openGripMenu(client, 0);
-  const copy = await centerOf(client, '.block-menu [data-action="edit-copy"]');
+  await openGripContextMenu(client, 0);
+  const copy = await centerOf(client, '[data-region="context-menu"] [data-item="edit-copy"]');
   assert.ok(copy, 'Copy is in the grip menu');
   await click(client, copy);
-  await waitState(client, (state) => !state.menuOpen, 'copy closes the grip menu');
-  await openGripMenu(client, 1);
-  const paste = await centerOf(client, '.block-menu [data-action="edit-paste"]');
+  await waitState(client, (state) => state.contextKind === null, 'copy closes the grip menu');
+  await openGripContextMenu(client, 1);
+  const paste = await centerOf(client, '[data-region="context-menu"] [data-item="edit-paste"]');
   assert.ok(paste, 'Paste is in the grip menu');
   await click(client, paste);
   const lines = await poll(async () => {
@@ -215,10 +215,10 @@ test('grip Copy then grip Paste puts the block text on the next line', { timeout
 
 test('block right-click Paste inserts below the block', { timeout: 60_000 }, async (t) => {
   const { client } = await launchApp(t);
-  await openGripMenu(client, 0);
-  const copy = await centerOf(client, '.block-menu [data-action="edit-copy"]');
+  await openGripContextMenu(client, 0);
+  const copy = await centerOf(client, '[data-region="context-menu"] [data-item="edit-copy"]');
   await click(client, copy);
-  await waitState(client, (state) => !state.menuOpen, 'copy closes the grip menu');
+  await waitState(client, (state) => state.contextKind === null, 'copy closes the grip menu');
   const point = await linePoint(client, 1);
   await mouse(client, 'mouseMoved', point);
   await waitState(client, (state) => state.gutterShown && state.gutterBlock === 1, 'gutter on the second line');
@@ -240,29 +240,26 @@ test('block right-click Paste inserts below the block', { timeout: 60_000 }, asy
   assert.equal(lines[2], 'First line here');
 });
 
-test('the add and grip controls stay on their block while the grip menu is open', { timeout: 60_000 }, async (t) => {
+test('the add and grip controls stay on their block while the grip context menu is open', { timeout: 60_000 }, async (t) => {
   const { client } = await launchApp(t);
-  const grip = await openGripMenu(client, 0);
+  const grip = await openGripContextMenu(client, 0);
   const opened = await evaluate(client, STATE);
-  assert.equal(opened.menuOpenMark, 'true');
-  assert.equal(await evaluate(client, `document.querySelector('.block-gutter-grip').getAttribute('aria-expanded')`), 'true');
-  // The pointer crosses the other lines on its way into the menu.
   const below = await linePoint(client, 3, 200);
   await glide(client, grip, below);
-  const menu = await centerOf(client, '.block-menu');
-  await glide(client, below, menu);
+  const panel = await centerOf(client, '[data-region="context-menu"] .menu-panel--root');
+  await glide(client, below, panel);
   const state = await evaluate(client, STATE);
-  assert.equal(state.menuOpen, true);
+  assert.equal(state.contextKind, 'block');
   assert.equal(state.gutterShown, true);
   assert.equal(state.gutterBlock, 0, 'the controls did not follow the pointer');
   assert.equal(state.gutterTop, opened.gutterTop);
 });
 
-test('a click outside the grip menu closes it, wherever it lands', { timeout: 90_000 }, async (t) => {
+test('a click outside the grip context menu closes it, wherever it lands', { timeout: 90_000 }, async (t) => {
   const { client } = await launchApp(t);
   const places = [
     ['text below the menu', async () => {
-      const menu = await centerOf(client, '.block-menu');
+      const menu = await centerOf(client, '[data-region="context-menu"] .menu-panel--root');
       const line = await linePoint(client, 4);
       return { x: menu.right + 40, y: line.y };
     }],
@@ -274,38 +271,20 @@ test('a click outside the grip menu closes it, wherever it lands', { timeout: 90
     ['status bar', async () => centerOf(client, '[data-region="status-bar"]')],
   ];
   for (const [label, where] of places) {
-    await openGripMenu(client, 0);
+    await openGripContextMenu(client, 0);
     const point = await where();
     assert.ok(point, label);
     await click(client, point);
-    await waitState(client, (state) => !state.menuOpen, `closes on ${label}`);
+    await waitState(client, (state) => state.contextKind === null, `closes on ${label}`);
     await key(client, 'Escape', 'Escape', 27);
   }
 });
 
-test('one outside click closes both the grip menu and a right-click menu over it', { timeout: 60_000 }, async (t) => {
+test('Esc closes the grip context menu and puts the caret back in the block text', { timeout: 60_000 }, async (t) => {
   const { client } = await launchApp(t);
-  const grip = await openGripMenu(client, 0);
-  await click(client, grip, 'right');
-  const both = await waitState(client, (state) => state.contextKind === 'block', 'block context menu');
-  assert.equal(both.menuOpen, false, 'the grip menu closes when the context menu opens');
-  const line = await linePoint(client, 4, 400);
-  await click(client, line);
-  await waitState(client, (state) => !state.menuOpen && state.contextKind === null, 'everything closed');
-});
-
-test('a second click on the grip closes its menu', { timeout: 60_000 }, async (t) => {
-  const { client } = await launchApp(t);
-  const grip = await openGripMenu(client, 0);
-  await click(client, grip);
-  await waitState(client, (state) => !state.menuOpen && state.menuOpenMark === null, 'closed by the grip');
-});
-
-test('Esc closes the grip menu and puts the caret back in the block text', { timeout: 60_000 }, async (t) => {
-  const { client } = await launchApp(t);
-  await openGripMenu(client, 1);
+  await openGripContextMenu(client, 1);
   await key(client, 'Escape', 'Escape', 27);
-  const state = await waitState(client, (snap) => !snap.menuOpen, 'menu closed');
+  const state = await waitState(client, (snap) => snap.contextKind === null, 'menu closed');
   assert.equal(state.activeIsEditor, true);
   assert.equal(state.selectionType, 'Caret');
   assert.equal(state.caretText, 'Second line here');
@@ -497,13 +476,13 @@ test('the controls stay on the block while a right-click menu on its text is ope
   await mouse(client, 'mouseMoved', point);
   await waitState(client, (state) => state.gutterShown && state.gutterBlock === 1, 'gutter on line 2');
   await click(client, point, 'right');
-  await waitState(client, (state) => state.contextKind === 'text', 'text context menu');
+  await waitState(client, (state) => state.contextKind === 'block', 'unified block context menu');
   const panel = await centerOf(client, '[data-region="context-menu"] .menu-panel--root');
   await glide(client, point, panel);
   const open = await evaluate(client, STATE);
   assert.equal(open.gutterShown, true);
   assert.equal(open.gutterBlock, 1);
-  assert.equal(open.menuOpenMark, null, 'a text menu does not press the grip');
+  assert.equal(open.menuOpenMark, 'context', 'unified menu marks the block gutter while open');
   for (let press = 0; press < 3; press += 1) {
     await key(client, 'Escape', 'Escape', 27);
     await sleep(80);

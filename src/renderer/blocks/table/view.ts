@@ -10,6 +10,8 @@ import { blockStartPos } from './position.js';
 import {
   clearTableBubbleOutsideSuppression,
   reaffirmTableSelection,
+  paintTableSelectionInDom,
+  moveSelectionOutsideTableFromDoc,
   setTableSelection,
   tableRangeIsMultiCell,
   tableSelectionState,
@@ -30,6 +32,7 @@ import { DrawingBlockView } from '../drawing/view.js';
 import { TableBubble } from './table-bubble.js';
 import { syncPortaledBubbles } from '../bubble/bubble-portal.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
+import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import '../bubble/bubble.css';
 
 export class TableBlockView implements NodeView {
@@ -106,7 +109,9 @@ export class TableBlockView implements NodeView {
           active: head,
           anchor,
           head,
-        }));
+        }).setMeta('tablePointer', true));
+        paintTableSelectionInDom(this.view.dom, this.view.state);
+        syncPortaledBubbles(this.view);
       }
     };
     const onDocumentMouseUp = () => {
@@ -125,17 +130,41 @@ export class TableBlockView implements NodeView {
       if (event.button !== 0) {
         return;
       }
+      if (this.dragSelecting) {
+        this.view.dom.ownerDocument.getSelection()?.removeAllRanges();
+        paintTableSelectionInDom(this.view.dom, this.view.state);
+        syncPortaledBubbles(this.view);
+      }
       onDocumentMouseUp();
     };
     document.addEventListener('mousemove', onDocumentMouseMove);
     document.addEventListener('mouseup', finishRangeMouseUp);
     document.addEventListener('mousedown', resetDragStateOutside, true);
     this.table.addEventListener('mouseup', finishRangeMouseUp);
+    const onDocKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') {
+        return;
+      }
+      const sel = tableSelectionState(this.view.state);
+      const blockIndex = this.blockIndex();
+      if (sel.active === null || blockIndex === null || sel.active.blockIndex !== blockIndex) {
+        return;
+      }
+      const focus = this.view.dom.ownerDocument.activeElement;
+      if (focus instanceof HTMLElement && this.table.contains(focus) && focus.closest('.table-cell-input') !== null) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      this.focusCell(sel.active.row, sel.active.col, true);
+    };
+    view.dom.addEventListener('keydown', onDocKeyDown, true);
     this.endRangeDrag = () => {
       document.removeEventListener('mousemove', onDocumentMouseMove);
       document.removeEventListener('mouseup', finishRangeMouseUp);
       document.removeEventListener('mousedown', resetDragStateOutside, true);
       this.table.removeEventListener('mouseup', finishRangeMouseUp);
+      view.dom.removeEventListener('keydown', onDocKeyDown, true);
     };
     this.table.addEventListener('mousedown', (event) => {
       if (!(event instanceof MouseEvent)) {
@@ -170,24 +199,28 @@ export class TableBlockView implements NodeView {
         const current = tableSelectionState(this.view.state);
         const anchor = current.anchor ?? { blockIndex, row, col };
         const head = { blockIndex, row, col };
+        clearTableBubbleOutsideSuppression(this.view);
         this.view.dispatch(setTableSelection(this.view.state.tr, {
           active: head,
           anchor,
           head,
-        }));
+        }).setMeta('tablePointer', true));
+        paintTableSelectionInDom(this.view.dom, this.view.state);
+        syncPortaledBubbles(this.view);
         return;
       }
       this.dragAnchor = { row, col };
       this.dragSelecting = false;
       const head = { blockIndex, row, col };
       clearTableBubbleOutsideSuppression(this.view);
-      this.view.dispatch(
-        setTableSelection(this.view.state.tr, {
-          active: head,
-          anchor: head,
-          head,
-        }).setMeta('tablePointer', true),
-      );
+      const tr = setTableSelection(this.view.state.tr, {
+        active: head,
+        anchor: head,
+        head,
+      }).setMeta('tablePointer', true);
+      this.view.dispatch(tr);
+      syncBlockFocusRing(this.dom, { selected: false });
+      this.dom.classList.remove('ProseMirror-selectednode');
       syncPortaledBubbles(this.view);
       setTimeout(() => {
         reaffirmTableSelection(this.view, head);
@@ -239,6 +272,17 @@ export class TableBlockView implements NodeView {
       payload,
     });
     const address = { blockIndex, row, col };
+    const tableSel = tableSelectionState(this.view.state);
+    if (tableRangeIsMultiCell(this.view.state) && tableSel.anchor !== null && tableSel.head !== null) {
+      this.view.dispatch(
+        setTableSelection(tr, {
+          active: tableSel.active ?? address,
+          anchor: tableSel.anchor,
+          head: tableSel.head,
+        }),
+      );
+      return;
+    }
     this.view.dispatch(setTableSelection(tr, { active: address, anchor: address, head: address }));
   }
 
@@ -408,7 +452,17 @@ export class TableBlockView implements NodeView {
               const width = grid[nextRow]?.length ?? rowCells.length;
               const targetCol = nextCol < 0 || nextCol >= rowCells.length ? Math.min(wrapCol, width - 1) : nextCol;
               this.focusCell(nextRow, targetCol, true);
+              return;
             }
+            this.commitCellFromInput(row, col, input);
+            this.editing = null;
+            let tr = this.view.state.tr;
+            tr = moveSelectionOutsideTableFromDoc(tr.doc, blockIndex, tr);
+            tr = setTableSelection(tr, null);
+            tr = tr.scrollIntoView();
+            this.view.dispatch(tr);
+            this.view.focus();
+            return;
           }
         });
         td.append(input);
@@ -417,6 +471,7 @@ export class TableBlockView implements NodeView {
       }
       this.table.append(tr);
     }
+    paintTableSelectionInDom(this.view.dom, this.view.state);
   }
 
   update(node: ProseNode): boolean {
@@ -452,7 +507,9 @@ export class TableBlockView implements NodeView {
   }
 
   selectNode(): void {
-    syncBlockFocusRing(this.dom, { selected: true });
+    if (blockGripSelectionActive(this.view.state)) {
+      syncBlockFocusRing(this.dom, { selected: true });
+    }
     requestAnimationFrame(() => {
       this.bubble.relayout();
       syncPortaledBubbles(this.view);

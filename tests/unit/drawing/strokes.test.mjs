@@ -15,10 +15,10 @@ test('the drawing pad renders pen strokes at full opacity in document colour', (
   const penStroke = {
     points: [{ x: 0, y: 0 }, { x: 10, y: 0 }],
     width: 2,
-    color: '#B3261E',
+    color: '#FF0000',
   };
   const onPad = render.strokeSvgAttributes(penStroke, { useDocumentColors: true });
-  assert.equal(onPad.stroke, '#B3261E');
+  assert.equal(onPad.stroke, '#FF0000');
   assert.equal(onPad['stroke-opacity'], '1');
 });
 
@@ -33,10 +33,10 @@ test('pen palette maps to lighter screen ink in dark mode while export stays sto
   const blueStroke = {
     points: [{ x: 0, y: 0 }, { x: 10, y: 0 }],
     width: 2,
-    color: '#2B5797',
+    color: '#0000FF',
   };
-  assert.equal(render.strokeSvgAttributes(blueStroke, { darkTheme: true }).stroke, '#8AB4F8');
-  assert.equal(render.strokeSvgAttributes(blueStroke, { forExport: true }).stroke, '#2B5797');
+  assert.equal(render.strokeSvgAttributes(blueStroke, { darkTheme: true }).stroke, '#82B1FF');
+  assert.equal(render.strokeSvgAttributes(blueStroke, { forExport: true }).stroke, '#0000FF');
 });
 
 test('stroke eraser hits whole strokes', () => {
@@ -49,14 +49,14 @@ test('stroke eraser hits whole strokes', () => {
     {
       points: [{ x: 0, y: 20 }, { x: 10, y: 20 }],
       width: 4,
-      color: '#B3261E',
+      color: '#FF0000',
     },
   ];
   assert.equal(strokes.strokeIndexAtPoint(data, 5, 1), 0);
   assert.equal(strokes.strokeIndexAtPoint(data, 5, 19), 1);
   const trimmed = strokes.removeStrokeAtIndex(data, 0);
   assert.equal(trimmed.length, 1);
-  assert.equal(trimmed[0].color, '#B3261E');
+  assert.equal(trimmed[0].color, '#FF0000');
 });
 
 test('render uses document colours for export', () => {

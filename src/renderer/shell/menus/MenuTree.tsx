@@ -7,6 +7,8 @@ import type { MenuSession } from './keyboard.js';
 
 export type MenuTreeVariant = 'bar' | 'context';
 
+const SUBMENU_HOVER_DELAY_MS = 400;
+
 export function focusMenuItemId(session: MenuSession, topButtonPrefix = 'menu-top'): string | null {
   if (!session.keyboard) {
     return null;
@@ -182,6 +184,14 @@ export function MenuItems({
   const submenuOwner = panels.length > depth + 1 ? panels[depth] : null;
   const reserveCheck = menuHasCheck(entries);
   const panelClass = rootPanel && variant === 'context' ? 'menu-panel menu-panel--root' : 'menu-panel';
+  const submenuHoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearSubmenuHoverTimer = () => {
+    if (submenuHoverTimer.current !== null) {
+      clearTimeout(submenuHoverTimer.current);
+      submenuHoverTimer.current = null;
+    }
+  };
+  useLayoutEffect(() => () => clearSubmenuHoverTimer(), []);
   const body = entries.map((entry) => {
         if (isSeparator(entry)) {
           return <div key={entry.id} className="menu-separator" role="separator" />;
@@ -201,7 +211,7 @@ export function MenuItems({
               aria-checked={entry.radio === true ? entry.checked === true : undefined}
               aria-disabled={entry.enabled ? undefined : true}
               aria-haspopup={hasSubmenu ? 'menu' : undefined}
-              aria-expanded={hasSubmenu ? open : undefined}
+              aria-expanded={hasSubmenu ? (open ? 'true' : 'false') : 'false'}
               aria-controls={open ? `menu-panel-${entry.id}` : undefined}
               data-item={entry.id}
               data-command={entry.command}
@@ -211,7 +221,18 @@ export function MenuItems({
                 event.preventDefault();
               }}
               onMouseEnter={() => {
+                clearSubmenuHoverTimer();
+                if (variant === 'bar' && hasSubmenu) {
+                  submenuHoverTimer.current = setTimeout(() => {
+                    submenuHoverTimer.current = null;
+                    onHoverItem(entry.id);
+                  }, SUBMENU_HOVER_DELAY_MS);
+                  return;
+                }
                 onHoverItem(entry.id);
+              }}
+              onMouseLeave={() => {
+                clearSubmenuHoverTimer();
               }}
               onClick={() => {
                 onActivate(entry.id);

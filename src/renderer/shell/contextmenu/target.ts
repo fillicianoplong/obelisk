@@ -43,6 +43,13 @@ const FOREIGN_KIND: Record<string, ContextTargetKind> = {
 
 const TEXT_CONTENT_SELECTOR = 'p, h1, h2, h3, h4, h5, h6, blockquote, pre, li';
 
+export function pointerInTextContent(domTarget: EventTarget | null): boolean {
+  if (typeof HTMLElement === 'undefined' || !(domTarget instanceof HTMLElement)) {
+    return false;
+  }
+  return domTarget.closest(TEXT_CONTENT_SELECTOR) !== null;
+}
+
 function foreignKind(blockType: string): ContextTargetKind {
   return FOREIGN_KIND[blockType] ?? 'block';
 }
@@ -77,6 +84,9 @@ export function pointerOpensBlockMenu(target: EventTarget | null): boolean {
     return false;
   }
   if (target.closest(TEXT_CONTENT_SELECTOR) !== null) {
+    return false;
+  }
+  if (target.closest('[data-table-cell]') !== null) {
     return false;
   }
   return true;
@@ -165,6 +175,22 @@ function targetForForeign(blockType: string, blockIndex: number, coords: {
   };
 }
 
+function kindForBlockType(blockType: ContextBlockType, domTarget: EventTarget | null): ContextTargetKind {
+  if (typeof domTarget === 'object' && domTarget !== null && 'closest' in domTarget) {
+    const el = domTarget as HTMLElement;
+    if (typeof el.closest === 'function' && el.closest('[data-table-cell]') !== null) {
+      return 'table-cell';
+    }
+  }
+  if (blockType === 'table') {
+    return 'table-cell';
+  }
+  if (FOREIGN_KIND[blockType] !== undefined) {
+    return foreignKind(blockType);
+  }
+  return 'block';
+}
+
 export function resolveMenuKind(
   state: EditorState,
   blockType: ContextBlockType,
@@ -172,31 +198,26 @@ export function resolveMenuKind(
   keyboard = false,
 ): ContextTargetKind {
   if (keyboard) {
-    if (blockSelectionActive(state)) {
-      return 'block';
+    const link = linkAround(state);
+    if (link !== null) {
+      return 'link';
     }
-    return linkAround(state) !== null ? 'link' : 'text';
-  }
-  if (pointerOpensBlockMenu(domTarget)) {
-    return 'block';
-  }
-  if (blockSelectionActive(state)) {
-    return 'block';
+    if (blockSelectionActive(state)) {
+      return kindForBlockType(blockType, domTarget);
+    }
+    const index = state.selection.$head.index(0);
+    const node = state.doc.child(index);
+  const atBlockType = proseBlockType(node);
+    return kindForBlockType(atBlockType, domTarget);
   }
   const inline = inlineKindFromDom(domTarget);
   if (inline !== null) {
     return inline;
   }
-  if (typeof blockType === 'string' && FOREIGN_KIND[blockType] !== undefined) {
-    if (blockType === 'table') {
-      if (domTarget instanceof HTMLElement && domTarget.closest('.table-block') !== null) {
-        return 'block';
-      }
-      return 'text';
-    }
-    return foreignKind(blockType);
+  if (blockSelectionActive(state)) {
+    return kindForBlockType(blockType, domTarget);
   }
-  return 'text';
+  return kindForBlockType(blockType, domTarget);
 }
 
 export function resolveContextTarget(
@@ -210,7 +231,7 @@ export function resolveContextTarget(
   const blockIndex = keyboard
     ? (blockSelectionActive(view.state)
       ? view.state.selection.$anchor.index(0)
-      : blockIndexAtPointer(view, clientX, clientY))
+      : view.state.selection.$head.index(0))
     : blockIndexAtPointer(view, clientX, clientY);
   const node = view.state.doc.child(blockIndex);
   const blockType = proseBlockType(node);

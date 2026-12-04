@@ -14,6 +14,7 @@ import type {
   ImageBlock,
   PlainListItem,
 } from '../../shared/schema/types.js';
+import { clampImageWidthInches } from '../blocks/image/layout.js';
 import { cleanAlt, displayInches, imageBytesFromDataUrl, rememberImage } from './image-bytes.js';
 import { allowedLinkAddress } from './link.js';
 import type { PastedImageAsset } from './types.js';
@@ -301,11 +302,11 @@ function trimEdges(content: readonly BodyInline[]): BodyInline[] {
   const copy = content.map((item) => ({ ...item }));
   const first = copy[0];
   if (first && (first.type === 'text' || first.type === 'link')) {
-    first.text = first.text.replace(/^[ \t\n]+/, '');
+    first.text = first.text.replace(/^\n+/, '');
   }
   const last = copy[copy.length - 1];
   if (last && (last.type === 'text' || last.type === 'link')) {
-    last.text = last.text.replace(/[ \t\n]+$/, '');
+    last.text = last.text.replace(/\n+$/, '');
   }
   return mergeAdjacent(copy);
 }
@@ -423,7 +424,7 @@ export async function imageBlockFromBytes(
     type: 'image',
     id: read.ids(),
     sha256: asset.sha256,
-    width: displayInches(asset.pixelWidth),
+    width: clampImageWidthInches(displayInches(asset.pixelWidth)),
     rotation: 0,
     flipHorizontal: false,
     flipVertical: false,

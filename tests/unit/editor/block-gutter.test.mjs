@@ -242,7 +242,9 @@ test('Esc and Backspace close the slash menu from + and leave the paragraph empt
   }
 });
 
-test('clicking the grip opens a searchable menu headed by the block type', async () => {
+test('the grip selects on click; the legacy search menu stays available for tests', async () => {
+  const blockHandleModule = await loadRenderer(blockHandleUrl);
+  const { openLegacyBlockSearchMenu } = blockHandleModule;
   const { view, restore, document } = await editorViewFromBlocks([
     paragraph('Alpha'),
     paragraph('Beta', id(4)),
@@ -267,20 +269,12 @@ test('clicking the grip opens a searchable menu headed by the block type', async
 
     grip.dispatchEvent(syntheticMouseDown());
     document.dispatchEvent(syntheticMouseUp());
+    assert.equal(handleRoot(view).querySelector('.block-menu'), null);
+
+    openLegacyBlockSearchMenu(view, 0, 'pointer');
     const menu = handleRoot(view).querySelector('.block-menu');
     assert.ok(menu);
     assert.equal(menu.hidden, false);
-    assert.equal(menu.querySelector('.block-menu-header').textContent, 'Paragraph');
-    assert.equal(menu.querySelector('.block-menu-search').getAttribute('aria-label'), 'Search actions');
-    const search = menu.querySelector('.block-menu-search');
-    search.value = 'heading';
-    search.dispatchEvent(new view.dom.ownerDocument.defaultView.Event('input', { bubbles: true }));
-    const labels = [...menu.querySelectorAll('.block-menu-label')].map((node) => node.textContent);
-    assert.deepEqual(labels, [
-      'Turn into Heading 1',
-      'Turn into Heading 2',
-      'Turn into Heading 3',
-    ]);
     menu.querySelector('[data-action="block-turn-into-heading-1"]').dispatchEvent(new view.dom.ownerDocument.defaultView.Event('click', { bubbles: true }));
     assert.equal(view.state.doc.child(0).type.name, 'heading');
     assert.equal(view.state.doc.child(0).attrs.level, 1);

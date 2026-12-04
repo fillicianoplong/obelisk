@@ -51,7 +51,6 @@ export class BubbleDropdown {
     this.button.append(createLucideIcon('ChevronDown', this.doc));
     this.menu = this.doc.createElement('div');
     this.menu.className = 'bubble-dropdown-menu';
-    this.menu.setAttribute('role', 'menu');
     this.menu.setAttribute('aria-label', options.ariaLabel ?? options.label);
     this.menu.hidden = true;
     for (const item of options.items) {
@@ -82,6 +81,11 @@ export class BubbleDropdown {
   setOpen(next: boolean): void {
     this.open = next;
     this.menu.hidden = !next;
+    if (next) {
+      this.menu.setAttribute('role', 'menu');
+    } else {
+      this.menu.removeAttribute('role');
+    }
     this.button.setAttribute('aria-expanded', next ? 'true' : 'false');
     this.button.classList.toggle('is-on', next);
     if (!next) {
@@ -109,7 +113,8 @@ export class BubbleDropdown {
       }
       this.setOpen(false);
     };
-    window.setTimeout(() => {
+    const view = this.doc.defaultView ?? globalThis;
+    view.setTimeout(() => {
       if (this.outsideClose !== null) {
         this.doc.addEventListener('pointerdown', this.outsideClose, true);
       }

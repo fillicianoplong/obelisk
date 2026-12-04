@@ -11,12 +11,28 @@
   z-index: var(--z-index-menu);
 }
 
+.dir-layer.dir-layer--dragging {
+  align-items: flex-start;
+  display: block;
+  justify-content: flex-start;
+}
+
 .dir-backdrop {
   background: transparent;
 }
 
-.dir-layer > .dir-dialog {
+.dir-layer > .dir-dialog,
+.dir-layer > .date-time-dialog,
+.dir-layer > .picture-dialog {
   pointer-events: auto;
+}
+
+.dir-dialog.dir-dialog--placed,
+.date-time-dialog.dir-dialog--placed,
+.picture-dialog.dir-dialog--placed {
+  flex-shrink: 0;
+  margin: 0;
+  position: fixed;
 }
 
 .dir-dialog {
@@ -49,8 +65,8 @@
 }
 
 .dir-dialog--paragraph {
-  max-height: var(--size-paragraph-dialog-max-height);
-  overflow: hidden;
+  max-height: none;
+  overflow: visible;
   width: min(var(--size-paragraph-dialog), 100%);
 }
 
@@ -69,11 +85,22 @@
 
 .dir-header {
   align-items: center;
+  cursor: move;
   display: flex;
   gap: var(--space-s);
   justify-content: space-between;
   min-height: var(--size-control-small);
+  user-select: none;
   width: 100%;
+}
+
+.dir-header .dir-close {
+  cursor: pointer;
+}
+
+.dir-dialog > .dir-title:first-child {
+  cursor: move;
+  user-select: none;
 }
 
 .dir-header-main {
@@ -485,7 +512,7 @@
   flex-direction: column;
   gap: 0;
   min-height: 0;
-  overflow: auto;
+  overflow: visible;
 }
 
 .dir-paragraph-section {
@@ -803,6 +830,58 @@
   min-width: min(100%, var(--size-dir-field-min));
   text-align: left;
   width: fit-content;
+}
+
+.image-insert-drop {
+  align-items: center;
+  border: var(--size-focus-inner) dashed var(--color-border-control);
+  border-radius: var(--radius-overlay);
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  min-height: 10rem;
+  padding: var(--space-l);
+  text-align: center;
+}
+
+.image-insert-drop--active {
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  border-color: var(--color-accent);
+}
+
+.image-insert-drop-text {
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.image-insert-link {
+  background: none;
+  border: 0;
+  color: var(--color-accent);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.image-insert-or {
+  color: var(--color-text-secondary);
+  margin: var(--space-m) 0;
+  text-align: center;
+}
+
+.image-insert-link-row {
+  display: flex;
+  gap: var(--space-s);
+}
+
+.image-insert-url {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dir-dialog--image-insert .dir-dialog-body {
+  overflow: visible;
 }
 
 @media (forced-colors: active) {

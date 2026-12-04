@@ -4,8 +4,9 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { encodeObk } from '../../../dist/main/codec/encode/index.js';
 import { decodeObk } from '../../../dist/main/codec/decode.js';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { gifFrames, jpegHeader, pngHeader, stillWebp } from '../../../scripts/make-hostile-fixtures/images.mjs';
 import { blockId, minimalDocument } from '../../../scripts/make-hostile-fixtures/documents.mjs';
@@ -131,6 +132,13 @@ test('animated GIF bytes round-trip through encode and decode', async () => {
   }
 });
 
+test('Insert > Image uses the main-process image picker', async () => {
+  const pickUrl = new URL('../../../src/renderer/blocks/image/pick.ts', import.meta.url);
+  const source = await readFile(fileURLToPath(pickUrl), 'utf8');
+  assert.match(source, /window\.obelisk\['image:pick'\]/);
+  assert.match(source, /applyPickedImage/);
+});
+
 test('slash image removes the typed filter', () => {
   const item = { id: 'image', label: 'Image', block: { kind: 'image' } };
   const base = createTabEditorState();
@@ -238,22 +246,32 @@ test('rotate flip and alt round-trip through encode and decode', async () => {
   }
 });
 
-test('menu rotate and flip update the selected image block', () => {
+test('menu rotate and flip update the selected image block', async () => {
+  const documentUrl = new URL('../../../src/renderer/blocks/image/document.ts', import.meta.url);
+  const { parseImagePayload } = await loadRenderer(documentUrl);
   const bytes = pngHeader(8, 8);
   assets.setActiveImageTabId('rotate-tab');
   assets.imageStoreForTab('rotate-tab').put(sampleAsset(bytes, 'png'));
   let state = createTabEditorState();
   insertImageAssetCommand(sampleAsset(bytes, 'png'))(state, (tr) => { state = state.apply(tr); });
-  const imageIndex = state.doc.childCount - 1;
+  let imageIndex = -1;
+  for (let i = 0; i < state.doc.childCount; i += 1) {
+    const node = state.doc.child(i);
+    if (node.type.name === 'structured_block' && node.attrs.blockType === 'image') {
+      imageIndex = i;
+      break;
+    }
+  }
+  assert.ok(imageIndex >= 0);
   let pos = 0;
   for (let i = 0; i < imageIndex; i += 1) {
     pos += state.doc.child(i).nodeSize;
   }
   state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, pos)));
   imageMenuCommand('image-rotate-right')(state, (tr) => { state = state.apply(tr); });
-  const rotated = JSON.parse(state.doc.child(imageIndex).attrs.payload);
-  assert.equal(rotated.rotation, 90);
+  const rotated = parseImagePayload(state.doc.child(imageIndex).attrs);
+  assert.equal(rotated?.rotation, 90);
   imageMenuCommand('image-flip-horizontal')(state, (tr) => { state = state.apply(tr); });
-  const flipped = JSON.parse(state.doc.child(imageIndex).attrs.payload);
-  assert.equal(flipped.flipHorizontal, true);
+  const flipped = parseImagePayload(state.doc.child(imageIndex).attrs);
+  assert.equal(flipped?.flipHorizontal, true);
 });

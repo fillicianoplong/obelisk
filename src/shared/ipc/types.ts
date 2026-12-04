@@ -19,6 +19,7 @@ export const PREFERENCE_KEYS = [
   'showPageEdges',
   'zoom',
   'view',
+  'lastFileDirectory',
 ] as const;
 
 export type PreferenceKey = (typeof PREFERENCE_KEYS)[number];
@@ -88,7 +89,8 @@ export type PreferenceEntry =
   | { key: 'restoreTabs'; value: boolean }
   | { key: 'showPageEdges'; value: boolean }
   | { key: 'zoom'; value: ZoomPreset }
-  | { key: 'view'; value: DocumentView };
+  | { key: 'view'; value: DocumentView }
+  | { key: 'lastFileDirectory'; value: string };
 
 export interface RefusedResult {
   status: 'refused';
@@ -290,6 +292,16 @@ export type ClipboardReadResult =
   | { status: 'ok'; text: string; html: string; image: string | null; blocks?: string }
   | IpcErrorResult;
 
+export interface ClipboardWriteRequest {
+  text: string;
+  html: string;
+  blocks?: string;
+}
+
+export type ClipboardWriteResult = { status: 'ok' } | IpcErrorResult;
+
+export type LaunchWaitResult = { status: 'ok' } | IpcErrorResult;
+
 export interface RecentsListEntry {
   id: string;
   name: string;
@@ -329,6 +341,8 @@ export interface RequestMap {
   'spell:check': SpellCheckRequest;
   'spell:suggest': SpellSuggestRequest;
   'clipboard:read': void;
+  'clipboard:write': ClipboardWriteRequest;
+  'file:launchWait': void;
   'image:pick': void;
   'recents:list': void;
   'recents:open': RecentsOpenRequest;
@@ -357,6 +371,8 @@ export interface ResultMap {
   'spell:check': SpellCheckResult;
   'spell:suggest': SpellSuggestResult;
   'clipboard:read': ClipboardReadResult;
+  'clipboard:write': ClipboardWriteResult;
+  'file:launchWait': LaunchWaitResult;
   'image:pick': ImagePickResult;
   'recents:list': RecentsListResult;
   'recents:open': RecentsOpenResult;

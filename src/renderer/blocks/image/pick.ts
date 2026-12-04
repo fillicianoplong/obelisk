@@ -1,36 +1,31 @@
 import type { EditorView } from 'prosemirror-view';
 import type { ImagePickResult } from '../../../shared/ipc/types.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
-import { runWithSynchronousEditorUpdate } from '../../editor/flush.js';
 import { applyPickedImage } from './commands.js';
 
-function readPicker(): (() => Promise<ImagePickResult>) | null {
-  const read = globalThis.window?.obelisk?.['image:pick'];
-  return typeof read === 'function' ? read : null;
+function reportImageNotice(view: EditorView, message: string): void {
+  requestShellCommand('image-notice', view.dom.ownerDocument.defaultView, message);
 }
 
+/** Insert > Image uses the main-process picker; tests force a path with OBELISK_IMAGE_PICK_PATH. */
 export function runImagePick(view: EditorView): void {
-  const pick = readPicker();
-  if (pick === null) {
-    return;
-  }
-  void pick().then((result) => {
+  void window.obelisk['image:pick']().then((result: ImagePickResult) => {
     if (view.isDestroyed) {
       return;
     }
-    if (result.status === 'refused') {
-      requestShellCommand('image-notice', view.dom.ownerDocument.defaultView, result.message);
+    if (result.status === 'cancelled') {
       return;
     }
-    if (result.status !== 'ok') {
+    if (result.status === 'refused' || result.status === 'error') {
+      reportImageNotice(view, result.message);
       return;
     }
-    runWithSynchronousEditorUpdate(() => {
-      view.focus();
-      const command = applyPickedImage(result.image);
-      command(view.state, view.dispatch.bind(view), view);
-    });
+    if (result.status === 'ok') {
+      applyPickedImage(result.image)(view.state, view.dispatch.bind(view), view);
+    }
   }).catch(() => {
-    // A picker failure leaves the document unchanged.
+    if (!view.isDestroyed) {
+      reportImageNotice(view, 'The image could not be opened.');
+    }
   });
 }

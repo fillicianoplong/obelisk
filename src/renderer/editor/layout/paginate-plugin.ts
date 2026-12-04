@@ -4,9 +4,13 @@ import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { EditorView } from 'prosemirror-view';
 import {
-  pointerSelectionNeedsPageClamp,
+  pagesViewActive,
+  pointerOverBlockContentBox,
   posAtCoordsForEditor,
 } from './page-pointer.js';
+import { selectDrawingBlockAtClientPoint } from '../../blocks/drawing/pointer-selection.js';
+import { blockIndexAtPos } from '../block-handle-plugin.js';
+import { pointerPosInListItem } from '../structured-block-caret.js';
 import { caretLineVisible } from '../../../shared/zoom.js';
 import type { FlowUnit, PageBox, PageLayout } from './paginate.js';
 import { applyColumnPageFlow, clearColumnPageFlow } from '../../blocks/columns/column-paging.js';
@@ -155,24 +159,38 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
       },
       handleDOMEvents: {
         mousedown(view, event) {
-          if (event.button !== 0 || !(event.target instanceof HTMLElement)) {
+          if (event.button !== 0) {
             return false;
           }
-          if (event.target.closest('.block-handle') !== null) {
+          if (!pagesViewActive(view)) {
             return false;
           }
-          if (!pointerSelectionNeedsPageClamp(view, event.clientX, event.clientY)) {
+          const target = event.target;
+          if (target instanceof HTMLElement && target.closest('.block-handle') !== null) {
+            return false;
+          }
+          if (selectDrawingBlockAtClientPoint(view, event.clientX, event.clientY)) {
+            return true;
+          }
+          if (!(target instanceof HTMLElement)) {
             return false;
           }
           const hit = posAtCoordsForEditor(view, event.clientX, event.clientY);
           if (hit === null) {
             return false;
           }
+          const index = blockIndexAtPos(view.state.doc, hit.pos);
+          if (!pointerOverBlockContentBox(view, index, event.clientX, event.clientY)) {
+            return false;
+          }
+          const node = view.state.doc.child(index);
+          if (!node.isTextblock && !pointerPosInListItem(view.state.doc, index, hit.pos)) {
+            return false;
+          }
           const { doc } = view.state;
           try {
-            const $pos = doc.resolve(Math.max(0, Math.min(hit.pos, doc.content.size)));
             const tr = view.state.tr
-              .setSelection(TextSelection.near($pos, 1))
+              .setSelection(TextSelection.create(doc, hit.pos))
               .setMeta('pointer', true);
             view.dispatch(tr);
           } catch {
@@ -418,6 +436,15 @@ function marginBeforeBreak(view: EditorView, pos: number): number {
   if (!(previous instanceof HTMLElement)) {
     return 0;
   }
+  if (
+    previous.classList.contains('structured-block')
+    || previous.dataset.blockType === 'table'
+    || previous.dataset.blockType === 'image'
+    || previous.classList.contains('table-block')
+    || previous.classList.contains('image-block')
+  ) {
+    return 0;
+  }
   const style = view.dom.ownerDocument.defaultView?.getComputedStyle(previous);
   return style === undefined ? 0 : Number.parseFloat(style.marginBottom) || 0;
 }
@@ -499,6 +526,15 @@ function measureFlow(
   }
 }
 
+function emptyParagraphBetweenStructured(doc: ProseNode, blockIndex: number, node: ProseNode): boolean {
+  if (node.type.name !== 'paragraph' || node.content.size > 0) {
+    return false;
+  }
+  const prev = blockIndex > 0 ? doc.child(blockIndex - 1) : null;
+  const next = blockIndex < doc.childCount - 1 ? doc.child(blockIndex + 1) : null;
+  return prev?.type.name === 'structured_block' || next?.type.name === 'structured_block';
+}
+
 function measureBlockAt(
   view: EditorView,
   box: PageBox,
@@ -512,7 +548,7 @@ function measureBlockAt(
       blockPos = offset;
     }
   });
-  const raw = collectRawForNode(view, box, node, blockPos);
+  const raw = collectRawForNode(view, box, node, blockPos, blockIndex);
   const { units, cursorAfter } = rawToUnits(view, raw, startCursor);
   return { blockIndex, blockPos, units, cursorAfter };
 }
@@ -551,7 +587,13 @@ function rawToUnits(view: EditorView, raw: RawUnit[], startCursor: number): { un
   return { units, cursorAfter: cursor };
 }
 
-function collectRawForNode(view: EditorView, box: PageBox, node: ProseNode, pos: number): RawUnit[] {
+function collectRawForNode(
+  view: EditorView,
+  box: PageBox,
+  node: ProseNode,
+  pos: number,
+  blockIndex: number,
+): RawUnit[] {
   const raw: RawUnit[] = [];
   const walk = (inner: ProseNode, innerPos: number) => {
     if (inner.type.name === 'page_break') {
@@ -566,7 +608,7 @@ function collectRawForNode(view: EditorView, box: PageBox, node: ProseNode, pos:
       return;
     }
     if (inner.isTextblock || inner.isLeaf) {
-      measureBlock(view, inner, innerPos, raw, box);
+      measureBlock(view, inner, innerPos, raw, box, blockIndex);
       return;
     }
     inner.forEach((child, offset) => {
@@ -600,7 +642,14 @@ function measureColumnsBlock(_view: EditorView, dom: HTMLElement, pos: number, r
   });
 }
 
-function measureBlock(view: EditorView, node: ProseNode, pos: number, raw: RawUnit[], box: PageBox): void {
+function measureBlock(
+  view: EditorView,
+  node: ProseNode,
+  pos: number,
+  raw: RawUnit[],
+  box: PageBox,
+  blockIndex: number,
+): void {
   const dom = view.nodeDOM(pos);
   if (!(dom instanceof HTMLElement)) {
     return;
@@ -610,18 +659,27 @@ function measureBlock(view: EditorView, node: ProseNode, pos: number, raw: RawUn
     return;
   }
   const contentStart = pos + 1;
-  const rects = lineRects(dom);
+  const caretOnly = emptyParagraphBetweenStructured(view.state.doc, blockIndex, node);
+  const rects = caretOnly ? [] : lineRects(dom);
   if (rects.length === 0) {
-    const box = dom.getBoundingClientRect();
-    if (box.height <= 0) {
+    const rect = dom.getBoundingClientRect();
+    if (caretOnly || rect.height <= 0) {
+      raw.push({
+        kind: 'line',
+        pos: node.isTextblock ? contentStart : pos,
+        blockPos: pos,
+        top: rect.top,
+        bottom: rect.top,
+        startsBlock: true,
+      });
       return;
     }
     raw.push({
       kind: 'line',
       pos: node.isTextblock ? contentStart : pos,
       blockPos: pos,
-      top: box.top,
-      bottom: box.bottom,
+      top: rect.top,
+      bottom: rect.bottom,
       startsBlock: true,
     });
     return;

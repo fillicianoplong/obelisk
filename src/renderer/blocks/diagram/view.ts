@@ -9,7 +9,9 @@ import { blockStartPos } from '../table/position.js';
 import { stringifyPayload } from '../structured/payload.js';
 import { parseDiagramPayload } from './document.js';
 import { DiagramBubble } from './diagram-bubble.js';
+import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
+import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import '../bubble/bubble.css';
 
 const SAMPLE_FLOWCHART = `flowchart TD
@@ -112,37 +114,48 @@ export class DiagramBlockView implements NodeView {
     this.source.addEventListener('blur', () => {
       void this.onSourceBlur();
     });
-    const selectDiagramBlock = () => {
-      const pos = this.blockStartSelectionPos();
-      if (pos === null) {
+    const selectDiagramBlock = (): void => {
+      const index = this.blockIndex();
+      if (index === null) {
         return;
+      }
+      let pos = 0;
+      for (let i = 0; i < index; i += 1) {
+        pos += this.view.state.doc.child(i).nodeSize;
       }
       const sel = this.view.state.selection;
-      if (!(sel instanceof NodeSelection) || sel.from !== pos) {
-        const tr = this.view.state.tr
-          .setSelection(NodeSelection.create(this.view.state.doc, pos))
-          .setMeta('pointer', true);
-        this.view.dispatch(tr);
+      if (sel instanceof NodeSelection && sel.from === pos) {
+        this.selectNode();
+        return;
       }
+      const tr = this.view.state.tr
+        .setSelection(NodeSelection.create(this.view.state.doc, pos))
+        .setMeta('pointer', true);
+      this.view.dispatch(tr);
+      this.selectNode();
     };
-    const onDiagramMouseDown = (event: MouseEvent) => {
-      if (event.button !== 0) {
-        return;
-      }
-      const target = event.target;
-      if (!(target instanceof Node)) {
-        return;
-      }
-      if (bubbleInteractionTarget(target)) {
-        return;
-      }
-      selectDiagramBlock();
-    };
-    this.dom.addEventListener('mousedown', onDiagramMouseDown);
-    this.dom.addEventListener('mousedown', onDiagramMouseDown, true);
-    this.preview.addEventListener('mousedown', () => {
+    this.preview.addEventListener('click', () => {
       selectDiagramBlock();
     });
+    this.dom.addEventListener(
+      'mousedown',
+      (event) => {
+        if (event.button !== 0) {
+          return;
+        }
+        if (!(event.target instanceof Node)) {
+          return;
+        }
+        if (bubbleInteractionTarget(event.target)) {
+          return;
+        }
+        if (event.target === this.source || this.source.contains(event.target)) {
+          return;
+        }
+        selectDiagramBlock();
+      },
+      true,
+    );
     this.preview.addEventListener('dblclick', (event) => {
       if (this.mode === 'display') {
         event.preventDefault();
@@ -193,18 +206,6 @@ export class DiagramBlockView implements NodeView {
     return this.view.state.doc.resolve(resolved).index(0);
   }
 
-  private blockStartSelectionPos(): number | null {
-    const index = this.blockIndex();
-    if (index === null) {
-      return null;
-    }
-    let pos = 0;
-    for (let i = 0; i < index; i += 1) {
-      pos += this.view.state.doc.child(i).nodeSize;
-    }
-    return pos;
-  }
-
   private blockId(): string {
     const id = this.node.attrs.blockId;
     return typeof id === 'string' && id.length > 0 ? id : 'diagram';
@@ -231,8 +232,9 @@ export class DiagramBlockView implements NodeView {
     this.latestPaint = this.paintSource(source, token);
   }
 
+  private paintedSource = '';
+
   private async paintSource(source: string, token: number): Promise<void> {
-    this.preview.replaceChildren();
     this.errorBox.replaceChildren();
     this.errorBox.hidden = true;
     this.hasDiagramError = false;
@@ -242,6 +244,8 @@ export class DiagramBlockView implements NodeView {
       if (this.paintToken !== token) {
         return;
       }
+      this.preview.replaceChildren();
+      this.paintedSource = '';
       this.hasRenderedPreview = false;
       return;
     }
@@ -258,6 +262,7 @@ export class DiagramBlockView implements NodeView {
     }
 
     if (result.ok) {
+      this.paintedSource = source;
       this.hasRenderedPreview = true;
       this.hasDiagramError = false;
       this.maybeEnterDisplayMode();
@@ -265,6 +270,7 @@ export class DiagramBlockView implements NodeView {
     }
 
     this.preview.replaceChildren();
+    this.paintedSource = '';
     this.hasRenderedPreview = false;
     if (result.error !== null) {
       const { headline, detail } = formatDiagramRenderError(result.error);
@@ -296,7 +302,9 @@ export class DiagramBlockView implements NodeView {
     } else {
       this.source.placeholder = '';
     }
-    this.queuePaint(source);
+    if (source !== this.paintedSource) {
+      this.queuePaint(source);
+    }
   }
 
   update(node: ProseNode): boolean {
@@ -319,15 +327,32 @@ export class DiagramBlockView implements NodeView {
   }
 
   selectNode(): void {
-    syncBlockFocusRing(this.dom, { selected: true });
+    if (blockGripSelectionActive(this.view.state)) {
+      syncBlockFocusRing(this.dom, { selected: true });
+    }
+    if (!this.dom.classList.contains('ProseMirror-selectednode')) {
+      this.dom.classList.add('ProseMirror-selectednode');
+    }
     this.maybeEnterDisplayMode();
-    this.dom.classList.add('ProseMirror-selectednode');
+    const doc = this.view.dom.ownerDocument;
+    this.bubble.toolbar.setPortaledVisible(true);
+    if (globalToolbarEnabled(doc)) {
+      dockBubbleRoot(this.bubble.toolbar.root);
+      const row = doc.querySelector('[data-global-toolbar-row]');
+      if (row instanceof HTMLElement) {
+        this.bubble.bindHost(row);
+      }
+      this.bubble.toolbar.layout();
+      return;
+    }
     requestAnimationFrame(() => {
       this.bubble.syncPlacement(this.dom);
+      this.bubble.toolbar.layout();
     });
   }
 
   deselectNode(): void {
+    this.bubble.toolbar.setPortaledVisible(false);
     syncBlockFocusRing(this.dom, { selected: false });
     this.dom.classList.remove('ProseMirror-selectednode');
     if (document.activeElement !== this.source) {

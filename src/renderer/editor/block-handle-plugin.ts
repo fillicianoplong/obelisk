@@ -14,6 +14,12 @@ import {
   unregisterBlockHandleKeyboard,
 } from './keymap/block-handle-keyboard.js';
 import { resetPageFocusToPointer, commitPageKeyboardFocus } from '../shell/page-focus.js';
+import {
+  OPEN_GRIP_CONTEXT_MENU,
+  requestContextMenuDismiss,
+  type OpenGripContextMenuDetail,
+} from '../shell/contextmenu/events.js';
+import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
 import { watchOutsidePress } from '../shell/outside-press.js';
 import {
   applyBlockMenuAction,
@@ -155,6 +161,7 @@ function dispatchHover(
 
 export function setBlockHandleHover(view: EditorView, blockIndex: number | null): void {
   dispatchHover(view, blockIndex, blockIndex !== null);
+  blockMenuSyncs.get(view)?.(view);
 }
 
 /**
@@ -171,6 +178,7 @@ interface BlockMenuLockInfo {
 }
 const blockMenuLockInfo = new WeakMap<EditorView, BlockMenuLockInfo>();
 const blockMenuSyncs = new WeakMap<EditorView, (view: EditorView) => void>();
+const blockHandleOverlays = new WeakMap<EditorView, BlockHandleOverlay>();
 
 export function blockMenuLockIndex(view: EditorView): number | null {
   const index = blockMenuLocks.get(view);
@@ -445,8 +453,13 @@ function applyHandleBlockAttrs(gutter: HTMLElement, node: ProseNode, view: Edito
   }
 }
 
+/** Block chrome from the grip (handle range), not bare NodeSelection on structured blocks. */
+export function blockGripSelectionActive(state: EditorState): boolean {
+  return blockHandleState(state).from !== null;
+}
+
 export function blockSelectionIsActive(state: EditorState): boolean {
-  if (blockHandleState(state).from !== null) {
+  if (blockGripSelectionActive(state)) {
     return true;
   }
   return state.selection instanceof NodeSelection && state.selection.$anchor.depth === 0;
@@ -474,10 +487,19 @@ const BLOCK_CONTENT_SELECTOR = 'p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, p
 
 const DRAG_START_PX = 4;
 
+const BLOCK_ROOT_TYPES = new Set([
+  'ordered_list',
+  'bullet_list',
+  'checklist',
+  'blockquote',
+  'code_block',
+  'structured_block',
+]);
+
 export function blockContentElement(view: EditorView, blockIndex: number): HTMLElement | null {
   const blockPos = blockPosAtIndex(view.state.doc, blockIndex);
   const node = view.state.doc.child(blockIndex);
-  if (node.isAtom) {
+  if (node.isAtom || BLOCK_ROOT_TYPES.has(node.type.name)) {
     const blockDom = view.nodeDOM(blockPos);
     if (blockDom instanceof HTMLElement) {
       return blockDom;
@@ -723,6 +745,9 @@ export function textSelectionFromDocumentCoords(doc: ProseNode, anchor: number, 
   }
 }
 
+const STRUCTURED_BLOCK_HOST =
+  '.diagram-block, .image-block, .drawing-block, .table-block';
+
 export function clearBlockSelectionForPointerClick(view: EditorView, event: MouseEvent): boolean {
   if (!(event.target instanceof HTMLElement)) {
     return false;
@@ -733,9 +758,12 @@ export function clearBlockSelectionForPointerClick(view: EditorView, event: Mous
   if (!blockSelectionIsActive(view.state)) {
     return false;
   }
-  let tr = setBlockHandleState(view.state.tr, emptyBlockHandleState());
-  tr = textSelectionForBlockSelectionClear(view, event, tr);
-  view.dispatch(tr);
+  const tr = setBlockHandleState(view.state.tr, emptyBlockHandleState());
+  if (event.target.closest(STRUCTURED_BLOCK_HOST) !== null) {
+    view.dispatch(tr);
+    return true;
+  }
+  view.dispatch(textSelectionForBlockSelectionClear(view, event, tr));
   return true;
 }
 
@@ -821,6 +849,8 @@ function blockDecorations(state: EditorState): DecorationSet {
 interface BlockHandleOverlay {
   sync(view: EditorView): void;
   destroy(): void;
+  /** Legacy search menu opener; grip uses the block context menu instead. */
+  openSearchMenu(blockIndex: number, inputMode?: 'pointer' | 'keyboard'): void;
 }
 
 function blockHandleLayerHost(view: EditorView): HTMLElement {
@@ -972,16 +1002,10 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     if (destroyed) {
       return;
     }
-    const frameWindow = view.dom.ownerDocument.defaultView;
-    const useFrame = frameWindow !== null && typeof frameWindow.requestAnimationFrame === 'function';
-    if (!useFrame) {
-      queueMicrotask(relayout);
-      return;
-    }
-    if (layoutFrame !== null) {
-      frameWindow.cancelAnimationFrame(layoutFrame);
-    }
-    layoutFrame = frameWindow.requestAnimationFrame(() => {
+    scheduleFrame(view.dom.ownerDocument, () => {
+      if (destroyed) {
+        return;
+      }
       layoutFrame = null;
       relayout();
     });
@@ -1026,9 +1050,7 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       tooltipTimer = null;
       tooltip.dataset.open = 'true';
       layoutTooltip();
-      if (win !== null) {
-        win.requestAnimationFrame(() => layoutTooltip());
-      }
+      scheduleFrame(view.dom.ownerDocument, () => layoutTooltip());
     };
     if (immediate || win === null) {
       reveal();
@@ -1246,19 +1268,10 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     if (!Number.isInteger(blockIndex)) {
       return;
     }
-    const onGrip = target.closest('.block-gutter-grip') !== null;
-    // A second click on the grip of the open menu closes it, like a menu button.
-    const toggleClose = onGrip && menuOpen && Number(menu.root.dataset.blockIndex) === blockIndex;
     if (menuOpen) {
       closeMenu(false);
     }
-    const openOnClick = !event.shiftKey && onGrip && !toggleClose;
-    blockHandleMouseDown(
-      view,
-      event,
-      blockIndex,
-      openOnClick ? () => openMenu(blockIndex, 'pointer') : null,
-    );
+    blockHandleMouseDown(view, event, blockIndex, null);
   });
 
   const gutterBlockIndex = (): number => {
@@ -1294,6 +1307,13 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     }
     gutter.dataset.input = 'keyboard';
     if (event.key === 'Escape' && !menuOpen) {
+      const contextOpen = view.dom.ownerDocument.querySelector('[data-region="context-menu"]') !== null;
+      if (contextOpen) {
+        event.preventDefault();
+        event.stopPropagation();
+        requestContextMenuDismiss();
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       returnFocusToCaret();
@@ -1302,7 +1322,24 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       if (control === grip) {
-        openMenu(blockIndex, 'keyboard');
+        const restoreAnchor = view.state.selection.anchor;
+        const restoreHead = view.state.selection.head;
+        const tr = selectBlockByIndex(view.state, blockIndex, false);
+        if (tr !== null) {
+          view.dispatch(tr);
+        }
+        const rect = grip.getBoundingClientRect();
+        keyboardReturnCaret = restoreAnchor;
+        const detail: OpenGripContextMenuDetail = {
+          blockIndex,
+          clientX: rect.left + rect.width / 2,
+          clientY: rect.top + rect.height / 2,
+          keyboard: true,
+          selectionAnchor: restoreAnchor,
+          selectionHead: restoreHead,
+        };
+        view.dom.dispatchEvent(new CustomEvent(OPEN_GRIP_CONTEXT_MENU, { detail, bubbles: true }));
+        grip.blur();
       } else {
         openAddBelowFromKeyboard(blockIndex);
       }
@@ -1334,6 +1371,35 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       handleGutterButtonKeydown(event, grip);
     }
   });
+  const onGutterContextMenu = (event: Event) => {
+    if (!(event instanceof MouseEvent) || destroyed || view.isDestroyed) {
+      return;
+    }
+    const target = eventElement(event.target);
+    if (target === null || target.closest('.block-gutter-add') !== null) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (menuOpen) {
+      closeMenu(false);
+    }
+    const blockIndex = gutterBlockIndex();
+    if (blockIndex < 0 || blockIndex >= view.state.doc.childCount) {
+      return;
+    }
+    const detail: OpenGripContextMenuDetail = {
+      blockIndex,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      keyboard: false,
+      selectionAnchor: view.state.selection.anchor,
+      selectionHead: view.state.selection.head,
+    };
+    view.dom.dispatchEvent(new CustomEvent(OPEN_GRIP_CONTEXT_MENU, { detail, bubbles: true }));
+  };
+  gutter.addEventListener('contextmenu', onGutterContextMenu);
+  layer.addEventListener('contextmenu', onGutterContextMenu);
 
   const focusFromCommand = (blockIndex: number, caretPos: number): void => {
     keyboardReturnCaret = caretPos;
@@ -1342,17 +1408,8 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       gutter.dataset.input = 'keyboard';
       grip.focus();
     };
-    if (layoutFrame !== null && win !== null && win !== undefined) {
-      win.cancelAnimationFrame(layoutFrame);
-      layoutFrame = null;
-    }
     relayout();
-    const frameWindow = view.dom.ownerDocument.defaultView;
-    if (frameWindow !== null && typeof frameWindow.requestAnimationFrame === 'function') {
-      frameWindow.requestAnimationFrame(focusGrip);
-    } else {
-      queueMicrotask(focusGrip);
-    }
+    scheduleFrame(view.dom.ownerDocument, focusGrip);
   };
 
   registerBlockHandleKeyboard(view, { focusFromCommand });
@@ -1513,9 +1570,14 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       gutter.setAttribute('data-menu-open', 'true');
       gutter.setAttribute('data-menu-control', control);
     } else if (locked !== null) {
-      // A text right-click menu keeps the controls showing without the pressed look.
-      gutter.removeAttribute('data-menu-open');
-      gutter.removeAttribute('data-menu-control');
+      const info = blockMenuLockInfo.get(editorView);
+      if (info?.owner === 'context') {
+        gutter.setAttribute('data-menu-open', 'context');
+        gutter.removeAttribute('data-menu-control');
+      } else {
+        gutter.removeAttribute('data-menu-open');
+        gutter.removeAttribute('data-menu-control');
+      }
     }
     const node = editorView.state.doc.child(index);
     gutter.hidden = false;
@@ -1532,9 +1594,9 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
   };
 
   blockMenuSyncs.set(view, sync);
-
-  return {
+  const overlay: BlockHandleOverlay = {
     sync,
+    openSearchMenu: openMenu,
     destroy(): void {
       destroyed = true;
       hideTooltip();
@@ -1549,9 +1611,23 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
         target.removeEventListener('scroll', onScrollOrResize);
       }
       win?.removeEventListener('resize', onScrollOrResize);
+      gutter.removeEventListener('contextmenu', onGutterContextMenu);
+      layer.removeEventListener('contextmenu', onGutterContextMenu);
       layer.remove();
+      blockHandleOverlays.delete(view);
     },
   };
+  blockHandleOverlays.set(view, overlay);
+  return overlay;
+}
+
+/** Opens the legacy searchable grip menu (tests and migration only). */
+export function openLegacyBlockSearchMenu(
+  view: EditorView,
+  blockIndex: number,
+  inputMode: 'pointer' | 'keyboard' = 'pointer',
+): void {
+  blockHandleOverlays.get(view)?.openSearchMenu(blockIndex, inputMode);
 }
 
 export function blockHandleKeymap(): Record<string, Command> {

@@ -10,6 +10,7 @@ import { loadRenderer } from '../editor/load-renderer.mjs';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 const modalUrl = new URL('../../../src/renderer/shell/dialog/modal.ts', import.meta.url);
+const dragUrl = new URL('../../../src/renderer/shell/dialog/dialog-drag.ts', import.meta.url);
 const dirModalUrl = new URL('../../../src/renderer/shell/dialog/DirModal.tsx', import.meta.url);
 const exportUrl = new URL('../../../src/renderer/shell/export/ExportDialog.tsx', import.meta.url);
 const closeUrl = new URL('../../../src/renderer/shell/tabs/ClosePrompt.tsx', import.meta.url);
@@ -399,6 +400,17 @@ test('DirModal keeps focus in the panel after window focus returns', { timeout: 
   await mount.unmount();
 });
 
+test('clampDialogPosition keeps the title bar reachable inside the window', async () => {
+  const { clampDialogPosition } = await loadRenderer(dragUrl);
+  const { window } = parseHTML('<!DOCTYPE html><html><body><div id="panel" style="width:200px;height:120px"><header style="height:32px">T</header></div></body></html>');
+  const panel = window.document.getElementById('panel');
+  const clamped = clampDialogPosition(-500, -500, panel, window);
+  assert.ok(clamped.left > -200 + 24, 'left edge clamp leaves title reachable');
+  assert.ok(clamped.top > -120 + 24, 'top edge clamp leaves title reachable');
+  const clampedRight = clampDialogPosition(9000, 9000, panel, window);
+  assert.ok(clampedRight.left < 800, 'right edge clamp pulls the panel back');
+});
+
 test('every shell dialog mounts through DirModal', async () => {
   const dialogSources = [
     'src/renderer/shell/export/ExportDialog.tsx',
@@ -408,6 +420,9 @@ test('every shell dialog mounts through DirModal', async () => {
     'src/renderer/shell/page-setup/PageSetupDialog.tsx',
     'src/renderer/shell/font/FontDialog.tsx',
     'src/renderer/shell/paragraph/ParagraphDialog.tsx',
+    'src/renderer/shell/shortcuts/ShortcutsDialog.tsx',
+    'src/renderer/shell/date-time/DateTimeDialog.tsx',
+    'src/renderer/shell/image-alt/ImageAltDialog.tsx',
   ];
   for (const relative of dialogSources) {
     const text = await readFile(path.join(repoRoot, relative), 'utf8');

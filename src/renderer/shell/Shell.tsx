@@ -22,7 +22,7 @@ import { ContextMenu } from './contextmenu/ContextMenu.js';
 import { MenuBar } from './menus/MenuBar.js';
 import { PageArea } from './PageArea.js';
 import { runActiveEditorMenuCommand } from './run-editor-menu.js';
-import { suppressPageFocusRing } from './page-focus.js';
+import { commitPageKeyboardFocus, suppressPageFocusRing } from './page-focus.js';
 import { LinkDialog } from './link/LinkDialog.js';
 import { ImageAltDialog, type ImageAltDraft } from './image-alt/ImageAltDialog.js';
 import { DateTimeDialog } from './date-time/DateTimeDialog.js';
@@ -77,6 +77,7 @@ import {
 } from './tabs/model.js';
 import type { PageTab } from './tabs/model.js';
 import { applyOpenResult } from './tabs/opened.js';
+import { waitForFileLaunchDelivery } from './tabs/launch-handshake.js';
 import { startupTabsAfterLaunch } from './tabs/launch.js';
 import { SaveConflict } from './tabs/SaveConflict.js';
 import {
@@ -95,6 +96,7 @@ import {
 import { createSessionSync } from './tabs/session-sync.js';
 import type { ConflictChoice } from './tabs/save.js';
 import { TabStrip } from './tabs/TabStrip.js';
+import { GlobalBlockToolbar } from './toolbar/GlobalBlockToolbar.js';
 import { ReducedMotionSync } from './theme/ReducedMotionSync.js';
 import { StartPage } from './start/StartPage.js';
 import './start/start.css';
@@ -115,6 +117,7 @@ import './font/font-dialog.css';
 import './date-time/date-time-dialog.css';
 import '../blocks/signature/signature-dialog.css';
 import { SignatureDialog, type SignatureDialogMode } from '../blocks/signature/SignatureDialog.js';
+import { ImageInsertDialog } from './image/ImageInsertDialog.js';
 import './shortcuts/shortcuts-dialog.css';
 
 type SaveWaitResult = 'saved' | 'cancelled' | 'failed' | 'conflict';
@@ -131,6 +134,7 @@ function editorPageCommands(): {
   dateTimeFormatDraft?: () => DateTimeDraft | null;
   applyDateTime?: (dateTime: string, format: DateChipFormat, mode: DateTimeDraft['mode']) => boolean;
   insertSignaturePng?: (bytes: Uint8Array, replace?: boolean) => Promise<boolean>;
+  insertImageFromBytes?: (bytes: Uint8Array) => Promise<boolean>;
   signatureLabelsDraft?: () => { labels: string[]; line: boolean } | null;
   applySignatureLabels?: (labels: string[], line: boolean) => boolean;
 } | null {
@@ -151,6 +155,7 @@ function editorPageCommands(): {
       dateTimeFormatDraft?: () => DateTimeDraft | null;
       applyDateTime?: (dateTime: string, format: DateChipFormat, mode: DateTimeDraft['mode']) => boolean;
       insertSignaturePng?: (bytes: Uint8Array, replace?: boolean) => Promise<boolean>;
+      insertImageFromBytes?: (bytes: Uint8Array) => Promise<boolean>;
       signatureLabelsDraft?: () => { labels: string[]; line: boolean } | null;
       applySignatureLabels?: (labels: string[], line: boolean) => boolean;
     };
@@ -170,6 +175,9 @@ export function Shell() {
   const [signatureDialog, setSignatureDialog] = useState<SignatureDialogMode | null>(null);
   const linkDialogRef = useRef(linkDialog);
   linkDialogRef.current = linkDialog;
+  const [imageInsertOpen, setImageInsertOpen] = useState(false);
+  const imageInsertOpenRef = useRef(imageInsertOpen);
+  imageInsertOpenRef.current = imageInsertOpen;
   const [imageAltDialog, setImageAltDialog] = useState<ImageAltDraft | null>(null);
   const imageAltDialogRef = useRef(imageAltDialog);
   imageAltDialogRef.current = imageAltDialog;
@@ -567,6 +575,7 @@ export function Shell() {
   useLayoutEffect(() => {
     const launchResults: FileOpenResult[] = [];
     let launchFinished = false;
+    let cancelled = false;
 
     const subscriptionId = window.obelisk['file:activated'].subscribe((result) => {
       if (!launchFinished) {
@@ -576,6 +585,15 @@ export function Shell() {
       applyOpen(result);
     });
 
+  void (async () => {
+    try {
+      await waitForFileLaunchDelivery();
+    } catch {
+      // When launch paths fail, the shell still opens with whatever activated earlier.
+    }
+    if (cancelled) {
+      return;
+    }
     const startup = startupTabsAfterLaunch(launchResults);
     tabsRef.current = startup.tabs;
     activeIdRef.current = startup.activeId;
@@ -585,9 +603,13 @@ export function Shell() {
     setOpenMessage(startup.message);
     launchFinished = true;
     setShellReady(true);
+    document.documentElement.dataset.shellCommands = 'ready';
+  })();
 
     return () => {
+      cancelled = true;
       window.obelisk['file:activated'].unsubscribe(subscriptionId);
+      delete document.documentElement.dataset.shellCommands;
     };
   }, [applyOpen]);
 
@@ -1091,6 +1113,14 @@ export function Shell() {
           tabsRef.current = next;
           return next;
         });
+        const refocusPage = () => {
+          const page = document.querySelector<HTMLElement>('[data-region="page-editor"]');
+          if (page !== null) {
+            commitPageKeyboardFocus(page);
+          }
+        };
+        queueMicrotask(refocusPage);
+        window.requestAnimationFrame(refocusPage);
         return;
       }
       if (command.startsWith('view-pageless-width-')) {
@@ -1281,11 +1311,8 @@ export function Shell() {
       runSave('save-as');
     }
     window.addEventListener('keydown', onKeyDown);
-    // Present before the first paint, so a key cannot arrive before the command exists.
-    document.documentElement.dataset.shellCommands = 'ready';
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      delete document.documentElement.dataset.shellCommands;
     };
   }, [addTab, onMenuCommand, openDocument, openSettings, runSave, runZoomCommand]);
 
@@ -1322,6 +1349,10 @@ export function Shell() {
       }
       if (command === 'image-notice' && typeof detail?.address === 'string' && detail.address.length > 0) {
         setOpenMessage(detail.address);
+        return;
+      }
+      if (command === 'insert-image-dialog' && imageInsertOpenRef.current === false) {
+        setImageInsertOpen(true);
         return;
       }
       if (
@@ -1376,12 +1407,17 @@ export function Shell() {
   const documentTab = activeTab !== undefined && !isShellTab(activeTab);
 
   return (
-    <div className="shell" data-show-page-edges={showPageEdges ? 'true' : 'false'}>
+    <div
+      className="shell"
+      data-show-page-edges={showPageEdges ? 'true' : 'false'}
+      data-global-toolbar={documentTab ? 'on' : 'off'}
+    >
       <ThemeSync />
       <ReducedMotionSync />
       <FocusCycle />
       <TitleBar />
       <MenuBar menuContext={menuContext} onCommand={onMenuCommand} />
+      {documentTab ? <GlobalBlockToolbar /> : null}
       {documentTab ? (
         <ContextMenu tabId={activeTab.id} menuContext={menuContext} onCommand={onMenuCommand} />
       ) : null}
@@ -1558,6 +1594,22 @@ export function Shell() {
             }
             setLinkDialog(null);
             return null;
+          }}
+        />
+      ) : null}
+      {imageInsertOpen && linkDialog === null && imageAltDialog === null && dateTimeDialog === null
+        && conflict === null && closePromptTab === undefined ? (
+        <ImageInsertDialog
+          onCancel={() => {
+            setImageInsertOpen(false);
+            document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+          }}
+          onInsertBytes={async (bytes) => {
+            const applied = await editorPageCommands()?.insertImageFromBytes?.(bytes);
+            if (applied === true) {
+              setImageInsertOpen(false);
+              document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
+            }
           }}
         />
       ) : null}

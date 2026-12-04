@@ -10,6 +10,8 @@ import type { ReplacePromptOptions, SaveDialogOptions, SaveDialogResult } from '
 import { ipcError } from '../../shared/ipc/errors.js';
 import { openAllowedLink } from '../security/links.js';
 import { readClipboardItems } from '../clipboard/read.js';
+import { writeClipboardPayload } from '../clipboard/write.js';
+import { waitForLaunchDelivery } from '../file/launch-delivery.js';
 import { createRecoveryService } from '../recoveryStore/service.js';
 import { handlePrefsGet, handlePrefsSet, type PrefsHandlerOptions } from './prefs.js';
 import {
@@ -23,6 +25,7 @@ import { createAppHandlers } from './handlers.js';
 import { imageOpenDialogOptions, pickImageFile } from '../images/pick.js';
 import { createIpcRegistry } from './registry.js';
 import { recentsStore } from '../recents/store.js';
+import { preferencesStore } from '../preferences/store.js';
 
 function dialogOwner(): { window: BrowserWindow } | null {
   return pickOpenDialogOwner(
@@ -83,6 +86,16 @@ export function installIpc(
 ): ReturnType<typeof createFileService> {
   const userDataPath = app.getPath('userData');
   const recents = recentsStore(userDataPath);
+  const preferenceStore = preferencesStore(userDataPath);
+  const lastSaveDirectory = (): string | undefined => {
+    const value = preferenceStore.getValue('lastFileDirectory');
+    return typeof value === 'string' && value.length > 0 ? value : undefined;
+  };
+  const rememberSaveDirectory = (directory: string): void => {
+    if (directory.length > 0) {
+      void preferenceStore.applyEntry({ key: 'lastFileDirectory', value: directory });
+    }
+  };
   const files = createFileService({
     showOpenDialog,
     showSaveDialog,
@@ -94,6 +107,8 @@ export function installIpc(
     onDocumentOpened: (filePath, name) => {
       recents.touch(filePath, name);
     },
+    lastSaveDirectory,
+    rememberSaveDirectory,
   });
   const exports = createExportService({
     showExportDialog: showSaveDialog,
@@ -102,6 +117,8 @@ export function installIpc(
     documentsDirectory: () => app.getPath('documents'),
     privateAppData: [userDataPath],
     platform: process.platform,
+    lastSaveDirectory,
+    rememberSaveDirectory,
   });
   registerElectronPdfBackend(__dirname);
   const printing = createPrintService({
@@ -152,6 +169,22 @@ export function installIpc(
   registry.setHandler('recovery:list', () => recovery.list());
   registry.setHandler('recovery:restore', (request) => recovery.restore(request));
   registry.setHandler('recovery:drop', (request) => recovery.drop(request));
+  registry.setHandler('file:launchWait', async () => {
+    try {
+      await waitForLaunchDelivery();
+      return { status: 'ok' as const };
+    } catch {
+      return ipcError('EBUSY_EXHAUSTED', 'Launch paths could not finish opening.');
+    }
+  });
+  registry.setHandler('clipboard:write', async (request) => {
+    try {
+      await writeClipboardPayload(request);
+      return { status: 'ok' as const };
+    } catch {
+      return ipcError('EACCES', 'The clipboard could not be written.');
+    }
+  });
   registry.setHandler('clipboard:read', async () => {
     try {
       const [plain, items, native] = await Promise.all([

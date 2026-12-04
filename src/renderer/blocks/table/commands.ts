@@ -5,6 +5,7 @@ import type { TableBlock } from '../../../shared/schema/types.js';
 import { deleteBlockRange } from '../../editor/block-move-commands.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
+import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
 import {
@@ -107,9 +108,10 @@ export function insertTableCommand(): Command {
       payload,
     });
     const after = caretBlockIndex(state);
-    const tr = state.tr.insert(insertTablePos(state.tr, after), node);
+    const pos = insertTablePos(state.tr, after);
+    const tr = finishStructuredBlockInsert(state.tr.insert(pos, node), pos, newBlockId).scrollIntoView();
     if (dispatch) {
-      dispatch(tr.scrollIntoView());
+      dispatch(tr);
     }
     return true;
   };
@@ -345,12 +347,16 @@ export function tableBlockJsonFromAttrs(
 ): JsonObject {
   const payload = parsePayload(attrs.payload);
   const merged = payload ?? {};
-  return {
-    type: 'table',
-    id: blockId,
+  const draft = {
     headerRow: merged.headerRow === true,
     columnWidths: Array.isArray(merged.columnWidths) ? merged.columnWidths : [],
     rows: Array.isArray(merged.rows) ? merged.rows : [],
+  };
+  const sanitized = tablePayloadFromBlock(draft);
+  return {
+    type: 'table',
+    id: blockId,
+    ...sanitized,
   };
 }
 

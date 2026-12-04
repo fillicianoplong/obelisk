@@ -153,14 +153,22 @@ export async function prepareExportAssets(document: DocumentMessage): Promise<Ex
     }
     if (block.type === 'diagram') {
       const png = typeof block.id === 'string' ? await pngFromEditor(block.id) : null;
-      firstFramePngs.push(png ?? (await diagramExportPng()));
+      const raster = png ?? (await diagramExportPng());
+      firstFramePngs.push(raster ?? '');
+      images.push(raster ?? '');
+      continue;
+    }
+    if (block.type === 'drawing') {
+      const png = typeof block.id === 'string' ? await pngFromEditor(block.id) : null;
+      firstFramePngs.push(png ?? '');
+      images.push(png ?? '');
       continue;
     }
     if (IMAGE_TYPES.has(block.type)) {
       const drawn = block.type === 'image' ? await flattenedImagePng(block) : null;
       const png = drawn ?? (typeof block.id === 'string' ? await pngFromEditor(block.id) : null);
       firstFramePngs.push(png ?? '');
-      images.push(drawn ?? '');
+      images.push(drawn ?? png ?? '');
     }
   }
   return { mathml, formulaPngs, firstFramePngs, images };
