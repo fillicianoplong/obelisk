@@ -860,6 +860,10 @@ export function EditorCore({
       if (editorView.composing || placing) {
         return;
       }
+      const anchor = editorView.dom.ownerDocument.activeElement;
+      if (anchor instanceof HTMLElement && anchor.closest('.table-cell-input, [data-nested-editable]') !== null) {
+        return;
+      }
       const live = selectionFromEditorDom(editorView);
       if (live === null || live.eq(editorView.state.selection)) {
         return;

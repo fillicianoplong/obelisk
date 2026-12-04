@@ -112,9 +112,45 @@ test('owner #10: clicking beside the second numbered list item keeps the caret t
   assert.ok(point, 'second numbered list item is missing');
 
   await clickAt(session.client, point.x, point.y);
-  await sleep(120);
+  await sleep(250);
 
   const after = await evaluateOnSession(port, session, CARET_IN_LIST_ITEM);
   assert.ok(after, 'caret context missing after click');
   assert.equal(after.itemText, 'item 2', JSON.stringify({ before, after }));
+});
+
+test('owner #10: clicking the number beside item 2 does not snap back to the line above', { timeout: 90_000 }, async (t) => {
+  const { port, session } = await launchEditor(t);
+  const setupOk = await evaluateOnSession(port, session, SETUP);
+  assert.equal(setupOk, true, 'numbered list fixture failed');
+
+  const before = await evaluateOnSession(port, session, CARET_IN_LIST_ITEM);
+  assert.ok(before && before.itemText.includes('numbered list'), JSON.stringify(before));
+
+  const point = await evaluateOnSession(
+    port,
+    session,
+    `(() => {
+      const items = document.querySelectorAll('ol[data-list-style="numbered"] > li[data-list-item]');
+      const second = items[1];
+      const list = second?.closest('ol');
+      if (!second || !list) return null;
+      const itemRect = second.getBoundingClientRect();
+      const listRect = list.getBoundingClientRect();
+      const gutter = itemRect.left - listRect.left;
+      return {
+        x: Math.round(listRect.left + Math.max(4, gutter * 0.45)),
+        y: Math.round(itemRect.top + itemRect.height / 2),
+        gutter,
+      };
+    })()`,
+  );
+  assert.ok(point && point.gutter > 4, `numbered marker gutter is missing: ${JSON.stringify(point)}`);
+
+  await clickAt(session.client, point.x, point.y);
+  await sleep(250);
+
+  const after = await evaluateOnSession(port, session, CARET_IN_LIST_ITEM);
+  assert.ok(after, 'caret context missing after click');
+  assert.equal(after.itemText, 'item 2', JSON.stringify({ before, after, point }));
 });

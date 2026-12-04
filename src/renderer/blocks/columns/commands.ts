@@ -5,6 +5,7 @@ import type { ColumnsBlock, NestedBlock } from '../../../shared/schema/types.js'
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { blockPosAtIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
+import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
 import { blockJsonFromNode, blockNodeFromJson } from '../../editor/schema/mapping.js';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
 import { blockStartPos } from '../table/position.js';
@@ -104,9 +105,10 @@ export function insertColumnsCommand(columnCount = 2): Command {
       payload,
     });
     const after = caretBlockIndex(state);
-    const tr = state.tr.insert(insertStructuredPos(state.tr, after), node);
+    const pos = insertStructuredPos(state.tr, after);
+    const tr = finishStructuredBlockInsert(state.tr.insert(pos, node), pos, newBlockId).scrollIntoView();
     if (dispatch) {
-      dispatch(tr.scrollIntoView());
+      dispatch(tr);
     }
     return true;
   };
