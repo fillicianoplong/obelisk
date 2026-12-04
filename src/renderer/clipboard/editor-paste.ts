@@ -110,11 +110,12 @@ function insertNodesBelow(view: EditorView, blockIndex: number, nodes: readonly 
   view.dispatch(tr.scrollIntoView().setMeta('paste', true).setMeta('uiEvent', 'paste'));
 }
 
-function insertNodes(view: EditorView, nodes: readonly ProseNode[]): void {
+function insertNodes(view: EditorView, nodes: readonly ProseNode[], asBlocks = false): void {
   const { state } = view;
   const single = nodes.length === 1 ? nodes[0] : undefined;
   const parent = state.selection.$from.parent;
-  const inline = single
+  const inline = !asBlocks
+    && single
     && single.isTextblock
     && parent.isTextblock
     && single.type === parent.type;
@@ -156,7 +157,7 @@ export async function applySanitizedPaste(
         insertNodesBelow(view, belowBlockIndex, nodes);
         return;
       }
-      insertNodes(view, nodes);
+      insertNodes(view, nodes, true);
       return;
     }
   }
