@@ -63,6 +63,33 @@ function usedOnPageBeforeUnit(
   return used;
 }
 
+function insertSpacerRow(
+  body: HTMLElement,
+  beforeRow: HTMLElement,
+  height: number,
+  doc: Document,
+): void {
+  if (height < 1) {
+    return;
+  }
+  if (beforeRow.previousElementSibling?.classList.contains('table-page-spacer-row') === true) {
+    return;
+  }
+  const spacer = doc.createElement('tr');
+  spacer.className = 'table-page-spacer-row';
+  spacer.setAttribute('contenteditable', 'false');
+  spacer.setAttribute('aria-hidden', 'true');
+  const cell = doc.createElement('td');
+  const colCount = beforeRow.querySelectorAll('td, th').length;
+  cell.colSpan = Math.max(1, colCount);
+  cell.style.height = `${height}px`;
+  cell.style.padding = '0';
+  cell.style.border = '0';
+  cell.style.margin = '0';
+  spacer.append(cell);
+  body.insertBefore(spacer, beforeRow);
+}
+
 /** Insert in-table spacers so body rows start on the page paginate assigned. */
 export function applyTablePageFlow(
   view: EditorView,
@@ -72,13 +99,7 @@ export function applyTablePageFlow(
 ): void {
   clearTablePageFlow(view);
   const canvas = view.dom.closest<HTMLElement>('.page-canvas');
-  if (canvas === null) {
-    return;
-  }
-  const bands = pageBands(box, layout.pageCount, canvas);
-  if (bands.length === 0) {
-    return;
-  }
+  const bands = canvas === null ? [] : pageBands(box, layout.pageCount, canvas);
   view.state.doc.forEach((node, offset) => {
     if (node.type.name !== 'structured_block' || node.attrs.blockType !== 'table') {
       return;
@@ -92,13 +113,27 @@ export function applyTablePageFlow(
       return;
     }
     const table = dom.querySelector('.obelisk-table');
-    if (!(table instanceof HTMLTableElement)) {
+    if (!(table instanceof HTMLElement) || table.tagName !== 'TABLE') {
       return;
     }
-    const body = table.tBodies[0] ?? table;
+    const tbody = table.querySelector('tbody');
+    const body = tbody instanceof HTMLElement ? tbody : table;
     const trElements = [...body.querySelectorAll('tr')].filter(
       (row) => !row.classList.contains('table-page-spacer-row'),
     );
+    const doc = view.dom.ownerDocument;
+    const first = rows[0];
+    const firstTr = trElements[0];
+    if (first !== undefined && firstTr instanceof HTMLElement && firstTr.tagName === 'TR') {
+      const firstPage = layout.unitPage[first.index] ?? 0;
+      const band0 = bands[0];
+      const rowTop = firstTr.getBoundingClientRect().top;
+      const pastContent = band0 !== undefined && rowTop >= band0.bottom - 1;
+      if (firstPage > 0 || pastContent) {
+        const used = usedOnPageBeforeUnit(units, layout.unitPage, first.index, 0);
+        insertSpacerRow(body, firstTr, spacerHeightForBreak(used, box), doc);
+      }
+    }
     for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
       const prev = rows[rowIndex - 1];
       const current = rows[rowIndex];
@@ -111,26 +146,12 @@ export function applyTablePageFlow(
         continue;
       }
       const targetRow = trElements[rowIndex];
-      if (!(targetRow instanceof HTMLTableRowElement)) {
+      if (!(targetRow instanceof HTMLElement) || targetRow.tagName !== 'TR') {
         continue;
       }
       const used = usedOnPageBeforeUnit(units, layout.unitPage, current.index, prevPage);
       const height = spacerHeightForBreak(used, box);
-      if (height < 1) {
-        continue;
-      }
-      const spacer = view.dom.ownerDocument.createElement('tr');
-      spacer.className = 'table-page-spacer-row';
-      spacer.setAttribute('contenteditable', 'false');
-      spacer.setAttribute('aria-hidden', 'true');
-      const cell = view.dom.ownerDocument.createElement('td');
-      cell.colSpan = Math.max(1, targetRow.cells.length || trElements[0]?.cells.length || 1);
-      cell.style.height = `${height}px`;
-      cell.style.padding = '0';
-      cell.style.border = '0';
-      cell.style.margin = '0';
-      spacer.append(cell);
-      body.insertBefore(spacer, targetRow);
+      insertSpacerRow(body, targetRow, height, doc);
     }
   });
 }

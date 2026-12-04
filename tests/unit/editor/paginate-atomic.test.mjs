@@ -179,6 +179,35 @@ test('a two-row table that does not fit on the remainder moves to the next page'
   assert.deepEqual(layout.unitPage.slice(1, 3), [1, 1]);
 });
 
+test('a table whose first row starts past the content bottom moves to the next page', async () => {
+  const { paginateFlow, textAreaHeight } = await loadRenderer(paginateUrl);
+  const page = box();
+  const limit = textAreaHeight(page);
+  const rowHeight = 24;
+  const fill = limit - 32;
+  const units = [
+    { pos: 1, blockPos: 0, height: fill, kind: 'line', startsBlock: true },
+    { pos: 2, blockPos: 0, height: 24, kind: 'line', startsBlock: false },
+    ...[0, 1, 2, 3].map((row) => ({
+      pos: 10,
+      blockPos: 8,
+      height: rowHeight,
+      kind: 'line',
+      startsBlock: row === 0,
+      tableInternal: true,
+      tableRowIndex: row,
+      spacerAtBlock: row === 0 ? true : undefined,
+      tableStartsPastPageContent: row === 0 ? true : undefined,
+    })),
+  ];
+  const layout = paginateFlow(units, page);
+  const tablePages = layout.unitPage.slice(2, 6);
+  assert.ok(tablePages.every((pageIndex) => pageIndex === 1), 'all table rows sit on page 2');
+  assert.equal(layout.pageCount, 2);
+  assert.equal(layout.spacers.length, 1);
+  assert.equal(layout.spacers[0].pos, 8);
+});
+
 test('a multi-row table breaks between rows before the bottom margin', async () => {
   const { paginateFlow, textAreaHeight } = await loadRenderer(paginateUrl);
   const page = box();
