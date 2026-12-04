@@ -843,12 +843,25 @@ function measureBlockAt(
       blockPos = offset;
     }
   });
-  const raw = collectRawForNode(view, box, node, blockPos, blockIndex, zoomFactor);
-  const { units, cursorAfter } = flowUnitsFromRaw(view, raw, startCursor);
+  const heightScale = Number.isFinite(zoomFactor) && zoomFactor > 0 ? zoomFactor : 1;
+  const sheet = view.dom;
+  const sheetStyle = sheet.ownerDocument.defaultView?.getComputedStyle(sheet);
+  const padTop = sheetStyle === undefined ? 0 : Number.parseFloat(sheetStyle.paddingTop) || 0;
+  const contentTop = sheet.getBoundingClientRect().top + padTop;
+  const pageContentBottom = contentTop + textAreaHeight(box) * heightScale;
+  const raw = collectRawForNode(view, box, node, blockPos, blockIndex, zoomFactor, startCursor);
+  const { units, cursorAfter } = flowUnitsFromRaw(view, raw, startCursor, pageContentBottom);
   return { blockIndex, blockPos, units, cursorAfter };
 }
 
-export function flowUnitsFromRaw(view: EditorView, raw: RawUnit[], startCursor: number): { units: FlowUnit[]; cursorAfter: number } {
+const MEASURE_TEXT_SLACK_PX = 1;
+
+export function flowUnitsFromRaw(
+  view: EditorView,
+  raw: RawUnit[],
+  startCursor: number,
+  pageContentBottom?: number,
+): { units: FlowUnit[]; cursorAfter: number } {
   let cursor = startCursor;
   const units: FlowUnit[] = [];
   for (const item of raw) {
@@ -873,6 +886,14 @@ export function flowUnitsFromRaw(view: EditorView, raw: RawUnit[], startCursor: 
       : bottom <= cursor
         ? 0
         : bottom - cursor;
+    let tableStartsPastPageContent = item.tableStartsPastPageContent;
+    if (
+      tableStartsPastPageContent === true
+      && pageContentBottom !== undefined
+      && cursor >= pageContentBottom - MEASURE_TEXT_SLACK_PX
+    ) {
+      tableStartsPastPageContent = undefined;
+    }
     units.push({
       kind: 'line',
       pos: item.pos,
@@ -886,7 +907,7 @@ export function flowUnitsFromRaw(view: EditorView, raw: RawUnit[], startCursor: 
       blockHeight: item.blockHeight,
       tableInternal: item.tableInternal,
       tableRowIndex: item.tableRowIndex,
-      tableStartsPastPageContent: item.tableStartsPastPageContent,
+      tableStartsPastPageContent,
     });
     if (bottom > cursor) {
       cursor = bottom;
@@ -902,6 +923,7 @@ function collectRawForNode(
   pos: number,
   blockIndex: number,
   zoomFactor: number,
+  stackTopBeforeBlock: number,
 ): RawUnit[] {
   const raw: RawUnit[] = [];
   const walk = (inner: ProseNode, innerPos: number) => {
@@ -917,7 +939,7 @@ function collectRawForNode(
       return;
     }
     if (inner.isTextblock || inner.isLeaf) {
-      measureBlock(view, inner, innerPos, raw, box, blockIndex, zoomFactor);
+      measureBlock(view, inner, innerPos, raw, box, blockIndex, zoomFactor, stackTopBeforeBlock);
       return;
     }
     inner.forEach((child, offset) => {
@@ -959,6 +981,7 @@ function measureBlock(
   box: PageBox,
   blockIndex: number,
   zoomFactor: number,
+  stackTopBeforeBlock: number,
 ): void {
   const heightScale = Number.isFinite(zoomFactor) && zoomFactor > 0 ? zoomFactor : 1;
   const dom = view.nodeDOM(pos);
@@ -976,7 +999,7 @@ function measureBlock(
     const padTop = sheetStyle === undefined ? 0 : Number.parseFloat(sheetStyle.paddingTop) || 0;
     const contentTop = sheet.getBoundingClientRect().top + padTop;
     const pageContentBottom = contentTop + textAreaHeight(box) * heightScale;
-    const rows = measureTableRows(dom, pos, pageContentBottom);
+    const rows = measureTableRows(dom, pos, pageContentBottom, stackTopBeforeBlock);
     const tableRect = dom.getBoundingClientRect();
     const tableMargins = blockMarginInsetsPx(dom);
     const tableHeight = tableRect.height / heightScale + tableMargins.top + tableMargins.bottom;
