@@ -8,6 +8,7 @@ import {
   debuggerTargets,
   electronBinary,
   evaluate,
+  focusPage,
   freePort,
   launchWithSandboxFallback,
   openCdp,
@@ -48,23 +49,24 @@ const CANVAS_TOP = `(() => {
   };
 })()`;
 
+const launchSession = { child: undefined, client: undefined, userDataDir: undefined };
+
 async function launchApp(t) {
-  const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-drawing-toolbar-'));
-  const session = { child: undefined, client: undefined, userDataDir };
-  bindLaunchedApp(t, session);
+  launchSession.userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-drawing-toolbar-'));
+  bindLaunchedApp(t, launchSession);
   const port = await freePort();
   const openPage = async () => {
     const page = (await debuggerTargets(port)).find((target) => target.type === 'page' && target.webSocketDebuggerUrl);
     assert.ok(page, 'the page has no DevTools socket');
-    if (!session.client || session.client.url !== page.webSocketDebuggerUrl) {
-      session.client?.close();
-      session.client = openCdp(page.webSocketDebuggerUrl);
+    if (!launchSession.client || launchSession.client.url !== page.webSocketDebuggerUrl) {
+      launchSession.client?.close();
+      launchSession.client = openCdp(page.webSocketDebuggerUrl);
     }
-    return session.client;
+    return launchSession.client;
   };
-  session.child = await launchWithSandboxFallback({
+  launchSession.child = await launchWithSandboxFallback({
     binary: electronBinary(),
-    args: ['.', `--remote-debugging-port=${port}`, `--user-data-dir=${userDataDir}`],
+    args: ['.', `--remote-debugging-port=${port}`, `--user-data-dir=${launchSession.userDataDir}`, '--force-device-scale-factor=1'],
     ready(running) {
       return waitFor(
         running,
@@ -80,6 +82,8 @@ async function launchApp(t) {
     },
   });
   const client = await openPage();
+  await evaluate(client, 'window.resizeTo(1280, 800)');
+  await sleep(100);
   await evaluate(
     client,
     `(() => {
@@ -97,21 +101,23 @@ async function mouseMove(client, x, y) {
   await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
 }
 
+test.before(async (t) => {
+  await launchApp(t);
+}, { timeout: 60_000 });
+
 test(
   'the drawing canvas keeps the same top edge when the toolbar appears on focus',
   { timeout: STEP_TIMEOUT_MS },
-  async (t) => {
-    const client = await launchApp(t);
+  async () => {
+    const client = launchSession.client;
+    assert.ok(client, 'electron client missing');
 
+    await mouseMove(client, 8, 8);
     await evaluate(
       client,
       `(() => {
       const editor = document.querySelector('[data-region="page-editor"]');
-      const snap = editor.editorCommands.blockSnapshot();
-      const paragraphIndex = snap.findIndex((block) => block.type === 'paragraph');
-      if (paragraphIndex >= 0) {
-        editor.editorCommands.selectBlockAtIndex(paragraphIndex);
-      }
+      editor.focus();
     })()`,
     );
     await sleep(200);
@@ -119,23 +125,42 @@ test(
     assert.ok(atRest, 'drawing block is missing');
     assert.equal(atRest.toolbarDisplay, 'none', 'toolbar should be hidden at rest');
     assert.equal(atRest.focusWithin, false);
+    assert.equal(atRest.selectedNode, false, 'drawing block should not be selected at rest');
 
-    await evaluate(
+    const surfacePoint = await evaluate(
       client,
       `(() => {
-      const editor = document.querySelector('[data-region="page-editor"]');
-      const snap = editor.editorCommands.blockSnapshot();
-      const drawingIndex = snap.findIndex((block) => block.type === 'drawing');
-      if (drawingIndex < 0) {
-        throw new Error('drawing block missing from snapshot');
-      }
-      editor.editorCommands.selectBlockAtIndex(drawingIndex);
+      const surface = document.querySelector('.drawing-block .drawing-surface');
+      if (!surface) return null;
+      surface.scrollIntoView({ block: 'center', inline: 'nearest' });
+      const rect = surface.getBoundingClientRect();
+      return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
     })()`,
     );
+    assert.ok(surfacePoint, 'drawing surface missing');
+    await focusPage(client);
+    await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: surfacePoint.x, y: surfacePoint.y, button: 'none' });
+    await client.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: surfacePoint.x,
+      y: surfacePoint.y,
+      button: 'left',
+      buttons: 1,
+      clickCount: 1,
+    });
+    await client.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: surfacePoint.x,
+      y: surfacePoint.y,
+      button: 'left',
+      buttons: 0,
+      clickCount: 1,
+    });
     await sleep(250);
 
     const focused = await evaluate(client, CANVAS_TOP);
     assert.ok(focused, 'drawing block is missing after focus');
+    assert.equal(focused.selectedNode, true, 'drawing block should be selected after surface click');
     assert.equal(focused.toolbarDisplay, 'flex', 'toolbar should be visible when focused');
     assert.equal(
       focused.top,
