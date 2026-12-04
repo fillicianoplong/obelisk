@@ -268,5 +268,8 @@ export function prepareEditorDom(document, window) {
   stubEditorViewport(window);
   wireDocumentSelection(document, window);
   stubHtmlDocumentImplementation(document);
+  if (typeof document.elementFromPoint !== 'function') {
+    document.elementFromPoint = () => null;
+  }
   return installDomGlobals(document, window);
 }

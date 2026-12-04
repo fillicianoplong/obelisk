@@ -74,6 +74,42 @@ function parentIsCodeBlock($pos: EditorState['selection']['$from']): boolean {
   return $pos.parent.type.spec.code === true;
 }
 
+/**
+ * Text on the visual line before the caret. A hard break starts a new line, so
+ * `/` after Enter following a date chip is an empty line. An inline atom on the
+ * same line, such as the date itself, keeps the line from counting as empty.
+ */
+function slashLineBeforeCaret(state: EditorState): string {
+  const { $from } = state.selection;
+  const parent = $from.parent;
+  let line = '';
+  parent.forEach((child, offset) => {
+    if (offset >= $from.parentOffset) {
+      return false;
+    }
+    const end = offset + child.nodeSize;
+    if (child.type.name === 'hard_break') {
+      if (end <= $from.parentOffset) {
+        line = '';
+      }
+      return;
+    }
+    if (child.isText) {
+      const text = child.text ?? '';
+      const take = end <= $from.parentOffset ? text.length : Math.max(0, $from.parentOffset - offset);
+      line += text.slice(0, take);
+      if (end > $from.parentOffset) {
+        return false;
+      }
+      return;
+    }
+    if (end <= $from.parentOffset) {
+      line += '\uFFFC';
+    }
+  });
+  return line;
+}
+
 function lineIsEmptyForSlash(state: EditorState): boolean {
   const { $from } = state.selection;
   if (!$from.parent.isTextblock) {
@@ -82,8 +118,7 @@ function lineIsEmptyForSlash(state: EditorState): boolean {
   if ($from.parentOffset === 0 && $from.parent.content.size === 0) {
     return true;
   }
-  const lineStart = $from.start();
-  const before = state.doc.textBetween(lineStart, $from.pos, '\0', '\0');
+  const before = slashLineBeforeCaret(state);
   return before.length === 0 || /^\s*$/.test(before);
 }
 

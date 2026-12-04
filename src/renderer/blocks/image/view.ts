@@ -6,8 +6,10 @@ import { DEFAULT_INK } from '../../../shared/drawing/strokes.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { redo, undo } from 'prosemirror-history';
+import { isStoredSha256 } from '../../../shared/images/asset.js';
 import { activeImageStore, type StoredImageAsset } from './assets.js';
-import { imageMenuCommand, updateImageAt } from './commands.js';
+import { fillImagePlaceholder, imageMenuCommand, updateImageAt } from './commands.js';
+import { createImagePlaceholderUi, type ImagePlaceholderUi } from './placeholder-ui.js';
 import { defaultImageDrawingLayer, parseImagePayload } from './document.js';
 import { clampImageWidthInches, pixelsPerInch } from './layout.js';
 import { tableNodeViews } from '../table/view.js';
@@ -145,6 +147,8 @@ export class ImageBlockView implements NodeView {
 
   private drawModeUnsub: (() => void) | null = null;
 
+  private readonly placeholder: ImagePlaceholderUi;
+
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
     this.view = view;
@@ -251,8 +255,21 @@ export class ImageBlockView implements NodeView {
       getRenderOptions: () => IMAGE_OVERLAY_STROKE_OPTIONS,
     });
 
+    this.placeholder = createImagePlaceholderUi(
+      view,
+      () => this.isPlaceholder(),
+      (bytes) => {
+        const blockId = typeof this.node.attrs.blockId === 'string' ? this.node.attrs.blockId : '';
+        if (blockId.length === 0) {
+          return;
+        }
+        void fillImagePlaceholder(this.view, blockId, bytes).then((message) => {
+          this.placeholder.setError(message);
+        });
+      },
+    );
     this.orient.append(this.figure);
-    this.frame.append(this.orient);
+    this.frame.append(this.orient, this.placeholder.root);
     this.dom.append(this.imageBubble.root, this.frame, this.drawingToolbar.root);
     this.dom.addEventListener(
       'mousedown',
@@ -718,9 +735,26 @@ export class ImageBlockView implements NodeView {
       return;
     }
     const asset = activeImageStore().get(image.sha256);
+    const placeholder = !isStoredSha256(image.sha256);
+    this.dom.classList.toggle('image-block--empty', placeholder);
+    this.placeholder.root.hidden = !placeholder;
+    this.figure.hidden = placeholder;
     this.applyLayout(image, asset);
-    this.syncToolbarPlacement();
     this.img.alt = image.alt;
+    if (placeholder) {
+      this.img.removeAttribute('src');
+      this.revokeUrls();
+      this.imageBubble.root.hidden = true;
+      for (const handle of this.handles.values()) {
+        handle.hidden = true;
+      }
+      return;
+    }
+    this.imageBubble.root.hidden = false;
+    for (const handle of this.handles.values()) {
+      handle.hidden = false;
+    }
+    this.syncToolbarPlacement();
     if (asset === undefined) {
       this.img.removeAttribute('src');
       return;
@@ -752,7 +786,13 @@ export class ImageBlockView implements NodeView {
     return true;
   }
 
+  private isPlaceholder(): boolean {
+    const image = this.imageData();
+    return image !== null && !isStoredSha256(image.sha256);
+  }
+
   destroy(): void {
+    this.placeholder.destroy();
     this.strokeUnbind?.();
     this.drawModeUnsub?.();
     this.drawingToolbar.destroy();
@@ -775,6 +815,9 @@ export class ImageBlockView implements NodeView {
       }
     }
     if (bubbleInteractionTarget(event.target)) {
+      return true;
+    }
+    if (this.isPlaceholder() && this.placeholder.root.contains(event.target)) {
       return true;
     }
     return event.target.closest('.image-resize-handle, .image-drawing-toolbar') !== null;
@@ -821,7 +864,7 @@ export function structuredNodeViews(): Record<string, (node: ProseNode, view: Ed
         return new ImageBlockView(node, view, getPos);
       }
       if (node.attrs.blockType === 'signature') {
-        return new SignatureBlockView(node, view);
+        return new SignatureBlockView(node, view, getPos);
       }
       return new (class implements NodeView {
         dom = document.createElement('div');

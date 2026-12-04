@@ -2,6 +2,13 @@ import type { ManifestImage } from '../schema/types.js';
 
 export type StoredImageType = ManifestImage['type'];
 
+const STORED_SHA256 = /^[0-9a-f]{64}$/;
+
+/** A real stored image hash. An empty drop area or unsigned signature has none. */
+export function isStoredSha256(value: string): boolean {
+  return STORED_SHA256.test(value);
+}
+
 export interface StoredImageAsset {
   sha256: string;
   type: StoredImageType;
