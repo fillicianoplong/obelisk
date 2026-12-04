@@ -1,6 +1,9 @@
 import type { Node as ProseNode } from 'prosemirror-model';
 import type { EditorView, NodeView } from 'prosemirror-view';
-import { activeImageStore } from '../image/assets.js';
+import { isStoredSha256 } from '../../../shared/images/asset.js';
+import { activeImageStore, assetFromRawBytes } from '../image/assets.js';
+import { replaceSignatureImage } from './commands.js';
+import { SignatureComposer } from './composer.js';
 import { parseSignaturePayload } from './document.js';
 
 const MIME = 'image/png';
@@ -20,13 +23,24 @@ export class SignatureBlockView implements NodeView {
 
   private node: ProseNode;
 
+  private readonly view: EditorView;
+
+  private readonly getPos: () => number | undefined;
+
+  private readonly composer: SignatureComposer;
+
   private objectUrl: string | null = null;
 
-  constructor(node: ProseNode, _view: EditorView) {
+  constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
+    this.view = view;
+    this.getPos = getPos;
     this.dom = document.createElement('div');
     this.dom.className = 'signature-block';
     this.dom.dataset.blockType = 'signature';
+    this.composer = new SignatureComposer(view.dom.ownerDocument, (bytes) => {
+      void this.commitBytes(bytes);
+    });
     this.wrap = document.createElement('div');
     this.wrap.className = 'signature-block-wrap';
     this.figure = document.createElement('figure');
@@ -40,7 +54,7 @@ export class SignatureBlockView implements NodeView {
     this.line.setAttribute('aria-hidden', 'true');
     this.labels = document.createElement('div');
     this.labels.className = 'signature-block-labels';
-    this.wrap.append(this.figure, this.line, this.labels);
+    this.wrap.append(this.composer.root, this.figure, this.line, this.labels);
     this.dom.append(this.wrap);
     void this.render(node);
   }
@@ -60,6 +74,9 @@ export class SignatureBlockView implements NodeView {
     }
     this.wrap.style.textAlign = signature.align;
     this.wrap.style.width = `${signature.width}in`;
+    const pending = !isStoredSha256(signature.sha256);
+    this.dom.classList.toggle('signature-block--pending', pending);
+    this.composer.root.hidden = !pending;
     this.line.hidden = !signature.line;
     this.labels.replaceChildren();
     for (const text of signature.labels) {
@@ -69,8 +86,8 @@ export class SignatureBlockView implements NodeView {
       this.labels.append(line);
     }
     this.labels.hidden = signature.labels.length === 0;
-    this.figure.hidden = signature.blank;
-    if (signature.blank) {
+    this.figure.hidden = signature.blank || pending;
+    if (signature.blank || pending) {
       this.img.removeAttribute('src');
       this.revokeUrl();
       return;
@@ -101,8 +118,36 @@ export class SignatureBlockView implements NodeView {
     this.revokeUrl();
   }
 
-  stopEvent(): boolean {
-    return false;
+  private blockIndex(): number | null {
+    const pos = this.getPos();
+    if (pos === undefined) {
+      return null;
+    }
+    return this.view.state.doc.resolve(pos).index(0);
+  }
+
+  private async commitBytes(bytes: Uint8Array): Promise<void> {
+    const asset = await assetFromRawBytes(bytes);
+    if (asset === null) {
+      this.composer.setError('That file is not a supported image (PNG, JPEG, GIF, or WebP).');
+      return;
+    }
+    const index = this.blockIndex();
+    if (index === null) {
+      return;
+    }
+    activeImageStore().put(asset);
+    const tr = replaceSignatureImage(this.view.state, index, asset);
+    if (tr === null) {
+      this.composer.setError('The signature could not be added.');
+      return;
+    }
+    this.view.dispatch(tr);
+  }
+
+  stopEvent(event: Event): boolean {
+    const target = event.target;
+    return target instanceof Node && this.composer.root.contains(target);
   }
 
   ignoreMutation(): boolean {
