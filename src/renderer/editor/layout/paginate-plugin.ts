@@ -10,6 +10,7 @@ import {
 } from './page-pointer.js';
 import { selectDrawingBlockAtClientPoint } from '../../blocks/drawing/pointer-selection.js';
 import { blockIndexAtPos } from '../block-handle-plugin.js';
+import { pointerPosInListItem } from '../structured-block-caret.js';
 import { caretLineVisible } from '../../../shared/zoom.js';
 import type { FlowUnit, PageBox, PageLayout } from './paginate.js';
 import { applyColumnPageFlow, clearColumnPageFlow } from '../../blocks/columns/column-paging.js';
@@ -183,7 +184,7 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
             return false;
           }
           const node = view.state.doc.child(index);
-          if (!node.isTextblock) {
+          if (!node.isTextblock && !pointerPosInListItem(view.state.doc, index, hit.pos)) {
             return false;
           }
           const { doc } = view.state;

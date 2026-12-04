@@ -9,6 +9,7 @@ import {
 import {
   isGapCaretBlock,
   landCaretBesideExitBlockCommand,
+  pointerPosInListItem,
   textCaretBesideExitBlock,
 } from '../structured-block-caret.js';
 
@@ -187,6 +188,9 @@ export function posAtCoordsForEditor(
     if (onPage && onBox && node.isTextblock) {
       return raw;
     }
+    if (onPage && onBox && pointerPosInListItem(view.state.doc, index, raw.pos)) {
+      return raw;
+    }
     if (onPage && onBox && !isGapCaretBlock(node)) {
       return raw;
     }
@@ -197,6 +201,10 @@ export function posAtCoordsForEditor(
 
 /** Gap clicks below (or above) a list or exit block land beside it, not inside a neighbor. */
 export function applyGapCaretPointerClick(view: EditorView, clientX: number, clientY: number): boolean {
+  const target = view.dom.ownerDocument.elementFromPoint(clientX, clientY);
+  if (target instanceof Element && target.closest('li[data-list-item], li[data-checklist-item]')) {
+    return false;
+  }
   const clickPage = pagesViewActive(view) ? pageNumberAtClientY(view, clientY) : null;
   const blockIndex = blockIndexForGapClick(view, clientY, clickPage);
   const node = view.state.doc.child(blockIndex);
