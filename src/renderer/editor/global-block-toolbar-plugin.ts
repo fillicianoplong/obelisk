@@ -1,6 +1,6 @@
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { dockBubbleRoot, globalToolbarEnabled } from '../blocks/bubble/global-toolbar-dock.js';
+import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { tableBubbleSuppressedByOutsideClick } from '../blocks/table/selection.js';
 import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
 
@@ -55,24 +55,24 @@ function syncBlockToolbarDock(view: EditorView): void {
     return;
   }
   const active = pickActiveBubble(view, doc);
-  for (const child of [...row.children]) {
-    if (child !== active) {
-      child.remove();
-    }
-  }
-  if (active !== null) {
-    dockBubbleRoot(active);
-    active.classList.toggle('text-format-bubble', active.getAttribute('aria-label') === 'Document formatting');
-    if (row instanceof HTMLElement) {
-      active.style.maxWidth = `${row.clientWidth}px`;
-    }
-    scheduleFrame(doc, () => {
-      if (active.isConnected && row instanceof HTMLElement) {
-        active.style.maxWidth = `${row.clientWidth}px`;
-        active.dispatchEvent(new Event('obelisk-bubble-layout', { bubbles: false }));
+  if (active === null) {
+    for (const child of [...row.children]) {
+      if (child instanceof HTMLElement && !child.classList.contains('bubble--shown')) {
+        parkBubble(child);
       }
-    });
+    }
+    return;
   }
+  dockBubbleRoot(active);
+  active.classList.toggle('text-format-bubble', active.getAttribute('aria-label') === 'Document formatting');
+  active.style.maxWidth = `${row.clientWidth}px`;
+  scheduleFrame(doc, () => {
+    if (active.isConnected) {
+      active.style.maxWidth = `${row.clientWidth}px`;
+      const EventCtor = doc.defaultView?.Event ?? Event;
+      active.dispatchEvent(new EventCtor('obelisk-bubble-layout', { bubbles: false }));
+    }
+  });
 }
 
 export function syncGlobalBlockToolbar(view: EditorView): void {
@@ -83,6 +83,7 @@ export function globalBlockToolbarPlugin(): Plugin {
   return new Plugin({
     view(view) {
       const run = () => syncBlockToolbarDock(view);
+      queueMicrotask(run);
       return {
         update() {
           queueMicrotask(run);

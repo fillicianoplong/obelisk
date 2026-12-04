@@ -16,7 +16,8 @@
 .shell[data-global-toolbar='on'] .page-sheet > .bubble:not(.bubble--docked),
 .shell[data-global-toolbar='on'] .pageless-sheet > .bubble:not(.bubble--docked),
 .shell[data-global-toolbar='on'] .text-format-bubble:not(.bubble--docked),
-.shell[data-global-toolbar='on'] .drawing-block > .bubble.drawing-toolbar:not(.bubble--docked) {
+.shell[data-global-toolbar='on'] .drawing-block > .bubble.drawing-toolbar:not(.bubble--docked),
+.shell[data-global-toolbar='on'] .diagram-block > .bubble:not(.bubble--docked) {
   display: none !important;
 }
 
@@ -31,19 +32,29 @@
   background: transparent;
   border: 0;
   border-radius: 0;
+  bottom: auto;
   box-shadow: none;
-  display: flex;
-  flex: 1 1 auto;
+  contain: none;
+  display: flex !important;
+  flex: 0 1 auto;
   flex-wrap: nowrap;
   gap: var(--space-2xs);
   justify-content: flex-start;
+  left: auto;
   max-width: 100%;
   min-width: 0;
+  overflow: visible;
   padding: 0;
-  position: static;
-  transform: none;
-  width: auto;
+  position: static !important;
+  right: auto;
+  top: auto;
+  transform: none !important;
+  width: max-content;
   z-index: auto;
+}
+
+.shell[data-global-toolbar='on'] [data-global-toolbar-row] .overflow-host {
+  margin-inline-start: 0;
 }
 
 .shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked .bubble-btn,
