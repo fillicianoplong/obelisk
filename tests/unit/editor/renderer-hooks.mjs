@@ -27,6 +27,12 @@ export async function load(url, context, nextLoad) {
 }
 
 export async function resolve(specifier, context, nextResolve) {
+  if (specifier.endsWith('.css')) {
+    return {
+      url: new URL(specifier, context.parentURL).href,
+      shortCircuit: true,
+    };
+  }
   const parent = context.parentURL ?? '';
   const fromRenderer = parent.includes('/src/renderer/')
     || parent.includes('/src/templates/')
