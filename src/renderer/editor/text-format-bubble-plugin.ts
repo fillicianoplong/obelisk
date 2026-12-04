@@ -1,23 +1,37 @@
-import { Plugin, TextSelection } from 'prosemirror-state';
+import { NodeSelection, Plugin, TextSelection } from 'prosemirror-state';
 import type { EditorState } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import { tableSelectionState } from '../blocks/table/selection.js';
 import { BubbleToolbar } from '../blocks/bubble/bubble-toolbar.js';
 import { registerSharedTextFormatTools } from '../blocks/bubble/shared-text-format-tools.js';
-import { globalToolbarEnabled } from '../blocks/bubble/global-toolbar-dock.js';
+import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { formatMenuCommand } from './format-commands.js';
 
 const FORMAT_BUBBLE_LABEL = 'Document formatting';
 
 function caretInSharedFormatContext(state: EditorState): boolean {
   const { selection } = state;
-  if (!(selection instanceof TextSelection)) {
-    return false;
-  }
   if (tableSelectionState(state).active !== null) {
     return false;
   }
-  const parent = selection.$from.parent;
-  return parent.isTextblock;
+  if (selection instanceof NodeSelection) {
+    return selection.node.isTextblock;
+  }
+  if (!(selection instanceof TextSelection)) {
+    return false;
+  }
+  return selection.$from.parent.isTextblock;
+}
+
+function documentFocused(doc: Document, view: EditorView): boolean {
+  if (typeof doc.hasFocus === 'function' && doc.hasFocus()) {
+    return true;
+  }
+  const active = doc.activeElement;
+  if (active !== null && view.dom.contains(active)) {
+    return true;
+  }
+  return view.hasFocus();
 }
 
 export function textFormatBubblePlugin(): Plugin {
@@ -34,28 +48,43 @@ export function textFormatBubblePlugin(): Plugin {
       doc.body.append(toolbar.root);
 
       const sync = () => {
-        const useGlobal = globalToolbarEnabled(doc);
-        const docFocused = typeof doc.hasFocus === 'function' ? doc.hasFocus() : true;
-        const show = caretInSharedFormatContext(view.state) && docFocused;
+        const show = caretInSharedFormatContext(view.state) && documentFocused(doc, view);
         toolbar.setPortaledVisible(show);
         if (!show) {
+          if (toolbar.root.classList.contains('bubble--docked')) {
+            parkBubble(toolbar.root);
+          }
           return;
         }
         const row = doc.querySelector('[data-global-toolbar-row]');
         const layoutHost = row instanceof HTMLElement ? row : view.dom;
         toolbar.bindHost(layoutHost);
-        if (useGlobal && row instanceof HTMLElement) {
-          toolbar.root.style.maxWidth = `${row.clientWidth}px`;
+        if (globalToolbarEnabled(doc)) {
+          if (!toolbar.root.isConnected) {
+            doc.body.append(toolbar.root);
+          }
+          dockBubbleRoot(toolbar.root);
+          if (row instanceof HTMLElement) {
+            toolbar.root.style.maxWidth = `${row.clientWidth}px`;
+          }
         }
         toolbar.layout();
       };
+
+      const onFocusIn = () => {
+        sync();
+      };
+      doc.addEventListener('focusin', onFocusIn);
+      sync();
 
       return {
         update() {
           sync();
         },
         destroy() {
+          doc.removeEventListener('focusin', onFocusIn);
           toolbar.destroy();
+          toolbar.root.remove();
         },
       };
     },

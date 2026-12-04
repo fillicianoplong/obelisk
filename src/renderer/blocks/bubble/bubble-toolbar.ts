@@ -1,5 +1,6 @@
 import { createLucideIcon } from './lucide.js';
 import { bubbleLayoutPaused } from './bubble-pointer-lock.js';
+import { placeMenuInFront, restoreParkedMenu } from './place-floating-menu.js';
 import { scheduleFrame } from './schedule-frame.js';
 
 export interface BubbleToolRegistration {
@@ -118,6 +119,15 @@ export class BubbleToolbar {
     this.register({ id, node: el, pinned });
   }
 
+  /** Named group that stays with the block tools after the shared text tools. */
+  section(id: string, label: string): void {
+    const el = this.doc.createElement('span');
+    el.className = 'bubble-section';
+    el.dataset.bubbleSection = label;
+    el.textContent = label;
+    this.register({ id, node: el, pinned: true });
+  }
+
   setPortaledVisible(visible: boolean): void {
     this.root.classList.toggle('bubble--shown', visible);
     this.root.removeAttribute('hidden');
@@ -139,7 +149,7 @@ export class BubbleToolbar {
       return;
     }
     this.root.style.maxWidth = `${maxW}px`;
-    this.root.style.width = 'auto';
+    this.root.style.width = 'max-content';
     const ids = [...this.ordered];
     const widths = new Map<string, number>();
     for (const id of ids) {
@@ -150,6 +160,15 @@ export class BubbleToolbar {
       row.slot.classList.remove('bubble-slot--hidden');
       row.slot.style.removeProperty('display');
       widths.set(id, row.slot.offsetWidth || row.slot.getBoundingClientRect().width);
+    }
+    const anyWidth = [...widths.values()].some((width) => width > 0);
+    if (!anyWidth) {
+      this.overflowHost.hidden = true;
+      this.overflowMenu.replaceChildren();
+      if (this.moreOpen) {
+        this.setMoreOpen(false);
+      }
+      return;
     }
     const moreWidth = Math.ceil(this.moreButton.getBoundingClientRect().width) || 36;
     const padding = 16;
@@ -217,13 +236,6 @@ export class BubbleToolbar {
       }
       hideVictim(victim);
     }
-    while (this.root.scrollWidth > maxW) {
-      const victim = pickVictim(false);
-      if (victim === null) {
-        break;
-      }
-      hideVictim(victim);
-    }
     for (const id of neverOverflow) {
       const row = this.slots.get(id);
       if (row === undefined) {
@@ -236,49 +248,33 @@ export class BubbleToolbar {
         overflowed.splice(index, 1);
       }
     }
+    this.paintOverflow(overflowed);
+  }
+
+  private paintOverflow(overflowed: string[]): void {
     this.overflowMenu.replaceChildren();
     if (overflowed.length === 0) {
       this.overflowHost.hidden = true;
       this.setMoreOpen(false);
-    } else {
-      this.overflowHost.hidden = false;
-      for (const id of overflowed) {
-        const row = this.slots.get(id);
-        if (row !== undefined) {
-          this.overflowMenu.append(this.cloneOverflowItem(row));
-        }
+      return;
+    }
+    this.overflowHost.hidden = false;
+    for (const id of overflowed) {
+      const row = this.slots.get(id);
+      if (row !== undefined) {
+        this.overflowMenu.append(this.cloneOverflowItem(row));
       }
     }
-    let fitted = Math.min(visibleWidth(), maxW);
-    this.root.style.width = `${fitted}px`;
-    while (this.root.scrollWidth > fitted + 1) {
-      const victim = pickVictim(false);
-      if (victim === null) {
-        fitted = Math.min(this.root.scrollWidth, maxW);
-        this.root.style.width = `${fitted}px`;
-        break;
-      }
-      hideVictim(victim);
-      fitted = Math.min(visibleWidth(), maxW);
-      this.root.style.width = `${fitted}px`;
-    }
-    this.overflowMenu.replaceChildren();
-    if (overflowed.length === 0) {
-      this.overflowHost.hidden = true;
-      this.setMoreOpen(false);
-    } else {
-      this.overflowHost.hidden = false;
-      for (const id of overflowed) {
-        const row = this.slots.get(id);
-        if (row !== undefined) {
-          this.overflowMenu.append(this.cloneOverflowItem(row));
-        }
-      }
+    if (this.moreOpen) {
+      placeMenuInFront(this.overflowMenu, this.moreButton);
     }
   }
 
   private cloneOverflowItem(row: Slot): HTMLElement {
-    const interactive = row.node.querySelector<HTMLButtonElement | HTMLSelectElement>('button, select');
+    const tag = row.node.tagName;
+    const interactive = tag === 'BUTTON' || tag === 'SELECT'
+      ? row.node as HTMLButtonElement | HTMLSelectElement
+      : row.node.querySelector<HTMLButtonElement | HTMLSelectElement>('button, select');
     const item = this.doc.createElement('button');
     item.type = 'button';
     item.className = 'overflow-item';
@@ -302,19 +298,23 @@ export class BubbleToolbar {
 
   setMoreOpen(open: boolean): void {
     this.moreOpen = open;
-    this.overflowMenu.hidden = !open;
-    if (open) {
-      this.overflowMenu.setAttribute('role', 'menu');
-    } else {
-      this.overflowMenu.removeAttribute('role');
-    }
     this.moreButton.setAttribute('aria-expanded', open ? 'true' : 'false');
     this.moreButton.classList.toggle('is-on', open);
     if (!open) {
+      this.overflowMenu.removeAttribute('role');
       this.unbindOutsideMore();
-    } else {
-      this.bindOutsideMore();
+      restoreParkedMenu(this.overflowMenu, this.overflowHost);
+      return;
     }
+    if (this.overflowMenu.childElementCount === 0) {
+      this.moreOpen = false;
+      this.moreButton.setAttribute('aria-expanded', 'false');
+      this.moreButton.classList.remove('is-on');
+      return;
+    }
+    this.overflowMenu.setAttribute('role', 'menu');
+    placeMenuInFront(this.overflowMenu, this.moreButton);
+    this.bindOutsideMore();
   }
 
   private bindOutsideMore(): void {
@@ -323,7 +323,7 @@ export class BubbleToolbar {
     }
     this.outsideClose = (event: PointerEvent) => {
       const target = event.target;
-      if (target instanceof Node && this.overflowHost.contains(target)) {
+      if (target instanceof Node && (this.overflowHost.contains(target) || this.overflowMenu.contains(target))) {
         return;
       }
       this.setMoreOpen(false);
