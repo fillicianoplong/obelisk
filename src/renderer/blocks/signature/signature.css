@@ -35,3 +35,108 @@ html[data-theme='dark'] .signature-block-img {
 .signature-block-label + .signature-block-label {
   margin-top: var(--space-xs);
 }
+
+.signature-block--pending .signature-block-wrap {
+  min-width: 3.25in;
+}
+
+.signature-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-xs);
+}
+
+.signature-composer[hidden] {
+  display: none;
+}
+
+.signature-composer-tabs {
+  display: flex;
+  gap: var(--space-2xs);
+}
+
+.signature-composer-tab {
+  background: var(--color-surface-subtle);
+  border: calc(var(--space-2xs) / 2) solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  color: inherit;
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body-small);
+  padding: var(--space-2xs) var(--space-xs);
+}
+
+.signature-composer-tab[aria-selected='true'] {
+  border-color: var(--color-accent);
+  color: var(--color-text-primary);
+}
+
+.signature-composer-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.signature-composer-pad {
+  background: var(--color-surface-raised);
+  border: calc(var(--space-2xs) / 2) solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  cursor: crosshair;
+  display: block;
+  height: 96px;
+  touch-action: none;
+  width: 100%;
+}
+
+.signature-composer-type {
+  border: calc(var(--space-2xs) / 2) solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  box-sizing: border-box;
+  font-family: var(--font-signature);
+  font-size: 1.75rem;
+  padding: var(--space-xs);
+  width: 100%;
+}
+
+.signature-composer-apply,
+.signature-composer-pick {
+  align-self: flex-start;
+  background: var(--color-surface-subtle);
+  border: calc(var(--space-2xs) / 2) solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  color: inherit;
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body-small);
+  padding: var(--space-2xs) var(--space-s);
+}
+
+.signature-composer-pick {
+  background: none;
+  border: 0;
+  color: var(--color-text-link);
+  padding: 0;
+  text-decoration: underline;
+}
+
+.signature-composer-drop {
+  border: calc(var(--space-2xs) / 2) dashed var(--color-border-control);
+  border-radius: var(--radius-control);
+  padding: var(--space-s);
+}
+
+.signature-composer-drop--active {
+  border-color: var(--color-accent);
+}
+
+.signature-composer-hint,
+.signature-composer-error {
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body-small);
+  margin: 0;
+}
+
+.signature-composer-error {
+  color: var(--color-error, #c62828);
+}

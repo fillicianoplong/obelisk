@@ -2,12 +2,12 @@ import type { Command, EditorState } from 'prosemirror-state';
 import type { JsonObject } from '../../../shared/ipc/types.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
+import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
 import { blockStartPos } from '../table/position.js';
 import {
   defaultFormulaLatex,
   type FormulaBlockPayload,
-  formulaPayloadString,
 } from './document.js';
 
 function insertEquationPos(tr: EditorState['tr'], after: number | undefined): number {
@@ -26,28 +26,30 @@ export function createEquationNode(
   block: JsonObject,
   blockId: string,
 ): ReturnType<EditorState['schema']['nodes']['structured_block']['create']> {
+  const latex = typeof block.latex === 'string' ? block.latex : defaultFormulaLatex();
+  const payload: JsonObject = { latex };
+  if (block.editing === true) {
+    payload.editing = true;
+  }
   return schema.nodes.structured_block.create({
     blockId,
     blockType: 'formula',
-    payload: formulaPayloadString({
-      type: 'formula',
-      id: blockId,
-      latex: typeof block.latex === 'string' ? block.latex : defaultFormulaLatex(),
-    }),
+    payload: stringifyPayload(payload),
   });
 }
 
 export function insertEquationCommand(): Command {
   return (state, dispatch) => {
     const blockId = newBlockId();
-    const latex = defaultFormulaLatex();
-    const node = state.schema.nodes.structured_block.create({
-      blockId,
-      blockType: 'formula',
-      payload: stringifyPayload({ latex }),
-    });
+    const node = createEquationNode(state.schema, {
+      type: 'formula',
+      id: blockId,
+      latex: defaultFormulaLatex(),
+      editing: true,
+    }, blockId);
     const after = caretBlockIndex(state);
-    const tr = state.tr.insert(insertEquationPos(state.tr, after), node);
+    const pos = insertEquationPos(state.tr, after);
+    const tr = finishStructuredBlockInsert(state.tr.insert(pos, node), pos, newBlockId);
     if (dispatch) {
       dispatch(tr.scrollIntoView());
     }
