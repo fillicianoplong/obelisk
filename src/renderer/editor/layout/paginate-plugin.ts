@@ -525,6 +525,15 @@ function measureFlow(
   }
 }
 
+function emptyParagraphBetweenStructured(doc: ProseNode, blockIndex: number, node: ProseNode): boolean {
+  if (node.type.name !== 'paragraph' || node.content.size > 0) {
+    return false;
+  }
+  const prev = blockIndex > 0 ? doc.child(blockIndex - 1) : null;
+  const next = blockIndex < doc.childCount - 1 ? doc.child(blockIndex + 1) : null;
+  return prev?.type.name === 'structured_block' || next?.type.name === 'structured_block';
+}
+
 function measureBlockAt(
   view: EditorView,
   box: PageBox,
@@ -538,7 +547,7 @@ function measureBlockAt(
       blockPos = offset;
     }
   });
-  const raw = collectRawForNode(view, box, node, blockPos);
+  const raw = collectRawForNode(view, box, node, blockPos, blockIndex);
   const { units, cursorAfter } = rawToUnits(view, raw, startCursor);
   return { blockIndex, blockPos, units, cursorAfter };
 }
@@ -577,7 +586,13 @@ function rawToUnits(view: EditorView, raw: RawUnit[], startCursor: number): { un
   return { units, cursorAfter: cursor };
 }
 
-function collectRawForNode(view: EditorView, box: PageBox, node: ProseNode, pos: number): RawUnit[] {
+function collectRawForNode(
+  view: EditorView,
+  box: PageBox,
+  node: ProseNode,
+  pos: number,
+  blockIndex: number,
+): RawUnit[] {
   const raw: RawUnit[] = [];
   const walk = (inner: ProseNode, innerPos: number) => {
     if (inner.type.name === 'page_break') {
@@ -592,7 +607,7 @@ function collectRawForNode(view: EditorView, box: PageBox, node: ProseNode, pos:
       return;
     }
     if (inner.isTextblock || inner.isLeaf) {
-      measureBlock(view, inner, innerPos, raw, box);
+      measureBlock(view, inner, innerPos, raw, box, blockIndex);
       return;
     }
     inner.forEach((child, offset) => {
@@ -626,7 +641,14 @@ function measureColumnsBlock(_view: EditorView, dom: HTMLElement, pos: number, r
   });
 }
 
-function measureBlock(view: EditorView, node: ProseNode, pos: number, raw: RawUnit[], box: PageBox): void {
+function measureBlock(
+  view: EditorView,
+  node: ProseNode,
+  pos: number,
+  raw: RawUnit[],
+  box: PageBox,
+  blockIndex: number,
+): void {
   const dom = view.nodeDOM(pos);
   if (!(dom instanceof HTMLElement)) {
     return;
@@ -636,18 +658,27 @@ function measureBlock(view: EditorView, node: ProseNode, pos: number, raw: RawUn
     return;
   }
   const contentStart = pos + 1;
-  const rects = lineRects(dom);
+  const caretOnly = emptyParagraphBetweenStructured(view.state.doc, blockIndex, node);
+  const rects = caretOnly ? [] : lineRects(dom);
   if (rects.length === 0) {
-    const box = dom.getBoundingClientRect();
-    if (box.height <= 0) {
+    const rect = dom.getBoundingClientRect();
+    if (caretOnly || rect.height <= 0) {
+      raw.push({
+        kind: 'line',
+        pos: node.isTextblock ? contentStart : pos,
+        blockPos: pos,
+        top: rect.top,
+        bottom: rect.top,
+        startsBlock: true,
+      });
       return;
     }
     raw.push({
       kind: 'line',
       pos: node.isTextblock ? contentStart : pos,
       blockPos: pos,
-      top: box.top,
-      bottom: box.bottom,
+      top: rect.top,
+      bottom: rect.bottom,
       startsBlock: true,
     });
     return;
