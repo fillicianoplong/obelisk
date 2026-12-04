@@ -238,10 +238,10 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
     node = createTextBlockNode(kind, tr.doc.type.schema, () => priorBlockId, { level });
   }
   const replaced = tr.replaceWith(pos, pos + old.nodeSize, node);
-  if (ref.kind === 'divider' || ref.kind === 'page-break') {
+  if (ref.kind === 'divider' || ref.kind === 'page-break' || ref.kind === 'columns') {
     return withTrailingParagraphAfterStructured(replaced, blockIndex, newBlockId);
   }
-  if (ref.kind === 'table' || ref.kind === 'equation' || ref.kind === 'diagram' || ref.kind === 'columns' || ref.kind === 'drawing') {
+  if (ref.kind === 'table' || ref.kind === 'equation' || ref.kind === 'diagram' || ref.kind === 'drawing') {
     return replaced;
   }
   const selection = caretInsideBlock(replaced.doc, blockIndex, 0);

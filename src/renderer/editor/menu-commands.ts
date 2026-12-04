@@ -2,6 +2,7 @@ import { redo, undo } from 'prosemirror-history';
 import { AllSelection } from 'prosemirror-state';
 import type { Command, EditorState } from 'prosemirror-state';
 import { insertTextBlock } from './block-commands.js';
+import { withPlainParagraphAfter } from './structured-block-trailing.js';
 import type { TextBlockKind } from './schema/index.js';
 import { newBlockId } from './block-id.js';
 import { applyBlockMenuAction, blockMenuActionEnabled } from './block-gutter.js';
@@ -141,7 +142,10 @@ export function editorMenuCommand(menuId: string): Command | null {
     );
   }
   if (menuId === 'insert-page-break') {
-    return insertPageBreakCommand();
+    return (state, dispatch, view) => insertPageBreakCommand()(state, dispatch === undefined ? undefined : (tr) => {
+      dispatch(tr);
+      view?.focus();
+    }, view);
   }
   if (menuId === 'insert-equation') {
     return insertEquationCommand();
@@ -161,14 +165,18 @@ export function editorMenuCommand(menuId: string): Command | null {
     if (insert === 'diagram') {
       return insertDiagramCommand();
     }
-    return (state, dispatch) => {
+    return (state, dispatch, view) => {
       const index = caretBlockIndex(state);
-      const tr = insertTextBlock(state.tr, insert.kind, newBlockId, {
+      let tr = insertTextBlock(state.tr, insert.kind, newBlockId, {
         after: index,
         level: insert.level,
       });
+      if (insert.kind === 'divider') {
+        tr = withPlainParagraphAfter(tr, index + 1, newBlockId);
+      }
       if (dispatch) {
         dispatch(tr);
+        view?.focus();
       }
       return true;
     };

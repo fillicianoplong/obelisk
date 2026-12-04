@@ -90,6 +90,8 @@ const electronTestFiles = [
   path.join('tests', 'integration', 'editor', 'columns-page-break.test.mjs'),
   path.join('tests', 'integration', 'editor', 'columns-guides-single-page.test.mjs'),
   path.join('tests', 'integration', 'editor', 'columns-typing.test.mjs'),
+  path.join('tests', 'integration', 'editor', 'numbered-list-click-caret.test.mjs'),
+  path.join('tests', 'integration', 'editor', 'caret-typing.test.mjs'),
   path.join('tests', 'integration', 'packaging', 'writes-app-data.test.mjs'),
 ];
 
