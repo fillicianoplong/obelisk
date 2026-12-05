@@ -4,7 +4,7 @@ import { defaultPrintBlock } from './blocks/builtins.js';
 import { renderPrintBlock } from './blocks/registry.js';
 import { orderedAssetSlots } from './assets.js';
 import { flattenBlocksForPrint } from './flatten-blocks.js';
-import { measuredUnitsToFlow, simulateMeasuredUnits } from './layout-measured.js';
+import { measuredUnitsToFlow, simulatePaginatePageCountUnits } from './layout-measured.js';
 import { paginateFlow } from './pagination.js';
 import { printPageBox } from './page-box.js';
 import { printBodyTextAreaHeight } from './constants.js';
@@ -29,7 +29,7 @@ export function estimatePrintPageCount(document: DocumentMessage): number {
     marginBottom: 0,
     pageHeight: textAreaPx,
   };
-  const measured = simulateMeasuredUnits(document);
+  const measured = simulatePaginatePageCountUnits(document);
   const flowUnits = measuredUnitsToFlow(document, measured);
   return paginateFlow(flowUnits, boxForPaginate).pageCount;
 }

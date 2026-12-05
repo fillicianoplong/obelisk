@@ -50,10 +50,49 @@ export function simulateMeasuredUnits(document: DocumentMessage): MeasuredPrintU
       units.push({ blockIndex, lineIndex: 0, height: 0, startsBlock: true, atomic: true });
       continue;
     }
+    if (ATOMIC_BLOCK_TYPES.has(type)) {
+      units.push({
+        blockIndex,
+        lineIndex: 0,
+        height: estimateBlockHeight(block),
+        startsBlock: true,
+        atomic: true,
+      });
+      continue;
+    }
+    const lines = simulatedLineCount(block, columnWidthPx);
+    const lineHeight = lineHeightPxForBlock(block);
+    for (let lineIndex = 0; lineIndex < lines; lineIndex += 1) {
+      units.push({
+        blockIndex,
+        lineIndex,
+        height: lineHeight,
+        startsBlock: lineIndex === 0,
+        atomic: false,
+        lineCount: lines,
+      });
+    }
+  }
+  return units;
+}
+
+/** Simulated flow units for page-count estimate only (row-split tables). */
+export function simulatePaginatePageCountUnits(document: DocumentMessage): MeasuredPrintUnit[] {
+  const pageBox = printPageBox(document);
+  const columnWidthPx = bodyColumnWidthPx(pageBox);
+  const units: MeasuredPrintUnit[] = [];
+  const flatBlocks = flattenBlocksForPrint(document);
+  const marginTop = Math.floor(PRINT_TABLE_BLOCK_MARGIN_PX / 2);
+  const marginBottom = PRINT_TABLE_BLOCK_MARGIN_PX - marginTop;
+  for (let blockIndex = 0; blockIndex < flatBlocks.length; blockIndex += 1) {
+    const block = flatBlocks[blockIndex]!;
+    const type = typeof block.type === 'string' ? block.type : '';
+    if (type === 'pageBreak') {
+      units.push({ blockIndex, lineIndex: 0, height: 0, startsBlock: true, atomic: true });
+      continue;
+    }
     if (type === 'table') {
       const rowCount = Array.isArray(block.rows) ? block.rows.length : 1;
-      const marginTop = Math.floor(PRINT_TABLE_BLOCK_MARGIN_PX / 2);
-      const marginBottom = PRINT_TABLE_BLOCK_MARGIN_PX - marginTop;
       for (let rowIndex = 0; rowIndex < rowCount; rowIndex += 1) {
         let height = PRINT_TABLE_ROW_HEIGHT_PX;
         if (rowIndex === 0) {
