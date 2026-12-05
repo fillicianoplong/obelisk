@@ -158,9 +158,9 @@ export function registerSharedTextFormatTools(
   lists.setAttribute('role', 'group');
   lists.setAttribute('aria-label', 'Lists');
   for (const row of [
-    { id: 'bullets', menu: 'insert-bulleted', icon: 'List', title: 'Bulleted list' },
-    { id: 'numbered', menu: 'insert-numbered', icon: 'ListOrdered', title: 'Numbered list' },
-    { id: 'checklist', menu: 'insert-checklist', icon: 'ListChecks', title: 'Checklist' },
+    { id: 'bullets', menu: 'block-turn-into-bulleted', icon: 'List', title: 'Bulleted list' },
+    { id: 'numbered', menu: 'block-turn-into-numbered', icon: 'ListOrdered', title: 'Numbered list' },
+    { id: 'checklist', menu: 'block-turn-into-checklist', icon: 'ListChecks', title: 'Checklist' },
   ] as const) {
     const btn = bubbleButton(doc, { label: row.title, icon: row.icon, title: row.title });
     btn.addEventListener('mousedown', (event) => event.preventDefault());
