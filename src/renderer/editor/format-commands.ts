@@ -8,6 +8,7 @@ import {
   FONT_SIZE_PT,
   fontFamilyFromMenuId,
   fontSizeFromMenuId,
+  pickedColor,
 } from './format/reference.js';
 import { paragraphMenuCommand } from './paragraph-format-commands.js';
 import { tableFormatMenuCommand } from '../blocks/table/format-commands.js';
@@ -180,11 +181,21 @@ export function formatMenuCommand(menuId: string): Command | null {
     }
     return toggleNamedMark(markName);
   }
-  if (menuId === 'format-text-color') {
-    return setMark('textColor', { color: DEFAULT_TEXT_COLOR });
+  const textColor = pickedColor(menuId, 'format-text-color', DEFAULT_TEXT_COLOR);
+  if (textColor !== null) {
+    const mark = setMark('textColor', { color: textColor });
+    if (tableFormat !== null) {
+      return chainCommands(tableFormat, mark);
+    }
+    return mark;
   }
-  if (menuId === 'format-highlight') {
-    return setMark('highlight', { color: DEFAULT_HIGHLIGHT_COLOR });
+  const highlight = pickedColor(menuId, 'format-highlight', DEFAULT_HIGHLIGHT_COLOR);
+  if (highlight !== null) {
+    const mark = setMark('highlight', { color: highlight });
+    if (tableFormat !== null) {
+      return chainCommands(tableFormat, mark);
+    }
+    return mark;
   }
   return null;
 }
