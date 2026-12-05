@@ -287,10 +287,39 @@ export interface SignatureBlock {
   blank: boolean;
 }
 
+export interface DiagramShape {
+  id: string;
+  kind: "rectangle" | "rounded-rect" | "ellipse" | "diamond" | "parallelogram" | "cylinder" | "text";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  text: string;
+  fill: Color;
+  stroke: Color;
+  textColor: Color;
+}
+
+export interface DiagramConnector {
+  id: string;
+  from: string;
+  to: string;
+  label: string;
+  stroke: Color;
+}
+
+export interface DiagramCanvas {
+  width: number;
+  height: number;
+  shapes: DiagramShape[];
+  connectors: DiagramConnector[];
+}
+
 export interface DiagramBlock {
   type: "diagram";
   id: BlockId;
   source: string;
+  canvas?: DiagramCanvas;
 }
 
 export type NestedBlock =

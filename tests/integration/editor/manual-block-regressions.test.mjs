@@ -162,6 +162,27 @@ test('diagram preview stays mounted while the source is edited', { timeout: 120_
     port,
     session,
     `(() => {
+      const view = document.querySelector('.page-sheet').editorView;
+      let pos = 0;
+      for (let index = 0; index < view.state.doc.childCount; index += 1) {
+        const node = view.state.doc.child(index);
+        if (node.attrs && node.attrs.blockType === 'diagram') {
+          view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, {
+            ...node.attrs,
+            payload: JSON.stringify({ source: 'flowchart TD\\n  A[One] --> B[Two]' }),
+          }));
+          return true;
+        }
+        pos += node.nodeSize;
+      }
+      return false;
+    })()`,
+  );
+  await waitFor(session.child, () => evaluateOnSession(port, session, `document.querySelector('.diagram-source') ? true : null`), 10_000);
+  await evaluateOnSession(
+    port,
+    session,
+    `(() => {
       const source = document.querySelector('.diagram-source');
       source.value = 'flowchart TD\\n  A[One] --> B[Two]';
       source.dispatchEvent(new Event('input', { bubbles: true }));

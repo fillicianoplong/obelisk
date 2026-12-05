@@ -165,8 +165,8 @@ test('diagram Code keeps the Mermaid source open and docks instead of floating',
   assert.match(viewSource, /holdSourceEdit = true/);
   assert.match(viewSource, /if \(this\.holdSourceEdit \|\| document\.activeElement === this\.source\)/);
   assert.match(viewSource, /dockToolbar\(\)/);
+  assert.match(viewSource, /ShapeDiagramSession/);
   assert.match(css, /\.diagram-block > \.bubble:not\(\.bubble--docked\)/);
-  assert.doesNotMatch(viewSource, /Rectangle|Ellipse|shape tool/);
   const diagramCss = await readFile(path.join(root, 'src/renderer/blocks/diagram/diagram.css'), 'utf8');
   assert.match(diagramCss, /\[data-mode="display"\] \.diagram-source \{\s*display:\s*none/);
 });
@@ -199,6 +199,41 @@ test('DiagramBubble Code control is Mermaid source, not a shape tool', async () 
     code.dispatchEvent(new view.dom.ownerDocument.defaultView.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     assert.equal(mode, 'edit');
     assert.equal(bubble.toolbar.root.querySelector('[data-bubble-section="Diagram"]').textContent, 'Diagram');
+    bubble.destroy();
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('shape diagram tools follow shared text tools in the Diagram section', async () => {
+  const { DiagramBubble } = await loadRenderer(diagramBubbleUrl);
+  const { view, restore } = await editorWith([paragraph('x')]);
+  try {
+    let tool = 'select';
+    const bubble = new DiagramBubble(view, {
+      getTool: () => tool,
+      setTool: (next) => {
+        tool = next;
+      },
+      getColors: () => ({ fill: '#FFFFFF', stroke: '#1F2630', textColor: '#1F2630' }),
+      setColor: () => {},
+      deleteSelection: () => {},
+    });
+    const root = bubble.toolbar.root;
+    const order = [...root.querySelectorAll('[data-tool-id]')].map((node) => node.dataset.toolId);
+    const font = order.indexOf('font');
+    const divider = order.indexOf('div-diagram');
+    const section = order.indexOf('diagram-section');
+    const rectangle = order.indexOf('tool-rectangle');
+    assert.ok(font >= 0 && divider > font && section > divider && rectangle > section, order.join(','));
+    assert.equal(root.querySelector('[data-bubble-section="Diagram"]')?.textContent, 'Diagram');
+    assert.ok(root.querySelector('[aria-label="Rectangle"]'));
+    for (const label of ['Rounded rectangle', 'Ellipse', 'Diamond', 'Parallelogram', 'Cylinder', 'Text', 'Connector', 'Fill colour', 'Line colour', 'Text colour', 'Delete shape']) {
+      assert.ok(root.querySelector(`[aria-label="${label}"]`), label);
+    }
+    root.querySelector('[aria-label="Rectangle"]').dispatchEvent(new view.dom.ownerDocument.defaultView.MouseEvent('click', { bubbles: true }));
+    assert.equal(tool, 'rectangle');
     bubble.destroy();
   } finally {
     view.destroy();

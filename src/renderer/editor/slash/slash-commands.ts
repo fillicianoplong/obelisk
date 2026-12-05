@@ -8,7 +8,7 @@ import { createImageNode } from '../../blocks/image/commands.js';
 import { createSignatureNode } from '../../blocks/signature/commands.js';
 import { DEFAULT_SIGNATURE_WIDTH } from '../../blocks/signature/document.js';
 import { createDiagramNode } from '../../blocks/diagram/commands.js';
-import { defaultDiagramSource } from '../../blocks/diagram/document.js';
+import { diagramPayloadJson, newShapeDiagramPayload } from '../../blocks/diagram/document.js';
 import { createDrawingNode } from '../../blocks/drawing/commands.js';
 import { defaultDrawingBody } from '../../blocks/drawing/document.js';
 import { createTableNode } from '../../blocks/table/commands.js';
@@ -221,9 +221,15 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
       priorBlockId,
     );
   } else if (ref.kind === 'diagram') {
+    const shapePayload = diagramPayloadJson(newShapeDiagramPayload());
     node = createDiagramNode(
       tr.doc.type.schema,
-      { type: 'diagram', id: priorBlockId, source: defaultDiagramSource() },
+      {
+        type: 'diagram',
+        id: priorBlockId,
+        source: shapePayload.source,
+        canvas: shapePayload.canvas,
+      },
       priorBlockId,
     );
   } else if (ref.kind === 'columns') {
