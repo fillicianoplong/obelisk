@@ -11,7 +11,6 @@ import {
   textSelectionForEditorPointer,
   textSelectionFromDocumentCoords,
 } from '../../editor/block-handle-plugin.js';
-import { posAtCoordsForEditor } from '../../editor/layout/page-pointer.js';
 import { suggestWord } from '../../editor/spell/client.js';
 import { spanAt, wordSpans } from '../../editor/spell/ranges.js';
 import { spellcheckEnabled } from '../../editor/spellcheck-mode.js';
@@ -33,7 +32,7 @@ import {
   tableSelectionState,
 } from '../../blocks/table/selection.js';
 import { scheduleFrame } from '../../blocks/bubble/schedule-frame.js';
-import { pointerInTextContent, proseBlockType, resolveContextTarget, resolveMenuKind } from './target.js';
+import { insertSideForBlock, pointerInTextContent, proseBlockType, resolveContextTarget, resolveMenuKind } from './target.js';
 
 function clearNativeTextSelection(view: EditorView): void {
   view.dom.ownerDocument.getSelection()?.removeAllRanges();
@@ -133,20 +132,19 @@ export function pointerInsideTextSelection(view: EditorView, event: MouseEvent):
   if (selection.empty || !(selection instanceof TextSelection)) {
     return false;
   }
-  let hit: { pos: number; inside: number } | null;
+  let raw: { pos: number } | null;
   try {
-    hit = posAtCoordsForEditor(view, event.clientX, event.clientY);
+    raw = view.posAtCoords({ left: event.clientX, top: event.clientY });
   } catch {
-    hit = null;
+    raw = null;
   }
-  const posInside = hit !== null && hit.pos >= selection.from && hit.pos <= selection.to;
-  // The editor range and the painted boxes can disagree for a moment after a drag
-  // or a double-click. Either one is enough to keep the selection.
-  if (posInside) {
+  // Gap remapping is for placing a caret, not for deciding whether this click
+  // is inside the selection the menu should keep.
+  if (raw !== null && raw.pos >= selection.from && raw.pos <= selection.to) {
     return true;
   }
   const domSelection = view.dom.ownerDocument.getSelection();
-  if (domSelection === null || domSelection.rangeCount === 0) {
+  if (domSelection === null || domSelection.rangeCount === 0 || domSelection.isCollapsed) {
     return false;
   }
   const rects = [...domSelection.getRangeAt(0).getClientRects()];
@@ -258,6 +256,7 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
         blockIndex: grip.blockIndex,
         clientX: grip.clientX,
         clientY: grip.clientY,
+        insertSide: insertSideForBlock(view, grip.blockIndex, grip.clientY),
       };
     }
     let gripRestore: ReturnType<typeof blockGripRestoreSelection> | null = null;
@@ -356,6 +355,7 @@ export function contextMenuEditorPlugin(tabId: string) {
           clientX: detail.clientX,
           clientY: detail.clientY,
           keyboard: detail.keyboard,
+          insertSide: insertSideForBlock(view, detail.blockIndex, detail.clientY),
           selectionAnchor: detail.selectionAnchor ?? restoreBeforeBlock.selectionAnchor,
           selectionHead: detail.selectionHead ?? restoreBeforeBlock.selectionHead,
           spelling: null,

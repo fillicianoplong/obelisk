@@ -7,6 +7,7 @@ import { caretInsideBlock, createTextBlockNode } from './block-commands.js';
 import { newBlockId } from './block-id.js';
 import {
   blockHandlePluginKey,
+  blockMenuLockIndex,
   blockPosAtIndex,
   caretBlockIndex,
   emptyBlockHandleState,
@@ -14,7 +15,10 @@ import {
 import { BLOCK_HANDLE_FOCUS_SHORTCUT } from './keymap/block-handle-keyboard.js';
 import { editorMenuCommand } from './menu-commands.js';
 import type { TextBlockKind } from './schema/index.js';
+import { nodeForSlashRef } from './slash/slash-commands.js';
 import { openSlashMenuWithoutSlash, slashMenuPluginKey } from './slash/slash-menu-plugin.js';
+import { BLOCK_KIND_CHOICES, type SlashMenuBlockRef } from './slash/reference.js';
+import { withPlainParagraphAfter } from './structured-block-trailing.js';
 
 export const ADD_BLOCK_LABEL = 'Add block below';
 export const GRIP_LABEL = 'Block menu';
@@ -31,31 +35,33 @@ export interface BlockMenuAction {
 }
 
 interface TurnIntoAction extends BlockMenuAction {
-  kind: TextBlockKind;
-  level?: number;
+  ref: SlashMenuBlockRef;
 }
 
-const TURN_INTO: readonly TurnIntoAction[] = [
-  { id: 'block-turn-into-text', label: 'Turn into Text', kind: 'paragraph' },
-  { id: 'block-turn-into-heading-1', label: 'Turn into Heading 1', kind: 'heading', level: 1 },
-  { id: 'block-turn-into-heading-2', label: 'Turn into Heading 2', kind: 'heading', level: 2 },
-  { id: 'block-turn-into-heading-3', label: 'Turn into Heading 3', kind: 'heading', level: 3 },
-  { id: 'block-turn-into-bulleted', label: 'Turn into Bulleted list', kind: 'bulleted-list' },
-  { id: 'block-turn-into-numbered', label: 'Turn into Numbered list', kind: 'numbered-list' },
-  { id: 'block-turn-into-checklist', label: 'Turn into Checklist', kind: 'checklist' },
-  { id: 'block-turn-into-quote', label: 'Turn into Quote', kind: 'quote' },
-  { id: 'block-turn-into-code', label: 'Turn into Code block', kind: 'code' },
-];
+const TURN_INTO: readonly TurnIntoAction[] = BLOCK_KIND_CHOICES.map((choice) => ({
+  id: `block-turn-into-${choice.id}`,
+  label: `Turn into ${choice.label}`,
+  ref: choice.ref,
+}));
 
 const TURN_BY_ID = new Map(TURN_INTO.map((action) => [action.id, action]));
+
+function blockIndexForMenu(state: EditorState, view?: EditorView): number {
+  if (view !== undefined) {
+    const locked = blockMenuLockIndex(view);
+    if (locked !== null) {
+      return locked;
+    }
+  }
+  return caretBlockIndex(state);
+}
 
 export function blockGutterMenuCommand(menuId: string): Command | null {
   if (!TURN_BY_ID.has(menuId)) {
     return null;
   }
   return (state: EditorState, dispatch?: (tr: Transaction) => void, view?: EditorView) => {
-    const index = caretBlockIndex(state);
-    return applyBlockMenuAction(state, index, menuId, dispatch, view);
+    return applyBlockMenuAction(state, blockIndexForMenu(state, view), menuId, dispatch, view);
   };
 }
 
@@ -167,6 +173,34 @@ export function insertEmptyBlockWithSlashMenu(
   return tr;
 }
 
+function textTurnKind(ref: SlashMenuBlockRef): { kind: TextBlockKind; level?: number } | null {
+  switch (ref.kind) {
+    case 'paragraph':
+    case 'bulleted-list':
+    case 'numbered-list':
+    case 'checklist':
+    case 'quote':
+    case 'code':
+      return { kind: ref.kind };
+    case 'heading':
+      return { kind: 'heading', level: ref.level };
+    case 'divider':
+    case 'page-break':
+    case 'table':
+    case 'equation':
+    case 'image':
+    case 'diagram':
+    case 'columns':
+    case 'drawing':
+    case 'signature':
+      return null;
+    default: {
+      const leftover: never = ref;
+      return leftover;
+    }
+  }
+}
+
 export function turnBlockInto(
   state: EditorState,
   blockIndex: number,
@@ -187,7 +221,88 @@ export function turnBlockInto(
   const pos = blockPosAtIndex(state.doc, blockIndex);
   let tr = state.tr.replaceWith(pos, pos + old.nodeSize, node);
   const caretOffset = old.isTextblock ? old.content.size : 0;
-  tr = tr.setSelection(caretInsideBlock(tr.doc, blockIndex, caretOffset));
+  tr = tr.setSelection(selectionInBlock(tr.doc, blockIndex, caretOffset));
+  tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState());
+  return tr;
+}
+
+function selectionInBlock(doc: ProseNode, blockIndex: number, offset = 0) {
+  const pos = blockPosAtIndex(doc, blockIndex);
+  const block = doc.child(blockIndex);
+  if (block.isTextblock) {
+    const clamped = Math.max(0, Math.min(offset, block.content.size));
+    return TextSelection.create(doc, pos + 1 + clamped);
+  }
+  return TextSelection.near(doc.resolve(Math.min(pos + 1, doc.content.size)), 1);
+}
+
+export function insertBlockBeside(
+  state: EditorState,
+  blockIndex: number,
+  place: 'above' | 'below',
+  ref: SlashMenuBlockRef,
+): Transaction | null {
+  if (blockIndex < 0 || blockIndex >= state.doc.childCount) {
+    return null;
+  }
+  const insertIndex = place === 'below' ? blockIndex + 1 : blockIndex;
+  const node = nodeForSlashRef(state.schema, ref, newBlockId());
+  const pos = insertIndex >= state.doc.childCount
+    ? state.doc.content.size
+    : blockPosAtIndex(state.doc, insertIndex);
+  let tr = state.tr.insert(pos, node);
+  const text = textTurnKind(ref);
+  if (text === null) {
+    tr = withPlainParagraphAfter(tr, insertIndex, newBlockId);
+  } else {
+    tr = tr.setSelection(selectionInBlock(tr.doc, insertIndex, 0));
+  }
+  tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState());
+  return tr;
+}
+
+export function insertBlockMenuCommand(menuId: string): Command | null {
+  const match = /^insert-block-(above|below)-(.+)$/.exec(menuId);
+  if (match === null) {
+    return null;
+  }
+  const place = match[1] === 'above' ? 'above' : 'below';
+  const choice = BLOCK_KIND_CHOICES.find((entry) => entry.id === match[2]);
+  if (choice === undefined) {
+    return null;
+  }
+  return (state, dispatch, view) => {
+    const tr = insertBlockBeside(state, blockIndexForMenu(state, view), place, choice.ref);
+    if (tr === null) {
+      return false;
+    }
+    if (dispatch !== undefined) {
+      dispatch(tr);
+    }
+    return true;
+  };
+}
+
+function turnBlockIntoRef(
+  state: EditorState,
+  blockIndex: number,
+  ref: SlashMenuBlockRef,
+): Transaction | null {
+  const text = textTurnKind(ref);
+  if (text !== null) {
+    return turnBlockInto(state, blockIndex, text.kind, text.level);
+  }
+  if (blockIndex < 0 || blockIndex >= state.doc.childCount) {
+    return null;
+  }
+  const old = state.doc.child(blockIndex);
+  const blockId = typeof old.attrs.blockId === 'string' && old.attrs.blockId.length > 0
+    ? old.attrs.blockId
+    : newBlockId();
+  const node = nodeForSlashRef(state.schema, ref, blockId);
+  const pos = blockPosAtIndex(state.doc, blockIndex);
+  let tr = state.tr.replaceWith(pos, pos + old.nodeSize, node);
+  tr = withPlainParagraphAfter(tr, blockIndex, newBlockId);
   tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState());
   return tr;
 }
@@ -204,7 +319,7 @@ export function applyBlockMenuAction(
   }
   const turn = TURN_BY_ID.get(actionId);
   if (turn !== undefined) {
-    const tr = turnBlockInto(state, blockIndex, turn.kind, turn.level);
+    const tr = turnBlockIntoRef(state, blockIndex, turn.ref);
     if (tr === null) {
       return false;
     }

@@ -2,7 +2,7 @@ import type { Node as ProseNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { blockHandleState, blockIndexAtPos, dropIndexFromClientY } from '../../editor/block-handle-plugin.js';
+import { blockHandleState, blockIndexAtPos, blockPosAtIndex, dropIndexFromClientY } from '../../editor/block-handle-plugin.js';
 import { posAtCoordsForEditor } from '../../editor/layout/page-pointer.js';
 import { linkAround } from '../../editor/link/commands.js';
 import type { ContextTargetKind } from './model.js';
@@ -19,6 +19,8 @@ export type ContextBlockType =
   | 'page-break'
   | string;
 
+export type InsertBlockSide = 'above' | 'below';
+
 export interface ContextMenuTarget {
   kind: ContextTargetKind;
   blockType: ContextBlockType;
@@ -28,6 +30,8 @@ export interface ContextMenuTarget {
   keyboard: boolean;
   selectionAnchor: number;
   selectionHead: number;
+  /** Upper half of the nearest block inserts above it. Lower half inserts below. */
+  insertSide: InsertBlockSide;
 }
 
 const FOREIGN_KIND: Record<string, ContextTargetKind> = {
@@ -155,6 +159,26 @@ function blockIndexAtPointer(view: EditorView, clientX: number, clientY: number)
   return clampTopLevelBlockIndex(doc, drop >= doc.childCount ? doc.childCount - 1 : drop);
 }
 
+export function insertSideForClientY(blockTop: number, blockHeight: number, clientY: number): InsertBlockSide {
+  if (blockHeight <= 0) {
+    return clientY < blockTop ? 'above' : 'below';
+  }
+  const mid = blockTop + blockHeight / 2;
+  return clientY < mid ? 'above' : 'below';
+}
+
+export function insertSideForBlock(view: EditorView, blockIndex: number, clientY: number): InsertBlockSide {
+  if (blockIndex < 0 || blockIndex >= view.state.doc.childCount) {
+    return 'below';
+  }
+  const dom = view.nodeDOM(blockPosAtIndex(view.state.doc, blockIndex));
+  if (!(dom instanceof HTMLElement)) {
+    return 'below';
+  }
+  const rect = dom.getBoundingClientRect();
+  return insertSideForClientY(rect.top, rect.height, clientY);
+}
+
 function selectionBounds(state: EditorState): Pick<ContextMenuTarget, 'selectionAnchor' | 'selectionHead'> {
   return { selectionAnchor: state.selection.anchor, selectionHead: state.selection.head };
 }
@@ -163,7 +187,7 @@ function targetForForeign(blockType: string, blockIndex: number, coords: {
   clientX: number;
   clientY: number;
   keyboard: boolean;
-}, selection: Pick<ContextMenuTarget, 'selectionAnchor' | 'selectionHead'>): ContextMenuTarget {
+}, selection: Pick<ContextMenuTarget, 'selectionAnchor' | 'selectionHead'>, insertSide: InsertBlockSide): ContextMenuTarget {
   return {
     kind: foreignKind(blockType),
     blockType,
@@ -171,6 +195,7 @@ function targetForForeign(blockType: string, blockIndex: number, coords: {
     clientX: coords.clientX,
     clientY: coords.clientY,
     keyboard: coords.keyboard,
+    insertSide,
     ...selection,
   };
 }
@@ -233,6 +258,7 @@ export function resolveContextTarget(
       ? view.state.selection.$anchor.index(0)
       : view.state.selection.$head.index(0))
     : blockIndexAtPointer(view, clientX, clientY);
+  const insertSide = insertSideForBlock(view, blockIndex, clientY);
   const node = view.state.doc.child(blockIndex);
   const blockType = proseBlockType(node);
   if (node.type.name === 'foreign_block' || node.type.name === 'structured_block') {
@@ -245,10 +271,11 @@ export function resolveContextTarget(
         clientX,
         clientY,
         keyboard,
+        insertSide,
         ...selection,
       };
     }
-    return targetForForeign(String(node.attrs.blockType), blockIndex, { clientX, clientY, keyboard }, selection);
+    return targetForForeign(String(node.attrs.blockType), blockIndex, { clientX, clientY, keyboard }, selection, insertSide);
   }
   const kind = resolveMenuKind(view.state, blockType, keyboard ? null : domTarget, keyboard);
   return {
@@ -258,6 +285,7 @@ export function resolveContextTarget(
     clientX,
     clientY,
     keyboard,
+    insertSide,
     ...selection,
   };
 }

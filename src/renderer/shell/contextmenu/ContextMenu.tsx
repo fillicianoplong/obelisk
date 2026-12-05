@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { liveMenuEntries, type LiveMenuContext } from '../menus/apply.js';
 import { noteLiveSelection, withLiveEditor } from '../menus/live-editor.js';
-import { clampedMenuPoint, menuPointOrReflip, type MenuPoint } from '../menus/place-menu.js';
+import { clampedMenuPoint, menuPointOrReflip, readMenuViewport, type MenuPoint } from '../menus/place-menu.js';
 import { watchWindowDisposition } from '../outside-press.js';
 import {
   keyboardOpenContextMenu,
@@ -22,7 +22,6 @@ import {
   type ContextMenuRequestDetail,
 } from './events.js';
 import { composeContextMenu, withSpellingSuggestions } from './model.js';
-import { scheduleFrame } from '../../blocks/bubble/schedule-frame.js';
 import { rememberSpellingTarget } from '../spellcheck/context.js';
 
 export const CONTEXT_MENU_ID = 'context';
@@ -39,9 +38,11 @@ interface OpenState {
   session: MenuSession;
 }
 
-function applyMenuPoint(host: HTMLElement, point: MenuPoint): void {
+function applyMenuPoint(host: HTMLElement, point: MenuPoint, viewport: { width: number; height: number }, margin = 8): void {
   host.style.setProperty('--context-menu-left', `${point.left}px`);
   host.style.setProperty('--context-menu-top', `${point.top}px`);
+  host.style.setProperty('--menu-max-width', `${Math.max(0, viewport.width - margin * 2)}px`);
+  host.style.setProperty('--menu-max-height', `${Math.max(0, viewport.height - margin * 2)}px`);
 }
 
 function sessionClosed(session: MenuSession): boolean {
@@ -96,10 +97,7 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
       return menuContext;
     }
     const live = withLiveEditor(menuContext);
-    if (
-      open.target.blockIndex === null
-      || (open.target.kind !== 'block' && open.target.kind !== 'table-cell')
-    ) {
+    if (open.target.blockIndex === null) {
       return live;
     }
     return { ...live, contextBlockIndex: open.target.blockIndex };
@@ -108,14 +106,16 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
     try {
       const spelling = open?.target.spelling ?? null;
       return liveMenuEntries(
-        withSpellingSuggestions(composeContextMenu(targetKind), spelling),
+        withSpellingSuggestions(composeContextMenu(targetKind, {
+          insertSide: open?.target.insertSide ?? 'below',
+        }), spelling),
         shownContext,
       );
     } catch (error) {
       console.error('[obelisk:context-menu] failed to compose menu entries', error);
       return [];
     }
-  }, [open?.target.spelling, shownContext, targetKind]);
+  }, [open?.target.insertSide, open?.target.spelling, shownContext, targetKind]);
 
   const menus: readonly AppMenu[] = useMemo(() => {
     if (entries.length === 0) {
@@ -271,31 +271,53 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
       }
       const panel = host.querySelector('.menu-panel--root');
       const box = (panel instanceof HTMLElement ? panel : host).getBoundingClientRect();
-      if (box.height < 8) {
+      if (box.height < 8 || box.width < 8) {
         return;
       }
+      const viewport = readMenuViewport(window);
+      const margin = 8;
+      host.style.setProperty('--menu-max-width', `${Math.max(0, viewport.width - margin * 2)}px`);
+      host.style.setProperty('--menu-max-height', `${Math.max(0, viewport.height - margin * 2)}px`);
+      const fitted = (panel instanceof HTMLElement ? panel : host).getBoundingClientRect();
+      const width = fitted.width > 0 ? fitted.width : box.width;
+      const height = fitted.height > 0 ? fitted.height : box.height;
       const next = clampedMenuPoint(
         current.target.clientX,
         current.target.clientY,
-        box.width,
-        box.height,
-        window.innerWidth,
-        window.innerHeight,
+        width,
+        height,
+        viewport.width,
+        viewport.height,
+        margin,
       );
       const point = menuPointOrReflip(
         placedPoint.current,
         next,
-        box.height,
-        window.innerHeight,
+        height,
+        viewport.height,
+        margin,
+        width,
+        viewport.width,
       );
       placedPoint.current = point;
-      applyMenuPoint(host, point);
+      applyMenuPoint(host, point, viewport, margin);
     };
     if (!flyoutLayerReady) {
       return undefined;
     }
     place();
-    scheduleFrame(document, place);
+    const frame = window.requestAnimationFrame(() => {
+      place();
+    });
+    const onResize = () => {
+      placedPoint.current = null;
+      place();
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('resize', onResize);
+    };
   }, [flyoutLayerReady, open, entries]);
 
   useLayoutEffect(() => {
