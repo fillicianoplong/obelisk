@@ -57,6 +57,11 @@ export class TableBlockView implements NodeView {
   /** Set while Tab moves the caret so the cell we leave does not blur away the cell we enter. */
   private suppressCellBlur = false;
 
+  /** Cell Tab is moving to. Focus events on other cells must not steal the selection. */
+  private tabTarget: { row: number; col: number } | null = null;
+
+  private focusingCell = false;
+
   private readonly endRangeDrag: () => void;
 
   private readonly bubble: TableBubble;
@@ -145,7 +150,7 @@ export class TableBlockView implements NodeView {
     document.addEventListener('mousedown', resetDragStateOutside, true);
     this.table.addEventListener('mouseup', finishRangeMouseUp);
     const onDocKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab') {
+      if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) {
         return;
       }
       const sel = tableSelectionState(this.view.state);
@@ -153,13 +158,26 @@ export class TableBlockView implements NodeView {
       if (sel.active === null || blockIndex === null || sel.active.blockIndex !== blockIndex) {
         return;
       }
-      const focus = this.view.dom.ownerDocument.activeElement;
-      if (focus instanceof HTMLElement && this.table.contains(focus) && focus.closest('.table-cell-input') !== null) {
+      const target = event.target;
+      if (target instanceof Node) {
+        const element = target instanceof HTMLElement ? target : target.parentElement;
+        if (element?.closest('.table-cell-input') !== null && this.table.contains(element)) {
+          return;
+        }
+      }
+      const next = this.neighborCell(sel.active.row, sel.active.col, event.shiftKey);
+      if (next === null) {
         return;
       }
       event.preventDefault();
       event.stopPropagation();
-      this.focusCell(sel.active.row, sel.active.col, true);
+      const input = this.cellInput(sel.active.row, sel.active.col);
+      if (input !== undefined && input !== null) {
+        this.advanceCell(sel.active.row, sel.active.col, input, next.row, next.col);
+        return;
+      }
+      this.tabTarget = next;
+      this.focusCell(next.row, next.col, true);
     };
     view.dom.addEventListener('keydown', onDocKeyDown, true);
     this.endRangeDrag = () => {
@@ -246,7 +264,12 @@ export class TableBlockView implements NodeView {
     return this.view.state.doc.resolve(resolved).index(0);
   }
 
-  private commitCellFromInput(row: number, col: number, input: HTMLElement): void {
+  private commitCellFromInput(
+    row: number,
+    col: number,
+    input: HTMLElement,
+    keep?: { row: number; col: number },
+  ): void {
     const blockIndex = this.blockIndex();
     if (blockIndex === null) {
       return;
@@ -259,7 +282,7 @@ export class TableBlockView implements NodeView {
     const next = plain.startsWith('=')
       ? (setCellText(table, row, col, plain) ?? table)
       : (setCellInlines(table, row, col, inlinesFromHtml(input.innerHTML)) ?? table);
-    this.commitTable(blockIndex, row, col, next);
+    this.commitTable(blockIndex, keep?.row ?? row, keep?.col ?? col, next);
   }
 
   private commitTable(
@@ -289,26 +312,88 @@ export class TableBlockView implements NodeView {
     this.view.dispatch(setTableSelection(tr, { active: address, anchor: address, head: address }));
   }
 
-  private moveCellFocus(
+  private neighborCell(row: number, col: number, backward: boolean): { row: number; col: number } | null {
+    const table = parseTablePayload(this.node.attrs);
+    if (table === null) {
+      return null;
+    }
+    const cols = table.rows[row]?.cells.length ?? 0;
+    if (!backward) {
+      if (col + 1 < cols) {
+        return { row, col: col + 1 };
+      }
+      if (row + 1 < table.rows.length) {
+        return { row: row + 1, col: 0 };
+      }
+      return null;
+    }
+    if (col > 0) {
+      return { row, col: col - 1 };
+    }
+    if (row > 0) {
+      const prevCols = table.rows[row - 1]?.cells.length ?? 1;
+      return { row: row - 1, col: Math.max(0, prevCols - 1) };
+    }
+    return null;
+  }
+
+  private cellInput(row: number, col: number): HTMLElement | null {
+    return this.table.querySelector<HTMLElement>(
+      `[data-table-cell][data-row="${row}"][data-col="${col}"] .table-cell-input`,
+    );
+  }
+
+  private placeCaretInCell(row: number, col: number, selectAll: boolean): void {
+    const editable = this.cellInput(row, col);
+    if (editable == null) {
+      return;
+    }
+    this.focusingCell = true;
+    try {
+      if (editable.ownerDocument.activeElement !== editable) {
+        editable.focus();
+      }
+      const range = editable.ownerDocument.createRange();
+      const text = editable.textContent ?? '';
+      range.selectNodeContents(editable);
+      if (!selectAll || text.length === 0) {
+        range.collapse(true);
+      }
+      const selection = editable.ownerDocument.getSelection?.();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    } catch {
+      editable.focus();
+    } finally {
+      this.focusingCell = false;
+    }
+  }
+
+  private advanceCell(
     fromRow: number,
     fromCol: number,
     input: HTMLElement,
     toRow: number,
     toCol: number,
   ): void {
+    this.tabTarget = { row: toRow, col: toCol };
+    this.editing = { row: toRow, col: toCol };
     this.suppressCellBlur = true;
     try {
-      this.commitCellFromInput(fromRow, fromCol, input);
-      this.focusCell(toRow, toCol, true);
+      this.commitCellFromInput(fromRow, fromCol, input, { row: toRow, col: toCol });
     } finally {
       this.suppressCellBlur = false;
     }
-    const focusTarget = () => {
-      const editable = this.table.rows[toRow]?.cells[toCol]?.querySelector<HTMLElement>('.table-cell-input');
-      editable?.focus();
-    };
-    focusTarget();
-    queueMicrotask(focusTarget);
+    this.placeCaretInCell(toRow, toCol, true);
+    const target = this.tabTarget;
+    queueMicrotask(() => {
+      if (this.tabTarget !== target) {
+        return;
+      }
+      this.placeCaretInCell(toRow, toCol, true);
+      this.tabTarget = null;
+      syncPortaledBubbles(this.view);
+    });
   }
 
   private focusCell(row: number, col: number, selectAll = false): void {
@@ -316,7 +401,6 @@ export class TableBlockView implements NodeView {
     if (blockIndex === null) {
       return;
     }
-    const wasEditing = this.editing?.row === row && this.editing?.col === col;
     this.editing = { row, col };
     const address = { blockIndex, row, col };
     this.view.dispatch(
@@ -326,21 +410,7 @@ export class TableBlockView implements NodeView {
         head: address,
       }).setMeta('tableFocusCell', true),
     );
-    if (!wasEditing) {
-      this.render(this.node);
-    }
-    const cell = this.table.rows[row]?.cells[col];
-    const editable = cell?.querySelector<HTMLElement>('.table-cell-input');
-    if (editable !== undefined && editable !== null) {
-      editable.focus();
-      if (selectAll) {
-        const range = document.createRange();
-        range.selectNodeContents(editable);
-        const sel = document.getSelection();
-        sel?.removeAllRanges();
-        sel?.addRange(range);
-      }
-    }
+    this.placeCaretInCell(row, col, selectAll);
     queueMicrotask(() => {
       syncPortaledBubbles(this.view);
     });
@@ -403,23 +473,36 @@ export class TableBlockView implements NodeView {
           input.classList.add('table-cell-error');
         }
         input.addEventListener('focus', () => {
+          if (this.focusingCell) {
+            return;
+          }
+          if (this.tabTarget !== null && (this.tabTarget.row !== row || this.tabTarget.col !== col)) {
+            return;
+          }
+          const blockIndex = this.blockIndex();
           if (this.editing?.row !== row || this.editing?.col !== col) {
             this.editing = { row, col };
             const editText = ev ? (ev.editing.length > 0 ? ev.editing : cellPlainText(rowCells[col]!)) : cellPlainText(rowCells[col]!);
-            input.textContent = editText;
+            if ((input.textContent ?? '') !== editText) {
+              input.textContent = editText;
+            }
           }
-          const blockIndex = this.blockIndex();
-          if (blockIndex !== null) {
-            const address = { blockIndex, row, col };
-            this.view.dispatch(setTableSelection(this.view.state.tr, {
-              active: address,
-              anchor: address,
-              head: address,
-            }));
+          if (blockIndex === null) {
+            return;
           }
+          const active = tableSelectionState(this.view.state).active;
+          if (active?.blockIndex === blockIndex && active.row === row && active.col === col) {
+            return;
+          }
+          const address = { blockIndex, row, col };
+          this.view.dispatch(setTableSelection(this.view.state.tr, {
+            active: address,
+            anchor: address,
+            head: address,
+          }));
         });
         input.addEventListener('blur', () => {
-          if (this.suppressCellBlur) {
+          if (this.suppressCellBlur || !input.isConnected) {
             return;
           }
           this.commitCellFromInput(row, col, input);
@@ -465,20 +548,12 @@ export class TableBlockView implements NodeView {
             }
             return;
           }
-          if (event.key === 'Tab') {
+          if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
             event.preventDefault();
             event.stopPropagation();
-            const nextCol = event.shiftKey ? col - 1 : col + 1;
-            if (nextCol >= 0 && nextCol < rowCells.length) {
-              this.moveCellFocus(row, col, input, row, nextCol);
-              return;
-            }
-            const nextRow = event.shiftKey ? row - 1 : row + 1;
-            const wrapCol = event.shiftKey ? rowCells.length - 1 : 0;
-            if (nextRow >= 0 && nextRow < grid.length) {
-              const width = grid[nextRow]?.length ?? rowCells.length;
-              const targetCol = nextCol < 0 || nextCol >= rowCells.length ? Math.min(wrapCol, width - 1) : nextCol;
-              this.moveCellFocus(row, col, input, nextRow, targetCol);
+            const next = this.neighborCell(row, col, event.shiftKey);
+            if (next !== null) {
+              this.advanceCell(row, col, input, next.row, next.col);
               return;
             }
             this.suppressCellBlur = true;
@@ -508,6 +583,9 @@ export class TableBlockView implements NodeView {
       return false;
     }
     this.render(node);
+    if (this.tabTarget !== null) {
+      this.placeCaretInCell(this.tabTarget.row, this.tabTarget.col, true);
+    }
     requestAnimationFrame(() => {
       this.bubble.relayout();
       syncPortaledBubbles(this.view);
