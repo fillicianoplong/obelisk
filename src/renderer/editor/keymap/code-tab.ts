@@ -1,4 +1,4 @@
-import type { Command, EditorState } from 'prosemirror-state';
+import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 
 const TAB = '\t';
@@ -178,16 +178,18 @@ export function codeBlockKeymap(): Record<string, Command> {
     ArrowDown: codeArrowMove('down'),
     Tab: codeTabCommand(false),
     'Shift-Tab': codeTabCommand(true),
-    'Shift-Enter': (state, dispatch) => {
-      const block = codeBlock(state);
-      if (block === null) {
-        return false;
-      }
-      if (dispatch) {
-        const tr = state.tr.insertText('\n', state.selection.from, state.selection.to).scrollIntoView();
-        dispatch(tr);
-      }
-      return true;
-    },
+    Enter: insertCodeNewline,
+    'Shift-Enter': insertCodeNewline,
   };
+}
+
+function insertCodeNewline(state: EditorState, dispatch?: (tr: Transaction) => void): boolean {
+  const block = codeBlock(state);
+  if (block === null) {
+    return false;
+  }
+  if (dispatch) {
+    dispatch(state.tr.insertText('\n', state.selection.from, state.selection.to).scrollIntoView());
+  }
+  return true;
 }

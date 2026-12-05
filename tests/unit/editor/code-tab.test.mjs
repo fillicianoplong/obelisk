@@ -65,6 +65,22 @@ test('code blocks show tabs at tab-size 4', async () => {
   assert.match(css, /\.page-sheet pre\[data-code-block\]\s*\{[^}]*tab-size:\s*4;/);
 });
 
+test('Enter inserts a newline inside a code block', async () => {
+  const { view, restore } = await editorView([
+    { type: 'code', id: id(4), text: 'abc' },
+  ]);
+  try {
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3, 3)));
+    dispatchEditorKeyDown(view, 'Enter');
+    assert.equal(codeText(view), 'ab\nc');
+    assert.equal(view.state.doc.child(0).type.name, 'code_block');
+    assert.equal(view.state.selection.from, 4);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
 test('Tab inserts a tab at the caret in a code block', async () => {
   const { view, restore } = await editorView([
     { type: 'code', id: id(4), text: 'abc' },

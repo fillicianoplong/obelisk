@@ -102,6 +102,16 @@ test('docked row shows shared text tools for a paragraph and a code block', asyn
     });
     assert.equal(row.querySelector('[aria-label="Font"]') !== null, true, 'code block keeps the docked text tools');
     assert.equal(row.querySelector('.bubble')?.isConnected, true);
+    const ordered = [...row.querySelectorAll('.bubble-slot')].map((slot) => (
+      slot.querySelector('[data-bubble-section]')?.getAttribute('data-bubble-section')
+      || slot.querySelector('[aria-label]')?.getAttribute('aria-label')
+    ));
+    const fontAt = ordered.indexOf('Font');
+    const codeAt = ordered.indexOf('Code');
+    const languageAt = ordered.indexOf('Language');
+    assert.ok(codeAt >= 0, 'code block section is in the docked row');
+    assert.ok(languageAt >= 0, 'language picker is in the docked row');
+    assert.ok(fontAt >= 0 && fontAt < codeAt && codeAt < languageAt, ordered.join(','));
   } finally {
     view.destroy();
     restore();

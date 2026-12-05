@@ -7,18 +7,29 @@ export const codeBlockSpec: NodeSpec = {
   group: 'block',
   code: true,
   defining: true,
-  attrs: { blockId: blockIdAttr },
+  attrs: {
+    blockId: blockIdAttr,
+    language: { default: '' },
+  },
   parseDOM: [{ tag: 'pre[data-code-block]', getAttrs(dom) {
     if (!(dom instanceof HTMLElement)) {
       return false;
     }
-    return { blockId: dom.dataset.blockId ?? '' };
+    return {
+      blockId: dom.dataset.blockId ?? '',
+      language: dom.dataset.language ?? '',
+    };
   } }],
   toDOM(node) {
-    return ['pre', {
+    const language = typeof node.attrs.language === 'string' ? node.attrs.language : '';
+    const attrs: Record<string, string> = {
       'data-code-block': 'true',
-      'data-block-id': node.attrs.blockId,
+      'data-block-id': String(node.attrs.blockId ?? ''),
       spellcheck: 'false',
-    }, ['code', { spellcheck: 'false' }, 0]];
+    };
+    if (language.length > 0) {
+      attrs['data-language'] = language;
+    }
+    return ['pre', attrs, ['code', { spellcheck: 'false' }, 0]];
   },
 };

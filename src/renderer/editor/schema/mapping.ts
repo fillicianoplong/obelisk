@@ -180,7 +180,8 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
   if (type === 'code') {
     const text = typeof block.text === 'string' ? block.text : '';
     const content = text.length > 0 ? schema.text(text.replace(/\r\n/g, '\n')) : null;
-    return schema.nodes.code_block.create({ blockId }, content);
+    const language = typeof block.language === 'string' ? block.language : '';
+    return schema.nodes.code_block.create({ blockId, language }, content);
   }
   if (type === 'divider') {
     return schema.nodes.horizontal_rule.create({ blockId });
@@ -368,18 +369,25 @@ function normalizeCodeText(text: string): string {
 function codeBlockJson(node: ProseNode, base: JsonObject | null, mint: () => string): JsonObject {
   const blockId = node.attrs.blockId || mint();
   const text = normalizeCodeText(node.textContent);
+  const language = typeof node.attrs.language === 'string' ? node.attrs.language : '';
+  const baseLanguage = base && typeof base.language === 'string' ? base.language : '';
   const unchanged = base
     && base.type === 'code'
     && base.id === blockId
-    && normalizeCodeText(String(base.text ?? '')) === text;
+    && normalizeCodeText(String(base.text ?? '')) === text
+    && baseLanguage === language;
   if (unchanged) {
     return base;
   }
-  return {
+  const json: JsonObject = {
     type: 'code',
     id: blockId,
     text,
   };
+  if (language.length > 0) {
+    json.language = language;
+  }
+  return json;
 }
 
 function atomBlockJson(type: string, node: ProseNode, base: JsonObject | null, mint: () => string): JsonObject {
