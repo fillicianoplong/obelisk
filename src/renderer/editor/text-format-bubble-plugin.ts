@@ -52,7 +52,7 @@ export function textFormatBubblePlugin(): Plugin {
         formatMenuCommand(menuId)?.(view.state, view.dispatch.bind(view));
         view.focus();
       };
-      registerSharedTextFormatTools(toolbar, doc, run);
+      registerSharedTextFormatTools(toolbar, doc, run, view);
       doc.body.append(toolbar.root);
 
       const sync = () => {
