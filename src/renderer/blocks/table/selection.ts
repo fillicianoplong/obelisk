@@ -489,12 +489,8 @@ export function tableSelectionPlugin(): Plugin {
               blockIndex = nextView.state.doc.resolve(sel.from).index(0);
             }
             if (blockIndex !== null && blockIndex !== active.blockIndex) {
-              if (tableSelectionRange(nextView.state) === null) {
-                nextView.dispatch(setTableSelection(nextView.state.tr, null));
-                syncPortaledBubbles(nextView);
-              } else {
-                paintTableSelectionInDom(nextView.dom, nextView.state);
-              }
+              nextView.dispatch(setTableSelection(nextView.state.tr, null));
+              syncPortaledBubbles(nextView);
             }
           }
           const prev = tableSelectionState(prevState);
