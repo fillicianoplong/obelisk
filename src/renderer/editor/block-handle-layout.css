@@ -102,15 +102,18 @@
 }
 
 .block-empty-hint {
+  align-items: center;
+  display: flex;
   position: relative;
 }
 
 .block-empty-hint::after {
+  align-items: center;
   box-sizing: border-box;
   color: var(--color-text-disabled);
   content: attr(data-empty-hint);
-  inset-block-start: 0;
-  inset-inline-start: 0;
+  display: flex;
+  inset: 0;
   line-height: inherit;
   padding-inline-end: inherit;
   padding-inline-start: inherit;
@@ -120,7 +123,6 @@
   text-indent: inherit;
   user-select: none;
   white-space: nowrap;
-  width: 100%;
 }
 
 .block-menu {

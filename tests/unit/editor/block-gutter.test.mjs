@@ -330,6 +330,12 @@ test('empty block hint styles follow paragraph text inset', async () => {
   assert.ok(hintRule);
   assert.match(hintRule[0], /text-indent:\s*inherit/);
   assert.match(hintRule[0], /padding-inline-start:\s*inherit/);
+  assert.match(hintRule[0], /align-items:\s*center/);
+  assert.match(hintRule[0], /inset:\s*0/);
+  const hostRule = layoutCss.match(/^\.block-empty-hint\s*\{[^}]*\}/m);
+  assert.ok(hostRule);
+  assert.match(hostRule[0], /display:\s*flex/);
+  assert.match(hostRule[0], /align-items:\s*center/);
   assert.doesNotMatch(layoutCss, /\.page-sheet > p\.block-empty-hint::after[\s\S]*--size-block-gutter/);
 });
 
