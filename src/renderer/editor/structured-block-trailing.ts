@@ -10,6 +10,8 @@ export const STRUCTURED_CARET_EXIT_TYPES = new Set([
   'signature',
   'columns',
   'formula',
+  'divider',
+  'pageBreak',
 ]);
 
 export function blockTypeNeedsTrailingParagraph(blockType: string): boolean {
