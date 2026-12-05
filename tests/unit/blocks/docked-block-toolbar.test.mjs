@@ -108,7 +108,7 @@ test('docked row shows shared text tools for a paragraph and a code block', asyn
   }
 });
 
-test('table row leads with shared text tools, then a Table section, and opens overflow', async () => {
+test('table row leads with shared text tools, then a divider, and opens overflow', async () => {
   const { TableBubble } = await loadRenderer(tableBubbleUrl);
   const { view, document, restore } = await editorWith([paragraph('x')]);
   try {
@@ -128,12 +128,13 @@ test('table row leads with shared text tools, then a Table section, and opens ov
     bubble.toolbar.layout();
     const ids = toolIds(bubble.toolbar.root);
     assert.deepEqual(ids.slice(0, 3), ['font', 'size', 'bold']);
-    const sectionAt = ids.indexOf('table-section');
+    const dividerAt = ids.indexOf('div-structure');
     const rowsAt = ids.indexOf('rows-menu');
     const colsAt = ids.indexOf('cols-menu');
-    assert.ok(sectionAt > ids.indexOf('lists'));
-    assert.ok(rowsAt > sectionAt && colsAt > rowsAt);
-    assert.equal(bubble.toolbar.root.querySelector('[data-bubble-section="Table"]')?.textContent, 'Table');
+    assert.ok(dividerAt > ids.indexOf('lists'));
+    assert.ok(rowsAt > dividerAt && colsAt > rowsAt);
+    assert.equal(bubble.toolbar.root.querySelector('[data-bubble-section="Table"]'), null);
+    assert.ok(bubble.toolbar.root.querySelector('[data-tool-id="div-structure"] .bubble-divider'));
     assert.equal(
       bubble.toolbar.root.querySelector('[data-tool-id="font"]').classList.contains('bubble-slot--hidden'),
       false,
@@ -198,7 +199,8 @@ test('DiagramBubble Code control is Mermaid source, not a shape tool', async () 
     const code = bubble.toolbar.root.querySelector('[aria-label="Code"]');
     code.dispatchEvent(new view.dom.ownerDocument.defaultView.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     assert.equal(mode, 'edit');
-    assert.equal(bubble.toolbar.root.querySelector('[data-bubble-section="Diagram"]').textContent, 'Diagram');
+    assert.equal(bubble.toolbar.root.querySelector('[data-bubble-section="Diagram"]'), null);
+    assert.ok(bubble.toolbar.root.querySelector('[data-tool-id="div-diagram"] .bubble-divider'));
     bubble.destroy();
   } finally {
     view.destroy();
