@@ -5,6 +5,8 @@ import { DEFAULT_DRAWING_HEIGHT, DEFAULT_DRAWING_WIDTH } from '../../drawing/pad
 import { escapeHtml } from '../escape.js';
 import { firstFramePngForBlock, formulaAssetsForBlock } from '../assets.js';
 import { demoFlowchartSvg } from '../diagram-draw.js';
+import { parseDiagramCanvas } from '../../diagram/shape-model.js';
+import { diagramCanvasToSvg } from '../../diagram/shape-svg.js';
 import { bodyRunsHtml } from '../inline-html.js';
 import type { PrintBlockContext } from './registry.js';
 import { registerPrintBlockRenderer } from './registry.js';
@@ -143,6 +145,10 @@ function renderDiagram(block: JsonObject, context: PrintBlockContext): string {
   const png = firstFramePngForBlock(block, context.slots, context.assets);
   if (png !== null && png.length > 40) {
     return `<figure class="print-block print-diagram"><img src="${pngDataUrl(png)}" alt="" /></figure>`;
+  }
+  const canvas = parseDiagramCanvas(block.canvas);
+  if (canvas !== null) {
+    return `<figure class="print-block print-diagram">${diagramCanvasToSvg(canvas)}</figure>`;
   }
   const source = typeof block.source === 'string' ? block.source : '';
   if (source.length > 0) {

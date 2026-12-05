@@ -207,7 +207,7 @@ test('toolbars v3 real clicks', { timeout: 180_000 }, async (t) => {
     if (name === 'diagram') {
       const deadline = Date.now() + 15_000;
       while (Date.now() < deadline) {
-        const ready = await evaluate(c, `!!document.querySelector('.diagram-preview svg')`);
+        const ready = await evaluate(c, `!!document.querySelector('.diagram-surface')`);
         if (ready) {
           break;
         }
