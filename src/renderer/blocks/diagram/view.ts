@@ -8,6 +8,7 @@ import { registerDiagramRepaint } from './theme-sync.js';
 import { blockStartPos } from '../table/position.js';
 import { stringifyPayload } from '../structured/payload.js';
 import { parseDiagramPayload } from './document.js';
+import { ShapeDiagramSession } from './canvas-editor.js';
 import { DiagramBubble } from './diagram-bubble.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
@@ -26,7 +27,7 @@ function diagramStyleNonce(): string {
 
 type DiagramMode = 'display' | 'edit';
 
-export class DiagramBlockView implements NodeView {
+class MermaidDiagramView implements NodeView {
   dom: HTMLElement;
 
   private readonly source: HTMLTextAreaElement;
@@ -412,6 +413,54 @@ export class DiagramBlockView implements NodeView {
     syncBlockFocusRing(this.dom, { selected: false });
     this.dom.classList.remove('ProseMirror-selectednode');
     this.maybeEnterDisplayMode();
+  }
+
+  ignoreMutation(): boolean {
+    return true;
+  }
+}
+
+export class DiagramBlockView implements NodeView {
+  readonly dom: HTMLElement;
+
+  private readonly inner: MermaidDiagramView | ShapeDiagramSession;
+
+  constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
+    const payload = parseDiagramPayload(node.attrs);
+    if (payload?.canvas != null) {
+      const session = new ShapeDiagramSession(node, view, getPos);
+      this.inner = session;
+      this.dom = session.dom;
+      return;
+    }
+    const mermaid = new MermaidDiagramView(node, view, getPos);
+    this.inner = mermaid;
+    this.dom = mermaid.dom;
+  }
+
+  update(node: ProseNode): boolean {
+    const payload = parseDiagramPayload(node.attrs);
+    const shape = payload?.canvas != null;
+    if (shape !== this.inner instanceof ShapeDiagramSession) {
+      return false;
+    }
+    return this.inner.update(node);
+  }
+
+  destroy(): void {
+    this.inner.destroy();
+  }
+
+  stopEvent(event: Event): boolean {
+    return this.inner.stopEvent(event);
+  }
+
+  selectNode(): void {
+    this.inner.selectNode();
+  }
+
+  deselectNode(): void {
+    this.inner.deselectNode();
   }
 
   ignoreMutation(): boolean {

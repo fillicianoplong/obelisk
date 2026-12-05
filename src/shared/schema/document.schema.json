@@ -593,6 +593,57 @@
         "blank": { "type": "boolean" }
       }
     },
+    "diagramShape": {
+      "title": "DiagramShape",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "x", "y", "width", "height", "text", "fill", "stroke", "textColor"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[A-Za-z0-9_-]+$" },
+        "kind": { "enum": ["rectangle", "rounded-rect", "ellipse", "diamond", "parallelogram", "cylinder", "text"] },
+        "x": { "type": "integer", "minimum": 0, "maximum": 4000 },
+        "y": { "type": "integer", "minimum": 0, "maximum": 4000 },
+        "width": { "type": "integer", "minimum": 8, "maximum": 4000 },
+        "height": { "type": "integer", "minimum": 8, "maximum": 4000 },
+        "text": { "type": "string", "maxLength": 500 },
+        "fill": { "$ref": "#/$defs/color" },
+        "stroke": { "$ref": "#/$defs/color" },
+        "textColor": { "$ref": "#/$defs/color" }
+      }
+    },
+    "diagramConnector": {
+      "title": "DiagramConnector",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "from", "to", "label", "stroke"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[A-Za-z0-9_-]+$" },
+        "from": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "to": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "label": { "type": "string", "maxLength": 200 },
+        "stroke": { "$ref": "#/$defs/color" }
+      }
+    },
+    "diagramCanvas": {
+      "title": "DiagramCanvas",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "shapes", "connectors"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 80, "maximum": 4000 },
+        "height": { "type": "integer", "minimum": 80, "maximum": 4000 },
+        "shapes": {
+          "type": "array",
+          "maxItems": 200,
+          "items": { "$ref": "#/$defs/diagramShape" }
+        },
+        "connectors": {
+          "type": "array",
+          "maxItems": 400,
+          "items": { "$ref": "#/$defs/diagramConnector" }
+        }
+      }
+    },
     "diagramBlock": {
       "title": "DiagramBlock",
       "type": "object",
@@ -601,7 +652,8 @@
       "properties": {
         "type": { "const": "diagram" },
         "id": { "$ref": "#/$defs/blockId" },
-        "source": { "type": "string", "minLength": 1, "maxLength": 50000 }
+        "source": { "type": "string", "minLength": 1, "maxLength": 50000 },
+        "canvas": { "$ref": "#/$defs/diagramCanvas" }
       }
     },
     "nestedBlock": {
