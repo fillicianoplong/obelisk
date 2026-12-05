@@ -27,4 +27,16 @@ test('flyout positioning places the panel beside the anchor with a gap', async (
   assert.equal(right.top, 40);
   const flipped = computeMenuFlyoutPosition({ left: 700, right: 780, top: 40 }, 160, 200, 800, 600, 4, 8);
   assert.equal(flipped.left, 536);
+  const upward = computeMenuFlyoutPosition(
+    { left: 100, right: 180, top: 520, bottom: 552 },
+    160,
+    200,
+    800,
+    600,
+  );
+  assert.equal(upward.left, 184);
+  assert.equal(upward.top, 352);
+  const clamped = computeMenuFlyoutPosition({ left: 20, right: 40, top: 40 }, 200, 80, 220, 400);
+  assert.equal(clamped.left, 8);
+  assert.ok(clamped.top >= 8);
 });
