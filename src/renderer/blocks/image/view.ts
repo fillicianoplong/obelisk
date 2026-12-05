@@ -541,7 +541,7 @@ export class ImageBlockView implements NodeView {
     this.frame.style.height = 'auto';
     this.frame.style.aspectRatio = frameHeightIn > 0 ? `${frameWidthIn} / ${frameHeightIn}` : 'auto';
     const orientShare = frameWidthIn > 0 ? (contentWidthIn / frameWidthIn) * 100 : 100;
-    this.orient.style.width = rotated ? `${orientShare}%` : '100%';
+    this.orient.style.width = rotated ? `${orientShare}%` : `${contentWidthIn}in`;
     this.orient.style.maxWidth = '100%';
     this.orient.style.transform = orientationTransform(image);
     this.figure.style.width = '100%';
@@ -567,7 +567,11 @@ export class ImageBlockView implements NodeView {
       this.resizeStartX = event.clientX;
       this.resizeStartWidthIn = image.width;
       this.resizeLiveWidthIn = image.width;
-      handle.setPointerCapture(event.pointerId);
+      try {
+        handle.setPointerCapture(event.pointerId);
+      } catch {
+        // Synthetic drags and a pointer that is already released still resize from the handle.
+      }
     });
     handle.addEventListener('pointermove', (event) => {
       if (this.resizeCorner !== corner) {
