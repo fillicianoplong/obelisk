@@ -3,11 +3,10 @@ import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import {
   DEFAULT_HIGHLIGHT_COLOR,
   DEFAULT_TEXT_COLOR,
-} from '../../editor/format/reference.js';
-import {
   alignmentFromMenuId,
   fontFamilyFromMenuId,
   fontSizeFromMenuId,
+  pickedColor,
 } from '../../editor/format/reference.js';
 import { stringifyPayload } from '../structured/payload.js';
 import { parseTablePayload, tablePayloadFromBlock } from './document.js';
@@ -117,26 +116,28 @@ export function tableFormatMenuCommand(menuId: string): Command | null {
       return withPreservedSelection(state, tr, dispatch);
     };
   }
-  if (menuId === 'format-text-color') {
+  const textColor = pickedColor(menuId, 'format-text-color', DEFAULT_TEXT_COLOR);
+  if (textColor !== null) {
     return (state, dispatch) => {
       const range = tableSelectionRange(state);
       if (range === null) {
         return false;
       }
       const tr = replaceTableFromRange(state, range.blockIndex, (table) => (
-        table === null ? null : setTextColorOnRange(table, range, DEFAULT_TEXT_COLOR)
+        table === null ? null : setTextColorOnRange(table, range, textColor)
       ));
       return withPreservedSelection(state, tr, dispatch);
     };
   }
-  if (menuId === 'format-highlight') {
+  const highlight = pickedColor(menuId, 'format-highlight', DEFAULT_HIGHLIGHT_COLOR);
+  if (highlight !== null) {
     return (state, dispatch) => {
       const range = tableSelectionRange(state);
       if (range === null) {
         return false;
       }
       const tr = replaceTableFromRange(state, range.blockIndex, (table) => (
-        table === null ? null : setHighlightOnRange(table, range, DEFAULT_HIGHLIGHT_COLOR)
+        table === null ? null : setHighlightOnRange(table, range, highlight)
       ));
       return withPreservedSelection(state, tr, dispatch);
     };
