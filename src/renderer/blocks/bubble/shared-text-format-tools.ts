@@ -80,6 +80,15 @@ export function registerSharedTextFormatTools(
     sizeSelect.append(option);
   }
   sizeSelect.addEventListener('change', () => run(sizeSelect.value));
+  if (view !== undefined) {
+    const sizeMemory = rememberSelection(view);
+    sizeSelect.addEventListener('mousedown', () => {
+      sizeMemory.capture();
+    });
+    sizeSelect.addEventListener('change', () => {
+      sizeMemory.restore();
+    }, true);
+  }
   const defaultSizeValue = `format-size-${DEFAULT_FONT_SIZE}`;
   for (const option of sizeSelect.options) {
     if (option.value === defaultSizeValue) {
