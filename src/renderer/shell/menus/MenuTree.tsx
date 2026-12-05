@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { readMenuViewport } from './place-menu.js';
 import { MenuCheck, MenuChevron } from './icons.js';
 import { accessParts, accessibleName, isSeparator, itemLabel, menuHasCheck } from './model.js';
 import type { MenuEntry, MenuItem } from './model.js';
@@ -76,7 +77,7 @@ export function MenuText({
 }
 
 export function computeMenuFlyoutPosition(
-  anchorRect: Pick<DOMRect, 'left' | 'right' | 'top'>,
+  anchorRect: Pick<DOMRect, 'left' | 'right' | 'top'> & { bottom?: number },
   flyoutWidth: number,
   flyoutHeight: number,
   viewportWidth: number,
@@ -88,7 +89,21 @@ export function computeMenuFlyoutPosition(
   if (left + flyoutWidth > viewportWidth - margin) {
     left = anchorRect.left - flyoutWidth - gap;
   }
+  if (left < margin) {
+    left = margin;
+  }
+  if (left + flyoutWidth > viewportWidth - margin) {
+    left = Math.max(margin, viewportWidth - margin - flyoutWidth);
+  }
+  const anchorBottom = anchorRect.bottom ?? anchorRect.top;
   let top = anchorRect.top;
+  if (top + flyoutHeight > viewportHeight - margin) {
+    const flipped = anchorBottom - flyoutHeight;
+    top = flipped >= margin ? flipped : margin;
+  }
+  if (top < margin) {
+    top = margin;
+  }
   if (top + flyoutHeight > viewportHeight - margin) {
     top = Math.max(margin, viewportHeight - margin - flyoutHeight);
   }
@@ -96,17 +111,23 @@ export function computeMenuFlyoutPosition(
 }
 
 function positionFlyout(flyout: HTMLElement, anchor: HTMLElement): void {
-  const anchorRect = anchor.getBoundingClientRect();
+  const margin = 8;
+  const viewport = readMenuViewport(window);
+  const maxWidth = Math.max(0, viewport.width - margin * 2);
+  const maxHeight = Math.max(0, viewport.height - margin * 2);
+  flyout.style.setProperty('--menu-max-width', `${maxWidth}px`);
+  flyout.style.setProperty('--menu-max-height', `${maxHeight}px`);
   flyout.style.removeProperty('--menu-flyout-left');
   flyout.style.removeProperty('--menu-flyout-top');
+  const anchorRect = anchor.getBoundingClientRect();
   const width = flyout.offsetWidth;
   const height = flyout.offsetHeight;
   const placed = computeMenuFlyoutPosition(
     anchorRect,
     width,
     height,
-    window.innerWidth,
-    window.innerHeight,
+    viewport.width,
+    viewport.height,
   );
   flyout.style.setProperty('--menu-flyout-left', `${placed.left}px`);
   flyout.style.setProperty('--menu-flyout-top', `${placed.top}px`);
