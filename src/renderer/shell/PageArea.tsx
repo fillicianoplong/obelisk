@@ -33,7 +33,6 @@ interface PageAreaProps {
   defaultLineSpacing?: string;
   defaultParagraph?: JsonObject;
   fileHandle?: string | null;
-  documentPageCount?: number;
   find?: ReactNode;
   onShowPageEdgesChange?: (enabled: boolean) => void;
   onSpellingPrefChange?: (enabled: boolean) => void;
@@ -64,7 +63,6 @@ export function PageArea({
   defaultLineSpacing,
   defaultParagraph,
   fileHandle = null,
-  documentPageCount,
   find = null,
   onShowPageEdgesChange,
   onSpellingPrefChange,
@@ -142,7 +140,6 @@ export function PageArea({
           defaultLineSpacing={defaultLineSpacing}
           defaultParagraph={defaultParagraph}
           fileHandle={fileHandle}
-          documentPageCount={documentPageCount}
           initialViewScroll={initialViewScroll}
           onViewScroll={onViewScroll}
         />
