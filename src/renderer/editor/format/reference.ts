@@ -24,6 +24,21 @@ export const DEFAULT_FONT_SIZE = DEFAULT_FONT_SIZE_PT;
 export const DEFAULT_TEXT_COLOR = '#B3261E';
 export const DEFAULT_HIGHLIGHT_COLOR = '#F3E3A1';
 
+const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
+
+/** A toolbar id `prefix` or `prefix:#rrggbb`. Null when the id is a different command. */
+export function pickedColor(menuId: string, prefix: string, fallback: string): string | null {
+  if (menuId === prefix) {
+    return fallback;
+  }
+  const lead = `${prefix}:`;
+  if (!menuId.startsWith(lead)) {
+    return null;
+  }
+  const color = menuId.slice(lead.length);
+  return HEX_COLOR.test(color) ? color.toLowerCase() : null;
+}
+
 import { BUNDLED_FONT_FAMILIES, BUNDLED_FONT_FAMILY_NAMES } from '../../../shared/fonts/manifest.js';
 
 export { BUNDLED_FONT_FAMILY_NAMES as BUNDLED_FONT_FAMILIES };

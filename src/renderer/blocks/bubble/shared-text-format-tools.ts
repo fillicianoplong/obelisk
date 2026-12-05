@@ -1,5 +1,8 @@
+import type { EditorView } from 'prosemirror-view';
+import { TextSelection } from 'prosemirror-state';
 import { BUNDLED_FONT_FAMILIES } from '../../../shared/fonts/manifest.js';
 import { DEFAULT_FONT_SIZE, FONT_SIZE_PT } from '../../editor/format/reference.js';
+import { attachColorSwatchMenu, FONT_HIGHLIGHT_COLORS, FONT_TEXT_COLORS } from './color-swatch-menu.js';
 import { BubbleToolbar, bubbleButton } from './bubble-toolbar.js';
 
 export interface SharedTextFormatControls {
@@ -7,10 +10,39 @@ export interface SharedTextFormatControls {
   sizeSelect: HTMLSelectElement;
 }
 
+function rememberSelection(view: EditorView): { capture: () => void; restore: () => void } {
+  let saved: { anchor: number; head: number } | null = null;
+  return {
+    capture() {
+      const selection = view.state.selection;
+      saved = { anchor: selection.anchor, head: selection.head };
+    },
+    restore() {
+      if (saved === null) {
+        return;
+      }
+      const doc = view.state.doc;
+      const max = doc.content.size;
+      const anchor = Math.max(0, Math.min(saved.anchor, max));
+      const head = Math.max(0, Math.min(saved.head, max));
+      try {
+        const selection = TextSelection.create(doc, anchor, head);
+        if (!view.state.selection.eq(selection)) {
+          view.dispatch(view.state.tr.setSelection(selection));
+        }
+      } catch {
+        return;
+      }
+      view.focus();
+    },
+  };
+}
+
 export function registerSharedTextFormatTools(
   toolbar: BubbleToolbar,
   doc: Document,
   run: (menuId: string) => void,
+  view?: EditorView,
 ): SharedTextFormatControls {
   const fontWrap = doc.createElement('span');
   fontWrap.className = 'select-wrap';
@@ -60,14 +92,33 @@ export function registerSharedTextFormatTools(
     toolbar.register({ id: mark.id, node: btn });
   }
 
+  const colorMemory = view === undefined ? null : rememberSelection(view);
   const textColor = bubbleButton(doc, { label: 'Text colour', icon: 'Baseline', title: 'Text colour' });
-  textColor.addEventListener('mousedown', (event) => event.preventDefault());
-  textColor.addEventListener('click', () => run('format-text-color'));
+  textColor.addEventListener('mousedown', (event) => {
+    if (event.target instanceof Element && event.target.closest('input, .bubble-color-menu') !== null) {
+      return;
+    }
+    event.preventDefault();
+    colorMemory?.capture();
+  });
+  attachColorSwatchMenu(textColor, FONT_TEXT_COLORS, (color) => {
+    colorMemory?.restore();
+    run(`format-text-color:${color}`);
+  });
   toolbar.register({ id: 'text-color', node: textColor });
 
   const highlight = bubbleButton(doc, { label: 'Highlight', icon: 'Highlighter', title: 'Highlight' });
-  highlight.addEventListener('mousedown', (event) => event.preventDefault());
-  highlight.addEventListener('click', () => run('format-highlight'));
+  highlight.addEventListener('mousedown', (event) => {
+    if (event.target instanceof Element && event.target.closest('input, .bubble-color-menu') !== null) {
+      return;
+    }
+    event.preventDefault();
+    colorMemory?.capture();
+  });
+  attachColorSwatchMenu(highlight, FONT_HIGHLIGHT_COLORS, (color) => {
+    colorMemory?.restore();
+    run(`format-highlight:${color}`);
+  });
   toolbar.register({ id: 'highlight', node: highlight });
 
   toolbar.divider('div-align');

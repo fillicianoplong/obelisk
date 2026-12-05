@@ -66,7 +66,7 @@ export class DiagramBubble {
   }
 
   private build(): void {
-    registerSharedTextFormatTools(this.toolbar, this.doc, (menuId) => this.runFormat(menuId));
+    registerSharedTextFormatTools(this.toolbar, this.doc, (menuId) => this.runFormat(menuId), this.view);
     this.toolbar.divider('div-diagram', true);
     this.toolbar.section('diagram-section', 'Diagram');
 
