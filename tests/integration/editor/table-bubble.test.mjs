@@ -25,18 +25,26 @@ const READY = `(() => {
 
 const TABLE_BUBBLE = `(() => {
   const table = document.querySelector('.table-block');
-  const docked = document.querySelector('[data-global-toolbar-row] .bubble[aria-label="Table"]');
   const mount = table?.closest('.page-canvas, .pageless-canvas, .editor-host, [data-region="page"]');
   const layer = mount?.querySelector(':scope > .bubble-layer');
-  const candidates = [
-    ...(docked ? [docked] : []),
-    ...[...(layer?.querySelectorAll('.bubble.bubble--portaled') ?? [])],
-    ...document.querySelectorAll('.bubble.bubble--portaled, .bubble.bubble--docked'),
-    ...(table?.querySelector(':scope > .bubble') ? [table.querySelector(':scope > .bubble')] : []),
-  ];
-  const bubble = candidates.find((node) => node.classList.contains('bubble--shown')) ?? candidates[0];
+  const candidates = [...document.querySelectorAll('.bubble[aria-label="Table"]')];
+  const bubble = candidates.find((node) => node.classList.contains('bubble--shown') && !node.hidden)
+    ?? candidates[0];
   if (!table || !bubble) {
-    return null;
+    return table
+      ? {
+        toolbarDisplay: 'none',
+        bubbleShown: false,
+        portaled: false,
+        docked: false,
+        gapAboveTable: 0,
+        bubbleCenter: 0,
+        tableCenter: 0,
+        layerParent: layer?.parentElement?.className ?? '',
+        bubbleParent: '',
+        sizeValue: null,
+      }
+      : null;
   }
   const tableRect = table.getBoundingClientRect();
   const bubbleRect = bubble.getBoundingClientRect();
