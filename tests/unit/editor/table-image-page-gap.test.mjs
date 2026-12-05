@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { parseHTML } from 'linkedom';
 import { loadRenderer } from './load-renderer.mjs';
@@ -100,6 +101,61 @@ test('owner #13: caret-only paragraph between structured blocks does not reserve
       assert.equal(paragraph.dataset.effectiveSpaceAfter, '0');
       assert.ok(paragraph.getBoundingClientRect().height < 4, `caret paragraph height was ${paragraph.getBoundingClientRect().height}px`);
     }
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('the paragraph after an image stays a line the caret can sit on', async () => {
+  const { createTabEditorState } = await loadRenderer(stateUrl);
+  const { createImageNode } = await loadRenderer(new URL('../../../src/renderer/blocks/image/commands.ts', import.meta.url));
+  const { syncParagraphSpacingDom } = await loadRenderer(spacingUrl);
+  const { documentFromEditorDoc } = await loadRenderer(mappingUrl);
+  const formatCss = await readFile(path.join(root, 'src/renderer/editor/format/csp-format.css'), 'utf8');
+  const editorCss = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
+  const { document, window } = parseHTML('<!DOCTYPE html><html><head></head><body></body></html>');
+  const restore = prepareEditorDom(document, window);
+  const style = document.createElement('style');
+  style.textContent = `${formatCss}\n${editorCss}`;
+  document.head.append(style);
+  const host = document.createElement('div');
+  host.className = 'page-sheet';
+  document.body.append(host);
+  let state = createTabEditorState();
+  const imageId = newBlockId();
+  const paragraphId = newBlockId();
+  const image = createImageNode(state.schema, {
+    type: 'image',
+    id: imageId,
+    sha256: '',
+    width: 4,
+    rotation: 0,
+    flipHorizontal: false,
+    flipVertical: false,
+    alt: '',
+  }, imageId);
+  const trailing = state.schema.nodes.paragraph.create({ blockId: paragraphId });
+  state = state.apply(state.tr.replaceWith(0, state.doc.content.size, [image, trailing]));
+  state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, state.doc.content.size - 1)));
+  const base = {
+    view: 'pages',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: headerFooter(newBlockId()),
+    footer: headerFooter(newBlockId()),
+    defaultLineSpacing: 'single',
+    defaultParagraph: { align: 'left', spaceBefore: 0, spaceAfter: 8, indents: { left: 0, first: 0, hanging: 0 } },
+    blocks: [],
+  };
+  const documentModel = documentFromEditorDoc(base, state.doc, newBlockId).document;
+  const view = new EditorView(host, { state });
+  try {
+    syncParagraphSpacingDom(view, documentModel);
+    const paragraph = host.querySelector('p');
+    assert.ok(paragraph);
+    assert.notEqual(paragraph.dataset.caretOnly, 'true');
+    assert.equal(view.state.selection.$from.parent.type.name, 'paragraph');
+    assert.equal(view.state.selection.empty, true);
   } finally {
     view.destroy();
     restore();
