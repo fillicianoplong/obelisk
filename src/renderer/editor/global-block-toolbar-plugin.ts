@@ -29,7 +29,7 @@ function preferredToolbarLabel(view: EditorView): string | null {
       return 'Table';
     }
   }
-  if (tableSelectionState(view).active !== null && !tableBubbleSuppressedByOutsideClick(view)) {
+  if (tableSelectionState(view.state).active !== null && !tableBubbleSuppressedByOutsideClick(view)) {
     return 'Table';
   }
   return null;
@@ -45,23 +45,20 @@ function pickActiveBubble(view: EditorView, doc: Document): HTMLElement | null {
     }
   }
   if (tableBubbleSuppressedByOutsideClick(view)) {
-    const shown = [...doc.querySelectorAll<HTMLElement>('.bubble.bubble--shown')].filter(
-      (root) => root.getAttribute('aria-label') !== 'Table',
-    );
+    const visible = shown.filter((root) => root.getAttribute('aria-label') !== 'Table');
     for (const label of TOOLBAR_PRIORITY.filter((name) => name !== 'Table')) {
-      const match = shown.find((root) => root.getAttribute('aria-label') === label && root.isConnected);
+      const match = visible.find((root) => root.getAttribute('aria-label') === label && root.isConnected);
       if (match !== undefined) {
         return match;
       }
     }
-    for (const bubble of shown) {
+    for (const bubble of visible) {
       if (bubble.isConnected && bubble.getBoundingClientRect().width > 0) {
         return bubble;
       }
     }
     return null;
   }
-  const shown = [...doc.querySelectorAll<HTMLElement>('.bubble.bubble--shown')];
   for (const label of TOOLBAR_PRIORITY) {
     const match = shown.find((root) => root.getAttribute('aria-label') === label && root.isConnected);
     if (match !== undefined) {
