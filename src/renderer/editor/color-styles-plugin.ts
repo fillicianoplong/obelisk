@@ -71,6 +71,11 @@ function syncColorSheet(
       `.page-sheet span[data-highlight="${color}"] { background-color: ${color}${ink}; }`,
       sheet.cssRules.length,
     );
+    const selectionInk = highlightIsLight(color) ? HIGHLIGHT_INK : 'var(--color-selection-text)';
+    sheet.insertRule(
+      `.page-sheet span[data-highlight="${color}"]::selection { background-color: color-mix(in srgb, var(--color-selection) 42%, ${color}); color: ${selectionInk}; }`,
+      sheet.cssRules.length,
+    );
   }
   if (lightHighlight) {
     sheet.insertRule(
