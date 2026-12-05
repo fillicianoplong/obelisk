@@ -12,6 +12,8 @@ import { slashMenuKeymap, slashMenuPlugin } from './slash/slash-menu-plugin.js';
 import { editorFormatKeymap } from './format-commands.js';
 import { paragraphFormatKeymap } from './paragraph-format-commands.js';
 import { codeBlockKeymap } from './keymap/code-tab.js';
+import { codeHighlightPlugin } from './code-highlight-plugin.js';
+import { codeBlockToolbarPlugin } from './code-block-toolbar-plugin.js';
 import { backspacePageBreak, editorKeysKeymap } from './keymap/editor-keys.js';
 import { editorHistoryKeymap, editorHistoryPlugins } from './history/index.js';
 import { typedShortcutInputRulesPlugin } from './keymap/input-rules.js';
@@ -94,6 +96,8 @@ export function createTabEditorState(doc?: Node): EditorState {
       structuredBlockCaretPlugin(),
       textPointerDragPlugin(),
       textFormatBubblePlugin(),
+      codeHighlightPlugin(),
+      codeBlockToolbarPlugin(),
       globalBlockToolbarPlugin(),
       drawingPointerSelectionPlugin(),
     ],

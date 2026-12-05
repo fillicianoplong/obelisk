@@ -358,7 +358,8 @@
       "properties": {
         "type": { "const": "code" },
         "id": { "$ref": "#/$defs/blockId" },
-        "text": { "type": "string", "maxLength": 100000 }
+        "text": { "type": "string", "maxLength": 100000 },
+        "language": { "type": "string", "maxLength": 32 }
       }
     },
     "dividerBlock": {

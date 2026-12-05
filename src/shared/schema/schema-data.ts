@@ -771,6 +771,10 @@ export const documentSchema: JsonSchema = {
         "text": {
           "type": "string",
           "maxLength": 100000
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 32
         }
       }
     },
