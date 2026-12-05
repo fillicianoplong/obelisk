@@ -283,6 +283,14 @@ export class ImageBlockView implements NodeView {
         if (event.target.closest('.image-resize-handle') !== null) {
           return;
         }
+        if (this.isPlaceholder() && this.placeholder.root.contains(event.target)) {
+          return;
+        }
+        if (this.dom.classList.contains('image-block--draw-mode')) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
         this.selectImageBlock();
       },
       true,
@@ -820,7 +828,13 @@ export class ImageBlockView implements NodeView {
     if (this.isPlaceholder() && this.placeholder.root.contains(event.target)) {
       return true;
     }
-    return event.target.closest('.image-resize-handle, .image-drawing-toolbar') !== null;
+    if (event.target.closest('.image-resize-handle, .image-drawing-toolbar') !== null) {
+      return true;
+    }
+    const onPicture = event.target.closest(
+      '.image-block-img, .image-block-figure, .image-block-orient, .image-block-frame',
+    ) !== null;
+    return onPicture;
   }
 
   selectNode(): void {
