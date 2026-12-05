@@ -101,7 +101,8 @@ test('blank textblock clicks use caret placement helpers instead of block select
     path.join(root, 'src/renderer/editor/layout/paginate-plugin.ts'),
     'utf8',
   );
-  assert.match(dragSource, /dispatchTextblockBlankCaret/);
+  assert.match(dragSource, /textblockBlankCaretPos/);
+  assert.doesNotMatch(dragSource, /dispatchTextblockBlankCaret\(view, event/);
   assert.doesNotMatch(dragSource, /selectBlockByIndex/);
   assert.match(paginateSource, /dispatchTextblockBlankCaret/);
   assert.doesNotMatch(
@@ -195,4 +196,143 @@ test('caretPosForTextblockBlank lands on the correct line end for padding and tr
 
   view.destroy();
   restore();
+});
+
+test('centered heading clicks resolve to the heading block, not the paragraph below', async () => {
+  const { createTabEditorState } = await loadRenderer(stateUrl);
+  const { editorDocFromDocument } = await loadRenderer(mappingUrl);
+  const {
+    posAtCoordsForEditor,
+    dispatchTextblockBlankCaret,
+    textblockBlankCaretPos,
+  } = await loadRenderer(pointerUrl);
+  const { blockPosAtIndex } = await loadRenderer(handleUrl);
+  const { document, window } = parseHTML('<!DOCTYPE html><html><body></body></html>');
+  const restore = prepareEditorDom(document, window);
+  globalThis.Element = window.Element;
+  const editorDoc = editorDocFromDocument({
+    view: 'pageless',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: {
+      id: '00000000-0000-4000-8000-000000000001',
+      align: 'left',
+      lineSpacing: 'single',
+      spaceBefore: 0,
+      spaceAfter: 0,
+      indents: { left: 0, first: 0, hanging: 0 },
+      content: [],
+    },
+    footer: {
+      id: '00000000-0000-4000-8000-000000000002',
+      align: 'left',
+      lineSpacing: 'single',
+      spaceBefore: 0,
+      spaceAfter: 0,
+      indents: { left: 0, first: 0, hanging: 0 },
+      content: [],
+    },
+    blocks: [
+      {
+        type: 'heading',
+        id: '00000000-0000-4000-8000-000000000010',
+        level: 2,
+        align: 'center',
+        lineSpacing: 'single',
+        spaceBefore: 0,
+        spaceAfter: 0,
+        content: [{ type: 'text', text: 'Section title' }],
+      },
+      {
+        type: 'paragraph',
+        id: '00000000-0000-4000-8000-000000000011',
+        align: 'left',
+        lineSpacing: 'single',
+        spaceBefore: 0,
+        spaceAfter: 0,
+        indents: { left: 0, first: 0, hanging: 0 },
+        content: [{ type: 'text', text: 'Body below' }],
+      },
+    ],
+  });
+  const host = document.createElement('div');
+  host.className = 'page-sheet';
+  document.body.append(host);
+  const view = new EditorView(host, { state: createTabEditorState(editorDoc) });
+  const h2 = view.dom.querySelector('h2');
+  const paragraph = view.dom.querySelector('p');
+  assert.ok(h2 instanceof window.HTMLElement);
+  assert.ok(paragraph instanceof window.HTMLElement);
+  const headingRect = { top: 80, left: 60, right: 560, bottom: 112, width: 500, height: 32, x: 60, y: 80 };
+  const bodyRect = { top: 128, left: 60, right: 560, bottom: 156, width: 500, height: 28, x: 60, y: 128 };
+  h2.getBoundingClientRect = () => headingRect;
+  paragraph.getBoundingClientRect = () => bodyRect;
+  const nodeDom = view.nodeDOM.bind(view);
+  view.nodeDOM = (p) => {
+    const headingPos = blockPosAtIndex(view.state.doc, 0);
+    const bodyPos = blockPosAtIndex(view.state.doc, 1);
+    if (p >= headingPos && p < headingPos + view.state.doc.child(0).nodeSize) {
+      return h2;
+    }
+    if (p >= bodyPos && p < bodyPos + view.state.doc.child(1).nodeSize) {
+      return paragraph;
+    }
+    return nodeDom(p);
+  };
+  const headingStart = blockPosAtIndex(view.state.doc, 0) + 1;
+  const headingEnd = headingStart + 'Section title'.length;
+  const bodyStart = blockPosAtIndex(view.state.doc, 1) + 1;
+  view.posAtCoords = ({ left, top }) => {
+    if (top >= bodyRect.top - 4) {
+      return { pos: bodyStart };
+    }
+    if (left >= 400) {
+      return { pos: headingEnd };
+    }
+    return { pos: headingStart };
+  };
+  view.coordsAtPos = (pos) => {
+    if (pos >= bodyStart) {
+      return { left: 60, right: 120, top: 128, bottom: 156 };
+    }
+    return { left: 220, right: 400, top: 88, bottom: 106 };
+  };
+  stubVisualLines(h2, [lineRect(88, 220, 180, 18)]);
+
+  const inkHit = posAtCoordsForEditor(view, 300, 96);
+  assert.ok(inkHit !== null);
+  assert.ok(
+    inkHit.pos >= headingStart && inkHit.pos <= headingEnd,
+    'press on heading text maps into the heading',
+  );
+
+  const hitX = 520;
+  const hitY = 96;
+  const hit = posAtCoordsForEditor(view, hitX, hitY);
+  assert.ok(hit !== null);
+  const blank = textblockBlankCaretPos(view, hitX, hitY, hit.pos);
+  assert.ok(blank !== null);
+  assert.ok(blank >= headingStart && blank <= headingEnd, 'caret stays inside the heading');
+  assert.ok(dispatchTextblockBlankCaret(view, hitX, hitY, hit.pos));
+  assert.notEqual(
+    view.state.selection.from,
+    bodyStart,
+    'blank heading click must not jump into the paragraph below',
+  );
+  assert.ok(
+    view.state.selection.from >= headingStart && view.state.selection.from <= headingEnd,
+    'blank heading click keeps the caret inside the heading',
+  );
+
+  view.destroy();
+  restore();
+});
+
+test('blank-space press can start a drag selection from the blank caret anchor', async () => {
+  const dragSource = await readFile(
+    path.join(root, 'src/renderer/editor/text-pointer-drag-plugin.ts'),
+    'utf8',
+  );
+  assert.match(dragSource, /blankAnchor/);
+  assert.match(dragSource, /extendCharacterSelection/);
+  assert.match(dragSource, /if \(!dragging && blankAnchor !== null\)/);
 });
