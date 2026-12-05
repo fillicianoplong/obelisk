@@ -155,7 +155,7 @@ test('a cold start with a missing .obk path shows the not-found message', { time
 
 test(
   'a second launch opens another file in the same window',
-  { skip: process.platform !== 'win32' ? 'requestSingleInstanceLock needs Windows for this launch path' : false, timeout: 120_000 },
+  { timeout: 120_000 },
   async (t) => {
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-explorer-second-'));
   const session = { child: undefined, client: undefined, userDataDir };
@@ -173,10 +173,12 @@ test(
     assert.equal(afterFirst.tabs[0].title, 'one.obk');
 
     const binary = electronBinary();
-    const otherData = await mkdtemp(path.join(tmpdir(), 'obelisk-explorer-second-user-'));
-    const again = launch(binary, ['.', second, `--user-data-dir=${otherData}`]);
-    await waitFor(again, () => again.exitCode !== null, 20_000);
-    assert.equal(again.exitCode, 0);
+    const again = launch(binary, ['.', second, `--user-data-dir=${session.userDataDir}`]);
+    const exitDeadline = Date.now() + 20_000;
+    while (again.exitCode === null && Date.now() < exitDeadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.equal(again.exitCode, 0, again.output);
 
     const afterSecond = await waitFor(
       session.child,
