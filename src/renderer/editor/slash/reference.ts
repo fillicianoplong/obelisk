@@ -86,6 +86,35 @@ export const SLASH_MENU_ENTRIES: readonly SlashMenuEntry[] = [
 
 export const SLASH_MENU_ITEM_LABELS: readonly string[] = EXISTING.map((item) => item.label);
 
+/** Block types a paragraph can become, and that Insert block can add. */
+export interface BlockKindChoice {
+  id: string;
+  label: string;
+  accessKey: string;
+  ref: SlashMenuBlockRef;
+}
+
+export const BLOCK_KIND_CHOICES: readonly BlockKindChoice[] = [
+  { id: 'text', label: 'Text', accessKey: 'x', ref: { kind: 'paragraph' } },
+  { id: 'heading-1', label: 'Heading 1', accessKey: '1', ref: { kind: 'heading', level: 1 } },
+  { id: 'heading-2', label: 'Heading 2', accessKey: '2', ref: { kind: 'heading', level: 2 } },
+  { id: 'heading-3', label: 'Heading 3', accessKey: '3', ref: { kind: 'heading', level: 3 } },
+  { id: 'bulleted', label: 'Bulleted list', accessKey: 'b', ref: { kind: 'bulleted-list' } },
+  { id: 'numbered', label: 'Numbered list', accessKey: 'n', ref: { kind: 'numbered-list' } },
+  { id: 'checklist', label: 'Checklist', accessKey: 'k', ref: { kind: 'checklist' } },
+  { id: 'quote', label: 'Quote', accessKey: 'q', ref: { kind: 'quote' } },
+  { id: 'code', label: 'Code block', accessKey: 'c', ref: { kind: 'code' } },
+  { id: 'horizontal', label: 'Horizontal line', accessKey: 'h', ref: { kind: 'divider' } },
+  { id: 'page-break', label: 'Page break', accessKey: 'p', ref: { kind: 'page-break' } },
+  { id: 'table', label: 'Table', accessKey: 't', ref: { kind: 'table' } },
+  { id: 'image', label: 'Image', accessKey: 'i', ref: { kind: 'image' } },
+  { id: 'equation', label: 'Equation', accessKey: 'e', ref: { kind: 'equation' } },
+  { id: 'diagram', label: 'Diagram', accessKey: 'd', ref: { kind: 'diagram' } },
+  { id: 'columns', label: 'Columns', accessKey: 'o', ref: { kind: 'columns', count: 2 } },
+  { id: 'drawing', label: 'Drawing', accessKey: 'w', ref: { kind: 'drawing' } },
+  { id: 'signature', label: 'Signature', accessKey: 's', ref: { kind: 'signature' } },
+];
+
 /** Lowercase search aliases from the Slash menu reference. */
 export const SLASH_ITEM_SEARCH_WORDS: Readonly<Record<string, readonly string[]>> = {
   text: ['paragraph', 'p'],
