@@ -152,6 +152,20 @@
   top: 0;
 }
 
+.context-menu-host,
+.menu-flyout-layer .menu-flyout {
+  --menu-max-width: calc(100vw - (var(--space-s) * 2));
+  --menu-max-height: calc(100vh - (var(--space-s) * 2));
+}
+
+.context-menu-host .menu-panel--root,
+.menu-flyout-layer .menu-flyout {
+  max-height: var(--menu-max-height);
+  max-width: var(--menu-max-width);
+  overflow-x: auto;
+  overflow-y: auto;
+}
+
 .context-menu-host .menu-item-slot > .menu-panel {
   display: none;
 }
