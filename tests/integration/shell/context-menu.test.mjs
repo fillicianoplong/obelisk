@@ -134,8 +134,9 @@ async function waitForMenu(client, predicate, label) {
 }
 
 async function focusBlockTurnInto(client) {
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2, button: 'none' });
   let focused = '';
-  for (let index = 0; index < 12; index += 1) {
+  for (let index = 0; index < 24; index += 1) {
     await pressKey(client, 'ArrowDown', 'ArrowDown', 40);
     const snap = await evaluate(client, SNAPSHOT);
     focused = snap.focused ?? '';

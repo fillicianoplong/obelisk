@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { loadRenderer } from './load-renderer.mjs';
+
+const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.url);
+const menuUrl = new URL('../../../src/renderer/editor/menu-commands.ts', import.meta.url);
+const ctxUrl = new URL('../../../src/renderer/shell/contextmenu/model.ts', import.meta.url);
+const targetUrl = new URL('../../../src/renderer/shell/contextmenu/target.ts', import.meta.url);
+
+test('Turn into lists every block type and converts a paragraph', async () => {
+  const { createTabEditorState, insertText } = await loadRenderer(stateUrl);
+  const { editorMenuCommand } = await loadRenderer(menuUrl);
+  const { composeContextMenu, menuEntryLabels } = await loadRenderer(ctxUrl);
+  const labels = menuEntryLabels(composeContextMenu('block'));
+  const turnAt = labels.indexOf('Turn into');
+  for (const label of [
+    'Text',
+    'Heading 1',
+    'Heading 2',
+    'Heading 3',
+    'Bulleted list',
+    'Numbered list',
+    'Checklist',
+    'Quote',
+    'Code block',
+    'Horizontal line',
+    'Page break',
+    'Table',
+    'Image',
+    'Equation',
+    'Diagram',
+    'Columns',
+    'Drawing',
+    'Signature',
+  ]) {
+    assert.ok(labels.indexOf(label) > turnAt, label);
+  }
+  let state = insertText(createTabEditorState(), 'Hello');
+  let next = state;
+  assert.equal(editorMenuCommand('block-turn-into-heading-1')(state, (tr) => {
+    next = state.apply(tr);
+  }), true);
+  assert.equal(next.doc.child(0).type.name, 'heading');
+  assert.equal(next.doc.child(0).textContent, 'Hello');
+  state = next;
+  assert.equal(editorMenuCommand('block-turn-into-image')(state, (tr) => {
+    next = state.apply(tr);
+  }), true);
+  assert.equal(next.doc.child(0).attrs.blockType, 'image');
+  assert.equal(next.doc.child(1).type.name, 'paragraph');
+  assert.equal(next.selection.$from.parent.type.name, 'paragraph');
+});
+
+test('Insert block adds the chosen type above or below the nearest block', async () => {
+  const { createTabEditorState, insertText } = await loadRenderer(stateUrl);
+  const { editorMenuCommand } = await loadRenderer(menuUrl);
+  const { composeContextMenu, menuEntryLabels } = await loadRenderer(ctxUrl);
+  const { insertSideForClientY } = await loadRenderer(targetUrl);
+  assert.equal(insertSideForClientY(100, 80, 120), 'above');
+  assert.equal(insertSideForClientY(100, 80, 140), 'below');
+  assert.equal(insertSideForClientY(100, 0, 90), 'above');
+  const belowLabels = menuEntryLabels(composeContextMenu('image', { insertSide: 'below' }));
+  const aboveLabels = menuEntryLabels(composeContextMenu('signature', { insertSide: 'above' }));
+  assert.ok(belowLabels.includes('Insert block'));
+  assert.ok(aboveLabels.includes('Insert block'));
+  assert.equal(aboveLabels.includes('Turn into'), false);
+  let state = insertText(createTabEditorState(), 'Stay');
+  let next = state;
+  assert.equal(editorMenuCommand('insert-block-above-quote')(state, (tr) => {
+    next = state.apply(tr);
+  }), true);
+  assert.equal(next.doc.child(0).type.name, 'blockquote');
+  assert.equal(next.doc.child(1).textContent, 'Stay');
+  state = next;
+  assert.equal(editorMenuCommand('insert-block-below-table')(state, (tr) => {
+    next = state.apply(tr);
+  }), true);
+  assert.equal(next.doc.child(0).type.name, 'blockquote');
+  assert.equal(next.doc.child(1).attrs.blockType, 'table');
+  assert.equal(next.doc.child(2).textContent, 'Stay');
+});

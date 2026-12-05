@@ -5,7 +5,7 @@ import { insertTextBlock } from './block-commands.js';
 import { withPlainParagraphAfter } from './structured-block-trailing.js';
 import type { TextBlockKind } from './schema/index.js';
 import { newBlockId } from './block-id.js';
-import { applyBlockMenuAction, blockMenuActionEnabled } from './block-gutter.js';
+import { applyBlockMenuAction, blockMenuActionEnabled, insertBlockMenuCommand } from './block-gutter.js';
 import {
   blockMenuLockIndex,
   caretBlockIndex,
@@ -131,6 +131,10 @@ export function editorMenuCommand(menuId: string): Command | null {
   }
   if (menuId === 'block-move-down') {
     return moveBlocksDownCommand();
+  }
+  const insertedBlock = insertBlockMenuCommand(menuId);
+  if (insertedBlock !== null) {
+    return insertedBlock;
   }
   if (menuId === 'block-insert-above' || menuId === 'block-insert-below') {
     return (state, dispatch, view) => applyBlockMenuAction(
