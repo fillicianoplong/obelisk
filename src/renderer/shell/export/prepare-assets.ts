@@ -1,5 +1,6 @@
 import type { DocumentMessage, ExportAssets, JsonObject } from '../../../shared/ipc/types.js';
-import { diagramExportPng } from './diagram-png.js';
+import { parseDiagramCanvas } from '../../../shared/diagram/shape-model.js';
+import { diagramExportPng, shapeDiagramPng } from './diagram-png.js';
 import { formulaPngFromLatex } from './formula-png.js';
 import type { ImageBlock } from '../../../shared/schema/types.js';
 import { flattenImageWithDrawing } from '../../../shared/drawing/flatten.js';
@@ -152,6 +153,13 @@ export async function prepareExportAssets(document: DocumentMessage): Promise<Ex
       continue;
     }
     if (block.type === 'diagram') {
+      const shapes = parseDiagramCanvas(block.canvas);
+      if (shapes !== null) {
+        const raster = await shapeDiagramPng(shapes);
+        firstFramePngs.push(raster);
+        images.push(raster);
+        continue;
+      }
       const png = typeof block.id === 'string' ? await pngFromEditor(block.id) : null;
       const raster = png ?? (await diagramExportPng());
       firstFramePngs.push(raster ?? '');

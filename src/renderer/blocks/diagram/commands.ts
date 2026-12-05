@@ -1,13 +1,18 @@
-import type { Command, EditorState } from 'prosemirror-state';
+import type { Command, EditorState, Transaction } from 'prosemirror-state';
+import { diagramCanvasToJson } from '../../../shared/diagram/shape-model.js';
 import type { JsonObject } from '../../../shared/ipc/types.js';
 import { blockPosAtIndex, caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
+import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
-import { parsePayload, stringifyPayload } from '../structured/payload.js';
+import { stringifyPayload } from '../structured/payload.js';
 import {
-  defaultDiagramSource,
+  diagramPayloadEqual,
+  diagramPayloadFromBlock,
+  diagramPayloadJson,
   type DiagramBlockPayload,
-  diagramPayloadString,
+  newShapeDiagramPayload,
+  parseDiagramPayload,
 } from './document.js';
 
 function insertDiagramPos(tr: EditorState['tr'], after: number | undefined): number {
@@ -26,15 +31,24 @@ export function createDiagramNode(
   block: JsonObject,
   blockId: string,
 ): ReturnType<EditorState['schema']['nodes']['structured_block']['create']> {
+  const payload = diagramPayloadFromBlock({ ...block, type: 'diagram', id: blockId });
   return schema.nodes.structured_block.create({
     blockId,
     blockType: 'diagram',
-    payload: diagramPayloadString({
-      type: 'diagram',
-      id: blockId,
-      source: typeof block.source === 'string' ? block.source : defaultDiagramSource(),
-    }),
+    payload: stringifyPayload(diagramPayloadJson(payload)),
   });
+}
+
+export function replaceDiagramPayload(
+  tr: Transaction,
+  pos: number,
+  attrs: Record<string, unknown>,
+  payload: DiagramBlockPayload,
+): Transaction {
+  return markCloseHistoryGroup(tr.setNodeMarkup(pos, undefined, {
+    ...attrs,
+    payload: stringifyPayload(diagramPayloadJson(payload)),
+  }));
 }
 
 export function insertDiagramCommand(): Command {
@@ -43,7 +57,7 @@ export function insertDiagramCommand(): Command {
     const node = state.schema.nodes.structured_block.create({
       blockId,
       blockType: 'diagram',
-      payload: stringifyPayload({ source: defaultDiagramSource() }),
+      payload: stringifyPayload(diagramPayloadJson(newShapeDiagramPayload())),
     });
     const index = caretBlockIndex(state);
     const current = state.doc.child(index);
@@ -69,16 +83,16 @@ export function diagramBlockJsonFromAttrs(
   blockId: string,
   attrs: Record<string, unknown>,
 ): JsonObject {
-  const payload = parsePayload(attrs.payload);
-  const raw = payload && typeof payload.source === 'string' ? payload.source : defaultDiagramSource();
-  const source = raw.trim().length > 0 ? raw : defaultDiagramSource();
-  return {
+  const payload = parseDiagramPayload(attrs) ?? diagramPayloadFromBlock({});
+  const json: JsonObject = {
     type: 'diagram',
     id: blockId,
-    source,
+    source: payload.source,
   };
+  if (payload.canvas !== null) {
+    json.canvas = diagramCanvasToJson(payload.canvas);
+  }
+  return json;
 }
 
-export function diagramPayloadEqual(left: DiagramBlockPayload, right: DiagramBlockPayload): boolean {
-  return left.source === right.source;
-}
+export { diagramPayloadEqual };
