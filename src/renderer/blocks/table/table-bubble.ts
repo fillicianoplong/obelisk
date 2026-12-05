@@ -119,7 +119,6 @@ export class TableBubble {
     );
 
     this.toolbar.divider('div-structure', true);
-    this.toolbar.section('table-section', 'Table');
 
     const rowsDropdown = new BubbleDropdown({
       label: 'Rows',
