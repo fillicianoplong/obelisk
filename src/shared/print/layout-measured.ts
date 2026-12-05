@@ -1,6 +1,8 @@
 import type { DocumentMessage, ExportAssets, JsonObject } from '../ipc/types.js';
 import {
   ATOMIC_BLOCK_TYPES,
+  PRINT_TABLE_BLOCK_MARGIN_PX,
+  PRINT_TABLE_ROW_HEIGHT_PX,
   printBodyTextAreaHeight,
 } from './constants.js';
 import { orderedAssetSlots } from './assets.js';
@@ -14,6 +16,7 @@ import type { MeasuredPrintUnit } from './measure-script.js';
 import { renderFlowLineHtml } from './flow-line.js';
 import { bodyColumnWidthPx, lineHeightPxForBlock, simulatedLineCount } from './wrap.js';
 import { estimateBlockHeight } from './measure.js';
+import { estimateTableRowHeightPx } from './table-print-measure.js';
 import { flattenBlocksForPrint, printBlockAt } from './flatten-blocks.js';
 
 export { estimatePrintPageCount, buildFlowBodyHtml } from './flow-body.js';
@@ -74,6 +77,71 @@ export function simulateMeasuredUnits(document: DocumentMessage): MeasuredPrintU
   return units;
 }
 
+/** Simulated flow units for page-count estimate only (row-split tables). */
+export function simulatePaginatePageCountUnits(document: DocumentMessage): MeasuredPrintUnit[] {
+  const pageBox = printPageBox(document);
+  const columnWidthPx = bodyColumnWidthPx(pageBox);
+  const units: MeasuredPrintUnit[] = [];
+  const flatBlocks = flattenBlocksForPrint(document);
+  const marginTop = Math.floor(PRINT_TABLE_BLOCK_MARGIN_PX / 2);
+  const marginBottom = PRINT_TABLE_BLOCK_MARGIN_PX - marginTop;
+  for (let blockIndex = 0; blockIndex < flatBlocks.length; blockIndex += 1) {
+    const block = flatBlocks[blockIndex]!;
+    const type = typeof block.type === 'string' ? block.type : '';
+    if (type === 'pageBreak') {
+      units.push({ blockIndex, lineIndex: 0, height: 0, startsBlock: true, atomic: true });
+      continue;
+    }
+    if (type === 'table') {
+      const tableRows = Array.isArray(block.rows) ? block.rows : [];
+      const rowCount = tableRows.length > 0 ? tableRows.length : 1;
+      for (let rowIndex = 0; rowIndex < rowCount; rowIndex += 1) {
+        const row = tableRows[rowIndex];
+        let height = isRecord(row) ? estimateTableRowHeightPx(row) : PRINT_TABLE_ROW_HEIGHT_PX;
+        if (rowIndex === 0) {
+          height += marginTop;
+        }
+        if (rowIndex === rowCount - 1) {
+          height += marginBottom;
+        }
+        units.push({
+          blockIndex,
+          lineIndex: rowIndex,
+          height,
+          startsBlock: rowIndex === 0,
+          atomic: false,
+          tableInternal: true,
+          tableRowIndex: rowIndex,
+        });
+      }
+      continue;
+    }
+    if (ATOMIC_BLOCK_TYPES.has(type)) {
+      units.push({
+        blockIndex,
+        lineIndex: 0,
+        height: estimateBlockHeight(block),
+        startsBlock: true,
+        atomic: true,
+      });
+      continue;
+    }
+    const lines = simulatedLineCount(block, columnWidthPx);
+    const lineHeight = lineHeightPxForBlock(block);
+    for (let lineIndex = 0; lineIndex < lines; lineIndex += 1) {
+      units.push({
+        blockIndex,
+        lineIndex,
+        height: lineHeight,
+        startsBlock: lineIndex === 0,
+        atomic: false,
+        lineCount: lines,
+      });
+    }
+  }
+  return units;
+}
+
 export function measuredUnitsToFlow(
   document: DocumentMessage,
   measured: readonly MeasuredPrintUnit[],
@@ -87,6 +155,8 @@ export function measuredUnitsToFlow(
       height: unit.height,
       kind: isBreak ? 'page-break' as const : 'line',
       startsBlock: unit.startsBlock,
+      tableInternal: unit.tableInternal,
+      tableRowIndex: unit.tableRowIndex,
     };
   });
 }

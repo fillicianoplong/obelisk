@@ -118,8 +118,8 @@
 }
 
 .ProseMirror.page-sheet > :is(p, h1, h2, h3, h4, h5, h6, blockquote, pre, .code-block-host, hr) {
-  margin-block: var(--space-2xs) 0;
-  padding: var(--space-xs);
+  margin-block: calc(var(--space-2xs) * var(--page-zoom, 1)) 0;
+  padding: calc(var(--space-xs) * var(--page-zoom, 1));
 }
 
 .page-sheet h1,
@@ -168,7 +168,9 @@
 
 .page-sheet pre[data-code-block] {
   margin: 0;
-  padding: var(--space-xs) var(--space-s);
+  padding:
+    calc(var(--space-xs) * var(--page-zoom, 1))
+    calc(var(--space-s) * var(--page-zoom, 1));
   font-family: Consolas, 'Courier New', monospace;
   background: var(--color-surface-subtle);
   border: var(--size-focus-inner) solid var(--color-border-subtle);

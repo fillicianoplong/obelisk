@@ -360,6 +360,47 @@ export function pointerOverBlockContentBox(
 
 export { blockPointerBandRect } from '../page-break-pointer.js';
 
+function blockIndexForPointerBand(
+  view: EditorView,
+  clientX: number,
+  clientY: number,
+  clickPage: number | null,
+): number | null {
+  const { doc } = view.state;
+  let bestIndex: number | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (let index = 0; index < doc.childCount; index += 1) {
+    if (clickPage !== null && !blockOverlapsPageFrame(view, index, clickPage)) {
+      continue;
+    }
+    const content = blockContentElement(view, index);
+    if (content === null) {
+      continue;
+    }
+    const rect = content.getBoundingClientRect();
+    const slackTop = doc.child(index).isTextblock ? 4 : 4;
+    const slackBottom = doc.child(index).isTextblock ? 4 : 4;
+    const slackX = doc.child(index).isTextblock ? 16 : 4;
+    const inBand = clientX >= rect.left - slackX
+      && clientX <= rect.right + slackX
+      && clientY >= rect.top - slackTop
+      && clientY <= rect.bottom + slackBottom;
+    if (!inBand) {
+      continue;
+    }
+    const distance = clientY < rect.top
+      ? rect.top - clientY
+      : clientY > rect.bottom
+        ? clientY - rect.bottom
+        : 0;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestIndex = index;
+    }
+  }
+  return bestIndex;
+}
+
 export function blockIndexForGapClick(view: EditorView, clientY: number, clickPage: number | null): number {
   const { doc } = view.state;
   if (doc.childCount === 0) {
@@ -483,15 +524,19 @@ export function posAtCoordsForEditor(
       if (pointerHitsTextInk(view, clientX, clientY, raw.pos)) {
         return raw;
       }
+      const bandIndex = blockIndexForPointerBand(view, clientX, clientY, clickPage);
+      const targetIndex = bandIndex ?? index;
+      return { pos: caretPosForBlock(view, targetIndex, clientY), inside: -1 };
     }
     if (onPage && onBox && pointerPosInListItem(view.state.doc, index, raw.pos)) {
       return raw;
     }
-    if (onPage && onBox && !isGapCaretBlock(node)) {
+    if (onPage && onBox && !node.isTextblock && !isGapCaretBlock(node)) {
       return raw;
     }
   }
-  const blockIndex = blockIndexForGapClick(view, clientY, clickPage);
+  const bandIndex = blockIndexForPointerBand(view, clientX, clientY, clickPage);
+  const blockIndex = bandIndex ?? blockIndexForGapClick(view, clientY, clickPage);
   return { pos: caretPosForBlock(view, blockIndex, clientY), inside: -1 };
 }
 

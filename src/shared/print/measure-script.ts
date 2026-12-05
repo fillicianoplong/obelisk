@@ -51,4 +51,7 @@ export interface MeasuredPrintUnit {
   startsBlock: boolean;
   atomic: boolean;
   lineCount?: number;
+  /** Table body row: paginate inside the block like the editor pages view. */
+  tableInternal?: boolean;
+  tableRowIndex?: number;
 }

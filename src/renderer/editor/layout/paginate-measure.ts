@@ -10,6 +10,7 @@ const ATOMIC_STRUCTURED = new Set([
   'formula',
   'equation',
   'foreign',
+  'canvas',
 ]);
 
 export interface RawFlowUnit {
@@ -20,6 +21,9 @@ export interface RawFlowUnit {
   bottom: number;
   startsBlock: boolean;
   columnsInternal?: boolean;
+  tableInternal?: boolean;
+  tableRowIndex?: number;
+  tableStartsPastPageContent?: boolean;
   atomic?: boolean;
   spacerAtBlock?: boolean;
   blockFitsOnePage?: boolean;
@@ -75,14 +79,25 @@ export function measureElementBand(
 export function measureTableRows(
   dom: HTMLElement,
   blockPos: number,
+  pageContentBottom: number | null,
+  stackTopBeforeTable: number | null = null,
 ): RawFlowUnit[] {
   const raw: RawFlowUnit[] = [];
-  const rows = dom.querySelectorAll('.obelisk-table tr');
+  const rows = [...dom.querySelectorAll('.obelisk-table tr')].filter(
+    (row) => !row.classList.contains('table-page-spacer-row'),
+  );
+  const multiRow = rows.length > 1;
   rows.forEach((row, index) => {
-    if (!(row instanceof HTMLElement)) {
+    if (typeof row.getBoundingClientRect !== 'function') {
       return;
     }
     const rect = row.getBoundingClientRect();
+    const startsPastContent = index === 0
+      && multiRow
+      && pageContentBottom !== null
+      && rect.top >= pageContentBottom - 1
+      && stackTopBeforeTable !== null
+      && stackTopBeforeTable < pageContentBottom - 1;
     raw.push({
       kind: 'line',
       pos: blockPos,
@@ -90,8 +105,11 @@ export function measureTableRows(
       top: rect.top,
       bottom: rect.bottom,
       startsBlock: index === 0,
-      atomic: true,
-      spacerAtBlock: true,
+      atomic: multiRow ? false : true,
+      spacerAtBlock: multiRow && index === 0 ? true : multiRow ? undefined : true,
+      tableInternal: multiRow ? true : undefined,
+      tableRowIndex: multiRow ? index : undefined,
+      tableStartsPastPageContent: startsPastContent ? true : undefined,
     });
   });
   if (raw.length === 0) {
@@ -107,10 +125,12 @@ export function measureCodeBlockLines(
   box: PageBox,
   lineRects: (element: HTMLElement) => DOMRect[],
   lineStart: (rect: DOMRect, fallback: number) => number,
+  heightScale: number,
 ): RawFlowUnit[] {
+  const scale = Number.isFinite(heightScale) && heightScale > 0 ? heightScale : 1;
   const rects = lineRects(pre);
   const blockRect = pre.getBoundingClientRect();
-  const blockHeight = blockRect.height;
+  const blockHeight = blockRect.height / scale;
   const limit = textAreaHeight(box);
   const fitsOnePage = blockHeight <= limit + 1;
   if (rects.length === 0) {
@@ -126,20 +146,15 @@ export function measureCodeBlockLines(
       spacerAtBlock: fitsOnePage,
     }];
   }
-  // Pagination widgets cannot sit inside code_block text; one unit avoids invalid gap pos.
   if (!fitsOnePage) {
-    const lastRect = rects[rects.length - 1] ?? blockRect;
-    return [{
-      kind: 'line',
-      pos: contentStart,
+    return rects.map((rect, index) => ({
+      kind: 'line' as const,
+      pos: index === 0 ? contentStart : lineStart(rect, contentStart),
       blockPos,
-      top: blockRect.top,
-      bottom: lastRect.bottom,
-      startsBlock: true,
-      blockFitsOnePage: false,
-      blockHeight: blockHeight,
-      spacerAtBlock: true,
-    }];
+      top: rect.top,
+      bottom: rect.bottom,
+      startsBlock: index === 0,
+    }));
   }
   return rects.map((rect, index) => ({
     kind: 'line',

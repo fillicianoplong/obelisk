@@ -33,7 +33,6 @@ import { ParagraphDialog, paragraphDialogApplyOptions } from './paragraph/Paragr
 import { paragraphDialogInitial, paragraphDialogValueToFormat } from './paragraph/model.js';
 import { ExportDialog } from './export/ExportDialog.js';
 import { prepareExportAssets } from './export/assets.js';
-import { buildPrintHtmlDocument } from '../../shared/print/html-document.js';
 import { ShortcutsDialog } from './shortcuts/ShortcutsDialog.js';
 import { exportFormatFromCommand } from './export/model.js';
 import { EDITOR_SHELL_COMMAND, type EditorShellCommandDetail } from '../editor/editor-command-event.js';
@@ -283,18 +282,6 @@ export function Shell() {
   const putRecoveryRef = useRef<(tabId: string, revision: number) => Promise<void>>(async () => {});
 
   const activeTab = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
-  const documentPageCount = useMemo(() => {
-    if (activeTab === undefined || isShellTab(activeTab)) {
-      return undefined;
-    }
-    const { document } = documentForTab(activeTab);
-    return buildPrintHtmlDocument(document, {
-      mathml: [],
-      formulaPngs: [],
-      firstFramePngs: [],
-      images: [],
-    }).pageCount;
-  }, [activeTab]);
   const statusDocumentText = useDebouncedStatusText(
     activeTab?.id ?? '',
     activeTab !== undefined && !isShellTab(activeTab) ? activeTab.editor : null,
@@ -2149,7 +2136,6 @@ export function Shell() {
             ));
           }}
           fileHandle={activeTab.handle ?? null}
-          documentPageCount={documentPageCount}
           onShowPageEdgesChange={setShowPageEdges}
           onSpellingPrefChange={(enabled) => {
             setSpellingOn(enabled);

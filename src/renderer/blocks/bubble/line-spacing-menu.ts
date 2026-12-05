@@ -204,8 +204,29 @@ export function createLineSpacingTool(options: LineSpacingMenuOptions): HTMLElem
     setOpen(!open);
   });
 
+  const destroy = (): void => {
+    setOpen(false);
+    if (menu.parentElement === doc.body) {
+      menu.remove();
+    }
+  };
+  host.dataset.lineSpacingTool = 'true';
+  (host as HTMLElement & { __destroyLineSpacingTool?: () => void }).__destroyLineSpacingTool = destroy;
+
   host.append(button, menu);
   return host;
+}
+
+export function destroyLineSpacingTool(host: HTMLElement): void {
+  const destroy = (host as HTMLElement & { __destroyLineSpacingTool?: () => void }).__destroyLineSpacingTool;
+  if (destroy !== undefined) {
+    destroy();
+    return;
+  }
+  const menu = host.querySelector<HTMLElement>('.bubble-line-spacing-menu');
+  if (menu !== null && menu.parentElement === host.ownerDocument.body) {
+    menu.remove();
+  }
 }
 
 export function syncLineSpacingMenuButton(

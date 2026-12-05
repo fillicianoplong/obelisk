@@ -40,6 +40,12 @@ export interface FlowUnit {
   startsBlock: boolean;
   /** Column row segments paginate inside the block; the sheet does not insert a spacer. */
   columnsInternal?: boolean;
+  /** Table body rows paginate inside the block; gaps are applied in the table DOM. */
+  tableInternal?: boolean;
+  /** 0-based row index within a table block. */
+  tableRowIndex?: number;
+  /** First table row already sits below the page text band (margin overflow). */
+  tableStartsPastPageContent?: boolean;
   /** A page break sits after the space below the block before it; that space fills the page first. */
   leadingMargin?: number;
   /** The whole block is one unit (image, table row, short code block, etc.). */
@@ -194,7 +200,7 @@ export function pageCountLabel(page: number, total: number): string {
   return `Page ${current} of ${pages}`;
 }
 
-function gapAfterUsed(used: number, box: PageBox): number {
+export function gapAfterUsed(used: number, box: PageBox): number {
   const remain = Math.max(0, textAreaHeight(box) - used);
   return remain + box.marginBottom + box.gap + box.marginTop;
 }
@@ -206,7 +212,7 @@ export function spacerRenderHeight(spacer: LayoutSpacer, _box: PageBox): number 
 
 /** Document position for a page-gap widget before a flow unit. */
 export function spacerPosForUnit(unit: FlowUnit): number {
-  if (unit.spacerAtBlock === true || unit.atomic === true) {
+  if (unit.spacerAtBlock === true) {
     return unit.blockPos;
   }
   return unit.startsBlock ? unit.blockPos : unit.pos;
@@ -218,6 +224,50 @@ export function unitOverflowsPage(used: number, height: number, limit: number): 
 
 function breakPosForUnit(unit: FlowUnit): number {
   return spacerPosForUnit(unit);
+}
+
+/** Highest 0-based page index that holds substantive content or a break. */
+/** For tests: substantive units grouped by assigned page index. */
+export function substantiveUnitsOnPages(
+  units: readonly FlowUnit[],
+  unitPage: readonly number[],
+): Map<number, { index: number; unit: FlowUnit }[]> {
+  const map = new Map<number, { index: number; unit: FlowUnit }[]>();
+  for (let index = 0; index < units.length; index += 1) {
+    const unit = units[index];
+    const onPage = unitPage[index];
+    if (unit === undefined || onPage === undefined) {
+      continue;
+    }
+    if (unit.kind === 'page-break' || unit.height > TEXT_SLACK_PX) {
+      const list = map.get(onPage) ?? [];
+      list.push({ index, unit });
+      map.set(onPage, list);
+    }
+  }
+  return map;
+}
+
+export function contentHighPage(
+  units: readonly FlowUnit[],
+  unitPage: readonly number[],
+): number {
+  let high = 0;
+  for (let index = 0; index < units.length; index += 1) {
+    const unit = units[index];
+    const onPage = unitPage[index];
+    if (unit === undefined || onPage === undefined) {
+      continue;
+    }
+    if (unit.kind === 'page-break') {
+      high = Math.max(high, onPage);
+      continue;
+    }
+    if (unit.height > TEXT_SLACK_PX) {
+      high = Math.max(high, onPage);
+    }
+  }
+  return high;
 }
 
 export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayout {
@@ -251,8 +301,20 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
       && used > TEXT_SLACK_PX) {
       advance(breakPosForUnit(unit));
     }
-    if (unit.columnsInternal === true) {
-      if (unitOverflowsPage(used, height, limit)) {
+    if (unit.columnsInternal === true || unit.tableInternal === true) {
+      const firstTableRow = unit.tableInternal === true && unit.tableRowIndex === 0;
+      const pastMarginOnSharedPage = firstTableRow
+        && unit.tableStartsPastPageContent === true
+        && unit.blockFitsOnePage === true
+        && page === 0
+        && used > TEXT_SLACK_PX;
+      const moveTableBlock = firstTableRow && (
+        pastMarginOnSharedPage
+        || unitOverflowsPage(used, height, limit)
+      );
+      if (moveTableBlock) {
+        advance(breakPosForUnit(unit));
+      } else if (height > TEXT_SLACK_PX && unitOverflowsPage(used, height, limit)) {
         page += 1;
         used = 0;
       }
@@ -280,8 +342,9 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
     used += height;
   }
 
+  const high = contentHighPage(units, unitPage);
   return {
-    pageCount: page + 1,
+    pageCount: high + 1,
     spacers,
     unitPage,
   };

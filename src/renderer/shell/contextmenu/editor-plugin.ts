@@ -8,7 +8,6 @@ import {
   emptyBlockHandleState,
   lockBlockMenuGutter,
   applyGripBlockSelection,
-  blockIndexAtClientPoint,
   selectBlockByIndex,
   selectedBlockIndices,
   selectedBlockRange,
@@ -531,49 +530,8 @@ export function contextMenuEditorPlugin(tabId: string) {
         if (!(event.target instanceof Node) || view.dom.contains(event.target)) {
           return;
         }
-        // The block handle layer lives in the page region, outside the editor
-        // DOM. Leave those clicks to the gutter's own context-menu handler.
+        // Block grips live outside the editor DOM; the gutter overlay owns their menu.
         if (event.target instanceof Element && event.target.closest('.block-handle-layer') !== null) {
-          event.preventDefault();
-          event.stopPropagation();
-          let blockIndex = -1;
-          const handle = event.target.closest('[data-block-index]');
-          if (handle instanceof HTMLElement) {
-            const raw = Number(handle.dataset.blockIndex);
-            if (Number.isInteger(raw)) {
-              blockIndex = raw;
-            }
-          }
-          if (blockIndex < 0) {
-            const hit = blockIndexAtClientPoint(view, event.clientX, event.clientY);
-            if (hit !== null) {
-              blockIndex = hit;
-            }
-          }
-          if (blockIndex >= 0 && blockIndex < view.state.doc.childCount) {
-            const gripBeforeOpen = selectedBlockIndices(view.state);
-            if (
-              gripBeforeOpen.length <= 1
-              && !multiBlockSelectionIncludes(view.state, blockIndex)
-            ) {
-              const tr = selectBlockByIndex(view.state, blockIndex, false);
-              if (tr !== null) {
-                view.dispatch(markPreventEditorScrollToSelection(tr.setMeta('pointer', true)).setMeta('uiEvent', 'contextmenu'));
-                clearNativeTextSelection(view);
-              }
-            }
-            const detail: OpenGripContextMenuDetail = {
-              blockIndex,
-              clientX: event.clientX,
-              clientY: event.clientY,
-              screenX: event.screenX,
-              screenY: event.screenY,
-              keyboard: false,
-              selectionAnchor: view.state.selection.anchor,
-              selectionHead: view.state.selection.head,
-            };
-            view.dom.dispatchEvent(new CustomEvent(OPEN_GRIP_CONTEXT_MENU, { detail, bubbles: true }));
-          }
           return;
         }
         const region = view.dom.closest('.page-region');

@@ -18,6 +18,7 @@ import { pointerPosInListItem } from '../structured-block-caret.js';
 import { caretLineVisible } from '../../../shared/zoom.js';
 import type { FlowUnit, LayoutSpacer, PageBox, PageLayout } from './paginate.js';
 import { applyColumnPageFlow, clearColumnPageFlow } from '../../blocks/columns/column-paging.js';
+import { applyTablePageFlow, clearTablePageFlow } from '../../blocks/table/table-paging.js';
 import {
   type BlockSegment,
   caretBlockIndex,
@@ -59,7 +60,6 @@ export interface PageLayoutReport {
 export interface PaginationHost {
   getMode: () => 'pages' | 'pageless';
   getBox: () => PageBox;
-  getDocumentPageCount?: () => number | undefined;
   onLayout: (report: PageLayoutReport) => void;
 }
 
@@ -414,6 +414,7 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
   const boxKey = `${layoutBox.pageWidth}:${layoutBox.pageHeight}:${layoutBox.marginTop}:${layoutBox.marginRight}:${layoutBox.marginBottom}:${layoutBox.marginLeft}:${layoutBox.gap}:${zoomFactor}`;
   const hasColumns = view.dom.querySelector('.columns-block') !== null;
   clearColumnPageFlow(view);
+  clearTablePageFlow(view);
   let units: FlowUnit[];
   let layout: ReturnType<typeof paginateFlow>;
   const cached = caches.get(view);
@@ -431,7 +432,14 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
     layout = cached.layout;
   } else {
     // Column rows reflow across pages, so a document with columns is always measured in full.
-    const reusable = hasColumns || cached?.boxKey !== boxKey || breakCountChanged ? undefined : cached;
+    const structureUnchanged = cached !== undefined
+      && docStructureUnchanged(cached.doc, view.state.doc);
+    const reusable = hasColumns
+      || cached?.boxKey !== boxKey
+      || breakCountChanged
+      || !structureUnchanged
+      ? undefined
+      : cached;
     let measured = measureFlow(view, layoutBox, reusable, view.state.selection.head, zoomFactor);
     if (mode === 'pages' && hasColumns) {
       const initial = paginateFlow(measured.units, layoutBox);
@@ -450,12 +458,11 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
       layout,
     });
   }
-  const page = pageIndexAt(units, layout.unitPage, view.state.selection.head) + 1;
-  const documentPages = host.getDocumentPageCount?.();
-  const pageCount = Math.max(
+  const page = Math.min(
+    pageIndexAt(units, layout.unitPage, view.state.selection.head) + 1,
     layout.pageCount,
-    typeof documentPages === 'number' && documentPages > 0 ? documentPages : layout.pageCount,
   );
+  const pageCount = layout.pageCount;
   const label = pageCountLabel(page, pageCount);
   const signature = decorationSignature(mode, layout);
   const previous = paginationKey.getState(view.state) ?? EMPTY;
@@ -488,10 +495,16 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
         .setMeta(paginationKey, next));
       host.onLayout({ pageCount, page, label });
     }
-    if (mode === 'pages' && hasColumns) {
-      applyColumnPageFlow(view, box, layout.pageCount, mode);
+    if (mode === 'pages') {
+      if (hasColumns) {
+        applyColumnPageFlow(view, box, layout.pageCount, mode);
+      } else {
+        clearColumnPageFlow(view);
+      }
+      applyTablePageFlow(view, box, layout, units);
     } else {
       clearColumnPageFlow(view);
+      clearTablePageFlow(view);
     }
     return { pageCount, page, label };
   } finally {
@@ -534,7 +547,8 @@ export function paginationWidgetPos(doc: ProseNode, pos: number): number | null 
   for (let depth = $pos.depth; depth > 0; depth -= 1) {
     const name = $pos.node(depth).type.name;
     if (name === 'code_block') {
-      return $pos.before(depth);
+      const blockStart = $pos.before(depth);
+      return pos > blockStart ? pos : blockStart;
     }
     if (name === 'list_item' || name === 'checklist_item') {
       // Gap widgets cannot be direct children of <ul>/<ol>; place them inside the item.
@@ -737,6 +751,8 @@ function measureFlow(
     const padTop = style === undefined ? 0 : Number.parseFloat(style.paddingTop) || 0;
     const contentTop = sheet.getBoundingClientRect().top + padTop;
     const blockCount = view.state.doc.childCount;
+    const structureUnchanged = cached !== undefined
+      && docStructureUnchanged(cached.doc, view.state.doc);
     const fromBlockIndex = cached !== undefined && !cached.doc.eq(view.state.doc)
       ? firstChangedBlockIndex(cached.doc, view.state.doc)
       : 0;
@@ -754,6 +770,7 @@ function measureFlow(
     const incremental = fromBlockIndex > 0
       && cached !== undefined
       && !cached.doc.eq(view.state.doc)
+      && structureUnchanged
       && reuse;
     if (incremental) {
       let runningCursor = initialCursor;
@@ -824,12 +841,25 @@ function measureBlockAt(
       blockPos = offset;
     }
   });
-  const raw = collectRawForNode(view, box, node, blockPos, blockIndex, zoomFactor);
-  const { units, cursorAfter } = flowUnitsFromRaw(view, raw, startCursor);
+  const heightScale = Number.isFinite(zoomFactor) && zoomFactor > 0 ? zoomFactor : 1;
+  const sheet = view.dom;
+  const sheetStyle = sheet.ownerDocument.defaultView?.getComputedStyle(sheet);
+  const padTop = sheetStyle === undefined ? 0 : Number.parseFloat(sheetStyle.paddingTop) || 0;
+  const contentTop = sheet.getBoundingClientRect().top + padTop;
+  const pageContentBottom = contentTop + textAreaHeight(box) * heightScale;
+  const raw = collectRawForNode(view, box, node, blockPos, blockIndex, zoomFactor, startCursor);
+  const { units, cursorAfter } = flowUnitsFromRaw(view, raw, startCursor, pageContentBottom);
   return { blockIndex, blockPos, units, cursorAfter };
 }
 
-export function flowUnitsFromRaw(view: EditorView, raw: RawUnit[], startCursor: number): { units: FlowUnit[]; cursorAfter: number } {
+const MEASURE_TEXT_SLACK_PX = 1;
+
+export function flowUnitsFromRaw(
+  view: EditorView,
+  raw: RawUnit[],
+  startCursor: number,
+  pageContentBottom?: number,
+): { units: FlowUnit[]; cursorAfter: number } {
   let cursor = startCursor;
   const units: FlowUnit[] = [];
   for (const item of raw) {
@@ -848,11 +878,20 @@ export function flowUnitsFromRaw(view: EditorView, raw: RawUnit[], startCursor: 
     }
     const bottom = item.bottom;
     const bandHeight = Math.max(0, item.bottom - item.top);
+    const stackedHeight = bottom <= cursor ? bandHeight : Math.max(bandHeight, bottom - cursor);
     const height = item.atomic === true && item.startsBlock === true
-      ? bandHeight
+      ? stackedHeight
       : bottom <= cursor
         ? 0
         : bottom - cursor;
+    let tableStartsPastPageContent = item.tableStartsPastPageContent;
+    if (
+      tableStartsPastPageContent === true
+      && pageContentBottom !== undefined
+      && cursor >= pageContentBottom - MEASURE_TEXT_SLACK_PX
+    ) {
+      tableStartsPastPageContent = undefined;
+    }
     units.push({
       kind: 'line',
       pos: item.pos,
@@ -864,6 +903,9 @@ export function flowUnitsFromRaw(view: EditorView, raw: RawUnit[], startCursor: 
       spacerAtBlock: item.spacerAtBlock,
       blockFitsOnePage: item.blockFitsOnePage,
       blockHeight: item.blockHeight,
+      tableInternal: item.tableInternal,
+      tableRowIndex: item.tableRowIndex,
+      tableStartsPastPageContent,
     });
     if (bottom > cursor) {
       cursor = bottom;
@@ -879,6 +921,7 @@ function collectRawForNode(
   pos: number,
   blockIndex: number,
   zoomFactor: number,
+  stackTopBeforeBlock: number,
 ): RawUnit[] {
   const raw: RawUnit[] = [];
   const walk = (inner: ProseNode, innerPos: number) => {
@@ -894,7 +937,7 @@ function collectRawForNode(
       return;
     }
     if (inner.isTextblock || inner.isLeaf) {
-      measureBlock(view, inner, innerPos, raw, box, blockIndex, zoomFactor);
+      measureBlock(view, inner, innerPos, raw, box, blockIndex, zoomFactor, stackTopBeforeBlock);
       return;
     }
     inner.forEach((child, offset) => {
@@ -936,6 +979,7 @@ function measureBlock(
   box: PageBox,
   blockIndex: number,
   zoomFactor: number,
+  stackTopBeforeBlock: number,
 ): void {
   const heightScale = Number.isFinite(zoomFactor) && zoomFactor > 0 ? zoomFactor : 1;
   const dom = view.nodeDOM(pos);
@@ -948,7 +992,29 @@ function measureBlock(
   }
   const structuredType = structuredBlockType(node);
   if (structuredType === 'table') {
-    raw.push(...measureTableRows(dom, pos));
+    const sheet = view.dom;
+    const sheetStyle = sheet.ownerDocument.defaultView?.getComputedStyle(sheet);
+    const padTop = sheetStyle === undefined ? 0 : Number.parseFloat(sheetStyle.paddingTop) || 0;
+    const contentTop = sheet.getBoundingClientRect().top + padTop;
+    const pageContentBottom = contentTop + textAreaHeight(box) * heightScale;
+    const rows = measureTableRows(dom, pos, pageContentBottom, stackTopBeforeBlock);
+    const tableRect = dom.getBoundingClientRect();
+    const tableMargins = blockMarginInsetsPx(dom);
+    const tableHeight = tableRect.height / heightScale + tableMargins.top + tableMargins.bottom;
+    const limit = textAreaHeight(box);
+    const tableFitsOnePage = tableHeight > 0 && tableHeight <= limit + 1;
+    if (rows.length === 1) {
+      rows[0].blockFitsOnePage = tableFitsOnePage;
+      rows[0].blockHeight = tableFitsOnePage ? tableHeight : undefined;
+      if (tableFitsOnePage) {
+        rows[0].spacerAtBlock = true;
+      }
+    } else if (tableFitsOnePage) {
+      rows[0].blockFitsOnePage = true;
+      rows[0].blockHeight = tableHeight;
+    }
+    raw.push(...rows);
+    applySheetChildMargins(view, blockIndex, raw, pos, dom);
     return;
   }
   if (structuredType !== null && isAtomicStructuredType(structuredType)) {
@@ -969,7 +1035,7 @@ function measureBlock(
     const pre = codeBlockContentElement(dom);
     const contentStart = pos + 1;
     const lineStartAt = (rect: DOMRect, fallback: number) => lineStart(view, rect, fallback);
-    raw.push(...measureCodeBlockLines(pre, contentStart, pos, box, lineRects, lineStartAt));
+    raw.push(...measureCodeBlockLines(pre, contentStart, pos, box, lineRects, lineStartAt, heightScale));
     applySheetChildMargins(view, blockIndex, raw, pos, dom);
     return;
   }
