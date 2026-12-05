@@ -9,6 +9,12 @@ test('extractPdfText reads literal parens and hex strings', () => {
   assert.ok(text.includes('ROW12'));
 });
 
+test('extractPdfText decodes ToUnicode bfchar utf-16be targets', () => {
+  const pdf = 'beginbfchar\n<0003> <0052>\nendbfchar';
+  const text = extractPdfText(Buffer.from(pdf, 'latin1'));
+  assert.ok(text.includes('R'));
+});
+
 test('extractPdfText inflates FlateDecode streams', () => {
   const payload = 'BT (ROW29) Tj ET';
   const compressed = zlib.deflateSync(Buffer.from(payload, 'latin1'));
