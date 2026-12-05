@@ -84,11 +84,17 @@ p.print-block, blockquote.print-block {
   padding: 6px 8px !important;
   vertical-align: top;
   word-break: break-word;
-  min-height: 1.5em;
+  height: auto;
+  overflow: visible;
+}
+.print-table .print-cell-body {
+  white-space: pre-wrap;
+  line-height: 1.5;
 }
 .print-table tr {
   break-inside: avoid;
   page-break-inside: avoid;
+  height: auto;
 }
 .print-table tbody {
   break-inside: auto;

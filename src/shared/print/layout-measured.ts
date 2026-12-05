@@ -16,6 +16,7 @@ import type { MeasuredPrintUnit } from './measure-script.js';
 import { renderFlowLineHtml } from './flow-line.js';
 import { bodyColumnWidthPx, lineHeightPxForBlock, simulatedLineCount } from './wrap.js';
 import { estimateBlockHeight } from './measure.js';
+import { estimateTableRowHeightPx } from './table-print-measure.js';
 import { flattenBlocksForPrint, printBlockAt } from './flatten-blocks.js';
 
 export { estimatePrintPageCount, buildFlowBodyHtml } from './flow-body.js';
@@ -92,9 +93,11 @@ export function simulatePaginatePageCountUnits(document: DocumentMessage): Measu
       continue;
     }
     if (type === 'table') {
-      const rowCount = Array.isArray(block.rows) ? block.rows.length : 1;
+      const tableRows = Array.isArray(block.rows) ? block.rows : [];
+      const rowCount = tableRows.length > 0 ? tableRows.length : 1;
       for (let rowIndex = 0; rowIndex < rowCount; rowIndex += 1) {
-        let height = PRINT_TABLE_ROW_HEIGHT_PX;
+        const row = tableRows[rowIndex];
+        let height = isRecord(row) ? estimateTableRowHeightPx(row) : PRINT_TABLE_ROW_HEIGHT_PX;
         if (rowIndex === 0) {
           height += marginTop;
         }
