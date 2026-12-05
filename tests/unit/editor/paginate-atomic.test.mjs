@@ -228,6 +228,8 @@ test('a table whose first row starts past the content bottom moves to the next p
       tableRowIndex: row,
       spacerAtBlock: row === 0 ? true : undefined,
       tableStartsPastPageContent: row === 0 ? true : undefined,
+      blockFitsOnePage: row === 0 ? true : undefined,
+      blockHeight: row === 0 ? rowHeight * 4 : undefined,
     })),
   ];
   const layout = paginateFlow(units, page);
@@ -287,6 +289,30 @@ test('sixteen lead-in paragraphs with a split table still use two pages', async 
   const page = box();
   const layout = paginateFlow(unitsForSplitTableDoc(16, 30, 28, 28, 24), page);
   assert.equal(layout.pageCount, 2);
+});
+
+test('a stale past-content flag does not block-advance a tall split table onto a third page', async () => {
+  const { paginateFlow, substantiveUnitsOnPages } = await loadRenderer(paginateUrl);
+  const page = box();
+  const units = unitsForSplitTableDoc(12, 30, 28, 33, 24).map((unit) => {
+    if (unit.tableRowIndex === 0) {
+      return {
+        ...unit,
+        tableStartsPastPageContent: true,
+        spacerAtBlock: true,
+      };
+    }
+    return unit;
+  });
+  const layout = paginateFlow(units, page);
+  const byPage = substantiveUnitsOnPages(units, layout.unitPage);
+  const thirdPage = byPage.get(2) ?? [];
+  assert.equal(
+    thirdPage.length,
+    0,
+  );
+  assert.equal(layout.pageCount, 2);
+  assert.equal(layout.unitPage.at(-1), 1);
 });
 
 test('a multi-row table breaks between rows before the bottom margin', async () => {

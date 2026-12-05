@@ -56,6 +56,8 @@ test('the past-margin table repro paginates identically across two flow passes',
       tableRowIndex: row,
       spacerAtBlock: row === 0 ? true : undefined,
       tableStartsPastPageContent: row === 0 ? true : undefined,
+      blockFitsOnePage: row === 0 ? true : undefined,
+      blockHeight: row === 0 ? rowHeight * 4 : undefined,
     });
   }
   const first = paginateFlow(units, page);

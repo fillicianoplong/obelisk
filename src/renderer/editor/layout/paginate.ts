@@ -227,6 +227,27 @@ function breakPosForUnit(unit: FlowUnit): number {
 }
 
 /** Highest 0-based page index that holds substantive content or a break. */
+/** For tests: substantive units grouped by assigned page index. */
+export function substantiveUnitsOnPages(
+  units: readonly FlowUnit[],
+  unitPage: readonly number[],
+): Map<number, { index: number; unit: FlowUnit }[]> {
+  const map = new Map<number, { index: number; unit: FlowUnit }[]>();
+  for (let index = 0; index < units.length; index += 1) {
+    const unit = units[index];
+    const onPage = unitPage[index];
+    if (unit === undefined || onPage === undefined) {
+      continue;
+    }
+    if (unit.kind === 'page-break' || unit.height > TEXT_SLACK_PX) {
+      const list = map.get(onPage) ?? [];
+      list.push({ index, unit });
+      map.set(onPage, list);
+    }
+  }
+  return map;
+}
+
 export function contentHighPage(
   units: readonly FlowUnit[],
   unitPage: readonly number[],
@@ -284,6 +305,7 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
       const firstTableRow = unit.tableInternal === true && unit.tableRowIndex === 0;
       const pastMarginOnSharedPage = firstTableRow
         && unit.tableStartsPastPageContent === true
+        && unit.blockFitsOnePage === true
         && page === 0
         && used > TEXT_SLACK_PX;
       const moveTableBlock = firstTableRow && (
