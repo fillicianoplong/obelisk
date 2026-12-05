@@ -5,7 +5,8 @@ import { tableSelectionState } from '../blocks/table/selection.js';
 import { BubbleToolbar } from '../blocks/bubble/bubble-toolbar.js';
 import { registerSharedTextFormatTools } from '../blocks/bubble/shared-text-format-tools.js';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
-import { formatMenuCommand } from './format-commands.js';
+import { caretBlockIndex } from './block-handle-plugin.js';
+import { editorMenuCommand } from './menu-commands.js';
 
 const FORMAT_BUBBLE_LABEL = 'Document formatting';
 
@@ -41,7 +42,22 @@ export function textFormatBubblePlugin(): Plugin {
       const toolbar = new BubbleToolbar({ ariaLabel: FORMAT_BUBBLE_LABEL, ownerDocument: doc });
       toolbar.root.classList.add('text-format-bubble');
       const run = (menuId: string) => {
-        formatMenuCommand(menuId)?.(view.state, view.dispatch.bind(view));
+        if (menuId.startsWith('block-turn-into-')) {
+          const index = caretBlockIndex(view.state);
+          const node = index >= 0 && index < view.state.doc.childCount ? view.state.doc.child(index) : null;
+          const name = node?.type.name ?? '';
+          const textish = node !== null && (
+            node.isTextblock
+            || name === 'bullet_list'
+            || name === 'ordered_list'
+            || name === 'checklist'
+            || name === 'blockquote'
+          );
+          if (!textish) {
+            return;
+          }
+        }
+        editorMenuCommand(menuId)?.(view.state, view.dispatch.bind(view), view);
         view.focus();
       };
       registerSharedTextFormatTools(toolbar, doc, run, view);
