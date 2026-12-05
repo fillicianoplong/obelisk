@@ -32,6 +32,22 @@ function contentFromPlainText(text: string): BodyInline[] {
   return [{ type: 'text', text }];
 }
 
+/** Append plain text to a nested text block. Dividers and chips cannot take it. */
+export function nestedWithAppendedText(block: NestedBlock, extra: string): NestedBlock | null {
+  switch (block.type) {
+    case 'paragraph':
+      return { ...block, content: contentFromPlainText(textFromContent(block.content) + extra) };
+    case 'heading':
+      return { ...block, content: contentFromPlainText(textFromContent(block.content) + extra) };
+    case 'quote':
+      return { ...block, content: contentFromPlainText(textFromContent(block.content) + extra) };
+    case 'code':
+      return { ...block, text: `${block.text ?? ''}${extra}` };
+    default:
+      return null;
+  }
+}
+
 export function nestedBlockLabel(block: NestedBlock): string {
   switch (block.type) {
     case 'heading':
