@@ -13,11 +13,18 @@ import {
   moveTopLevelBlocksIntoColumn,
 } from './commands.js';
 import { columnsPayloadFromBlock, emptyParagraph, parseColumnsPayload } from './document.js';
-import { extractNestedFromElement, nestedBlockFromPlain, renderNestedBlock } from './nested.js';
+import { extractNestedFromElement, nestedBlockFromPlain, nestedWithAppendedText, renderNestedBlock } from './nested.js';
+import { nestedBlockPlainText } from './text.js';
 import { resizePair } from './model.js';
 
 const GAP_PX = cssPixelsAt96Dpi(COLUMN_GAP_IN);
-const COMMIT_DEBOUNCE_MS = 400;
+
+/** Block ids whose guide outline was turned on in the DOM and must survive a redraw. */
+const columnGuidePreview = new Set<string>();
+
+function columnBlockId(node: ProseNode): string {
+  return typeof node.attrs.blockId === 'string' ? node.attrs.blockId : '';
+}
 
 export class ColumnsBlockView implements NodeView {
   dom: HTMLElement;
@@ -36,9 +43,9 @@ export class ColumnsBlockView implements NodeView {
 
   private focusedEditor: HTMLElement | null = null;
 
-  private commitTimer: ReturnType<typeof setTimeout> | null = null;
-
   private suppressRender = false;
+
+  private guideObserver: MutationObserver | null = null;
 
   private structuralEdit = false;
 
@@ -49,6 +56,25 @@ export class ColumnsBlockView implements NodeView {
     this.dom = document.createElement('div');
     this.dom.className = 'columns-block';
     this.dom.dataset.blockType = 'columns';
+    const blockId = columnBlockId(node);
+    if (blockId.length > 0 && columnGuidePreview.has(blockId)) {
+      this.dom.classList.add('columns-guide-preview');
+    }
+    if (typeof MutationObserver !== 'undefined') {
+      this.guideObserver = new MutationObserver(() => {
+        this.rememberGuidePreview();
+      });
+      this.guideObserver.observe(this.dom, { attributes: true, attributeFilter: ['class'] });
+    }
+    queueMicrotask(() => {
+      if (!this.dom.isConnected) {
+        return;
+      }
+      if (blockId.length > 0 && columnGuidePreview.has(blockId)) {
+        this.dom.classList.add('columns-guide-preview');
+      }
+      this.rememberGuidePreview();
+    });
     this.row = document.createElement('div');
     this.row.className = 'columns-row';
     this.row.style.gap = `${GAP_PX}px`;
@@ -72,6 +98,18 @@ export class ColumnsBlockView implements NodeView {
     });
     this.bindDrop();
     this.render(node);
+  }
+
+  private rememberGuidePreview(): void {
+    const blockId = columnBlockId(this.node);
+    if (blockId.length === 0) {
+      return;
+    }
+    if (this.dom.classList.contains('columns-guide-preview')) {
+      columnGuidePreview.add(blockId);
+      return;
+    }
+    columnGuidePreview.delete(blockId);
   }
 
   private blockIndex(): number | null {
@@ -141,16 +179,6 @@ export class ColumnsBlockView implements NodeView {
       return { ...column, blocks: this.collectColumnBlocks(stack) };
     });
     this.commit({ ...columns, columns: next }, history);
-  }
-
-  private scheduleCommit(): void {
-    if (this.commitTimer !== null) {
-      clearTimeout(this.commitTimer);
-    }
-    this.commitTimer = setTimeout(() => {
-      this.commitTimer = null;
-      this.flushEdits(false);
-    }, COMMIT_DEBOUNCE_MS);
   }
 
   private bindDrop(): void {
@@ -245,17 +273,183 @@ export class ColumnsBlockView implements NodeView {
     gutter.addEventListener('pointerup', onUp);
   }
 
+  private caretOffsets(editable: HTMLElement): { start: number; end: number } | null {
+    const selection = editable.ownerDocument.getSelection?.() ?? null;
+    if (selection === null || selection.rangeCount === 0) {
+      if ((editable.textContent ?? '').length === 0) {
+        return { start: 0, end: 0 };
+      }
+      return null;
+    }
+    let range: Range;
+    try {
+      range = selection.getRangeAt(0);
+    } catch {
+      return (editable.textContent ?? '').length === 0 ? { start: 0, end: 0 } : null;
+    }
+    if (!editable.contains(range.startContainer) || !editable.contains(range.endContainer)) {
+      return (editable.textContent ?? '').length === 0 ? { start: 0, end: 0 } : null;
+    }
+    const before = editable.ownerDocument.createRange();
+    before.selectNodeContents(editable);
+    before.setEnd(range.startContainer, range.startOffset);
+    const start = before.toString().length;
+    before.setEnd(range.endContainer, range.endOffset);
+    return { start, end: before.toString().length };
+  }
+
+  private placeCaretInField(field: HTMLElement, offset: number): void {
+    field.focus();
+    const doc = field.ownerDocument;
+    if (typeof doc.createRange !== 'function') {
+      return;
+    }
+    const range = doc.createRange();
+    if (typeof range.collapse !== 'function' || typeof range.setStart !== 'function') {
+      return;
+    }
+    const text = field.firstChild;
+    if (text !== null && text.nodeType === 3) {
+      const length = text.textContent?.length ?? 0;
+      const at = Math.max(0, Math.min(offset, length));
+      range.setStart(text, at);
+      range.collapse(true);
+    } else if (typeof range.selectNodeContents === 'function') {
+      range.selectNodeContents(field);
+      range.collapse(true);
+    } else {
+      return;
+    }
+    const selection = doc.getSelection?.();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  }
+
+  private focusNestedField(columnIndex: number, fieldIndex: number, offset: number): void {
+    const stacks = this.row.querySelectorAll<HTMLElement>('.column-stack');
+    const field = stacks[columnIndex]?.querySelectorAll<HTMLElement>('[data-nested-editable]')[fieldIndex];
+    if (field === undefined) {
+      return;
+    }
+    this.focusedEditor = field;
+    this.placeCaretInField(field, offset);
+  }
+
+  /** Remove an Enter-created line, or join it with the neighbor, at the caret boundary. */
+  private joinNestedLine(columnIndex: number, block: NestedBlock, direction: 'backward' | 'forward'): void {
+    const columnsNow = this.currentColumns();
+    const blockIndex = this.blockIndex();
+    if (columnsNow === null || blockIndex === null) {
+      return;
+    }
+    this.structuralEdit = true;
+    try {
+      this.flushEdits(false);
+      const fresh = this.currentColumns();
+      if (fresh === null) {
+        return;
+      }
+      const blocks = [...(fresh.columns[columnIndex]?.blocks ?? [])];
+      const at = blocks.findIndex((entry) => entry.id === block.id);
+      if (at < 0) {
+        return;
+      }
+      const current = blocks[at];
+      if (current === undefined) {
+        return;
+      }
+      const currentText = nestedBlockPlainText(current);
+      if (currentText.length === 0 && blocks.length > 1) {
+        const backward = direction === 'backward' || at === blocks.length - 1;
+        const focusIndex = backward ? at - 1 : at;
+        if (focusIndex < 0) {
+          return;
+        }
+        blocks.splice(at, 1);
+        const focusBlock = blocks[focusIndex];
+        const offset = backward && focusBlock !== undefined ? nestedBlockPlainText(focusBlock).length : 0;
+        this.focusedEditor = null;
+        this.suppressRender = false;
+        this.commit(commitNestedColumnChange(fresh, columnIndex, blocks));
+        this.focusNestedField(columnIndex, focusIndex, offset);
+        return;
+      }
+      if (direction === 'backward') {
+        if (at === 0) {
+          return;
+        }
+        const prev = blocks[at - 1];
+        if (prev === undefined) {
+          return;
+        }
+        const prevText = nestedBlockPlainText(prev);
+        const merged = nestedWithAppendedText(prev, currentText);
+        if (merged === null) {
+          return;
+        }
+        blocks.splice(at - 1, 2, merged);
+        this.focusedEditor = null;
+        this.suppressRender = false;
+        this.commit(commitNestedColumnChange(fresh, columnIndex, blocks));
+        this.focusNestedField(columnIndex, at - 1, prevText.length);
+        return;
+      }
+      if (at >= blocks.length - 1) {
+        return;
+      }
+      const next = blocks[at + 1];
+      if (next === undefined) {
+        return;
+      }
+      const nextText = nestedBlockPlainText(next);
+      const merged = nestedWithAppendedText(current, nextText);
+      if (merged === null) {
+        if (nextText.length > 0) {
+          return;
+        }
+        blocks.splice(at + 1, 1);
+      } else {
+        blocks.splice(at, 2, merged);
+      }
+      this.focusedEditor = null;
+      this.suppressRender = false;
+      this.commit(commitNestedColumnChange(fresh, columnIndex, blocks));
+      this.focusNestedField(columnIndex, at, currentText.length);
+    } finally {
+      this.structuralEdit = false;
+    }
+  }
+
   private wireEditable(editable: HTMLElement, columnIndex: number, block: NestedBlock): void {
     editable.addEventListener('input', () => {
-      if (!this.resizing) {
-        this.scheduleCommit();
+      if (this.resizing) {
+        return;
       }
+      // Commit while this field still holds the typed text, and skip the redraw
+      // so the caret stays where the user is typing.
+      this.focusedEditor = editable;
+      this.flushEdits(false);
     });
     editable.addEventListener('keydown', (keydown) => {
+      if (keydown.isComposing) {
+        return;
+      }
       if (keydown.key === 'Enter' && keydown.shiftKey) {
         keydown.preventDefault();
         document.execCommand('insertLineBreak');
         return;
+      }
+      if ((keydown.key === 'Backspace' || keydown.key === 'Delete') && !keydown.shiftKey && !keydown.altKey && !keydown.ctrlKey && !keydown.metaKey) {
+        const caret = this.caretOffsets(editable);
+        if (caret !== null && caret.start === caret.end) {
+          const length = (editable.textContent ?? '').length;
+          const atBoundary = keydown.key === 'Backspace' ? caret.start === 0 : caret.end === length;
+          if (atBoundary) {
+            keydown.preventDefault();
+            this.joinNestedLine(columnIndex, block, keydown.key === 'Backspace' ? 'backward' : 'forward');
+            return;
+          }
+        }
       }
       if (keydown.key === 'Enter' && !keydown.shiftKey) {
         keydown.preventDefault();
@@ -263,10 +457,6 @@ export class ColumnsBlockView implements NodeView {
         const blockIndex = this.blockIndex();
         if (columnsNow === null || blockIndex === null) {
           return;
-        }
-        if (this.commitTimer !== null) {
-          clearTimeout(this.commitTimer);
-          this.commitTimer = null;
         }
         this.structuralEdit = true;
         try {
@@ -400,8 +590,9 @@ export class ColumnsBlockView implements NodeView {
   }
 
   destroy(): void {
-    if (this.commitTimer !== null) {
-      clearTimeout(this.commitTimer);
-    }
+    this.rememberGuidePreview();
+    this.guideObserver?.disconnect();
+    this.guideObserver = null;
+    this.focusedEditor = null;
   }
 }
