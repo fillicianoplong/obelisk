@@ -1,6 +1,8 @@
 import type { DocumentMessage, ExportAssets, JsonObject } from '../ipc/types.js';
 import {
   ATOMIC_BLOCK_TYPES,
+  PRINT_TABLE_BLOCK_MARGIN_PX,
+  PRINT_TABLE_ROW_HEIGHT_PX,
   printBodyTextAreaHeight,
 } from './constants.js';
 import { orderedAssetSlots } from './assets.js';
@@ -48,6 +50,30 @@ export function simulateMeasuredUnits(document: DocumentMessage): MeasuredPrintU
       units.push({ blockIndex, lineIndex: 0, height: 0, startsBlock: true, atomic: true });
       continue;
     }
+    if (type === 'table') {
+      const rowCount = Array.isArray(block.rows) ? block.rows.length : 1;
+      const marginTop = Math.floor(PRINT_TABLE_BLOCK_MARGIN_PX / 2);
+      const marginBottom = PRINT_TABLE_BLOCK_MARGIN_PX - marginTop;
+      for (let rowIndex = 0; rowIndex < rowCount; rowIndex += 1) {
+        let height = PRINT_TABLE_ROW_HEIGHT_PX;
+        if (rowIndex === 0) {
+          height += marginTop;
+        }
+        if (rowIndex === rowCount - 1) {
+          height += marginBottom;
+        }
+        units.push({
+          blockIndex,
+          lineIndex: rowIndex,
+          height,
+          startsBlock: rowIndex === 0,
+          atomic: false,
+          tableInternal: true,
+          tableRowIndex: rowIndex,
+        });
+      }
+      continue;
+    }
     if (ATOMIC_BLOCK_TYPES.has(type)) {
       units.push({
         blockIndex,
@@ -87,6 +113,8 @@ export function measuredUnitsToFlow(
       height: unit.height,
       kind: isBreak ? 'page-break' as const : 'line',
       startsBlock: unit.startsBlock,
+      tableInternal: unit.tableInternal,
+      tableRowIndex: unit.tableRowIndex,
     };
   });
 }

@@ -1,5 +1,5 @@
 import type { JsonObject } from '../ipc/types.js';
-import { PRINT_LINE_HEIGHT_PX } from './constants.js';
+import { PRINT_LINE_HEIGHT_PX, PRINT_TABLE_BLOCK_MARGIN_PX, PRINT_TABLE_ROW_HEIGHT_PX } from './constants.js';
 import { CSS_PX_PER_INCH } from './pagination.js';
 
 const LINE_HEIGHT_PX = PRINT_LINE_HEIGHT_PX;
@@ -48,7 +48,7 @@ export function estimateBlockHeight(block: JsonObject): number {
     }
     case 'table': {
       const rows = Array.isArray(block.rows) ? block.rows.length : 1;
-      return rows * 28 + 12;
+      return rows * PRINT_TABLE_ROW_HEIGHT_PX + PRINT_TABLE_BLOCK_MARGIN_PX;
     }
     case 'image': {
       const widthIn = typeof block.width === 'number' ? block.width : 3;
