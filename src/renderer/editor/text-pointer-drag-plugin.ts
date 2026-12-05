@@ -1,9 +1,12 @@
 import { Plugin } from 'prosemirror-state';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { placeCaretAroundColumn, placeListItemCaret, posAtCoordsForEditor } from './layout/page-pointer.js';
-import { pointerHitsTextInk } from './layout/text-ink-pointer.js';
-import { blockIndexAtPos, selectBlockByIndex } from './block-handle-plugin.js';
+import {
+  dispatchTextblockBlankCaret,
+  placeCaretAroundColumn,
+  placeListItemCaret,
+  posAtCoordsForEditor,
+} from './layout/page-pointer.js';
 import { extendCharacterSelection } from './select-word.js';
 
 const DRAG_PX = 4;
@@ -39,15 +42,9 @@ export function textPointerDragPlugin(): Plugin {
           } catch {
             return false;
           }
-          if (hit !== null && textblockIndexAtPos(view, hit.pos) && !pointerHitsTextInk(view, event.clientX, event.clientY, hit.pos)) {
-            const index = blockIndexAtPos(view.state.doc, hit.pos);
-            const tr = selectBlockByIndex(view.state, index, false);
-            if (tr !== null) {
-              event.preventDefault();
-              view.dispatch(tr.setMeta('pointer', true).setMeta('blockHandleKeep', true));
-              view.focus();
-              return true;
-            }
+          if (hit !== null && dispatchTextblockBlankCaret(view, event.clientX, event.clientY, hit.pos)) {
+            event.preventDefault();
+            return true;
           }
           if (hit === null || !textblockIndexAtPos(view, hit.pos)) {
             if (placeListItemCaret(view, event.clientX, event.clientY)) {
