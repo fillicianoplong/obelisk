@@ -101,24 +101,24 @@
   width: calc(var(--space-2xs) / 2);
 }
 
-.block-empty-hint {
+p.block-empty-hint {
   align-items: center;
   display: flex;
   position: relative;
 }
 
-.block-empty-hint::after {
+p.block-empty-hint::after {
   align-items: center;
   box-sizing: border-box;
   color: var(--color-text-disabled);
   content: attr(data-empty-hint);
   display: flex;
-  inset: 0;
+  flex: 1;
   line-height: inherit;
+  min-height: 1em;
   padding-inline-end: inherit;
   padding-inline-start: inherit;
   pointer-events: none;
-  position: absolute;
   text-align: inherit;
   text-indent: inherit;
   user-select: none;
@@ -258,7 +258,7 @@
     color: HighlightText;
   }
 
-  .block-empty-hint::after {
+  p.block-empty-hint::after {
     color: GrayText;
   }
 

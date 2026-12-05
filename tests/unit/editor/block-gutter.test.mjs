@@ -326,13 +326,14 @@ test('an empty block shows a slash hint until text is typed', async () => {
 
 test('empty block hint styles follow paragraph text inset', async () => {
   const layoutCss = await readFile(path.join(root, 'src/renderer/editor/block-handle-layout.css'), 'utf8');
-  const hintRule = layoutCss.match(/^\.block-empty-hint::after\s*\{[^}]*\}/m);
+  const hintRule = layoutCss.match(/^p\.block-empty-hint::after\s*\{[^}]*\}/m);
   assert.ok(hintRule);
   assert.match(hintRule[0], /text-indent:\s*inherit/);
   assert.match(hintRule[0], /padding-inline-start:\s*inherit/);
   assert.match(hintRule[0], /align-items:\s*center/);
-  assert.match(hintRule[0], /inset:\s*0/);
-  const hostRule = layoutCss.match(/^\.block-empty-hint\s*\{[^}]*\}/m);
+  assert.doesNotMatch(hintRule[0], /inset:\s*0/);
+  assert.doesNotMatch(layoutCss, /^\.block-empty-hint::after\s*\{/m);
+  const hostRule = layoutCss.match(/^p\.block-empty-hint\s*\{[^}]*\}/m);
   assert.ok(hostRule);
   assert.match(hostRule[0], /display:\s*flex/);
   assert.match(hostRule[0], /align-items:\s*center/);
