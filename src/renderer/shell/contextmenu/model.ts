@@ -130,7 +130,15 @@ function blockSpecificSubmenu(label: string, own: readonly MenuEntry[]): MenuEnt
   return [submenu('ctx-block-specific', label, 'o', own)];
 }
 
-/** Text edits, block actions, then block-specific items in a named submenu. */
+/** Clipboard and text edits, the block's own items, then one Block submenu. */
+function blockSubmenu(options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {}): MenuEntry[] {
+  const actions = blockActionsFlat(options);
+  if (actions.length === 0) {
+    return [];
+  }
+  return [submenu('ctx-block', 'Block', 'b', actions)];
+}
+
 export function unifiedBlockContextMenu(
   specificLabel: string,
   own: readonly MenuEntry[],
@@ -138,8 +146,8 @@ export function unifiedBlockContextMenu(
 ): MenuEntry[] {
   return joinSections([
     TEXT_MENU_ENTRIES,
-    blockActionsFlat(options),
     blockSpecificSubmenu(specificLabel, own),
+    blockSubmenu(options),
   ]);
 }
 
@@ -347,23 +355,11 @@ export function composeContextMenu(
     case 'signature':
       return blockMenuWithClipboard('Signature', SIGNATURE_OWN, { omitTurnInto: true, insertSide });
     case 'link':
-      return joinSections([
-        TEXT_MENU_ENTRIES,
-        blockActionsFlat({ insertSide }),
-        blockSpecificSubmenu('Link', LINK_OWN),
-      ]);
+      return unifiedBlockContextMenu('Link', LINK_OWN, { insertSide });
     case 'inline-equation':
-      return joinSections([
-        TEXT_MENU_ENTRIES,
-        blockActionsFlat({ insertSide }),
-        blockSpecificSubmenu('Equation', INLINE_EQUATION_OWN),
-      ]);
+      return unifiedBlockContextMenu('Equation', INLINE_EQUATION_OWN, { insertSide });
     case 'date-time':
-      return joinSections([
-        TEXT_MENU_ENTRIES,
-        blockActionsFlat({ insertSide }),
-        blockSpecificSubmenu('Date and time', DATE_TIME_OWN),
-      ]);
+      return unifiedBlockContextMenu('Date and time', DATE_TIME_OWN, { insertSide });
     default: {
       const leftover: never = kind;
       void leftover;
@@ -380,11 +376,7 @@ export function menuEntryLabels(entries: readonly MenuEntry[]): string[] {
     }
     labels.push(itemLabel(entry));
     if (entry.submenu !== undefined) {
-      for (const child of entry.submenu) {
-        if (!isSeparator(child)) {
-          labels.push(itemLabel(child));
-        }
-      }
+      labels.push(...menuEntryLabels(entry.submenu));
     }
   }
   return labels;
