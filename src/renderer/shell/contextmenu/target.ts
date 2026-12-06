@@ -222,7 +222,7 @@ function kindForBlockType(blockType: ContextBlockType, domTarget: EventTarget | 
     return 'table-cell';
   }
   if (blockType === 'table') {
-    if (element === null || element.closest('.table-block') !== null) {
+    if (element === null || element.closest('.table-block, .block-handle, .block-gutter') !== null) {
       return 'table-cell';
     }
     return 'block';
