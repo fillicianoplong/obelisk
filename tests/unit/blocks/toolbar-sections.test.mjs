@@ -30,3 +30,21 @@ test('docked toolbar css clears the border on segmented buttons', async () => {
   const css = await readFile(path.join(root, 'src/renderer/shell/toolbar/global-block-toolbar.css'), 'utf8');
   assert.match(css, /bubble--docked \.bubble-seg \{[^}]*border: 0;/);
 });
+
+test('shared text tools are grouped into sections with a divider between each', async () => {
+  const { toolbar } = await sharedToolbar();
+  const ids = [...toolbar.root.querySelectorAll('[data-tool-id]')].map((node) => node.dataset.toolId);
+  const at = (id) => ids.indexOf(id);
+  assert.ok(at('size') >= 0 && at('div-style') === at('size') + 1, ids.join(','));
+  assert.ok(at('div-style') < at('bold') && at('highlight') < at('div-align'), ids.join(','));
+  assert.ok(at('div-align') < at('align-left') && at('align-justify') < at('div-lists'), ids.join(','));
+  assert.ok(at('div-lists') < at('lists'), ids.join(','));
+  for (const id of ['div-style', 'div-align', 'div-lists']) {
+    assert.ok(toolbar.root.querySelector(`[data-tool-id="${id}"] .bubble-divider`), id);
+  }
+});
+
+test('a divider inside a slot is a visible vertical line', async () => {
+  const css = await readFile(path.join(root, 'src/renderer/blocks/bubble/bubble.css'), 'utf8');
+  assert.match(css, /\.bubble-slot > \.bubble-divider \{[^}]*display: block;[^}]*height: var\(--size-control\);/);
+});
