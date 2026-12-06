@@ -9,6 +9,7 @@ import type {
 import type { JsonObject } from '../../shared/ipc/types.js';
 import { highlightCode, type CodeTokenKind } from '../editor/code-highlight.js';
 import { allowedLinkAddress } from './link.js';
+import { INDENT_STEP_IN } from '../../shared/schema/limits.js';
 import { cellPlainText } from '../blocks/table/cell-text.js';
 
 const TEXT_COLOR = '#1F2630';
@@ -187,15 +188,15 @@ function listToHtml(block: Extract<Block, { type: 'list' }>): string {
   const tag = block.style === 'numbered' ? 'ol' : 'ul';
   const items = block.items.map((item) => {
     const level = Math.max(0, Number(item.level ?? 0));
-    const pad = 24 + level * 24;
+    const pad = level * INDENT_STEP_IN;
     let body = inlineToHtml(item.content);
     if (checklist) {
       const mark = 'checked' in item && item.checked === true ? '☑' : '☐';
       body = `${mark} ${body}`;
     }
-    return `<li style="margin-left: ${pad}px; color: ${TEXT_COLOR}">${body}</li>`;
+    return `<li style="margin-left: ${pad}in; color: ${TEXT_COLOR}">${body}</li>`;
   }).join('');
-  const listStyle = checklist ? 'list-style-type: none; padding-left: 0' : 'padding-left: 24px';
+  const listStyle = checklist ? 'list-style-type: none; padding-left: 0' : `list-style-position: outside; padding-left: ${INDENT_STEP_IN}in`;
   return `<${tag} style="${listStyle}; color: ${TEXT_COLOR}">${items}</${tag}>`;
 }
 

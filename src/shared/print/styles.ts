@@ -1,3 +1,4 @@
+import { INDENT_STEP_IN, LIST_LEVEL_MAX } from '../schema/limits.js';
 import { PRINT_COLORS, PRINT_CSS } from './colors.js';
 import type { PageBox } from './pagination.js';
 import { CSS_PX_PER_INCH } from './pagination.js';
@@ -6,6 +7,18 @@ function cssIn(pixels: number): string {
   const inches = pixels / CSS_PX_PER_INCH;
   const rounded = Math.round(inches * 1000) / 1000;
   return `${rounded}in`;
+}
+
+function printListIndentCss(): string {
+  const rules = [
+    `.print-list { margin: 0 0 6pt 0; padding-inline-start: ${INDENT_STEP_IN}in; list-style-position: outside; }`,
+    '.print-list.print-list-checklist { list-style: none; padding-inline-start: 0; }',
+    '.print-list li { margin-block: 2pt; }',
+  ];
+  for (let level = 1; level <= LIST_LEVEL_MAX; level += 1) {
+    rules.push(`.print-list li[data-level="${level}"] { margin-inline-start: ${INDENT_STEP_IN * level}in; }`);
+  }
+  return rules.join('\n');
 }
 
 export function printPageAtRule(pageBox: PageBox): string {
@@ -116,8 +129,7 @@ p.print-block, blockquote.print-block {
 .print-formula img { display: block; margin: 0 auto; }
 .print-diagram img,
 .print-diagram svg { display: block; height: auto; margin: 0 auto; max-width: 100%; }
-.print-list { margin: 0 0 6pt 1.25rem; padding: 0; }
-.print-list li { margin: 2pt 0; }
+${printListIndentCss()}
 .print-underline { text-decoration: underline; }
 @media print {
   html, body, .print-sheet, .print-flow-body {

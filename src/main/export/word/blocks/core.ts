@@ -11,10 +11,11 @@ import {
   type FileChild,
 } from 'docx';
 import type { JsonObject } from '../../../../shared/ipc/types.js';
+import { LIST_LEVEL_MAX } from '../../../../shared/schema/limits.js';
 import type { TableCell as SchemaTableCell } from '../../../../shared/schema/types.js';
 import { evaluateTable } from '../../../../shared/table/math/index.js';
 import type { WordExportContext } from '../context.js';
-import { BODY_SIZE_HALF_PT, CODE_FONT, SYMBOL_FONT, TABLE_BORDER } from '../constants.js';
+import { BODY_SIZE_HALF_PT, CODE_FONT, INDENT_STEP_TWIPS, SYMBOL_FONT, TABLE_BORDER } from '../constants.js';
 import { bodyInlineChildren } from '../inline.js';
 import { columnWidthsTwips, paragraphOptions } from '../paragraph-style.js';
 import { spaceAfterOnly, textLineSpacing } from '../spacing.js';
@@ -102,12 +103,13 @@ export function mapListBlock(block: JsonObject, context: WordExportContext): Fil
       continue;
     }
     const row = item as JsonObject;
-    const level = typeof row.level === 'number' ? Math.max(0, Math.min(5, Math.trunc(row.level))) : 0;
+    const level = typeof row.level === 'number' ? Math.max(0, Math.min(LIST_LEVEL_MAX, Math.trunc(row.level))) : 0;
     if (style === 'checklist') {
       const checked = row.checked === true;
       const mark = checked ? '\u2612' : '\u2610';
       out.push(new Paragraph({
         spacing: textLineSpacing(0, 160),
+        indent: { left: level * INDENT_STEP_TWIPS },
         children: [
           new TextRun({ text: mark, font: SYMBOL_FONT, size: BODY_SIZE_HALF_PT }),
           new TextRun({ text: ' ', size: BODY_SIZE_HALF_PT }),
