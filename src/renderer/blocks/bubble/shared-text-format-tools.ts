@@ -3,7 +3,13 @@ import { TextSelection } from 'prosemirror-state';
 import { BUNDLED_FONT_FAMILIES } from '../../../shared/fonts/manifest.js';
 import { DEFAULT_FONT_SIZE, FONT_SIZE_PT } from '../../editor/format/reference.js';
 import { attachColorSwatchMenu, FONT_HIGHLIGHT_COLORS, FONT_TEXT_COLORS } from './color-swatch-menu.js';
-import { BubbleToolbar, bubbleButton } from './bubble-toolbar.js';
+import { bubbleButton, type BubbleToolRegistration } from './bubble-toolbar.js';
+
+/** Where the common tools go: a docked toolbar's slots, or a plain bar. */
+export interface CommonToolSink {
+  register(tool: BubbleToolRegistration): void;
+  divider(id: string, pinned?: boolean): void;
+}
 
 export interface SharedTextFormatControls {
   fontSelect: HTMLSelectElement;
@@ -39,7 +45,7 @@ function rememberSelection(view: EditorView): { capture: () => void; restore: ()
 }
 
 export function registerSharedTextFormatTools(
-  toolbar: BubbleToolbar,
+  toolbar: CommonToolSink,
   doc: Document,
   run: (menuId: string) => void,
   view?: EditorView,

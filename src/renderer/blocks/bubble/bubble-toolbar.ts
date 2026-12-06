@@ -142,9 +142,13 @@ export class BubbleToolbar {
     const hostClient = host?.clientWidth ?? 0;
     const minLayout = host !== null ? Number(host.dataset.bubbleLayoutMinWidth) : 0;
     const minW = Number.isFinite(minLayout) && minLayout > 0 ? minLayout : 0;
-    const maxW = host !== null
-      ? Math.max(hostBox, hostClient, minW)
-      : this.root.parentElement?.clientWidth ?? 0;
+    const dockRow = this.root.classList.contains('bubble--docked') ? this.root.parentElement : null;
+    const dockWidth = dockRow?.clientWidth ?? 0;
+    const maxW = dockWidth > 0
+      ? dockWidth
+      : host !== null
+        ? Math.max(hostBox, hostClient, minW)
+        : this.root.parentElement?.clientWidth ?? 0;
     if (maxW <= 0) {
       return;
     }
