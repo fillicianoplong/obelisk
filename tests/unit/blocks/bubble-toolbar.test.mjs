@@ -105,7 +105,6 @@ test('overflow menu runs commands and renders dividers, not raw ids', async () =
   for (const slot of bubble.root.querySelectorAll('[data-tool-id]')) {
     slot.classList.add('bubble-slot--hidden');
   }
-  const paint = bubble.paintOverflow ?? null;
   if (typeof bubble.layout === 'function') {
     // Fall back to calling the private painter through a narrow layout by
     // making slots report a large width.

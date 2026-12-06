@@ -280,7 +280,6 @@ test('Tab and align move an image inside its block', async () => {
   const formatUrl = new URL('../../../src/renderer/editor/format-commands.ts', import.meta.url);
   const paragraphUrl = new URL('../../../src/renderer/editor/paragraph-format-commands.ts', import.meta.url);
   const { formatMenuCommand } = await loadRenderer(formatUrl);
-  const { paragraphFormatKeymap } = await loadRenderer(paragraphUrl);
   const documentMod = await loadRenderer(documentUrl);
   const bytes = pngHeader(8, 8);
   assets.setActiveImageTabId('indent-tab');
