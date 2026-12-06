@@ -129,3 +129,12 @@ test('overflow menu runs commands and renders dividers, not raw ids', async () =
   item.click();
   assert.deepEqual(clicks, ['rotate']);
 });
+
+test('bubbleButton sets a tooltip from the label and optional shortcut', async () => {
+  const { bubbleButton } = await loadRenderer(new URL('../../../src/renderer/blocks/bubble/bubble-toolbar.ts', import.meta.url));
+  const { document } = parseHTML('<div></div>');
+  const plain = bubbleButton(document, { label: 'Rotate left', icon: 'RotateCcw' });
+  assert.equal(plain.title, 'Rotate left');
+  const withShortcut = bubbleButton(document, { label: 'Bold', icon: 'Bold', shortcut: 'Ctrl+B' });
+  assert.equal(withShortcut.title, 'Bold (Ctrl+B)');
+});

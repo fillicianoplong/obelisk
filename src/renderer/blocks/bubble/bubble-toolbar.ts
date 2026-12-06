@@ -424,15 +424,16 @@ export class BubbleToolbar {
 
 export function bubbleButton(
   doc: Document,
-  options: { label: string; title?: string; pressed?: boolean; icon?: string },
+  options: { label: string; title?: string; shortcut?: string; pressed?: boolean; icon?: string },
 ): HTMLButtonElement {
   const button = doc.createElement('button');
   button.type = 'button';
   button.className = 'bubble-btn';
   button.setAttribute('aria-label', options.label);
-  if (options.title !== undefined) {
-    button.title = options.title;
-  }
+  const title = options.title ?? options.label;
+  button.title = options.shortcut !== undefined && options.shortcut.length > 0
+    ? `${title} (${options.shortcut})`
+    : title;
   if (options.pressed === true) {
     button.setAttribute('aria-pressed', 'true');
     button.classList.add('is-on');
