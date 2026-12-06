@@ -1,7 +1,33 @@
-import type { Block, BodyInline, TableBlock } from '../../shared/schema/types.js';
+import type {
+  Block,
+  BodyInline,
+  ColumnsBlock,
+  Indents,
+  TableBlock,
+  TextMarks,
+} from '../../shared/schema/types.js';
 import type { JsonObject } from '../../shared/ipc/types.js';
+import { highlightCode, type CodeTokenKind } from '../editor/code-highlight.js';
 import { allowedLinkAddress } from './link.js';
 import { cellPlainText } from '../blocks/table/cell-text.js';
+
+const TEXT_COLOR = '#1F2630';
+const MUTED = '#5B6574';
+const CODE_BG = '#F4F6F9';
+const CODE_FONT = "Consolas, 'Courier New', monospace";
+const CODE_COLORS: Record<CodeTokenKind, string> = {
+  keyword: '#8F1FB0',
+  type: '#116E85',
+  string: '#A31515',
+  number: '#0B6B45',
+  comment: '#55754A',
+  preprocessor: '#8A5A00',
+  function: '#6E551F',
+  punctuation: '#5B6574',
+  property: '#0B5CAD',
+  tag: '#0B4FA8',
+  attribute: '#0B6A8A',
+};
 
 function escapeHtml(text: string): string {
   return text
@@ -12,6 +38,98 @@ function escapeHtml(text: string): string {
 
 function escapeAttr(text: string): string {
   return escapeHtml(text).replace(/"/g, '&quot;');
+}
+
+function styleAttr(styles: Record<string, string | number | undefined>): string {
+  const parts: string[] = [];
+  for (const [key, value] of Object.entries(styles)) {
+    if (value === undefined || value === '') {
+      continue;
+    }
+    parts.push(`${key}: ${value}`);
+  }
+  return parts.length === 0 ? '' : ` style="${escapeAttr(parts.join('; '))}"`;
+}
+
+function indentStyle(indents: Indents | undefined, align?: string): Record<string, string | number | undefined> {
+  const styles: Record<string, string | number | undefined> = {
+    color: TEXT_COLOR,
+    'margin-top': '0',
+    'margin-bottom': '0',
+  };
+  if (align && align !== 'left') {
+    styles['text-align'] = align;
+  }
+  if (indents) {
+    if (indents.left) {
+      styles['margin-left'] = `${indents.left}in`;
+    }
+    if (indents.right) {
+      styles['margin-right'] = `${indents.right}in`;
+    }
+    if (indents.first) {
+      styles['text-indent'] = `${indents.first}in`;
+    } else if (indents.hanging) {
+      styles['padding-left'] = `${indents.hanging}in`;
+      styles['text-indent'] = `-${indents.hanging}in`;
+    }
+  }
+  return styles;
+}
+
+function marksStyle(marks: TextMarks | undefined): string {
+  if (!marks) {
+    return '';
+  }
+  const styles: Record<string, string | number | undefined> = {};
+  if (marks.font) {
+    styles['font-family'] = marks.font;
+  }
+  if (marks.size) {
+    styles['font-size'] = `${marks.size}pt`;
+  }
+  if (marks.color) {
+    styles.color = marks.color;
+  }
+  if (marks.highlight) {
+    styles['background-color'] = marks.highlight;
+  }
+  if (marks.superscript) {
+    styles['vertical-align'] = 'super';
+    styles['font-size'] = '0.8em';
+  }
+  if (marks.subscript) {
+    styles['vertical-align'] = 'sub';
+    styles['font-size'] = '0.8em';
+  }
+  return styleAttr(styles);
+}
+
+function wrapMarks(html: string, marks: TextMarks | undefined): string {
+  if (!marks) {
+    return html;
+  }
+  let out = html;
+  const style = marksStyle(marks);
+  if (style) {
+    out = `<span${style}>${out}</span>`;
+  }
+  if (marks.code) {
+    out = `<code style="font-family: ${CODE_FONT}; background-color: ${CODE_BG}">${out}</code>`;
+  }
+  if (marks.strike) {
+    out = `<s>${out}</s>`;
+  }
+  if (marks.underline) {
+    out = `<u>${out}</u>`;
+  }
+  if (marks.italic) {
+    out = `<i>${out}</i>`;
+  }
+  if (marks.bold) {
+    out = `<b>${out}</b>`;
+  }
+  return out;
 }
 
 function inlineText(content: readonly BodyInline[] | undefined): string {
@@ -36,88 +154,153 @@ function inlineToHtml(content: readonly BodyInline[] | undefined): string {
     if (part.type !== 'text' && part.type !== 'link') {
       continue;
     }
-    const open: string[] = [];
-    const close: string[] = [];
+    let piece = escapeHtml(part.text);
+    const marks = part.type === 'text' ? part.marks : undefined;
+    piece = wrapMarks(piece, marks);
     if (part.type === 'link') {
       const address = allowedLinkAddress(part.address);
       if (address) {
-        open.push(`<a href="${escapeAttr(address)}">`);
-        close.unshift('</a>');
-      }
-    } else if (part.marks) {
-      if (part.marks.bold) {
-        open.push('<b>');
-        close.unshift('</b>');
-      }
-      if (part.marks.italic) {
-        open.push('<i>');
-        close.unshift('</i>');
-      }
-      if (part.marks.underline) {
-        open.push('<u>');
-        close.unshift('</u>');
-      }
-      if (part.marks.strike) {
-        open.push('<s>');
-        close.unshift('</s>');
-      }
-      if (part.marks.code) {
-        open.push('<code>');
-        close.unshift('</code>');
+        piece = `<a href="${escapeAttr(address)}" style="color: #0B5CAD">${piece}</a>`;
       }
     }
-    html += `${open.join('')}${escapeHtml(part.text)}${close.join('')}`;
+    html += piece;
   }
   return html;
 }
 
 function tableToHtml(block: TableBlock): string {
+  const cellStyle = 'border: 1px solid #5B6574; padding: 4px 8px; color: #1F2630';
   const rows = block.rows.map((row, rowIndex) => {
     const cells = row.cells.map((cell) => {
       const tag = block.headerRow && rowIndex === 0 ? 'th' : 'td';
       const text = cell.kind === 'formula' ? cell.source : cellPlainText(cell);
-      return `<${tag}>${escapeHtml(text)}</${tag}>`;
+      const weight = tag === 'th' ? '; font-weight: bold' : '';
+      return `<${tag} style="${cellStyle}${weight}">${escapeHtml(text)}</${tag}>`;
     }).join('');
     return `<tr>${cells}</tr>`;
   }).join('');
-  return `<table>${rows}</table>`;
+  return `<table style="border-collapse: collapse; border: 1px solid #5B6574">${rows}</table>`;
 }
 
 function listToHtml(block: Extract<Block, { type: 'list' }>): string {
+  const checklist = block.style === 'checklist';
   const tag = block.style === 'numbered' ? 'ol' : 'ul';
-  const items = block.items.map((item) => `<li>${inlineToHtml(item.content)}</li>`).join('');
-  return `<${tag}>${items}</${tag}>`;
+  const items = block.items.map((item) => {
+    const level = Math.max(0, Number(item.level ?? 0));
+    const pad = 24 + level * 24;
+    let body = inlineToHtml(item.content);
+    if (checklist) {
+      const mark = item.checked === true ? '☑' : '☐';
+      body = `${mark} ${body}`;
+    }
+    return `<li style="margin-left: ${pad}px; color: ${TEXT_COLOR}">${body}</li>`;
+  }).join('');
+  const listStyle = checklist ? 'list-style-type: none; padding-left: 0' : 'padding-left: 24px';
+  return `<${tag} style="${listStyle}; color: ${TEXT_COLOR}">${items}</${tag}>`;
+}
+
+function codeToHtml(text: string, language: string): string {
+  const tokens = highlightCode(language, text).slice().sort((a, b) => a.from - b.from);
+  let html = '';
+  let cursor = 0;
+  for (const token of tokens) {
+    if (token.from > cursor) {
+      html += escapeHtml(text.slice(cursor, token.from));
+    }
+    const slice = escapeHtml(text.slice(token.from, token.to));
+    html += `<span style="color: ${CODE_COLORS[token.kind]}">${slice}</span>`;
+    cursor = token.to;
+  }
+  if (cursor < text.length) {
+    html += escapeHtml(text.slice(cursor));
+  }
+  const pre = styleAttr({
+    'background-color': CODE_BG,
+    color: TEXT_COLOR,
+    'font-family': CODE_FONT,
+    'font-size': '10pt',
+    padding: '8px 12px',
+    margin: '0',
+    'white-space': 'pre-wrap',
+    'border': `1px solid #D7DEE8`,
+  });
+  return `<pre${pre}><code style="font-family: ${CODE_FONT}; color: ${TEXT_COLOR}">${html}</code></pre>`;
+}
+
+function columnsToHtml(block: ColumnsBlock): string {
+  const cells = block.columns.map((column) => {
+    const width = Math.round((column.share ?? (1 / block.columns.length)) * 100);
+    const inner = blocksRichHtml(column.blocks as Block[]);
+    return `<td style="border: none; padding: 0 8px 0 0; vertical-align: top; width: ${width}%">${inner}</td>`;
+  }).join('');
+  return `<table style="border-collapse: collapse; border: none; width: 100%"><tr>${cells}</tr></table>`;
+}
+
+function placeholder(label: string, extra = ''): string {
+  return `<p style="color: ${MUTED}; margin: 0">${escapeHtml(label)}${extra ? `: ${escapeHtml(extra)}` : ''}</p>`;
 }
 
 function blockToHtml(block: Block | JsonObject): string {
   const type = block.type;
+  const align = typeof block.align === 'string' ? block.align : undefined;
+  const indents = block.indents as Indents | undefined;
   if (type === 'paragraph') {
-    return `<p>${inlineToHtml(block.content as BodyInline[])}</p>`;
+    return `<p${styleAttr(indentStyle(indents, align))}>${inlineToHtml(block.content as BodyInline[])}</p>`;
   }
   if (type === 'heading') {
     const level = typeof block.level === 'number' ? Math.min(6, Math.max(1, block.level)) : 1;
-    return `<h${level}>${inlineToHtml(block.content as BodyInline[])}</h${level}>`;
+    const styles = indentStyle(indents, align);
+    styles['font-weight'] = 'bold';
+    return `<h${level}${styleAttr(styles)}>${inlineToHtml(block.content as BodyInline[])}</h${level}>`;
   }
   if (type === 'quote') {
-    return `<blockquote>${inlineToHtml(block.content as BodyInline[])}</blockquote>`;
+    const styles = indentStyle(indents, align);
+    styles['border-left'] = `3px solid ${MUTED}`;
+    styles['padding-left'] = '12px';
+    styles['font-style'] = 'italic';
+    return `<blockquote${styleAttr(styles)}>${inlineToHtml(block.content as BodyInline[])}</blockquote>`;
   }
   if (type === 'list') {
-    return listToHtml(block as Extract<Block, { type: 'list' }>);
+    return listToHtml(block as ListBlock);
   }
   if (type === 'code' && typeof block.text === 'string') {
-    return `<pre><code>${escapeHtml(block.text)}</code></pre>`;
+    const language = typeof block.language === 'string' ? block.language : '';
+    return codeToHtml(block.text, language);
   }
   if (type === 'divider') {
-    return '<hr>';
+    return `<hr style="border: none; border-top: 1px solid ${MUTED}; margin: 8px 0">`;
+  }
+  if (type === 'pageBreak') {
+    return '<br style="page-break-before: always">';
   }
   if (type === 'table') {
     return tableToHtml(block as TableBlock);
   }
+  if (type === 'columns' && Array.isArray((block as ColumnsBlock).columns)) {
+    return columnsToHtml(block as ColumnsBlock);
+  }
+  if (type === 'image') {
+    const alt = typeof block.alt === 'string' && block.alt.length > 0 ? block.alt : 'Image';
+    return `<p style="margin: 0"><img alt="${escapeAttr(alt)}" style="max-width: 100%"></p>`;
+  }
+  if (type === 'formula') {
+    const latex = typeof block.latex === 'string' ? block.latex : '';
+    return placeholder('Formula', latex);
+  }
+  if (type === 'drawing') {
+    return placeholder('Drawing');
+  }
+  if (type === 'signature') {
+    return placeholder('Signature');
+  }
+  if (type === 'diagram') {
+    return placeholder('Diagram');
+  }
   const text = inlineText((block as JsonObject).content as unknown as BodyInline[] | undefined);
   if (text.length > 0) {
-    return `<p>${escapeHtml(text)}</p>`;
+    return `<p${styleAttr(indentStyle(undefined, align))}>${escapeHtml(text)}</p>`;
   }
-  return '';
+  return placeholder(typeof type === 'string' ? type : 'Block');
 }
 
 function tablePlainText(block: TableBlock): string {
@@ -132,13 +315,30 @@ function blockPlainText(block: Block | JsonObject): string {
     return inlineText(block.content as BodyInline[]);
   }
   if (type === 'list' && Array.isArray(block.items)) {
-    return (block.items as Array<{ content?: BodyInline[] }>).map((item) => inlineText(item.content)).join('\n');
+    return (block.items as Array<{ content?: BodyInline[]; checked?: boolean; level?: number }>).map((item) => {
+      const prefix = (block as Extract<Block, { type: 'list' }>).style === 'checklist'
+        ? (item.checked === true ? '[x] ' : '[ ] ')
+        : '';
+      return `${prefix}${inlineText(item.content)}`;
+    }).join('\n');
   }
   if (type === 'code' && typeof block.text === 'string') {
     return block.text.replace(/\r\n/g, '\n');
   }
   if (type === 'table') {
     return tablePlainText(block as TableBlock);
+  }
+  if (type === 'columns' && Array.isArray((block as ColumnsBlock).columns)) {
+    return (block as ColumnsBlock).columns
+      .map((column) => blocksPlainText(column.blocks as Block[]))
+      .filter((part) => part.length > 0)
+      .join('\n\n');
+  }
+  if (type === 'formula' && typeof block.latex === 'string') {
+    return block.latex;
+  }
+  if (type === 'image' && typeof block.alt === 'string') {
+    return block.alt;
   }
   return '';
 }
