@@ -1,4 +1,5 @@
 import { OBELISK_BLOCKS_MIME } from '../../shared/clipboard.js';
+import { CLIPBOARD_IMAGE_TYPES } from '../../shared/clipboard-image-types.js';
 import { inspectFileImageBytes } from '../images/inspect.js';
 
 const TEXT_MAX = 1_000_000;
@@ -66,7 +67,7 @@ export function clipboardPayload(
 }
 
 async function imageBytesFromItem(item: ClipboardItemLike): Promise<Uint8Array | null> {
-  for (const type of ['image/png', 'image/jpeg', 'image/gif', 'image/webp']) {
+  for (const type of CLIPBOARD_IMAGE_TYPES) {
     if (!item.types.includes(type)) {
       continue;
     }
