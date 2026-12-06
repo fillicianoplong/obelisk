@@ -246,7 +246,7 @@
     --color-text-link: #9CC0F0;
     --color-border-subtle: #3A424D;
     --color-border-strong: #9AA4B2;
-    --color-table-grid: #6E7785;            /* table cells on page; ~2.2:1 on #252B33, ~1.8:1 on #2B313A */
+    --color-table-grid: #9AA4B2;            /* table cells; ~5.7:1 on #252B33, ~3.6:1 on selection #3C4A5E */
     --color-border-control: #7D8796;
     --color-border-control-hover: #9AA4B2;
     --color-border-disabled: #4A5361;
@@ -317,7 +317,7 @@
   --color-text-link: #9CC0F0;
   --color-border-subtle: #3A424D;
   --color-border-strong: #9AA4B2;
-  --color-table-grid: #6E7785;            /* table cells on page; ~2.2:1 on #252B33, ~1.8:1 on #2B313A */
+  --color-table-grid: #9AA4B2;            /* table cells; ~5.7:1 on #252B33, ~3.6:1 on selection #3C4A5E */
   --color-border-control: #7D8796;
   --color-border-control-hover: #9AA4B2;
   --color-border-disabled: #4A5361;
