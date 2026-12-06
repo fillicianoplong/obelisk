@@ -306,27 +306,29 @@
 
 .page-sheet ul[data-list-style],
 .page-sheet ol[data-list-style] {
+  list-style-position: outside;
   margin-block: 0.5em;
+  padding-inline-start: var(--indent-step);
 }
 
 .page-sheet li[data-level='1'] {
-  margin-left: 1.5em;
+  margin-inline-start: calc(var(--indent-step) * 1);
 }
 
 .page-sheet li[data-level='2'] {
-  margin-left: 3.0em;
+  margin-inline-start: calc(var(--indent-step) * 2);
 }
 
 .page-sheet li[data-level='3'] {
-  margin-left: 4.5em;
+  margin-inline-start: calc(var(--indent-step) * 3);
 }
 
 .page-sheet li[data-level='4'] {
-  margin-left: 6.0em;
+  margin-inline-start: calc(var(--indent-step) * 4);
 }
 
 .page-sheet li[data-level='5'] {
-  margin-left: 7.5em;
+  margin-inline-start: calc(var(--indent-step) * 5);
 }
 
 .page-sheet ul[data-list-style] + ul[data-list-style],
@@ -338,7 +340,7 @@
 
 .page-sheet ul[data-list-style='checklist'] {
   list-style: none;
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 
 .page-sheet li[data-checklist-item]::before {

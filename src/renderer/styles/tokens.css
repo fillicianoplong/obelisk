@@ -120,6 +120,8 @@
   --page-height: 11in;
   --page-margin: 1in;
   --page-header-offset: 0.5in;
+  /* Matches INDENT_STEP_IN. Tab and nest use this step for every block. */
+  --indent-step: 0.5in;
   --page-gap: 24px;
   --pageless-width-narrow: 5in;
   --pageless-width-medium: 6.5in;

@@ -1,5 +1,6 @@
 import type { JsonObject } from '../../ipc/types.js';
 import type { Stroke, TableCell } from '../../schema/types.js';
+import { LIST_LEVEL_MAX } from '../../schema/limits.js';
 import { drawingBlockToSvg } from '../../drawing/svg-export.js';
 import { DEFAULT_DRAWING_HEIGHT, DEFAULT_DRAWING_WIDTH } from '../../drawing/pad-size.js';
 import { escapeHtml } from '../escape.js';
@@ -24,27 +25,47 @@ function alignAttr(block: JsonObject): string {
   return ` data-align="${escapeHtml(align)}"`;
 }
 
+function leftIndentStyle(block: JsonObject, extra = ''): string {
+  const indents = isRecord(block.indents) ? block.indents : null;
+  const left = typeof indents?.left === 'number' && Number.isFinite(indents.left)
+    ? Math.max(0, indents.left)
+    : 0;
+  const parts: string[] = [];
+  if (left > 0) {
+    parts.push(`padding-inline-start:${left}in`);
+  }
+  if (extra) {
+    parts.push(extra);
+  }
+  return parts.length > 0 ? ` style="${parts.join(';')}"` : '';
+}
+
 function renderParagraph(block: JsonObject): string {
-  return `<p class="print-block"${alignAttr(block)}>${bodyRunsHtml(block.content)}</p>`;
+  return `<p class="print-block"${alignAttr(block)}${leftIndentStyle(block)}>${bodyRunsHtml(block.content)}</p>`;
 }
 
 function renderHeading(block: JsonObject): string {
   const level = typeof block.level === 'number'
     ? Math.min(6, Math.max(1, Math.floor(block.level)))
     : 1;
-  return `<h${level} class="print-block print-heading">${bodyRunsHtml(block.content)}</h${level}>`;
+  return `<h${level} class="print-block print-heading"${leftIndentStyle(block)}>${bodyRunsHtml(block.content)}</h${level}>`;
 }
 
 function renderList(block: JsonObject): string {
   const style = block.style === 'numbered' ? 'ol' : 'ul';
   const items = Array.isArray(block.items) ? block.items : [];
-  let html = `<${style} class="print-block print-list">`;
+  const checklist = block.style === 'checklist';
+  const listClass = checklist ? 'print-block print-list print-list-checklist' : 'print-block print-list';
+  let html = `<${style} class="${listClass}">`;
   for (const item of items) {
     if (!isRecord(item)) {
       continue;
     }
+    const level = typeof item.level === 'number'
+      ? Math.max(0, Math.min(LIST_LEVEL_MAX, Math.trunc(item.level)))
+      : 0;
     const checked = item.checked === true ? ' data-checked="true"' : '';
-    html += `<li${checked}>${bodyRunsHtml(item.content)}</li>`;
+    html += `<li data-level="${level}"${checked}>${bodyRunsHtml(item.content)}</li>`;
   }
   html += `</${style}>`;
   return html;
@@ -102,9 +123,9 @@ function renderImage(block: JsonObject, context: PrintBlockContext): string {
   const widthIn = typeof block.width === 'number' ? block.width : 3;
   const widthPx = Math.max(1, Math.round(widthIn * 96));
   if (png === null) {
-    return `<figure class="print-block print-figure"><p class="print-image-missing">[${escapeHtml(alt || 'Image')}]</p></figure>`;
+    return `<figure class="print-block print-figure"${leftIndentStyle(block)}><p class="print-image-missing">[${escapeHtml(alt || 'Image')}]</p></figure>`;
   }
-  return `<figure class="print-block print-figure"><img src="${pngDataUrl(png)}" alt="${escapeHtml(alt)}" style="width:${widthPx}px;max-width:100%;height:auto" /></figure>`;
+  return `<figure class="print-block print-figure"${leftIndentStyle(block)}><img src="${pngDataUrl(png)}" alt="${escapeHtml(alt)}" style="width:${widthPx}px;max-width:100%;height:auto" /></figure>`;
 }
 
 function renderFormula(block: JsonObject, context: PrintBlockContext): string {

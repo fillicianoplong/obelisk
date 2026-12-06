@@ -1,6 +1,7 @@
 import { BorderStyle } from 'docx';
 import {
   DEFAULT_FONT_SIZE_PT,
+  INDENT_STEP_IN,
   LETTER_HEIGHT_IN,
   LETTER_WIDTH_IN,
 } from '../../../shared/schema/limits.js';
@@ -8,6 +9,7 @@ import { DEFAULT_DEFAULT_FONT } from '../../preferences/defaults.js';
 
 export const TWIPS_PER_INCH = 1440;
 export const TWIPS_PER_POINT = 20;
+export const INDENT_STEP_TWIPS = Math.round(INDENT_STEP_IN * TWIPS_PER_INCH);
 
 export const LETTER_WIDTH_TWIPS = Math.round(LETTER_WIDTH_IN * TWIPS_PER_INCH);
 export const LETTER_HEIGHT_TWIPS = Math.round(LETTER_HEIGHT_IN * TWIPS_PER_INCH);
