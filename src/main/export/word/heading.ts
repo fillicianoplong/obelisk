@@ -128,4 +128,3 @@ export function headingBlockFields(block: JsonObject): IParagraphOptions {
     indent: layout.indent,
   };
 }
-}
