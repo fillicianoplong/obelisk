@@ -255,6 +255,27 @@ export function setBlockHandleHover(view: EditorView, blockIndex: number | null)
  * The pointer moving over other blocks or off the page does not move or hide them.
  */
 const blockMenuLocks = new WeakMap<EditorView, number>();
+/** Block indices captured when a context menu opens, so Delete still targets a multi-grip selection. */
+const contextMenuBlockIndices = new WeakMap<EditorView, number[]>();
+
+export function stashContextMenuBlockIndices(
+  view: EditorView,
+  indices: readonly number[] | undefined,
+): void {
+  if (indices === undefined || indices.length === 0) {
+    contextMenuBlockIndices.delete(view);
+    return;
+  }
+  contextMenuBlockIndices.set(view, [...indices]);
+}
+
+export function contextMenuBlockIndicesFor(view: EditorView): readonly number[] | null {
+  return contextMenuBlockIndices.get(view) ?? null;
+}
+
+export function clearContextMenuBlockIndices(view: EditorView): void {
+  contextMenuBlockIndices.delete(view);
+}
 /** Which menu holds the lock: the grip menu, a right-click menu, or the slash menu opened from +. */
 export type BlockMenuLockOwner = 'grip' | 'context' | 'slash';
 interface BlockMenuLockInfo {
@@ -294,6 +315,9 @@ export function lockBlockMenuGutter(
     // Only the menu that took the lock can release it.
     if (!blockMenuLocks.has(view) || current?.owner !== owner) {
       return;
+    }
+    if (owner === 'context') {
+      clearContextMenuBlockIndices(view);
     }
     clearBlockMenuLock(view);
     dispatchHover(view, null, false);

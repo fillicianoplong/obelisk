@@ -11,6 +11,7 @@ import {
   selectBlockByIndex,
   selectedBlockIndices,
   selectedBlockRange,
+  stashContextMenuBlockIndices,
   textSelectionForEditorPointer,
   textSelectionFromDocumentCoords,
 } from '../../editor/block-handle-plugin.js';
@@ -361,6 +362,7 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
       gripBeforeOpen.length === 0
       && selectedBlockRange(view.state) === null
       && !pointerInsideTextSelection(view, event)
+      && !(target.blockIndex !== null && multiBlockGripIncludes(gripBeforeOpen, target.blockIndex))
     ) {
       try {
         view.dispatch(textSelectionForEditorPointer(view, event));
@@ -375,6 +377,10 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
     const gripBlockIndices = gripBeforeOpen.length > 1
       ? gripBeforeOpen
       : selectedBlockIndices(view.state);
+    stashContextMenuBlockIndices(
+      view,
+      gripBlockIndices.length > 0 ? gripBlockIndices : undefined,
+    );
     void publishContextMenu(view, {
       tabId,
       ...target,
@@ -451,6 +457,10 @@ export function contextMenuEditorPlugin(tabId: string) {
         const gripBlockIndices = gripBeforeOpen.length > 1
           ? gripBeforeOpen
           : selectedBlockIndices(view.state);
+        stashContextMenuBlockIndices(
+          view,
+          gripBlockIndices.length > 0 ? gripBlockIndices : undefined,
+        );
         dispatchContextMenuRequest({
           tabId,
           kind,
@@ -500,6 +510,7 @@ export function contextMenuEditorPlugin(tabId: string) {
             && target.kind === 'block'
             && target.blockIndex !== null
             && !inTextContent
+            && !multiBlockGripIncludes(gripBeforeOpen, target.blockIndex)
             && !multiBlockSelectionIncludes(view.state, target.blockIndex)
           ) {
             const tr = selectBlockByIndex(view.state, target.blockIndex, false);
@@ -512,6 +523,10 @@ export function contextMenuEditorPlugin(tabId: string) {
           const gripBlockIndices = gripBeforeOpen.length > 1
             ? gripBeforeOpen
             : selectedBlockIndices(view.state);
+          stashContextMenuBlockIndices(
+            view,
+            gripBlockIndices.length > 0 ? gripBlockIndices : undefined,
+          );
           void publishContextMenu(view, {
             tabId,
             ...target,

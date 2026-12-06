@@ -8,10 +8,13 @@ import {
   blockIndicesAreContiguous,
   blockPosAtIndex,
   caretBlockIndex,
+  clearContextMenuBlockIndices,
+  contextMenuBlockIndicesFor,
   emptyBlockHandleState,
   selectedBlockIndices,
   selectedBlockRange,
 } from './block-handle-plugin.js';
+import type { EditorView } from 'prosemirror-view';
 import type { BlockHandleState } from './block-handle-plugin.js';
 
 export function activeBlockIndices(state: EditorState): number[] {
@@ -335,16 +338,19 @@ export function moveBlocksDownCommand(): Command {
 }
 
 export function deleteSelectedBlocksCommand(): Command {
-  return (state, dispatch) => {
+  return (state, dispatch, view?: EditorView) => {
     const atomSelection = state.selection instanceof NodeSelection && state.selection.$anchor.depth === 0
       ? state.selection.$anchor.index(0)
       : null;
     const atomNode = state.selection instanceof NodeSelection ? state.selection.node : null;
+    const menuIndices = view !== undefined ? contextMenuBlockIndicesFor(view) : null;
     const indices = atomSelection !== null
       && atomNode !== null
       && (atomNode.type.name === 'page_break' || atomNode.type.name === 'horizontal_rule')
       ? [atomSelection]
-      : activeBlockIndices(state);
+      : menuIndices !== null && menuIndices.length > 0
+        ? [...menuIndices]
+        : activeBlockIndices(state);
     if (indices.some((index) => index < 0 || index >= state.doc.childCount)) {
       return false;
     }
@@ -366,6 +372,9 @@ export function deleteSelectedBlocksCommand(): Command {
     } catch {
       const pos = Math.max(0, Math.min(inner, tr.doc.content.size));
       tr = tr.setSelection(TextSelection.near(tr.doc.resolve(pos), -1));
+    }
+    if (view !== undefined) {
+      clearContextMenuBlockIndices(view);
     }
     dispatch(tr);
     return true;
