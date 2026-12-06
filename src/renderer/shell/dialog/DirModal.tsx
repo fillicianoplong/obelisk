@@ -66,14 +66,48 @@ export function DirModal({ onEscape, children }: DirModalProps) {
       }
     }
 
-    function onWindowFocus(): void {
+    function onWindowFocus(event: FocusEvent): void {
       if (!isTopmost()) {
         return;
       }
-      retainDialogFocus(backdrop);
+      // Element focus can surface on window in Electron. Only pull focus back
+      // when the window itself is focused, such as after Alt+Tab.
+      if (event.target !== win && event.target !== doc) {
+        return;
+      }
+      retainingFromWindow = true;
+      retainDialogFocus(backdrop, { takeFromBody: true });
+      retainingFromWindow = false;
     }
 
+    function onDocumentFocusIn(event: FocusEvent): void {
+      if (!isTopmost() || retainingFromWindow) {
+        return;
+      }
+      const target = event.target;
+      const panel = dialogPanelFromBackdrop(backdrop);
+      if (target === doc.body || target === doc.documentElement) {
+        focusLeftPanel = true;
+        return;
+      }
+      if (
+        focusLeftPanel
+        && panel !== null
+        && target instanceof Node
+        && panel.contains(target)
+      ) {
+        if (!doc.body.hasAttribute('tabindex')) {
+          doc.body.tabIndex = -1;
+        }
+        doc.body.focus({ preventScroll: true });
+      }
+    }
+
+    let retainingFromWindow = false;
+    let focusLeftPanel = false;
+
     doc.addEventListener('keydown', onDocumentKeyDown, true);
+    doc.addEventListener('focusin', onDocumentFocusIn, true);
     backdrop.addEventListener('keydown', onDocumentKeyDown, true);
     win.addEventListener('focus', onWindowFocus);
     queueMicrotask(() => {
@@ -91,6 +125,7 @@ export function DirModal({ onEscape, children }: DirModalProps) {
 
     return () => {
       doc.removeEventListener('keydown', onDocumentKeyDown, true);
+      doc.removeEventListener('focusin', onDocumentFocusIn, true);
       backdrop.removeEventListener('keydown', onDocumentKeyDown, true);
       win.removeEventListener('focus', onWindowFocus);
       releaseDrag();
