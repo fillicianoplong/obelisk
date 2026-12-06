@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { loadRenderer } from '../editor/load-renderer.mjs';
+
+const copyUrl = new URL('../../../src/renderer/clipboard/copy-html.ts', import.meta.url);
+
+function id(n) {
+  return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+}
+
+test('Word HTML keeps syntax colors, quotes, checklists, and columns', async () => {
+  const { blocksRichHtml, blocksPlainText } = await loadRenderer(copyUrl);
+  const html = blocksRichHtml([
+    {
+      type: 'code',
+      id: id(1),
+      language: 'cpp',
+      text: '#include <stdio.h>\nint main() { return 0; }\n',
+    },
+    {
+      type: 'quote',
+      id: id(2),
+      content: [{ type: 'text', text: 'Quoted line', marks: { italic: true } }],
+    },
+    {
+      type: 'list',
+      id: id(3),
+      style: 'checklist',
+      items: [
+        { level: 0, checked: true, content: [{ type: 'text', text: 'Done' }] },
+        { level: 1, checked: false, content: [{ type: 'text', text: 'Later' }] },
+      ],
+    },
+    {
+      type: 'columns',
+      id: id(4),
+      columns: [
+        { share: 0.5, blocks: [{ type: 'paragraph', id: id(5), align: 'left', content: [{ type: 'text', text: 'Left col' }] }] },
+        { share: 0.5, blocks: [{ type: 'paragraph', id: id(6), align: 'left', content: [{ type: 'text', text: 'Right col' }] }] },
+      ],
+    },
+    {
+      type: 'table',
+      id: id(7),
+      headerRow: true,
+      rows: [
+        { cells: [{ kind: 'text', content: [{ type: 'text', text: 'A' }] }, { kind: 'text', content: [{ type: 'text', text: 'B' }] }] },
+      ],
+    },
+  ]);
+  assert.match(html, /<span style="color: #8A5A00">/);
+  assert.match(html, /#include/);
+  assert.match(html, /background-color: #F4F6F9/);
+  assert.match(html, /<blockquote[^>]*border-left: 3px solid/);
+  assert.match(html, /☑ Done/);
+  assert.match(html, /☐ Later/);
+  assert.match(html, /border: none/);
+  assert.match(html, /Left col/);
+  assert.match(html, /Right col/);
+  assert.match(html, /<table[^>]*border-collapse: collapse/);
+  assert.match(html, /<th[^>]*>A<\/th>/);
+  const text = blocksPlainText([
+    { type: 'list', id: id(3), style: 'checklist', items: [{ level: 0, checked: true, content: [{ type: 'text', text: 'Done' }] }] },
+  ]);
+  assert.match(text, /\[x\] Done/);
+});
+
+test('Word HTML includes every copied block type', async () => {
+  const { blocksRichHtml } = await loadRenderer(copyUrl);
+  const html = blocksRichHtml([
+    { type: 'heading', id: id(1), level: 1, indents: { left: 0.5, first: 0, hanging: 0 }, content: [{ type: 'text', text: 'Title' }] },
+    { type: 'divider', id: id(2) },
+    { type: 'image', id: id(3), sha256: 'a'.repeat(64), width: 2, rotation: 0, flipHorizontal: false, flipVertical: false, alt: 'Cat' },
+    { type: 'formula', id: id(4), latex: 'x^2' },
+    { type: 'drawing', id: id(5) },
+    { type: 'signature', id: id(6) },
+    { type: 'diagram', id: id(7) },
+    { type: 'pageBreak', id: id(8) },
+  ]);
+  assert.match(html, /<h1[^>]*margin-left: 0.5in[^>]*>Title<\/h1>/);
+  assert.match(html, /<hr /);
+  assert.match(html, /alt="Cat"/);
+  assert.match(html, /Formula: x\^2/);
+  assert.match(html, /Drawing/);
+  assert.match(html, /Signature/);
+  assert.match(html, /Diagram/);
+  assert.match(html, /page-break-before: always/);
+});
