@@ -356,8 +356,8 @@ export function contextMenuEditorPlugin(tabId: string) {
           clientY: detail.clientY,
           keyboard: detail.keyboard,
           insertSide: insertSideForBlock(view, detail.blockIndex, detail.clientY),
-          selectionAnchor: detail.selectionAnchor ?? restoreBeforeBlock.selectionAnchor,
-          selectionHead: detail.selectionHead ?? restoreBeforeBlock.selectionHead,
+          selectionAnchor: restoreBeforeBlock.selectionAnchor,
+          selectionHead: restoreBeforeBlock.selectionHead,
           spelling: null,
         });
       }
