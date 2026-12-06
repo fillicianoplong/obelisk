@@ -101,7 +101,7 @@ Local-first modular monolith. Dialogs, disk writes, print, and export stay in ma
 |---|---|---|
 | Shell and Tabs | Renderer | Window regions, menus, tab strip, status bar (including Autosave paused), Settings and About tabs, prompts. |
 | EditorCore | Renderer | Document model, typing, shortcuts, slash menu, undo, selection, block moves, find and replace, page layout. New block IDs on paste and duplicate. |
-| BlockViews | Renderer | Views for tables (with the TableMath module), images, columns, drawing, signatures, date and time items, and diagrams (Mermaid, strict). Makes first-frame PNGs of animated images for export. |
+| BlockViews | Renderer | Views for tables (with the TableMath module), images, columns, drawing, signatures, date and time items, and diagrams (a shape canvas, or Mermaid in strict mode). Makes first-frame PNGs of animated images for export. |
 | FormulaRenderer | Renderer | KaTeX rendering for equation blocks and inline equations with fixed settings (section 6.4), live preview, errors; MathML and PNG for export. |
 | ClipboardBridge | Renderer | Copy and paste of blocks. Pasted HTML is parsed inert and mapped into the schema; pasted Obelisk blocks are checked like an opened file. |
 | AutosaveService | Renderer | Per-tab 30 s timer after the last edit. Saved tabs: calls file:save like Ctrl+S. Never-saved tabs: sends recovery:put. Pauses on conflict. |
@@ -113,6 +113,8 @@ Local-first modular monolith. Dialogs, disk writes, print, and export stay in ma
 | SignatureStore | Main | Saved signatures: one PNG per file, encrypted with the async safeStorage API; writes through writeAtomic. |
 | PreferencesStore | Main | Preferences and the session in app data; bad values fall back to defaults; writes through writeAtomic. |
 | RecoveryService | Main | Recovery copies of never-saved tabs in app data, named by UUIDs that main makes; checked by FormatCodec on restore. |
+
+**Toolbar, menus, and inserts.** One docked toolbar row under the menu bar replaces all floating toolbars. It registers the shared text tools first, then a vertical divider, then the tools of the block with the caret; sections inside a block's tools are also separated by dividers, not labels. Text color and highlight use one swatch menu with basic colors and a custom color. Font and size changes keep the editor selection and focus. The code block has a language picker and a small highlighter; Enter and Shift+Enter insert a newline. Tab and Shift+Tab in a table select the next or previous cell's text. One block factory builds a new block for the slash menu, Turn into, and Insert block above or below, and every non-text block it builds is followed by an empty paragraph. Page layout collapses only an empty paragraph between two structured blocks. The context menu is placed inside the window: it flips left or up near an edge, submenus do the same, and a tall menu scrolls. An image block is a full-width row with an empty placeholder.
 
 ## 5. Architecture views
 
@@ -341,7 +343,7 @@ The defence is the hostile-file checks and the real-byte caps. yauzl and yazl pa
 
 **UNVERIFIED:** Fuses other than runAsNode and nodeCliInspect. Check when versions are pinned.
 
-**UNVERIFIED:** How printToPDF sets up its window, how the parser used for pasted HTML treats scripts, and how custom clipboard formats behave. Check in the chosen Electron version.
+**UNVERIFIED:** How printToPDF sets up its window, how the parser used for pasted HTML treats scripts, and how custom clipboard formats behave. Check in the chosen Electron version. In-app Ctrl+C writes the Obelisk blocks payload, and Ctrl+V in another tab inserts those blocks with new ids. A Windows check outside the app is still open.
 
 ### 6.5 Document schema
 
@@ -385,7 +387,7 @@ Format version 1. One machine-readable schema file in the repository is the sing
 | columns (Should) | 2 to 4 columns; shares; blocks per column | No column rows or page breaks inside |
 | drawing (Should) | Strokes of points, width, color; size | Up to 2,000 strokes and 100,000 points |
 | signature (Should) | PNG sha256; line; width; label lines; alignment; blank mode | Label up to 100 characters per line, 2 lines |
-| diagram (Should) | Mermaid source | Up to 50,000 characters |
+| diagram (Should) | Mermaid source, or the source "shape" with a canvas of shapes and arrows | Mermaid source up to 50,000 characters; a canvas up to 200 shapes, 400 arrows, and 4,000 by 4,000 units |
 
 **Inline content**
 
@@ -844,6 +846,8 @@ Every Must FR maps to at least one component. Package-wide requirements map to t
 | FR-81 | Should | ExportService | - | Test |
 | FR-82 | Should | BlockViews | ADR-010 | Test |
 | FR-83 | Should | BlockViews | - | Test |
+| FR-84 | Should | BlockViews | - | Test |
+| FR-85 | Should | BlockViews, FormatCodec | - | Test |
 | NFR-01 | Must | Build and release | - | Test |
 | NFR-02 | Must | EditorCore | ADR-004 | Test |
 | NFR-03 | Must | FileService | ADR-001 | Test |

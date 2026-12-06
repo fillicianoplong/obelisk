@@ -283,6 +283,8 @@ Formatting applies to text in any block that holds text, including table cells.
 
 FR-31 is implemented. The window spell checker is off. Spelling underlines are drawn by the app from a bundled Hunspell en-US dictionary. The dictionary download address stays a local file URL, so a Hunspell dictionary is not fetched. A right-click on a misspelled word lists up to five suggestions for that word at the top of the text menu, then Add to dictionary, which stores the word in the app's user word list. Choosing a suggestion replaces the word in one undo step. Tools > Spell check hides or shows the underlines and remembers the choice. The checker stays on, so turning it back on shows the underlines already on the page. Code blocks and inline code are not checked.
 
+**Docked toolbar.** One toolbar row sits under the menu bar. There are no floating toolbars. The shared text tools come first, in a fixed order: font, size, bold, italic, underline, text color, highlight, alignment, then the list buttons. A vertical divider follows, then the tools of the block that has the caret. Sections of the block's own tools are separated by vertical dividers, not by word labels. Changing the font or the size keeps the selection and the focus in the page. Text color and highlight each open a swatch menu with basic colors and a custom color. Highlight blends with the selection tint, so selected highlighted text does not turn blue. The list buttons turn the current block into a bulleted, numbered, or checklist block, and turn it back. Paragraphs, headings, lists, code blocks, tables, images, drawings, and diagrams all use this one row.
+
 ### 6.6 Blocks and typing
 
 A document is a list of blocks. Each block has a handle on its left for selecting, dragging, and its menu.
@@ -296,6 +298,12 @@ A document is a list of blocks. Each block has a handle on its left for selectin
 | FR-36 | The system shall paste from other apps only what the [*Paste reference*](#paste-reference) keeps. | Must | Test: paste a web page with a script, a style, and a remote image. |
 | FR-37 | The system shall undo and redo up to 100 steps per tab, kept through Save until the tab closes. | Must | Test: 101 edits, then 100 undos; Save keeps the history. |
 
+**Code block.** Enter and Shift+Enter both insert a newline inside a code block. Tab indents and Shift+Tab outdents the selected lines. A language picker in the docked row sets the block's language: Plain text, JavaScript, TypeScript, Python, JSON, HTML, CSS, SQL, Shell, C, C++, Java, Go, Rust, or Markdown. A chosen language colors keywords, strings, numbers, and comments on screen. The language is stored with the block. Plain text has no coloring.
+
+**Columns.** An empty line inside a column is removed with Backspace or Delete, and Enter inside a column adds a new line and focuses it.
+
+**Paragraph after a block.** Inserting a divider, page break, columns, image, signature, equation, table, diagram, or drawing from the slash menu, Turn into, or Insert block leaves an empty paragraph after it, with the caret there, so there is always a plain line to type on. Page layout collapses only an empty paragraph that sits between two structured blocks. A click on the paragraph under a block keeps the caret on that line.
+
 ### 6.7 Block selection and clipboard
 
 Blocks can be moved and copied as whole units, within a document, between tabs, and to other apps.
@@ -308,7 +316,7 @@ Blocks can be moved and copied as whole units, within a document, between tabs, 
 | FR-41 | The system shall put copied blocks on the Windows clipboard as rich text, with plain text as a fallback. | Must | Test: paste into Word (rich) and Notepad (plain). |
 | FR-42 | The system shall move selected blocks by dragging the handle or with Alt+Shift+Up and Alt+Shift+Down. | Must | Test: move a block up two places by keyboard. |
 
-**UNVERIFIED:** FR-41 assumes Word accepts the HTML clipboard format Electron writes. Check with current Word for Windows.
+Checked on Electron 45: after Ctrl+C of a table, the clipboard read returns HTML with a table and header cells, and plain text with tab-separated cells and no tags. Paste in another tab inserts the table with a new block id. Word for Windows and Notepad were not opened, so whether current Word accepts that HTML is still unchecked.
 
 ### 6.8 Context menus
 
@@ -318,6 +326,12 @@ Every block and inline item has a context menu, reachable by mouse and keyboard.
 |---|---|---|---|
 | FR-43 | The system shall open a context menu on right-click, Shift+F10, or the Menu key. | Must | Test: each way opens the same menu. |
 | FR-44 | The system shall show the menu items in the [*Context menus reference*](#context-menus-reference), following its composition rule. | Must | Inspection: compare each menu with the reference. |
+
+**Menu placement.** A context menu opens at the pointer. Near the right or bottom edge it flips left or up, and it stays inside the window on every side. A submenu does the same. A menu taller than the window scrolls. A submenu highlights at once on hover and opens after a short delay, or at once on click.
+
+**Insert block.** The block-handle menu and the right-click menu offer Insert above and Insert below. The block is added above or below the nearest block to the click. The choices are the same as Turn into.
+
+**Turn into.** Turn into offers every block type that has no required content: Text, Heading 1 to 3, Bulleted list, Numbered list, Checklist, Quote, Code block, Horizontal line, Page break, Table, Image, Equation, Diagram, Columns, Drawing, and Signature. Cut and Copy follow the editor selection, even when the menu was opened from an older snapshot.
 
 ### 6.9 Tables
 
@@ -330,6 +344,8 @@ Table cells hold text. A cell that starts with = holds cell-reference arithmetic
 | FR-47 | The system shall show #DIV/0!, #REF!, or #CYCLE! in a cell whose formula cannot be computed. | Must | Test: =B2/0, a deleted referenced row (its reference becomes #REF!), and a self-reference. |
 | FR-48 | The system shall sort table rows by one column, ascending or descending, keeping the header row fixed. | Must | Test: sort numbers and text both ways; row 1 stays. |
 
+**Table keyboard and toolbar.** Tab moves to the next cell and Shift+Tab to the previous one. The cell's text is selected, so typing replaces it. A table always has an empty paragraph after it, with the caret there after an insert. The table row of the docked toolbar is the shared text tools, a vertical divider, then Rows and Columns, a divider, and an overflow menu holding Header row, sort, and delete. The toolbar hides after a click outside the table.
+
 ### 6.10 Images
 
 Images are stored inside the document file, so the file is complete on its own.
@@ -340,6 +356,8 @@ Images are stored inside the document file, so the file is complete on its own.
 | FR-50 | The system shall resize an image by dragging a corner handle, keeping its aspect ratio. | Must | Test: drag a corner; the ratio is unchanged. |
 | FR-51 | The system shall rotate an image by quarter turns and flip it horizontally or vertically. | Must | Test: rotate, flip, save, reopen. |
 | FR-52 | The system shall store alt text for each image and write it into Word and Markdown exports. | Must | Inspection: alt text in the .docx and the .md. |
+
+**Image row.** An image block is a row as wide as the other blocks. An empty image block shows a placeholder that fills that row and takes a drop, a file pick, or a paste. A placed image keeps its aspect ratio inside the row, and a pasted image stops at the text column. The empty paragraph after the image keeps the caret. The image tools appear in the docked row when the image is clicked.
 
 Checked in spike S-06 (Electron 45.0.0, Windows image 20261021.278.1, Ubuntu image 20261023.334.3, CI run 40461995542). Frame counts and frame sizes for GIF and WebP, including animated WebP, are read from the GIF89a blocks and the WebP RIFF chunks before any pixel decode. The first frame used for Word, PDF, and print is a PNG made in the sandboxed renderer from `ImageDecoder` frame 0. See architecture section 6.6.
 
@@ -443,12 +461,16 @@ A signature block is a visual signature: an image of a signature on a page. It i
 
 ### 6.18 Diagram block
 
-A diagram block draws a diagram from short text, for example a flowchart.
+A diagram block holds one diagram. It has two modes. A shape diagram is drawn on a canvas by placing shapes and connecting them. A Mermaid diagram is drawn from short text, for example a flowchart, and keeps a source editor. A new diagram is a shape diagram with an empty canvas. A shape diagram is stored with the source "shape" and a canvas field. A Mermaid diagram has Mermaid text as its source and no canvas field.
 
 | ID | Requirement | Priority | Verification |
 |---|---|---|---|
-| FR-82 | The system shall render a diagram block from Mermaid text offline, showing the source while editing. | Should | Test: a flowchart renders with the network off. |
-| FR-83 | The system shall show an error message in place of a diagram whose source does not parse. | Should | Test: a broken source shows the message. |
+| FR-82 | The system shall render a Mermaid diagram block from its text offline, showing the source while editing. | Should | Test: a flowchart renders with the network off. |
+| FR-83 | The system shall show an error message in place of a Mermaid diagram whose source does not parse. | Should | Test: a broken source shows the message. |
+| FR-84 | The system shall let the user build a shape diagram on a canvas: place a rectangle, rounded rectangle, ellipse, diamond, parallelogram, cylinder, or text box; move and resize it by dragging; connect two shapes with an arrow that may carry a label; set the text, fill, line, and text colors from swatches or a custom color; and delete a shape or arrow. | Should | Test: build a flowchart of five shapes and four arrows; move one shape and the arrows follow. |
+| FR-85 | The system shall save a shape diagram's canvas in the document with the source "shape", reopen it unchanged, and export it as an image like a Mermaid diagram. | Should | Test: save, reopen, and export a shape diagram; the canvas and the image match. |
+
+The canvas holds up to 200 shapes and 400 arrows, with up to 500 characters of text per shape and 200 per arrow label. Shape ids and arrow ids are checked like an opened file: an id used twice makes the file invalid. The docked toolbar shows the shared text tools, a divider, then the Diagram tools: a Select tool, the shape tools, a Connector tool, the Fill, Line, and Text color menus, and Delete shape. Mermaid source mode keeps the Preview and Code toggle, the diagram type picker, and zoom.
 
 Spike S-04 checked Mermaid 12.2.0. The license is MIT. The renderer bundle was 12,325,210 bytes, plus 1,076,572 bytes of KaTeX fonts. A sandboxed Electron 45 renderer made no network request.
 
@@ -456,7 +478,7 @@ A readable flowchart uses a post-process: style attributes move into the diagram
 
 APPROVED 27 October 2026. Diagrams use Mermaid's dagre layout. That layout is MIT. elkjs is not shipped, and there is no ELK layout option. Spike S-04 left the layout unset, and Mermaid 12.2.0 then used elk. That choice is not kept.
 
-APPROVED 27 October 2026. Before a diagram is rendered, `click` lines and `href` values are removed from its source. A link cannot be left on the picture.
+APPROVED 27 October 2026. Before a diagram is rendered, `click` lines and `href` values are removed from its source. A link cannot be left on the picture. These settings apply to Mermaid source mode. A shape diagram holds no Mermaid text and runs no Mermaid code.
 
 ## 7. Non-functional requirements
 
@@ -809,7 +831,7 @@ Each check runs end to end on the reference machine with a packaged build.
 | AC-24 | Should: build rows of 2, 3, and 4 columns, resize, unsplit one, and print a row across a page end. | FR-70, FR-71, FR-72, FR-73, FR-74 |
 | AC-25 | Should: draw on a pad and over an image, rotate the image, and export to PDF and Word. | FR-75, FR-76, FR-77 |
 | AC-26 | Should: create each kind of signature, reuse a saved one, set its options, and export to each format. | FR-78, FR-79, FR-80, FR-81, NFR-08, NFR-09 |
-| AC-27 | Should: render a flowchart offline, then break its source; the error shows in place. | FR-82, FR-83 |
+| AC-27 | Should: render a flowchart offline, then break its source; the error shows in place. Build a shape diagram, save, reopen, and export it. | FR-82, FR-83, FR-84, FR-85 |
 | AC-28 | Pass Store certification; the About page lists every notice; uninstall keeps documents. | NFR-26, NFR-27, NFR-28, NFR-29, NFR-30, NFR-31 |
 | AC-29 | Open link on an https link opens it in the default browser right away; file:, javascript:, and network-path links are refused on open and paste. | FR-44, NFR-05, NFR-06 |
 | AC-30 | Insert an animated GIF; it plays in the editor and stays still with Windows animations off. PDF, Word, and print show the first frame; Markdown keeps the GIF. | FR-49, FR-62, FR-63, FR-65, NFR-20 |
@@ -918,6 +940,8 @@ Each requirement maps to the use cases and acceptance checks that cover it. Arch
 | FR-81 | Should | UC-09 | AC-26 | Test |
 | FR-82 | Should | - | AC-27 | Test |
 | FR-83 | Should | - | AC-27 | Test |
+| FR-84 | Should | - | AC-27 | Test |
+| FR-85 | Should | - | AC-27 | Test |
 | NFR-01 | Must | - | AC-01 | Test |
 | NFR-02 | Must | - | - | Test |
 | NFR-03 | Must | - | - | Test |
@@ -1042,7 +1066,7 @@ Composition rule: every block shows the block-handle menu plus its own items. Ev
 | Equation block | Block handle | Edit LaTeX; Copy LaTeX |
 | Column row | Block handle | Add column; Remove column; Even widths |
 | Drawing pad | Block handle | Clear drawing; Reset size |
-| Diagram | Block handle | Edit source; Copy source |
+| Diagram | Block handle | Edit source (Mermaid mode); Copy source (Mermaid mode); Shape tools in the docked row (shape mode) |
 | Signature | Block handle, minus Turn into | Change signature…; Edit line and labels…; Blank mode; Reset size |
 | Link | Text | Open link (opens right away; see the [*Links reference*](#links-reference)); Edit link…; Remove link |
 | Inline equation | Text | Edit LaTeX; Copy LaTeX |
@@ -1079,7 +1103,7 @@ Items are listed in this order, in six groups with a separator between groups.
 | Heading 1 to 6 | Formatted text | Must |
 | Bulleted, numbered, checklist | List items, nested up to 6 levels; checklist items have a check state | Must |
 | Quote | Formatted text | Must |
-| Code block | Plain text in Consolas; no shortcuts | Must |
+| Code block | Plain text in Consolas; no shortcuts; optional language for coloring | Must |
 | Horizontal line | Nothing | Must |
 | Table | Cells of formatted text or formulas; optional header row; up to 200 rows and 26 columns | Must |
 | Image | One image, alt text, size, rotation, flip; Should: drawing layer | Must |
@@ -1088,7 +1112,7 @@ Items are listed in this order, in six groups with a separator between groups.
 | Column row | Two to four blocks side by side; no column rows or page breaks inside | Should |
 | Drawing pad | Strokes | Should |
 | Signature | Signature image, line, labels, blank mode | Should |
-| Diagram | Mermaid source; shown rendered | Should |
+| Diagram | A shape canvas, or Mermaid source shown rendered | Should |
 
 ### Formatting reference
 
