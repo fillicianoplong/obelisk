@@ -68,7 +68,7 @@
 .shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked .bubble-input,
 .shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked .bubble-select {
   font-size: var(--font-size-caption);
-  height: calc(var(--size-block-toolbar) - var(--space-xs));
+  height: var(--size-control-small);
 }
 
 .shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked .bubble-seg {

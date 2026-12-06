@@ -77,3 +77,9 @@ test('the common tools can go into a plain bar for a block with its own tools', 
   assert.equal(bar.querySelectorAll('.drawing-toolbar-divider').length, 4);
 });
 
+
+test('docked font and size fields use the small control height', async () => {
+  const css = await readFile(path.join(root, 'src/renderer/shell/toolbar/global-block-toolbar.css'), 'utf8');
+  assert.match(css, /bubble--docked \.bubble-select \{[^}]*height: var\(--size-control-small\);/);
+  assert.doesNotMatch(css, /bubble--docked \.bubble-select \{[^}]*height: calc\(var\(--size-block-toolbar\) - var\(--space-xs\)\);/);
+});
