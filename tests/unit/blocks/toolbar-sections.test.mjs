@@ -48,3 +48,9 @@ test('a divider inside a slot is a visible vertical line', async () => {
   const css = await readFile(path.join(root, 'src/renderer/blocks/bubble/bubble.css'), 'utf8');
   assert.match(css, /\.bubble-slot > \.bubble-divider \{[^}]*display: block;[^}]*height: var\(--size-control\);/);
 });
+
+test('the font and size fields are only as wide as their text', async () => {
+  const css = await readFile(path.join(root, 'src/renderer/blocks/bubble/bubble.css'), 'utf8');
+  assert.match(css, /\.bubble \.bubble-select--font \{[^}]*min-width: 0;[^}]*width: 8\.5rem;/);
+  assert.match(css, /\.bubble \.bubble-select--size \{[^}]*min-width: 0;[^}]*width: 3\.75rem;/);
+});
