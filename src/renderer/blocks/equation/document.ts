@@ -6,7 +6,7 @@ export interface FormulaBlockPayload {
 }
 
 export function defaultFormulaLatex(): string {
-  return 'x';
+  return '';
 }
 
 export function formulaPayloadFromBlock(block: JsonObject): FormulaBlockPayload {
