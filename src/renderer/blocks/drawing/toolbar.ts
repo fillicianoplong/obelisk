@@ -33,6 +33,7 @@ function iconButton(doc: Document, label: string, tooltip: string): HTMLButtonEl
   button.setAttribute('aria-label', tooltip);
   button.title = tooltip;
   button.dataset.label = label;
+  button.addEventListener('mousedown', (event) => event.preventDefault());
   return button;
 }
 
