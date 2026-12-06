@@ -147,3 +147,52 @@ test('the shared tools end with an Indent section behind its own divider', async
   }
   assert.deepEqual(calls, ['format-indent-decrease', 'format-indent-increase']);
 });
+
+function selectFromTo(state, startText, endText) {
+  let from = -1;
+  let to = -1;
+  state.doc.descendants((node, pos) => {
+    if (node.isTextblock && node.textContent === startText && from < 0) {
+      from = pos + 1;
+    }
+    if (node.isTextblock && node.textContent === endText) {
+      to = pos + node.content.size;
+    }
+  });
+  assert.ok(from >= 0 && to >= from, `range ${startText}..${endText}`);
+  return state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
+}
+
+function leftIndentOf(state, text) {
+  let value = null;
+  state.doc.descendants((node) => {
+    if (value === null && node.isTextblock && node.textContent === text) {
+      value = Number(node.attrs.indentLeft ?? 0);
+    }
+  });
+  assert.ok(value !== null, text);
+  return value;
+}
+
+test('Increase indent and Tab indent a paragraph and nest list items in one selection', async () => {
+  const { formatMenuCommand } = await loadRenderer(formatUrl);
+  const { paragraphFormatKeymap } = await loadRenderer(paragraphUrl);
+  const blocks = [paragraph('numbered list', id(3)), list];
+  let state = selectFromTo(await stateWith(blocks), 'numbered list', 'Two');
+  let step = run(state, formatMenuCommand('format-indent-increase'));
+  assert.equal(step.handled, true);
+  assert.ok(leftIndentOf(step.state, 'numbered list') > 0, 'paragraph is indented');
+  assert.deepEqual(levelsOf(step.state), [1, 1]);
+  step = run(step.state, formatMenuCommand('format-indent-decrease'));
+  assert.equal(leftIndentOf(step.state, 'numbered list'), 0);
+  assert.deepEqual(levelsOf(step.state), [0, 0]);
+
+  const keys = paragraphFormatKeymap();
+  state = selectFromTo(await stateWith(blocks), 'numbered list', 'Two');
+  state = run(state, keys.Tab).state;
+  assert.ok(leftIndentOf(state, 'numbered list') > 0, 'Tab indents the paragraph');
+  assert.deepEqual(levelsOf(state), [1, 1]);
+  state = run(state, keys['Shift-Tab']).state;
+  assert.equal(leftIndentOf(state, 'numbered list'), 0);
+  assert.deepEqual(levelsOf(state), [0, 0]);
+});
