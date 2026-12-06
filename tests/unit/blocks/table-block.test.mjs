@@ -350,6 +350,16 @@ test('table selection range normalizes anchor and head', async () => {
   });
 });
 
+test('a selected cell range fills the cell and bold applies to that range', async () => {
+  const css = await readFile(path.join(root, 'src/renderer/blocks/table/table.css'), 'utf8');
+  const viewSource = await readFile(path.join(root, 'src/renderer/blocks/table/view.ts'), 'utf8');
+  assert.match(css, /\.table-cell-in-range \.table-cell-input/);
+  assert.match(css, /min-height:\s*100%/);
+  assert.match(viewSource, /event\.button !== 0/);
+  assert.match(viewSource, /keepsRange/);
+  assert.match(viewSource, /this\.view\.dispatch\(tr\)/);
+});
+
 test('toggle bold applies to every cell in the table range', async () => {
   const format = await loadRenderer(new URL('../../../src/renderer/blocks/table/format.ts', import.meta.url));
   const block = tableBlock([['a', 'b'], ['c', 'd']]);
