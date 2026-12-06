@@ -1,12 +1,10 @@
 import type { Node as ProseNode } from 'prosemirror-model';
-import { NodeSelection } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import type { ColumnsBlock, NestedBlock } from '../../../shared/schema/types.js';
 import { COLUMN_GAP_IN } from '../../../shared/schema/limits.js';
 import { cssPixelsAt96Dpi } from '../../editor/layout/page.js';
 import { blockHandleState } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
-import { landCaretBesideExitBlockCommand } from '../../editor/structured-block-caret.js';
 import { stringifyPayload } from '../structured/payload.js';
 import {
   commitNestedColumnChange,
@@ -48,6 +46,10 @@ export class ColumnsBlockView implements NodeView {
   private guideObserver: MutationObserver | null = null;
 
   private structuralEdit = false;
+
+  private readonly onDocumentKeyDown: (event: KeyboardEvent) => void;
+
+  private readonly fieldBindings = new WeakMap<HTMLElement, { columnIndex: number; block: NestedBlock }>();
 
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
@@ -97,6 +99,10 @@ export class ColumnsBlockView implements NodeView {
       this.flushEdits();
     });
     this.bindDrop();
+    this.onDocumentKeyDown = (event: KeyboardEvent) => {
+      this.handleDocumentNestedKey(event);
+    };
+    view.dom.ownerDocument.addEventListener('keydown', this.onDocumentKeyDown, true);
     this.render(node);
   }
 
@@ -179,6 +185,10 @@ export class ColumnsBlockView implements NodeView {
       return { ...column, blocks: this.collectColumnBlocks(stack) };
     });
     this.commit({ ...columns, columns: next }, history);
+    const field = this.focusedEditor;
+    if (field !== null && field.isConnected && field.ownerDocument.activeElement !== field) {
+      field.focus();
+    }
   }
 
   private bindDrop(): void {
@@ -420,7 +430,114 @@ export class ColumnsBlockView implements NodeView {
     }
   }
 
+  private nestedFieldFromDocument(): HTMLElement | null {
+    const active = this.dom.ownerDocument.activeElement;
+    if (active instanceof HTMLElement) {
+      const field = active.closest('[data-nested-editable]');
+      if (field instanceof HTMLElement && this.dom.contains(field)) {
+        return field;
+      }
+    }
+    const remembered = this.focusedEditor;
+    if (remembered !== null && remembered.isConnected && this.dom.contains(remembered)) {
+      return remembered;
+    }
+    return null;
+  }
+
+  private handleNestedFieldKey(event: KeyboardEvent, field: HTMLElement): void {
+    if (event.isComposing) {
+      return;
+    }
+    const context = this.fieldBindings.get(field);
+    if (context === undefined) {
+      return;
+    }
+    const { columnIndex, block } = context;
+    if (event.key === 'Enter' && event.shiftKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      document.execCommand('insertLineBreak');
+      return;
+    }
+    if ((event.key === 'Backspace' || event.key === 'Delete') && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      const caret = this.caretOffsets(field);
+      if (caret !== null && caret.start === caret.end) {
+        const length = (field.textContent ?? '').length;
+        const atBoundary = event.key === 'Backspace' ? caret.start === 0 : caret.end === length;
+        if (atBoundary) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.joinNestedLine(columnIndex, block, event.key === 'Backspace' ? 'backward' : 'forward');
+          return;
+        }
+      }
+    }
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      const columnsNow = this.currentColumns();
+      const blockIndex = this.blockIndex();
+      if (columnsNow === null || blockIndex === null) {
+        return;
+      }
+      this.structuralEdit = true;
+      try {
+        this.focusedEditor = field;
+        this.flushEdits(false);
+        const fresh = this.currentColumns();
+        if (fresh === null) {
+          return;
+        }
+        const currentBlocks = fresh.columns[columnIndex]?.blocks ?? [];
+        const at = currentBlocks.findIndex((entry) => entry.id === block.id);
+        const insertAt = at < 0 ? currentBlocks.length : at + 1;
+        const next = commitNestedColumnChange(fresh, columnIndex, [
+          ...currentBlocks.slice(0, insertAt),
+          emptyParagraph(newBlockId()),
+          ...currentBlocks.slice(insertAt),
+        ]);
+        // A focused nested field suppresses redraws so typing does not reset the caret.
+        // Adding a line has to redraw, or the new paragraph never appears.
+        this.focusedEditor = null;
+        this.suppressRender = false;
+        this.commit(next);
+        const stacks = this.row.querySelectorAll<HTMLElement>('.column-stack');
+        const inserted = stacks[columnIndex]?.querySelectorAll<HTMLElement>('[data-nested-editable]')[insertAt];
+        if (inserted !== undefined) {
+          const range = inserted.ownerDocument.createRange();
+          if (typeof range.collapse === 'function') {
+            inserted.focus();
+            range.selectNodeContents(inserted);
+            range.collapse(true);
+            const selection = inserted.ownerDocument.getSelection();
+            selection?.removeAllRanges();
+            selection?.addRange(range);
+          }
+        }
+      } finally {
+        this.structuralEdit = false;
+      }
+    }
+  }
+
+  private handleDocumentNestedKey(event: KeyboardEvent): void {
+    if (event.isComposing || event.defaultPrevented) {
+      return;
+    }
+    const field = this.nestedFieldFromDocument();
+    if (field === null) {
+      return;
+    }
+    // The field's own listener handles keys that already target it.
+    if (event.target instanceof Node && (event.target === field || field.contains(event.target))) {
+      return;
+    }
+    this.handleNestedFieldKey(event, field);
+  }
+
   private wireEditable(editable: HTMLElement, columnIndex: number, block: NestedBlock): void {
+    this.fieldBindings.set(editable, { columnIndex, block });
     editable.addEventListener('input', () => {
       if (this.resizing) {
         return;
@@ -431,76 +548,7 @@ export class ColumnsBlockView implements NodeView {
       this.flushEdits(false);
     });
     editable.addEventListener('keydown', (keydown) => {
-      if (keydown.isComposing) {
-        return;
-      }
-      if (keydown.key === 'Enter' && keydown.shiftKey) {
-        keydown.preventDefault();
-        document.execCommand('insertLineBreak');
-        return;
-      }
-      if ((keydown.key === 'Backspace' || keydown.key === 'Delete') && !keydown.shiftKey && !keydown.altKey && !keydown.ctrlKey && !keydown.metaKey) {
-        const caret = this.caretOffsets(editable);
-        if (caret !== null && caret.start === caret.end) {
-          const length = (editable.textContent ?? '').length;
-          const atBoundary = keydown.key === 'Backspace' ? caret.start === 0 : caret.end === length;
-          if (atBoundary) {
-            keydown.preventDefault();
-            this.joinNestedLine(columnIndex, block, keydown.key === 'Backspace' ? 'backward' : 'forward');
-            return;
-          }
-        }
-      }
-      if (keydown.key === 'Enter' && !keydown.shiftKey) {
-        keydown.preventDefault();
-        const columnsNow = this.currentColumns();
-        const blockIndex = this.blockIndex();
-        if (columnsNow === null || blockIndex === null) {
-          return;
-        }
-        this.structuralEdit = true;
-        try {
-          this.flushEdits(false);
-          const fresh = this.currentColumns();
-          if (fresh === null) {
-            return;
-          }
-          const currentBlocks = fresh.columns[columnIndex]?.blocks ?? [];
-          const at = currentBlocks.findIndex((entry) => entry.id === block.id);
-          const insertAt = at < 0 ? currentBlocks.length : at + 1;
-          const next = commitNestedColumnChange(fresh, columnIndex, [
-            ...currentBlocks.slice(0, insertAt),
-            emptyParagraph(newBlockId()),
-            ...currentBlocks.slice(insertAt),
-          ]);
-          // A focused nested field suppresses redraws so typing does not reset the caret.
-          // Adding a line has to redraw, or the new paragraph never appears.
-          this.focusedEditor = null;
-          this.suppressRender = false;
-          this.commit(next);
-          if (this.view.state.selection instanceof NodeSelection && blockIndex !== null) {
-            landCaretBesideExitBlockCommand(blockIndex, 'after')(this.view.state, (tr) => {
-              this.structuralEdit = true;
-              this.view.dispatch(tr);
-            });
-          }
-          const stacks = this.row.querySelectorAll<HTMLElement>('.column-stack');
-          const inserted = stacks[columnIndex]?.querySelectorAll<HTMLElement>('[data-nested-editable]')[insertAt];
-          if (inserted !== undefined) {
-            const range = inserted.ownerDocument.createRange();
-            if (typeof range.collapse === 'function') {
-              inserted.focus();
-              range.selectNodeContents(inserted);
-              range.collapse(true);
-              const selection = inserted.ownerDocument.getSelection();
-              selection?.removeAllRanges();
-              selection?.addRange(range);
-            }
-          }
-        } finally {
-          this.structuralEdit = false;
-        }
-      }
+      this.handleNestedFieldKey(keydown, editable);
     });
   }
 
@@ -593,6 +641,7 @@ export class ColumnsBlockView implements NodeView {
     this.rememberGuidePreview();
     this.guideObserver?.disconnect();
     this.guideObserver = null;
+    this.view.dom.ownerDocument.removeEventListener('keydown', this.onDocumentKeyDown, true);
     this.focusedEditor = null;
   }
 }
