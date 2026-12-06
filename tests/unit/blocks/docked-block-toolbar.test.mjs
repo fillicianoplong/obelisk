@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { NodeSelection } from 'prosemirror-state';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { parseHTML } from 'linkedom';
 import { loadRenderer } from '../editor/load-renderer.mjs';
@@ -112,6 +112,38 @@ test('docked row shows shared text tools for a paragraph and a code block', asyn
     assert.ok(codeAt >= 0, 'code block section is in the docked row');
     assert.ok(languageAt >= 0, 'language picker is in the docked row');
     assert.ok(fontAt >= 0 && fontAt < codeAt && codeAt < languageAt, ordered.join(','));
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('code tools leave the row as soon as focus moves into another block', async () => {
+  const { view, document, row, restore } = await editorWith([
+    { type: 'code', id: id(4), text: 'const n = 1;', language: 'javascript' },
+    paragraph('After', id(5)),
+  ]);
+  const tick = () => new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+  const focusOn = async (element) => {
+    Object.defineProperty(document, 'activeElement', { configurable: true, get: () => element });
+    document.dispatchEvent(new document.defaultView.Event('focusin'));
+    await tick();
+  };
+  try {
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2, 2)));
+    await focusOn(view.dom);
+    assert.equal(row.querySelector('[aria-label="Language"]') !== null, true, 'code tools show while the caret is in the code block');
+    const cell = document.createElement('input');
+    // A table cell or column field lives inside the editor DOM. The editor reverts DOM it did not
+    // render, so the stand-in is only reported as being inside it.
+    const contains = view.dom.contains.bind(view.dom);
+    view.dom.contains = (node) => node === cell || contains(node);
+    await focusOn(cell);
+    assert.equal(row.querySelector('[aria-label="Language"]') === null, true, 'code tools leave on the first focus elsewhere');
+    await focusOn(view.dom);
+    assert.equal(row.querySelector('[aria-label="Language"]') !== null, true, 'code tools return when focus is back in the code block');
   } finally {
     view.destroy();
     restore();
