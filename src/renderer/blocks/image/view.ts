@@ -562,6 +562,10 @@ export class ImageBlockView implements NodeView {
     this.frame.style.height = 'auto';
     this.frame.style.minHeight = '';
     this.frame.style.aspectRatio = frameHeightIn > 0 ? `${frameWidthIn} / ${frameHeightIn}` : 'auto';
+    this.dom.style.display = 'flex';
+    this.dom.style.justifyContent = image.align === 'center' ? 'center' : image.align === 'right' ? 'flex-end' : 'flex-start';
+    const indentLeft = Number(image.indents?.left ?? 0);
+    this.dom.style.paddingInlineStart = indentLeft > 0 ? `${indentLeft}in` : '';
     const orientShare = frameWidthIn > 0 ? (contentWidthIn / frameWidthIn) * 100 : 100;
     this.orient.style.width = rotated ? `${orientShare}%` : `${contentWidthIn}in`;
     this.orient.style.maxWidth = '100%';

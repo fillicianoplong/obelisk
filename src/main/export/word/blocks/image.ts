@@ -5,6 +5,7 @@ import { takeImagePng } from '../context.js';
 import { imagePixels } from '../png-layout.js';
 import { sanitizeWordText } from '../text.js';
 import { floatedBlockSpacing } from '../spacing.js';
+import { paragraphOptions } from '../paragraph-style.js';
 
 export function imageRaster(context: WordExportContext, sha256: string): Buffer | null {
   const fromAssets = takeImagePng(context);
@@ -14,10 +15,12 @@ export function imageRaster(context: WordExportContext, sha256: string): Buffer 
   return context.resolveImage(sha256);
 }
 
-export function mapPngParagraph(data: Buffer, widthIn: number, description: string): FileChild[] {
+export function mapPngParagraph(data: Buffer, widthIn: number, description: string, layout?: { alignment?: ReturnType<typeof paragraphOptions>['alignment']; indent?: ReturnType<typeof paragraphOptions>['indent'] }): FileChild[] {
   const { width, height } = imagePixels(data, widthIn);
   return [new Paragraph({
     spacing: floatedBlockSpacing(),
+    alignment: layout?.alignment,
+    indent: layout?.indent,
     children: [
       new ImageRun({
         type: 'png',
@@ -44,5 +47,5 @@ export function mapImageBlock(block: JsonObject, context: WordExportContext): Fi
   if (data === null || data.length === 0) {
     return [new Paragraph({ children: [new TextRun({ text: description || '[image]' })] })];
   }
-  return mapPngParagraph(data, widthIn, description);
+  return mapPngParagraph(data, widthIn, description, paragraphOptions(block));
 }

@@ -11,6 +11,7 @@ import {
   pickedColor,
 } from './format/reference.js';
 import { paragraphMenuCommand } from './paragraph-format-commands.js';
+import { imageLayoutMenuCommand } from '../blocks/image/commands.js';
 import { tableFormatMenuCommand } from '../blocks/table/format-commands.js';
 
 const CHARACTER_MARK_TYPES = [
@@ -146,7 +147,14 @@ export function stepFontSize(state: EditorState, larger: boolean): EditorState |
 }
 
 export function formatMenuCommand(menuId: string): Command | null {
+  const imageLayout = imageLayoutMenuCommand(menuId);
   const paragraph = paragraphMenuCommand(menuId);
+  if (imageLayout !== null && paragraph !== null) {
+    return chainCommands(imageLayout, paragraph);
+  }
+  if (imageLayout !== null) {
+    return imageLayout;
+  }
   if (paragraph !== null) {
     return paragraph;
   }
