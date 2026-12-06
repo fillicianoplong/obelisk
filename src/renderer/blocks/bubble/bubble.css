@@ -40,6 +40,12 @@
   width: var(--size-focus-inner);
 }
 
+.bubble-slot > .bubble-divider {
+  align-self: auto;
+  display: block;
+  height: var(--size-control);
+}
+
 .bubble-btn {
   align-items: center;
   background: transparent;

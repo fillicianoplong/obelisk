@@ -99,6 +99,8 @@ export function registerSharedTextFormatTools(
   sizeWrap.append(sizeSelect);
   toolbar.register({ id: 'size', node: sizeWrap });
 
+  toolbar.divider('div-style');
+
   for (const mark of [
     { id: 'bold', menu: 'format-bold', icon: 'Bold', title: 'Bold' },
     { id: 'italic', menu: 'format-italic', icon: 'Italic', title: 'Italic' },
@@ -152,6 +154,8 @@ export function registerSharedTextFormatTools(
     btn.addEventListener('click', () => run(align.menu));
     toolbar.register({ id: align.id, node: btn });
   }
+
+  toolbar.divider('div-lists');
 
   const lists = doc.createElement('div');
   lists.className = 'bubble-group';
