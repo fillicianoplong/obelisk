@@ -119,22 +119,30 @@ test('/signature inserts a signature block with a line and draw, type, and image
   }
 });
 
-test('/equation keeps an inline LaTeX field open and a paragraph after the block', async () => {
+test('/equation opens a dialog and leaves a paragraph after the block', async () => {
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
   try {
     chooseSlash(view, 'equation');
     const block = view.state.doc.child(0);
     assert.equal(block.attrs.blockType, 'formula');
+    assert.equal(JSON.parse(block.attrs.payload).latex, '');
     assert.equal(view.state.doc.child(1).type.name, 'paragraph');
     const host = view.dom.querySelector('.equation-block');
-    assert.equal(host?.dataset.mode, 'edit');
-    const field = view.dom.querySelector('.equation-source');
-    assert.equal(field?.tagName, 'INPUT');
-    field.focus();
+    assert.ok(host);
+    assert.equal(view.dom.querySelector('.equation-source'), null);
+    await Promise.resolve();
+    const dialog = view.dom.ownerDocument.querySelector('[data-equation-dialog]');
+    assert.ok(dialog, 'equation dialog opens');
+    const field = dialog.querySelector('textarea');
+    assert.ok(field);
+    assert.equal(field.value, '');
     field.value = 'y';
     field.dispatchEvent(new view.dom.ownerDocument.defaultView.Event('input', { bubbles: true }));
-    assert.equal(view.dom.querySelector('.equation-block')?.dataset.mode, 'edit');
+    const done = [...dialog.querySelectorAll('button')].find((btn) => btn.textContent === 'Done');
+    assert.ok(done);
+    done.click();
     assert.equal(JSON.parse(view.state.doc.child(0).attrs.payload).latex, 'y');
+    assert.equal(view.dom.ownerDocument.querySelector('[data-equation-dialog]'), null);
   } finally {
     view.destroy();
     restore();

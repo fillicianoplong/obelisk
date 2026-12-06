@@ -148,6 +148,8 @@ export class ImageBlockView implements NodeView {
 
   private drawModeUnsub: (() => void) | null = null;
 
+  private destroyed = false;
+
   private readonly placeholder: ImagePlaceholderUi;
 
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
@@ -486,14 +488,18 @@ export class ImageBlockView implements NodeView {
       this.drawingToolbar.root.hidden = false;
       this.drawSurface.focus({ preventScroll: true });
       scheduleFrame(this.view.dom.ownerDocument, () => {
-        this.syncToolbarPlacement();
+        if (!this.destroyed) {
+          this.syncToolbarPlacement();
+        }
       });
     } else {
       this.drawingToolbar.closePopover();
       parkBubble(this.drawingToolbar.root);
       this.drawingToolbar.root.hidden = true;
       scheduleFrame(this.view.dom.ownerDocument, () => {
-        this.syncToolbarPlacement();
+        if (!this.destroyed) {
+          this.syncToolbarPlacement();
+        }
       });
     }
   }
@@ -723,6 +729,9 @@ export class ImageBlockView implements NodeView {
   }
 
   private syncToolbarPlacement(): void {
+    if (this.destroyed) {
+      return;
+    }
     const index = this.blockIndex();
     if (index !== null) {
       let pos = 0;
@@ -805,6 +814,9 @@ export class ImageBlockView implements NodeView {
   }
 
   private async render(node: ProseNode): Promise<void> {
+    if (this.destroyed) {
+      return;
+    }
     this.node = node;
     const image = parseImagePayload(node.attrs);
     if (image === null) {
@@ -845,6 +857,12 @@ export class ImageBlockView implements NodeView {
     this.dom.classList.toggle('image-block-animated', animated);
     if (animated && reduced) {
       const still = await stillFrameUrl(asset.bytes, mime);
+      if (this.destroyed) {
+        if (still !== null) {
+          URL.revokeObjectURL(still);
+        }
+        return;
+      }
       this.stillUrl = still;
       this.img.src = still ?? this.objectUrl;
     } else {
@@ -868,6 +886,7 @@ export class ImageBlockView implements NodeView {
   }
 
   destroy(): void {
+    this.destroyed = true;
     this.placeholder.destroy();
     this.strokeUnbind?.();
     this.drawModeUnsub?.();
