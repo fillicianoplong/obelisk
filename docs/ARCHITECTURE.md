@@ -387,7 +387,7 @@ Format version 1. One machine-readable schema file in the repository is the sing
 | columns (Should) | 2 to 4 columns; shares; blocks per column | No column rows or page breaks inside |
 | drawing (Should) | Strokes of points, width, color; size | Up to 2,000 strokes and 100,000 points |
 | signature (Should) | PNG sha256; line; width; label lines; alignment; blank mode | Label up to 100 characters per line, 2 lines |
-| diagram (Should) | Mermaid source, or the source "shape" with a canvas of shapes and arrows | Mermaid source up to 50,000 characters; a canvas up to 200 shapes, 400 arrows, and 4,000 by 4,000 units |
+| diagram (Should) | Mermaid source, or the source "shape" with a canvas of shapes and arrows | Up to 50,000 characters of Mermaid source; a canvas up to 200 shapes, 400 arrows, and 4,000 by 4,000 units |
 
 **Inline content**
 

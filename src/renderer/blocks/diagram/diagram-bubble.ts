@@ -313,6 +313,7 @@ export class DiagramBubble {
     }
     registerSharedTextFormatTools(this.toolbar, this.doc, (menuId) => this.runFormat(menuId), this.view);
     this.toolbar.divider('div-diagram', true);
+    this.toolbar.section('diagram-section', 'Diagram');
 
     for (const tool of SHAPE_TOOLS) {
       const button = bubbleButton(this.doc, {
