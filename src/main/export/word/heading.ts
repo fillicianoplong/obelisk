@@ -1,5 +1,6 @@
 import { HeadingLevel, type IParagraphOptions } from 'docx';
 import type { JsonObject } from '../../../shared/ipc/types.js';
+import { paragraphOptions } from './paragraph-style.js';
 import {
   heading1Spacing,
   heading2Spacing,
@@ -119,8 +120,12 @@ export function obeliskHeadingStyles() {
 
 export function headingBlockFields(block: JsonObject): IParagraphOptions {
   const level = typeof block.level === 'number' ? Math.trunc(block.level) : 1;
+  const layout = paragraphOptions(block);
   return {
     heading: headingLevel(block.level),
     spacing: headingStyleSpacing(level),
+    alignment: layout.alignment,
+    indent: layout.indent,
   };
+}
 }
