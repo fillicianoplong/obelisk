@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useId } from 'react';
 import type { ExportFormat } from '../../../shared/ipc/types.js';
 import { DirModal } from '../dialog/DirModal.js';
 import { DirCloseButton } from '../dialog/DirCloseButton.js';
@@ -17,11 +17,6 @@ interface ExportDialogProps {
 export function ExportDialog({ onCancel, onChoose }: ExportDialogProps) {
   const titleId = useId();
   const hintId = useId();
-  const firstRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    firstRef.current?.focus();
-  }, []);
 
   return (
     <DirModal onEscape={onCancel}>
@@ -41,10 +36,9 @@ export function ExportDialog({ onCancel, onChoose }: ExportDialogProps) {
         </div>
         <p id={hintId} className="dir-hint">Choose a format. Your Obelisk document file is not changed.</p>
         <div className="dir-format-list" role="group" aria-label="Export format">
-          {EXPORT_CHOICES.map((choice, index) => (
+          {EXPORT_CHOICES.map((choice) => (
             <button
               key={choice.format}
-              ref={index === 0 ? firstRef : undefined}
               type="button"
               className="dir-btn"
               data-export-format={choice.format}
