@@ -1,28 +1,33 @@
-import { drawDemoFlowchart } from '../../../shared/print/diagram-draw.js';
+import { renderDiagramSource } from '../../blocks/diagram/render.js';
+import { pngFromSvg } from './svg-png.js';
 
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let index = 0; index < bytes.length; index += 1) {
-    binary += String.fromCharCode(bytes[index]!);
-  }
-  return btoa(binary);
+function diagramStyleNonce(): string {
+  const nonce = (globalThis as { window?: { obeliskStyleNonce?: string } }).window?.obeliskStyleNonce;
+  return typeof nonce === 'string' && nonce.length > 0 ? nonce : '';
 }
 
-/** Theme-independent diagram raster for export (stroke uses print colours). */
-export async function diagramExportPng(): Promise<string> {
-  const canvas = document.createElement('canvas');
-  canvas.width = 320;
-  canvas.height = 120;
-  const ctx = canvas.getContext('2d');
-  if (ctx === null) {
+/** PNG of the Mermaid source, using the export palette. Empty when it cannot be drawn. */
+export async function diagramExportPng(source: string): Promise<string> {
+  const trimmed = source.trim();
+  if (trimmed.length === 0 || typeof document === 'undefined') {
     return '';
   }
-  drawDemoFlowchart(ctx, canvas.width, canvas.height);
-  const blob = await new Promise<Blob | null>((resolve) => {
-    canvas.toBlob((value) => resolve(value), 'image/png');
-  });
-  if (blob === null) {
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;background:#ffffff';
+  document.body.append(host);
+  try {
+    const result = await renderDiagramSource(trimmed, 'word-export', host, diagramStyleNonce(), 'export');
+    if (!result.ok) {
+      return '';
+    }
+    const svg = host.querySelector('svg');
+    if (!(svg instanceof SVGSVGElement)) {
+      return '';
+    }
+    return (await pngFromSvg(svg)) ?? '';
+  } catch {
     return '';
+  } finally {
+    host.remove();
   }
-  return bytesToBase64(new Uint8Array(await blob.arrayBuffer()));
 }

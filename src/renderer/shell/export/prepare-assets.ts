@@ -1,6 +1,7 @@
 import type { DocumentMessage, ExportAssets, JsonObject } from '../../../shared/ipc/types.js';
 import { diagramExportPng } from './diagram-png.js';
 import { formulaPngFromLatex } from './formula-png.js';
+import { pngFromSvg } from './svg-png.js';
 import type { ImageBlock } from '../../../shared/schema/types.js';
 import { flattenImageWithDrawing } from '../../../shared/drawing/flatten.js';
 import { activeImageStore } from '../../blocks/image/assets.js';
@@ -86,6 +87,13 @@ async function pngFromEditor(blockId: string): Promise<string | null> {
         return bytesToBase64(bytes);
       }
     }
+    const svg = node.querySelector('svg');
+    if (svg instanceof SVGSVGElement) {
+      const png = await pngFromSvg(svg);
+      if (png !== null && png.length > 0) {
+        return png;
+      }
+    }
   }
   return null;
 }
@@ -152,10 +160,13 @@ export async function prepareExportAssets(document: DocumentMessage): Promise<Ex
       continue;
     }
     if (block.type === 'diagram') {
-      const png = typeof block.id === 'string' ? await pngFromEditor(block.id) : null;
-      const raster = png ?? (await diagramExportPng());
-      firstFramePngs.push(raster ?? '');
-      images.push(raster ?? '');
+      const source = typeof block.source === 'string' ? block.source : '';
+      let raster = await diagramExportPng(source);
+      if (raster.length < 40 && typeof block.id === 'string') {
+        raster = (await pngFromEditor(block.id)) ?? '';
+      }
+      firstFramePngs.push(raster);
+      images.push(raster);
       continue;
     }
     if (block.type === 'drawing') {

@@ -171,6 +171,19 @@ test('diagram block renders a flowchart and shows parse errors', { timeout: 120_
     assert.equal(display[0].mode, 'display');
     assert.equal(display[0].svg, true);
 
+    const rasterA = await evaluate(
+      session.client,
+      `(() => document.querySelector('[data-region="page-editor"]').editorCommands.diagramExportRaster(${JSON.stringify(FLOWCHART)}))()`,
+    );
+    const rasterB = await evaluate(
+      session.client,
+      `(() => document.querySelector('[data-region="page-editor"]').editorCommands.diagramExportRaster(${JSON.stringify(FLOWCHART_WITH_EDGE)}))()`,
+    );
+    assert.equal(typeof rasterA, 'string');
+    assert.ok(rasterA.startsWith('iVBORw0KGgo'), 'diagram export is a PNG');
+    assert.ok(rasterA.length > 200);
+    assert.notEqual(rasterA, rasterB);
+
     await evaluate(
       session.client,
       `(() => {
