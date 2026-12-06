@@ -43,11 +43,25 @@ const FOREIGN_KIND: Record<string, ContextTargetKind> = {
 
 const TEXT_CONTENT_SELECTOR = 'p, h1, h2, h3, h4, h5, h6, blockquote, pre, li';
 
+function elementFromTarget(target: EventTarget | null): HTMLElement | null {
+  if (typeof HTMLElement === 'undefined') {
+    return null;
+  }
+  if (target instanceof HTMLElement) {
+    return target;
+  }
+  if (target instanceof Node && target.parentElement instanceof HTMLElement) {
+    return target.parentElement;
+  }
+  return null;
+}
+
 export function pointerInTextContent(domTarget: EventTarget | null): boolean {
-  if (typeof HTMLElement === 'undefined' || !(domTarget instanceof HTMLElement)) {
+  const element = elementFromTarget(domTarget);
+  if (element === null) {
     return false;
   }
-  return domTarget.closest(TEXT_CONTENT_SELECTOR) !== null;
+  return element.closest(TEXT_CONTENT_SELECTOR) !== null;
 }
 
 function foreignKind(blockType: string): ContextTargetKind {
@@ -55,38 +69,40 @@ function foreignKind(blockType: string): ContextTargetKind {
 }
 
 function inlineKindFromDom(target: EventTarget | null): ContextTargetKind | null {
-  if (typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) {
+  const element = elementFromTarget(target);
+  if (element === null) {
     return null;
   }
-  if (target.closest('[data-link], a[data-href]') !== null) {
+  if (element.closest('[data-link], a[data-href]') !== null) {
     return 'link';
   }
-  if (target.closest('[data-inline-equation]') !== null) {
+  if (element.closest('[data-inline-equation]') !== null) {
     return 'inline-equation';
   }
-  if (target.closest('[data-date-time]') !== null) {
+  if (element.closest('[data-date-time]') !== null) {
     return 'date-time';
   }
-  if (target.closest('[data-table-cell]') !== null) {
+  if (element.closest('[data-table-cell]') !== null) {
     return 'table-cell';
   }
   return null;
 }
 
 export function pointerOpensBlockMenu(target: EventTarget | null): boolean {
-  if (typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) {
+  const element = elementFromTarget(target);
+  if (element === null) {
     return false;
   }
-  if (target.closest('.block-handle') !== null) {
+  if (element.closest('.block-handle') !== null) {
     return true;
   }
-  if (target.closest('[data-region="page-editor"]') === null) {
+  if (element.closest('[data-region="page-editor"]') === null) {
     return false;
   }
-  if (target.closest(TEXT_CONTENT_SELECTOR) !== null) {
+  if (element.closest(TEXT_CONTENT_SELECTOR) !== null) {
     return false;
   }
-  if (target.closest('[data-table-cell]') !== null) {
+  if (element.closest('[data-table-cell]') !== null || element.closest('.table-block') !== null) {
     return false;
   }
   return true;
@@ -176,14 +192,15 @@ function targetForForeign(blockType: string, blockIndex: number, coords: {
 }
 
 function kindForBlockType(blockType: ContextBlockType, domTarget: EventTarget | null): ContextTargetKind {
-  if (typeof domTarget === 'object' && domTarget !== null && 'closest' in domTarget) {
-    const el = domTarget as HTMLElement;
-    if (typeof el.closest === 'function' && el.closest('[data-table-cell]') !== null) {
-      return 'table-cell';
-    }
+  const element = elementFromTarget(domTarget);
+  if (element !== null && element.closest('[data-table-cell]') !== null) {
+    return 'table-cell';
   }
   if (blockType === 'table') {
-    return 'table-cell';
+    if (element === null || element.closest('.table-block') !== null) {
+      return 'table-cell';
+    }
+    return 'block';
   }
   if (FOREIGN_KIND[blockType] !== undefined) {
     return foreignKind(blockType);
@@ -220,6 +237,23 @@ export function resolveMenuKind(
   return kindForBlockType(blockType, domTarget);
 }
 
+function tableBlockIndexFromDom(view: EditorView, domTarget: EventTarget | null): number | null {
+  const element = elementFromTarget(domTarget);
+  const host = element?.closest('.table-block');
+  if (!(host instanceof HTMLElement) || !view.dom.contains(host)) {
+    return null;
+  }
+  try {
+    const pos = view.posAtDOM(host, 0);
+    if (pos < 0) {
+      return null;
+    }
+    return view.state.doc.resolve(pos).index(0);
+  } catch {
+    return null;
+  }
+}
+
 export function resolveContextTarget(
   view: EditorView,
   clientX: number,
@@ -228,6 +262,21 @@ export function resolveContextTarget(
   keyboard: boolean,
 ): ContextMenuTarget {
   const selection = selectionBounds(view.state);
+  if (!keyboard) {
+    const tableIndex = tableBlockIndexFromDom(view, domTarget);
+    if (tableIndex !== null) {
+      const tableNode = view.state.doc.child(tableIndex);
+      return {
+        kind: 'table-cell',
+        blockType: proseBlockType(tableNode),
+        blockIndex: tableIndex,
+        clientX,
+        clientY,
+        keyboard,
+        ...selection,
+      };
+    }
+  }
   const blockIndex = keyboard
     ? (blockSelectionActive(view.state)
       ? view.state.selection.$anchor.index(0)
