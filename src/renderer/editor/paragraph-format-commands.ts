@@ -1,4 +1,4 @@
-import { splitBlockAs } from 'prosemirror-commands';
+import { chainCommands, splitBlockAs } from 'prosemirror-commands';
 import type { Node as ProseNode } from 'prosemirror-model';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { INDENT_FIRST_MAX_IN } from '../../shared/schema/limits.js';
@@ -26,6 +26,7 @@ import {
 import { newBlockId } from './block-id.js';
 import { markCloseHistoryGroup } from './history/groups.js';
 import { blockPosAtIndex } from './block-handle-plugin.js';
+import { codeBlockKeymap } from './keymap/code-tab.js';
 
 type Align = (typeof ALIGNMENTS)[number];
 type LineSpacing = (typeof LINE_SPACINGS)[number];
@@ -162,8 +163,50 @@ function isAtParagraphFirstLineStart(state: EditorState): boolean {
   return state.selection.$from.parentOffset === 0;
 }
 
+const LIST_LEVEL_MAX = 5;
+
+// A list item nests one level per step, up to the level Word keeps on export.
+export function stepListLevelCommand(deltaSteps: number): Command {
+  return (state, dispatch) => {
+    const { $from, $to } = state.selection;
+    const tr = state.tr;
+    let changed = false;
+    state.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
+      if (node.type.name !== 'list_item' && node.type.name !== 'checklist_item') {
+        return;
+      }
+      const current = Number(node.attrs.level ?? 0);
+      const next = Math.min(LIST_LEVEL_MAX, Math.max(0, current + deltaSteps));
+      if (next !== current) {
+        tr.setNodeMarkup(pos, undefined, { ...node.attrs, level: next });
+        changed = true;
+      }
+    });
+    if (!changed) {
+      return false;
+    }
+    dispatch?.(markCloseHistoryGroup(tr.scrollIntoView()));
+    return true;
+  };
+}
+
+function inListItem(state: EditorState): boolean {
+  const { $from } = state.selection;
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    const name = $from.node(depth).type.name;
+    if (name === 'list_item' || name === 'checklist_item') {
+      return true;
+    }
+  }
+  return false;
+}
+
 function tabIndentCommand(): Command {
   return (state, dispatch) => {
+    if (inListItem(state)) {
+      stepListLevelCommand(1)(state, dispatch);
+      return true;
+    }
     if (isAtParagraphFirstLineStart(state)) {
       const depth = textBlockDepth(state.selection.$from);
       if (depth === null) {
@@ -224,6 +267,9 @@ export function backspaceUnindentAtStartCommand(): Command {
 
 function shiftTabIndentCommand(): Command {
   return (state, dispatch) => {
+    if (inListItem(state) && stepListLevelCommand(-1)(state, dispatch)) {
+      return true;
+    }
     const depth = textBlockDepth(state.selection.$from);
     if (depth === null) {
       return false;
@@ -288,6 +334,17 @@ export function paragraphFormatKeymap(): Record<string, Command> {
   };
 }
 
+// The toolbar and menu indent whatever holds the caret: code lines, list
+// items, or a paragraph. Tab and Shift+Tab take the same routes.
+function indentCommand(deltaSteps: number): Command {
+  const code = codeBlockKeymap()[deltaSteps > 0 ? 'Tab' : 'Shift-Tab'];
+  return chainCommands(
+    code ?? (() => false),
+    stepListLevelCommand(deltaSteps),
+    stepLeftIndentCommand(deltaSteps),
+  );
+}
+
 export function paragraphMenuCommand(menuId: string): Command | null {
   const align = alignmentFromMenuId(menuId);
   if (align !== null) {
@@ -318,10 +375,10 @@ export function paragraphMenuCommand(menuId: string): Command | null {
     return setHangingIndentCommand(hanging);
   }
   if (menuId === 'format-indent-increase') {
-    return stepLeftIndentCommand(1);
+    return indentCommand(1);
   }
   if (menuId === 'format-indent-decrease') {
-    return stepLeftIndentCommand(-1);
+    return indentCommand(-1);
   }
   return null;
 }

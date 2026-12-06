@@ -179,5 +179,22 @@ export function registerSharedTextFormatTools(
   }
   toolbar.register({ id: 'lists', node: lists });
 
+  toolbar.divider('div-indent');
+
+  const indent = doc.createElement('div');
+  indent.className = 'bubble-group';
+  indent.setAttribute('role', 'group');
+  indent.setAttribute('aria-label', 'Indent');
+  for (const row of [
+    { menu: 'format-indent-decrease', icon: 'IndentDecrease', title: 'Decrease indent' },
+    { menu: 'format-indent-increase', icon: 'IndentIncrease', title: 'Increase indent' },
+  ] as const) {
+    const btn = bubbleButton(doc, { label: row.title, icon: row.icon, title: row.title });
+    btn.addEventListener('mousedown', (event) => event.preventDefault());
+    btn.addEventListener('click', () => run(row.menu));
+    indent.append(btn);
+  }
+  toolbar.register({ id: 'indent', node: indent });
+
   return { fontSelect, sizeSelect };
 }
