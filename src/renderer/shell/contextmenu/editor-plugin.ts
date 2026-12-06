@@ -54,15 +54,26 @@ function blockGripRestoreSelection(state: EditorState, blockIndex: number): {
   return { selectionAnchor: inside, selectionHead: inside };
 }
 
+function menuEventElement(target: EventTarget | null): HTMLElement | null {
+  if (target instanceof HTMLElement) {
+    return target;
+  }
+  if (target instanceof Node && target.parentElement instanceof HTMLElement) {
+    return target.parentElement;
+  }
+  return null;
+}
+
 function armTableCellSelection(
   view: EditorView,
   domTarget: EventTarget | null,
   blockIndex: number | null,
 ): void {
-  if (blockIndex === null || !(domTarget instanceof HTMLElement)) {
+  const element = menuEventElement(domTarget);
+  if (blockIndex === null || element === null) {
     return;
   }
-  const cell = domTarget.closest('[data-table-cell]');
+  const cell = element.closest('[data-table-cell]');
   if (!(cell instanceof HTMLElement)) {
     return;
   }
@@ -297,10 +308,8 @@ export function contextMenuEditorPlugin(tabId: string) {
         if (!(event instanceof MouseEvent)) {
           return;
         }
-        if (!(event.target instanceof HTMLElement)) {
-          return;
-        }
-        if (event.target.closest('[data-table-cell]') === null) {
+        const element = menuEventElement(event.target);
+        if (element === null || element.closest('[data-table-cell]') === null) {
           return;
         }
         event.preventDefault();
@@ -444,7 +453,8 @@ export function contextMenuEditorPlugin(tabId: string) {
           if (!(event instanceof MouseEvent)) {
             return false;
           }
-          if (event.target instanceof HTMLElement && event.target.closest('[data-table-cell]') !== null) {
+          const cellTarget = menuEventElement(event.target);
+          if (cellTarget !== null && cellTarget.closest('[data-table-cell]') !== null) {
             return true;
           }
           openEditorContextMenu(view, tabId, event);
