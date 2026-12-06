@@ -10,6 +10,8 @@ import {
 } from './format/reference.js';
 import { BUNDLED_FONT_FAMILIES, type BundledFontFamily } from '../../shared/fonts/manifest.js';
 
+export { DEFAULT_HIGHLIGHT_COLOR, DEFAULT_TEXT_COLOR };
+
 export type FontStyleId = 'regular' | 'italic' | 'bold' | 'bold-italic';
 
 export interface FontDialogValue {
