@@ -34,11 +34,13 @@ export function resolvedImageBlockIndex(state: EditorState): number | null {
   if (selected !== null) {
     return selected;
   }
-  for (let index = 0; index < state.doc.childCount; index += 1) {
-    const node = state.doc.child(index);
-    if (node.type.name === 'structured_block' && node.attrs.blockType === 'image') {
-      return index;
-    }
+  const index = caretBlockIndex(state);
+  if (index < 0 || index >= state.doc.childCount) {
+    return null;
+  }
+  const node = state.doc.child(index);
+  if (node.type.name === 'structured_block' && node.attrs.blockType === 'image') {
+    return index;
   }
   return null;
 }
@@ -62,12 +64,13 @@ function replaceImagePayload(tr: Transaction, blockIndex: number, image: ImageBl
   const pos = blockStartPos(tr.doc, blockIndex);
   const node = tr.doc.child(blockIndex);
   const payload = stringifyPayload(imagePayloadFromBlock(image as never));
-  return tr.setNodeMarkup(pos, undefined, {
+  const next = tr.setNodeMarkup(pos, undefined, {
     ...node.attrs,
     blockId: image.id,
     blockType: 'image',
     payload,
   });
+  return next.setSelection(NodeSelection.create(next.doc, pos));
 }
 
 export function updateImageAt(
