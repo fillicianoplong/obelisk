@@ -11,13 +11,11 @@ import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js
 import { blockStartPos } from './position.js';
 import { BubbleDropdown } from '../bubble/bubble-dropdown.js';
 import { registerPortaledBubble } from '../bubble/bubble-portal.js';
+import { runFormat } from '../bubble/run-format.js';
 import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
 import { globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { parseTablePayload } from './document.js';
-import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
-import { editorMenuCommand } from '../../editor/menu-commands.js';
-import { tableFormatMenuCommand } from './format-commands.js';
 import { tableMenuCommand } from './commands.js';
 import { tableSelectionState } from './selection.js';
 
@@ -29,35 +27,6 @@ export interface TableBubbleHost {
 
 function runMenu(view: EditorView, menuId: string): void {
   tableMenuCommand(menuId)?.(view.state, view.dispatch.bind(view));
-}
-
-function blockAcceptsList(view: EditorView): boolean {
-  const index = caretBlockIndex(view.state);
-  if (index < 0 || index >= view.state.doc.childCount) {
-    return false;
-  }
-  const node = view.state.doc.child(index);
-  const name = node.type.name;
-  return node.isTextblock
-    || name === 'bullet_list'
-    || name === 'ordered_list'
-    || name === 'checklist'
-    || name === 'blockquote';
-}
-
-function runFormat(view: EditorView, menuId: string): void {
-  if (menuId.startsWith('block-turn-into-')) {
-    if (!blockAcceptsList(view)) {
-      return;
-    }
-    editorMenuCommand(menuId)?.(view.state, view.dispatch.bind(view), view);
-    view.focus();
-    return;
-  }
-  const applied = tableFormatMenuCommand(menuId)?.(view.state, view.dispatch.bind(view)) ?? false;
-  if (!applied) {
-    editorMenuCommand(menuId)?.(view.state, view.dispatch.bind(view), view);
-  }
 }
 
 function deleteTableBlock(host: TableBubbleHost): void {

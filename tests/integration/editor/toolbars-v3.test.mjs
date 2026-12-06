@@ -87,12 +87,14 @@ function assertGate(name, bubbles) {
       break;
     case 'drawing-1-click':
       assert.ok(visible('Drawing tools'), 'drawing bubble visible after block click');
+      assert.ok(labels('Drawing tools').indexOf('Bold') >= 0 && labels('Drawing tools').indexOf('Bold') < labels('Drawing tools').indexOf('Pen'), 'common tools come before the drawing tools');
       break;
     case 'diagram-1-click':
       assert.ok(visible('Diagram'), 'diagram bubble visible after block click');
       break;
     case 'image-1-click':
       assert.ok(visible('Image'), 'image bubble visible after block click');
+      assert.ok(labels('Image').indexOf('Bold') >= 0 && labels('Image').indexOf('Bold') < labels('Image').indexOf('Rotate left'), 'common tools come before the image tools');
       assert.ok(!visible('Drawing tools'), 'drawing toolbar must not show before Draw on image');
       assertMoreInside(bubbles, 'Image');
       break;
