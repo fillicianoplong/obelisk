@@ -37,6 +37,13 @@ const NO_BORDERS = {
   insideVertical: NIL_BORDER,
 };
 
+const CELL_BORDERS = {
+  top: TABLE_BORDER,
+  bottom: TABLE_BORDER,
+  left: TABLE_BORDER,
+  right: TABLE_BORDER,
+};
+
 export function mapParagraphBlock(block: JsonObject, context: WordExportContext): FileChild[] {
   return [new Paragraph({
     ...paragraphOptions(block),
@@ -185,6 +192,7 @@ export function mapTableBlock(block: JsonObject, context: WordExportContext): Fi
       cells.push(new TableCell({
         width: { size: widths[colIndex] ?? Math.floor(totalWidth / Math.max(1, rowCells.length)), type: WidthType.DXA },
         margins: TABLE_CELL_MARGIN,
+        borders: CELL_BORDERS,
         shading: header ? { type: ShadingType.CLEAR, fill: TABLE_HEADER_FILL } : undefined,
         children: [tableCellParagraph(display, header)],
       }));
