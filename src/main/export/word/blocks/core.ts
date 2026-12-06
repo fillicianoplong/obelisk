@@ -23,6 +23,7 @@ import { rasterizeDrawingBlock } from '../../rasterize-drawing.js';
 import { DEFAULT_DRAWING_WIDTH } from '../../../../shared/drawing/pad-size.js';
 import { CSS_PX_PER_INCH } from '../../../../shared/print/pagination.js';
 import { takeFirstFramePng, takeImagePng } from '../context.js';
+import { headingBlockFields } from '../heading.js';
 import { mapFormulaBlock } from './formula.js';
 import { mapImageBlock, mapPngParagraph } from './image.js';
 
@@ -35,8 +36,6 @@ const NO_BORDERS = {
   insideHorizontal: NIL_BORDER,
   insideVertical: NIL_BORDER,
 };
-
-import { headingBlockFields } from '../heading.js';
 
 export function mapParagraphBlock(block: JsonObject, context: WordExportContext): FileChild[] {
   return [new Paragraph({
@@ -264,14 +263,21 @@ export function mapColumnsBlock(block: JsonObject, context: WordExportContext): 
 }
 
 function rasterPngFromAssets(context: WordExportContext, block: JsonObject): Buffer | null {
-  let data = takeFirstFramePng(context);
-  if (data === null || data.length === 0) {
-    data = takeImagePng(context);
+  const frame = takeFirstFramePng(context);
+  if (frame !== null && frame.length > 0) {
+    return frame;
   }
-  if (data === null || data.length === 0) {
-    data = rasterizeDrawingBlock(block);
+  if (block.type === 'drawing') {
+    const drawn = rasterizeDrawingBlock(block);
+    if (drawn !== null && drawn.length > 0) {
+      return drawn;
+    }
   }
-  return data;
+  const image = takeImagePng(context);
+  if (image !== null && image.length > 0) {
+    return image;
+  }
+  return block.type === 'drawing' ? rasterizeDrawingBlock(block) : null;
 }
 
 export function mapDrawingBlock(block: JsonObject, context: WordExportContext): FileChild[] {
