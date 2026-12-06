@@ -730,7 +730,7 @@ function lineRects(element: HTMLElement): DOMRect[] {
     if (text.textContent === null || text.textContent.length === 0) {
       continue;
     }
-    if (text.parentElement?.closest('.page-flow-spacer')) {
+    if (text.parentElement?.closest('.page-flow-spacer, .bubble, .drawing-toolbar, .bubble-layer') !== null) {
       continue;
     }
     range.selectNodeContents(text);
