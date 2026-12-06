@@ -21,7 +21,6 @@ import './image.css';
 import '../bubble/bubble.css';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
 import { runFormat } from '../bubble/run-format.js';
-import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { scheduleFrame } from '../bubble/schedule-frame.js';
 import { syncBlockFocusRing, bubbleInteractionTarget, isElementNode } from '../bubble/block-focus.js';
@@ -498,39 +497,74 @@ export class ImageBlockView implements NodeView {
     const doc = this.view.dom.ownerDocument;
     const bubble = new BubbleToolbar({ ariaLabel: 'Image', ownerDocument: doc });
     const run = (id: string) => this.runImageCommand(id);
-    registerSharedTextFormatTools(bubble, doc, (menuId) => runFormat(this.view, menuId), this.view);
+    const onTool = (node: HTMLElement) => {
+      node.addEventListener('mousedown', (event) => event.preventDefault());
+    };
+    for (const align of [
+      { id: 'align-left', menu: 'format-align-left', icon: 'AlignLeft', title: 'Align left' },
+      { id: 'align-center', menu: 'format-align-center', icon: 'AlignCenter', title: 'Align center' },
+      { id: 'align-right', menu: 'format-align-right', icon: 'AlignRight', title: 'Align right' },
+    ] as const) {
+      const btn = bubbleButton(doc, { label: align.title, icon: align.icon, title: align.title });
+      onTool(btn);
+      btn.addEventListener('click', () => runFormat(this.view, align.menu));
+      bubble.register({ id: align.id, node: btn });
+    }
+    const indent = doc.createElement('div');
+    indent.className = 'bubble-group';
+    indent.setAttribute('role', 'group');
+    indent.setAttribute('aria-label', 'Indent');
+    for (const row of [
+      { menu: 'format-indent-decrease', icon: 'IndentDecrease', title: 'Decrease indent' },
+      { menu: 'format-indent-increase', icon: 'IndentIncrease', title: 'Increase indent' },
+    ] as const) {
+      const btn = bubbleButton(doc, { label: row.title, icon: row.icon, title: row.title });
+      onTool(btn);
+      btn.addEventListener('click', () => runFormat(this.view, row.menu));
+      indent.append(btn);
+    }
+    bubble.register({ id: 'indent', node: indent });
     bubble.divider('div-common', true);
-    const rotateLeft = bubbleButton(doc, { label: 'Rotate left', icon: 'RotateCcw' });
+    const rotateLeft = bubbleButton(doc, { label: 'Rotate left', icon: 'RotateCcw', title: 'Rotate left' });
+    onTool(rotateLeft);
     rotateLeft.addEventListener('click', () => run('image-rotate-left'));
     bubble.register({ id: 'rotate-left', node: rotateLeft });
-    const rotateRight = bubbleButton(doc, { label: 'Rotate right', icon: 'RotateCw' });
+    const rotateRight = bubbleButton(doc, { label: 'Rotate right', icon: 'RotateCw', title: 'Rotate right' });
+    onTool(rotateRight);
     rotateRight.addEventListener('click', () => run('image-rotate-right'));
     bubble.register({ id: 'rotate-right', node: rotateRight });
-    const flipH = bubbleButton(doc, { label: 'Flip horizontal', icon: 'FlipHorizontal2' });
+    const flipH = bubbleButton(doc, { label: 'Flip horizontal', icon: 'FlipHorizontal2', title: 'Flip horizontal' });
+    onTool(flipH);
     flipH.addEventListener('click', () => run('image-flip-horizontal'));
     bubble.register({ id: 'flip-h', node: flipH });
-    const flipV = bubbleButton(doc, { label: 'Flip vertical', icon: 'FlipVertical2' });
+    const flipV = bubbleButton(doc, { label: 'Flip vertical', icon: 'FlipVertical2', title: 'Flip vertical' });
+    onTool(flipV);
     flipV.addEventListener('click', () => run('image-flip-vertical'));
     bubble.register({ id: 'flip-v', node: flipV });
     bubble.divider('div-1');
-    const draw = bubbleButton(doc, { label: 'Draw on image', icon: 'Pencil', pressed: false });
+    const draw = bubbleButton(doc, { label: 'Draw on image', icon: 'Pencil', title: 'Draw on image', pressed: false });
     this.drawToolbarBtn = draw;
+    onTool(draw);
     bubble.register({ id: 'draw', node: draw, pinned: true });
-    const alt = bubbleButton(doc, { label: 'Alt text…', icon: 'LetterText' });
+    const alt = bubbleButton(doc, { label: 'Alt text…', icon: 'LetterText', title: 'Alt text' });
+    onTool(alt);
     alt.addEventListener('click', () => {
       requestShellCommand('image-alt-text', doc.defaultView);
     });
     bubble.register({ id: 'alt', node: alt });
-    const reset = bubbleButton(doc, { label: 'Reset size', icon: 'Scaling' });
+    const reset = bubbleButton(doc, { label: 'Reset size', icon: 'Scaling', title: 'Reset size' });
+    onTool(reset);
     reset.addEventListener('click', () => run('image-reset-size'));
     bubble.register({ id: 'reset', node: reset });
     bubble.divider('div-2');
-    const replace = bubbleButton(doc, { label: 'Replace image', icon: 'Replace' });
+    const replace = bubbleButton(doc, { label: 'Replace image', icon: 'Replace', title: 'Replace image' });
+    onTool(replace);
     replace.addEventListener('click', () => {
       requestShellCommand('image-replace', doc.defaultView);
     });
     bubble.register({ id: 'replace', node: replace });
-    const del = bubbleButton(doc, { label: 'Delete image', icon: 'Trash2' });
+    const del = bubbleButton(doc, { label: 'Delete image', icon: 'Trash2', title: 'Delete image' });
+    onTool(del);
     del.addEventListener('click', () => {
       deleteSelectedBlocksCommand()(this.view.state, this.view.dispatch.bind(this.view));
     });
