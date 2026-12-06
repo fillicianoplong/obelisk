@@ -1,6 +1,8 @@
 import type { EditorView } from 'prosemirror-view';
+import type { EditorState } from 'prosemirror-state';
 import { TextSelection } from 'prosemirror-state';
 import { BUNDLED_FONT_FAMILIES } from '../../../shared/fonts/manifest.js';
+import { fontDialogValueFromState } from '../../editor/font-dialog.js';
 import { DEFAULT_FONT_SIZE, FONT_SIZE_PT } from '../../editor/format/reference.js';
 import { attachColorSwatchMenu, FONT_HIGHLIGHT_COLORS, FONT_TEXT_COLORS } from './color-swatch-menu.js';
 import { bubbleButton, type BubbleToolRegistration } from './bubble-toolbar.js';
@@ -42,6 +44,105 @@ function rememberSelection(view: EditorView): { capture: () => void; restore: ()
       view.focus();
     },
   };
+}
+
+
+function asElement(node: EventTarget | Node | null | undefined): HTMLElement | null {
+  if (node === null || node === undefined || typeof node !== 'object' || !('tagName' in node)) {
+    return null;
+  }
+  return node as HTMLElement;
+}
+
+function toolButton(root: HTMLElement, id: string, label: string): HTMLElement | null {
+  const slot = asElement(root.querySelector(`[data-tool-id="${id}"]`));
+  const scope: ParentNode = slot ?? root;
+  const labeled = asElement(scope.querySelector(`button[aria-label="${label}"], .bubble-btn[aria-label="${label}"]`));
+  if (labeled !== null) {
+    return labeled;
+  }
+  if (slot !== null) {
+    if (slot.matches('button, .bubble-btn')) {
+      return slot;
+    }
+    return asElement(slot.querySelector('button, .bubble-btn'));
+  }
+  return null;
+}
+
+function setPressed(button: HTMLElement | null, on: boolean): void {
+  if (button === null) {
+    return;
+  }
+  button.setAttribute('aria-pressed', on ? 'true' : 'false');
+  button.classList.toggle('is-on', on);
+}
+
+function setSelectValue(select: HTMLSelectElement, value: string): void {
+  for (const option of select.querySelectorAll('option')) {
+    option.selected = option.value === value;
+  }
+  try {
+    select.value = value;
+  } catch {
+    // Some DOM stubs expose value as a getter until an option is selected.
+  }
+}
+
+function currentAlign(state: EditorState): string {
+  const { $from } = state.selection;
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    const node = $from.node(depth);
+    if (node.type.name === 'paragraph' || node.type.name === 'heading') {
+      return typeof node.attrs.align === 'string' ? node.attrs.align : 'left';
+    }
+  }
+  return 'left';
+}
+
+function currentList(state: EditorState): 'bullets' | 'numbered' | 'checklist' | null {
+  const { $from } = state.selection;
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    const name = $from.node(depth).type.name;
+    if (name === 'bullet_list') {
+      return 'bullets';
+    }
+    if (name === 'ordered_list') {
+      return 'numbered';
+    }
+    if (name === 'checklist') {
+      return 'checklist';
+    }
+  }
+  return null;
+}
+
+/** Reflect the selection's marks, alignment, and list type on the common tools. */
+export function syncSharedTextFormatTools(root: HTMLElement, state: EditorState): void {
+  const format = fontDialogValueFromState(state);
+  setPressed(toolButton(root, 'bold', 'Bold'), format.style === 'bold' || format.style === 'bold-italic');
+  setPressed(toolButton(root, 'italic', 'Italic'), format.style === 'italic' || format.style === 'bold-italic');
+  setPressed(toolButton(root, 'underline', 'Underline'), format.underline);
+  const align = currentAlign(state);
+  setPressed(toolButton(root, 'align-left', 'Align left'), align === 'left');
+  setPressed(toolButton(root, 'align-center', 'Align center'), align === 'center');
+  setPressed(toolButton(root, 'align-right', 'Align right'), align === 'right');
+  setPressed(toolButton(root, 'align-justify', 'Justify'), align === 'justify');
+  const list = currentList(state);
+  setPressed(toolButton(root, 'lists', 'Bulleted list'), list === 'bullets');
+  setPressed(toolButton(root, 'lists', 'Numbered list'), list === 'numbered');
+  setPressed(toolButton(root, 'lists', 'Checklist'), list === 'checklist');
+
+  const fontMenu = BUNDLED_FONT_FAMILIES.find((row) => row.family === format.family)?.menuId;
+  const fontSelect = root.querySelector<HTMLSelectElement>('[data-tool-id="font"] select, select[aria-label="Font"]');
+  if (fontSelect !== null && fontMenu !== undefined && fontSelect.value !== fontMenu) {
+    setSelectValue(fontSelect, fontMenu);
+  }
+  const sizeValue = `format-size-${format.sizePt}`;
+  const sizeSelect = root.querySelector<HTMLSelectElement>('[data-tool-id="size"] select, select[aria-label="Size"]');
+  if (sizeSelect !== null && [...sizeSelect.options].some((option) => option.value === sizeValue)) {
+    setSelectValue(sizeSelect, sizeValue);
+  }
 }
 
 export function registerSharedTextFormatTools(
