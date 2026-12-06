@@ -146,7 +146,16 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
   if (type === 'heading') {
     const level = typeof block.level === 'number' ? block.level : 1;
     const inline = inlineContent(block.content, schema);
-    return schema.nodes.heading.create({ blockId, level }, inline);
+    const layout = paragraphAttrsFrom(block, blockId);
+    return schema.nodes.heading.create({
+      blockId,
+      level,
+      align: layout.align,
+      indentLeft: layout.indentLeft,
+      indentRight: layout.indentRight,
+      indentFirst: layout.indentFirst,
+      indentHanging: layout.indentHanging,
+    }, inline);
   }
   if (type === 'list') {
     const style = block.style;
@@ -260,24 +269,72 @@ function paragraphBlockJson(node: ProseNode, base: JsonObject | null, mint: () =
   };
 }
 
+function headingLayoutFields(node: ProseNode): Record<string, JsonValue> {
+  const align = typeof node.attrs.align === 'string' ? node.attrs.align : 'left';
+  const right = Number(node.attrs.indentRight ?? 0);
+  const indents: Record<string, JsonValue> = {
+    left: Number(node.attrs.indentLeft ?? 0),
+    first: Number(node.attrs.indentFirst ?? 0),
+    hanging: Number(node.attrs.indentHanging ?? 0),
+  };
+  if (right !== 0) {
+    indents.right = right;
+  }
+  const fields: Record<string, JsonValue> = {};
+  if (align !== 'left') {
+    fields.align = align;
+  }
+  if (Number(indents.left) !== 0 || Number(indents.first) !== 0 || Number(indents.hanging) !== 0 || right !== 0) {
+    fields.indents = indents;
+  }
+  return fields;
+}
+
 function headingBlockJson(node: ProseNode, base: JsonObject | null, mint: () => string): JsonObject {
   const blockId = node.attrs.blockId || mint();
   const level = Number(node.attrs.level) || 1;
   const content = textRunsFromNode(node);
+  const fields = headingLayoutFields(node);
+  const next = {
+    type: 'heading',
+    id: blockId,
+    level,
+    ...fields,
+    content,
+  };
   const unchanged = base
     && base.type === 'heading'
     && base.id === blockId
     && base.level === level
-    && inlineJsonEqual(base.content, content);
+    && inlineJsonEqual(base.content, content)
+    && paragraphFieldsEqual(headingLayoutFromBlock(base), fields);
   if (unchanged) {
     return base;
   }
-  return {
-    type: 'heading',
-    id: blockId,
-    level,
-    content,
-  };
+  return next;
+}
+
+function headingLayoutFromBlock(block: JsonObject): Record<string, JsonValue> {
+  const fields: Record<string, JsonValue> = {};
+  if (typeof block.align === 'string' && block.align !== 'left') {
+    fields.align = block.align;
+  }
+  const raw = block.indents;
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const rec = raw as JsonObject;
+    const left = Number(rec.left ?? 0);
+    const first = Number(rec.first ?? 0);
+    const hanging = Number(rec.hanging ?? 0);
+    const right = Number(rec.right ?? 0);
+    if (left !== 0 || first !== 0 || hanging !== 0 || right !== 0) {
+      const indents: Record<string, JsonValue> = { left, first, hanging };
+      if (right !== 0) {
+        indents.right = right;
+      }
+      fields.indents = indents;
+    }
+  }
+  return fields;
 }
 
 function listItemsToJson(node: ProseNode, checklist: boolean): JsonObject[] {
