@@ -212,6 +212,12 @@
   white-space: nowrap;
 }
 
+.bubble-group {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--space-2xs);
+}
+
 .bubble-seg {
   background: var(--color-surface-subtle);
   border: var(--size-focus-inner) solid var(--color-border-subtle);
