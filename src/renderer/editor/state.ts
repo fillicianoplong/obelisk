@@ -214,6 +214,34 @@ export function isUnpromptedEdgeSelection(transaction: Transaction, selection: S
     || transaction.selection.eq(TextSelection.atEnd(doc));
 }
 
+/**
+ * Chromium parks the caret on a document edge when the page is focused.
+ * A move that stays in the same text block is a real arrow or click, so it stays.
+ * A jump into another block is the focus glitch, and so is any edge jump while
+ * focus is still settling.
+ */
+export function shouldDropEdgeSelection(
+  transaction: Transaction,
+  selection: Selection,
+  focusGuard: boolean,
+): boolean {
+  if (!isUnpromptedEdgeSelection(transaction, selection)) {
+    return false;
+  }
+  if (focusGuard) {
+    return true;
+  }
+  const next = transaction.selection;
+  if (
+    selection instanceof TextSelection
+    && next instanceof TextSelection
+    && selection.$head.sameParent(next.$head)
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function insertText(state: EditorState, text: string): EditorState {
   return state.apply(state.tr.insertText(text));
 }
