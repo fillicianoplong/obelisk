@@ -1,3 +1,4 @@
+import { pageThemeIsDark } from '../../../shared/drawing/colors.js';
 import {
   paintSignatureStrokes,
   signatureStrokeForTool,
@@ -299,7 +300,8 @@ export class SignatureComposer {
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const list = this.activeStroke === null ? this.strokes : [...this.strokes, this.activeStroke];
-    paintSignatureStrokes(ctx, list, width, height);
+    const darkTheme = pageThemeIsDark(this.canvas.ownerDocument);
+    paintSignatureStrokes(ctx, list, width, height, { darkTheme });
   }
 }
 
