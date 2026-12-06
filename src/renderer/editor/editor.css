@@ -174,20 +174,48 @@
 }
 
 .page-sheet pre[data-code-block] .code-token-keyword {
-  color: var(--color-accent);
+  color: var(--color-code-keyword);
+}
+
+.page-sheet pre[data-code-block] .code-token-type {
+  color: var(--color-code-type);
 }
 
 .page-sheet pre[data-code-block] .code-token-string {
-  color: var(--color-text-primary);
-}
-
-.page-sheet pre[data-code-block] .code-token-comment {
-  color: var(--color-text-secondary);
-  font-style: italic;
+  color: var(--color-code-string);
 }
 
 .page-sheet pre[data-code-block] .code-token-number {
-  color: var(--color-text-secondary);
+  color: var(--color-code-number);
+}
+
+.page-sheet pre[data-code-block] .code-token-comment {
+  color: var(--color-code-comment);
+  font-style: italic;
+}
+
+.page-sheet pre[data-code-block] .code-token-preprocessor {
+  color: var(--color-code-preprocessor);
+}
+
+.page-sheet pre[data-code-block] .code-token-function {
+  color: var(--color-code-function);
+}
+
+.page-sheet pre[data-code-block] .code-token-punctuation {
+  color: var(--color-code-punctuation);
+}
+
+.page-sheet pre[data-code-block] .code-token-property {
+  color: var(--color-code-property);
+}
+
+.page-sheet pre[data-code-block] .code-token-tag {
+  color: var(--color-code-tag);
+}
+
+.page-sheet pre[data-code-block] .code-token-attribute {
+  color: var(--color-code-attribute);
 }
 
 .page-sheet pre[data-code-block].block-is-hovered {
