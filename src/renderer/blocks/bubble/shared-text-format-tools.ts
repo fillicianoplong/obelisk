@@ -154,7 +154,7 @@ export function registerSharedTextFormatTools(
   }
 
   const lists = doc.createElement('div');
-  lists.className = 'bubble-seg';
+  lists.className = 'bubble-group';
   lists.setAttribute('role', 'group');
   lists.setAttribute('aria-label', 'Lists');
   for (const row of [
