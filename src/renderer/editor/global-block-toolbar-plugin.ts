@@ -2,6 +2,7 @@ import { NodeSelection, Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { tableBubbleSuppressedByOutsideClick, tableSelectionState } from '../blocks/table/selection.js';
+import { syncPortaledBubbles } from '../blocks/bubble/bubble-portal.js';
 import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
 
 const TOOLBAR_PRIORITY = [
@@ -111,15 +112,30 @@ export function syncGlobalBlockToolbar(view: EditorView): void {
 export function globalBlockToolbarPlugin(): Plugin {
   return new Plugin({
     view(view) {
-      const run = () => syncBlockToolbarDock(view);
+      const doc = view.dom.ownerDocument;
+      // The first click or focus into a block must switch the tools. Bubble
+      // visibility is computed after the click's own selection update, so
+      // refresh it again before choosing which bubble to dock.
+      const run = () => {
+        syncPortaledBubbles(view);
+        syncBlockToolbarDock(view);
+      };
+      const afterInteraction = () => {
+        queueMicrotask(run);
+        scheduleFrame(doc, run);
+      };
+      doc.addEventListener('focusin', afterInteraction);
+      doc.addEventListener('pointerup', afterInteraction, true);
       queueMicrotask(run);
       return {
         update() {
           queueMicrotask(run);
-          scheduleFrame(view.dom.ownerDocument, run);
+          scheduleFrame(doc, run);
         },
         destroy() {
-          const row = view.dom.ownerDocument.querySelector('[data-global-toolbar-row]');
+          doc.removeEventListener('focusin', afterInteraction);
+          doc.removeEventListener('pointerup', afterInteraction, true);
+          const row = doc.querySelector('[data-global-toolbar-row]');
           row?.replaceChildren();
         },
       };

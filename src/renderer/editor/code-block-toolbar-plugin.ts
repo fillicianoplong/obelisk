@@ -63,6 +63,18 @@ function documentFocused(doc: Document, view: EditorView, toolbar: HTMLElement):
   return view.hasFocus();
 }
 
+// Table cells and column fields are focusable elements inside the editor. The
+// selection stays in the code block while one of them has focus, so the
+// toolbar must go by where focus is, not only by the selection.
+function focusLeftCodeBlock(doc: Document, view: EditorView, toolbar: HTMLElement): boolean {
+  const active = doc.activeElement;
+  if (active === null || active === doc.body || active === view.dom || toolbar.contains(active)) {
+    return false;
+  }
+  const inside = view.dom.contains(active);
+  return inside && active.closest('pre[data-code-block]') === null;
+}
+
 export function codeBlockToolbarPlugin(): Plugin {
   return new Plugin({
     view(view) {
@@ -113,7 +125,9 @@ export function codeBlockToolbarPlugin(): Plugin {
 
       const sync = () => {
         const hit = codeBlockHit(view.state);
-        const show = hit !== null && documentFocused(doc, view, toolbar.root);
+        const show = hit !== null
+          && documentFocused(doc, view, toolbar.root)
+          && !focusLeftCodeBlock(doc, view, toolbar.root);
         toolbar.setPortaledVisible(show);
         if (!show) {
           if (toolbar.root.classList.contains('bubble--docked')) {
