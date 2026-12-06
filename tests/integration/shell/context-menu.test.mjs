@@ -471,7 +471,7 @@ test('block handle on a paragraph opens the block menu', { timeout: 60_000 }, as
   await sleep(80);
   await rightClickBlockHandle(client);
   await waitForMenu(client, (state) => state.open && state.kind === 'block' && state.blockType === 'paragraph', 'block menu');
-  assert.ok((await evaluate(client, SNAPSHOT)).labels.includes('Turn into'));
+  assert.ok((await evaluate(client, SNAPSHOT)).labels.includes('Block'));
 });
 
 test('Esc then Shift+F10 opens the block menu', { timeout: 60_000 }, async (t) => {
@@ -488,7 +488,7 @@ test('Esc then Shift+F10 opens the block menu', { timeout: 60_000 }, async (t) =
   await sleep(80);
   await pressKey(client, 'F10', 'F10', 121, 8);
   const menu = await waitForMenu(client, (state) => state.open && state.kind === 'block', 'block menu after Esc');
-  assert.ok(menu.labels.includes('Turn into'));
+  assert.ok(menu.labels.includes('Block'));
 });
 
 const SHELL_ALIVE = `(() => {
