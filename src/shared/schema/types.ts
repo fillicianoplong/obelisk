@@ -235,6 +235,8 @@ export interface ImageBlock {
   alt: string;
   drawing?: DrawingLayer;
   drawingHidden?: boolean;
+  align?: "left" | "center" | "right";
+  indents?: Indents;
 }
 
 export interface FormulaBlock {
