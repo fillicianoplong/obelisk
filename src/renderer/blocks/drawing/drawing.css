@@ -6,6 +6,20 @@
   overflow: visible;
 }
 
+.page-sheet .drawing-block.block-bubble-host,
+.pageless-sheet .drawing-block.block-bubble-host {
+  margin-block: 0;
+}
+
+.drawing-block > .bubble.drawing-toolbar {
+  bottom: auto;
+  left: var(--space-2xs);
+  right: var(--space-2xs);
+  top: var(--space-2xs);
+  transform: none;
+  width: auto;
+}
+
 .drawing-pad-frame {
   border-collapse: collapse;
   border-spacing: 0;
