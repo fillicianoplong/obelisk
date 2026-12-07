@@ -24,7 +24,7 @@ test('measureBlock segments overflowing paragraphs into multiple flow units', as
   const source = await readFile(path.join(root, 'src/renderer/editor/layout/paginate-plugin.ts'), 'utf8');
   assert.match(source, /segmentTallLineRects/);
   assert.match(source, /paragraphBandSplit && rects\.length > 0/);
-  assert.match(source, /dom\.closest\('\.obelisk-table'\) === null/);
+  assert.match(source, /dom\.closest\('td, th, \.table-cell-input'\) === null/);
 });
 
 test('paginateFlow advances page count when a paragraph is split into many line bands', async () => {

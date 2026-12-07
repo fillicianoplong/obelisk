@@ -227,8 +227,7 @@ function unitAllowsParagraphPageChunking(unit: FlowUnit): boolean {
   return unit.kind === 'line'
     && unit.atomic !== true
     && unit.tableInternal !== true
-    && unit.columnsInternal !== true
-    && unit.tableRowIndex === undefined;
+    && unit.columnsInternal !== true;
 }
 
 function breakPosForUnit(unit: FlowUnit): number {

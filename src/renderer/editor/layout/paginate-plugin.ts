@@ -923,8 +923,8 @@ export function flowUnitsFromRaw(
       blockFitsOnePage: item.blockFitsOnePage,
       blockHeight: item.blockHeight,
       tableInternal: item.tableInternal,
-      tableRowIndex: item.tableRowIndex,
-      tableStartsPastPageContent,
+      tableRowIndex: item.tableInternal === true ? item.tableRowIndex : undefined,
+      tableStartsPastPageContent: item.tableInternal === true ? tableStartsPastPageContent : undefined,
     });
     if (bottom > cursor) {
       cursor = bottom;
@@ -1093,7 +1093,7 @@ function measureBlock(
     && node.type.name !== 'checklist_item'
     && listRootPos === null;
   const exceedsOnePage = blockHeight > limit + 1;
-  const paragraphBandSplit = exceedsOnePage && dom.closest('.obelisk-table') === null;
+  const paragraphBandSplit = exceedsOnePage && dom.closest('td, th, .table-cell-input') === null;
   let rects = caretOnly ? [] : lineRects(dom);
   if (paragraphBandSplit && rects.length > 0) {
     rects = segmentTallLineRects(rects, limit, heightScale, dom);
