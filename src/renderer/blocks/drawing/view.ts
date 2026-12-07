@@ -26,6 +26,7 @@ import { runFormat } from '../bubble/run-format.js';
 import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
+import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { drawingPassesHoverEvent } from './hover-events.js';
 
@@ -474,6 +475,9 @@ export class DrawingBlockView implements NodeView {
   }
 
   deselectNode(): void {
+    if (colorPickerOpen(this.view.dom.ownerDocument)) {
+      return;
+    }
     this.toolbar.classList.remove('bubble--shown', 'bubble--docked', 'bubble--portaled');
     if (this.toolbar.parentElement !== this.dom) {
       this.dom.insertBefore(this.toolbar, this.dom.firstChild);
