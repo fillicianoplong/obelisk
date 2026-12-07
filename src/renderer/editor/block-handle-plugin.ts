@@ -7,6 +7,7 @@ import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { effectiveLineSpacing, isLineSpacing } from '../../shared/schema/line-spacing.js';
 import { blockMoveKeymap, moveBlockRangeToDropCommand } from './block-move-commands.js';
 import { posAtCoordsForEditor } from './layout/page-pointer.js';
+import { markPreventEditorScrollToSelection } from './selection-scroll.js';
 import {
   BLOCK_HANDLE_FOCUS_BINDING,
   blockHandleKeyboardApi,
@@ -242,6 +243,44 @@ export function blockIndexFromStructuredDomTarget(view: EditorView, target: Even
   return blockIndexAtPos(view.state.doc, pos);
 }
 
+function blockGutterWidthPx(view: EditorView, layer: HTMLElement): number {
+  const rootStyle = getComputedStyle(view.dom.ownerDocument.documentElement);
+  return (parseFloat(rootStyle.getPropertyValue('--size-block-gutter')) || 52) * pageZoomFactor(layer);
+}
+
+export function blockIndexFromGutterColumn(
+  view: EditorView,
+  clientX: number,
+  clientY: number,
+): number | null {
+  const { doc } = view.state;
+  if (doc.childCount === 0) {
+    return null;
+  }
+  const layer = view.dom.ownerDocument.querySelector('.block-handle-layer');
+  if (!(layer instanceof HTMLElement)) {
+    return null;
+  }
+  const blockIndex = dropIndexFromClientY(view, clientY);
+  if (blockIndex < 0 || blockIndex >= doc.childCount) {
+    return null;
+  }
+  const blockEl = blockContentElement(view, blockIndex);
+  if (blockEl === null) {
+    return null;
+  }
+  const blockRect = blockEl.getBoundingClientRect();
+  if (clientY < blockRect.top || clientY > blockRect.bottom) {
+    return null;
+  }
+  const gutterWidth = blockGutterWidthPx(view, layer);
+  const gutterLeft = blockRect.left - gutterWidth;
+  if (clientX >= gutterLeft && clientX < blockRect.left) {
+    return blockIndex;
+  }
+  return null;
+}
+
 function pointerOverBlockContentBox(
   view: EditorView,
   blockIndex: number,
@@ -288,6 +327,10 @@ function pointerInBlockHandleHit(
 }
 
 function hoverBlockIndexFromPointer(view: EditorView, event: MouseEvent): number | null {
+  const gutterIndex = blockIndexFromGutterColumn(view, event.clientX, event.clientY);
+  if (gutterIndex !== null) {
+    return gutterIndex;
+  }
   const index = blockIndexFromPointer(view, event);
   if (index !== null && pointerOverBlockContentBox(view, index, event.clientX, event.clientY)) {
     return index;
@@ -734,7 +777,9 @@ function textSelectionAtResolved(tr: Transaction, doc: ProseNode, pos: number): 
 }
 
 function markPointerSelection(tr: Transaction): Transaction {
-  return tr.setMeta('pointer', true).setMeta('uiEvent', 'contextmenu');
+  return markPreventEditorScrollToSelection(
+    tr.setMeta('pointer', true).setMeta('uiEvent', 'contextmenu'),
+  );
 }
 
 export function textSelectionForEditorPointer(
@@ -915,9 +960,10 @@ export function blockHandleLayoutForBlock(
   }
   const rootStyle = getComputedStyle(view.dom.ownerDocument.documentElement);
   const gutterWidth = (parseFloat(rootStyle.getPropertyValue('--size-block-gutter')) || 52) * pageZoomFactor(layer);
+  const gutterGap = (parseFloat(rootStyle.getPropertyValue('--size-block-handle-gap')) || 8) * pageZoomFactor(layer);
   return {
     top: blockRect.top - layerRect.top,
-    left: blockRect.left - layerRect.left - gutterWidth,
+    left: blockRect.left - layerRect.left - gutterWidth - gutterGap,
     height: blockHeight,
   };
 }
