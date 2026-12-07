@@ -7,7 +7,12 @@ import {
   clipboardPayload,
   readClipboardItems,
 } from '../../../dist/main/clipboard/read.js';
-import { pngHeader } from '../../../scripts/make-hostile-fixtures/images.mjs';
+import { gifFrames, pngHeader } from '../../../scripts/make-hostile-fixtures/images.mjs';
+import {
+  clipboardImageSources,
+  isAnimatedImageBytes,
+  resolveClipboardImageBytes,
+} from '../../../dist/main/clipboard/original-image.js';
 import { IMAGE_INSERT_TOO_LARGE } from '../../../dist/shared/images/messages.js';
 import { IMAGE_MAX_BYTES } from '../../../dist/shared/schema/index.js';
 import { inspectFileImageBytes } from '../../../dist/main/images/inspect.js';
@@ -66,4 +71,47 @@ test('clipboard read shares the insert image limits for bitmap payloads', () => 
   big.set(pngHeader(4, 4));
   assert.equal(inspectFileImageBytes(big).message, IMAGE_INSERT_TOO_LARGE);
   assert.equal(clipboardImageFromNativePng(big), null);
+});
+
+
+test('HTML and file-path sources keep the original GIF when the clipboard only has a still', async () => {
+  const gif = gifFrames(1, 1, [
+    { x: 0, y: 0, width: 1, height: 1 },
+    { x: 0, y: 0, width: 1, height: 1 },
+  ]);
+  const still = pngHeader(8, 8);
+  const loaded = [];
+  const resolved = await resolveClipboardImageBytes({
+    html: '<!--StartFragment--><img src="https://example.com/dancing-kitten.gif" alt="Kitten"><!--EndFragment-->',
+    current: still,
+    loadSource: async (source) => {
+      loaded.push(source);
+      return gif;
+    },
+  });
+  assert.equal(loaded[0], 'https://example.com/dancing-kitten.gif');
+  assert.equal(isAnimatedImageBytes(resolved), true);
+  assert.deepEqual(resolved, gif);
+
+  const fromFile = await readClipboardItems(
+    [{
+      types: ['text/html', 'image/png'],
+      getType: async (type) => (type === 'text/html'
+        ? '<img src="file:///C:/Cats/dance.gif">'
+        : Buffer.from(still).toString('latin1')),
+    }],
+    '',
+    still,
+    {
+      loadImageSource: async (source) => (source.includes('dance.gif') ? gif : null),
+    },
+  );
+  const pasted = Buffer.from(fromFile.image, 'base64');
+  assert.equal(pasted[0], 0x47);
+  assert.equal(pasted[1], 0x49);
+  assert.equal(pasted[2], 0x46);
+  assert.deepEqual(clipboardImageSources('<img src="https://cdn.example/cat.webp?size=1">', 'C:\\Cats\\kitty.gif'), [
+    'https://cdn.example/cat.webp?size=1',
+    'C:\\Cats\\kitty.gif',
+  ]);
 });
