@@ -94,6 +94,25 @@ test('dragging a tab shows a drop marker while reordering', { timeout: 90_000 },
     `);
     assert.equal(dragged.drag, true);
     assert.equal(dragged.marker, true);
+
+    const reordered = await evaluate(session.client, `
+      (async () => {
+        const third = document.querySelector('[data-tab-id="untitled-3"]');
+        const targetX = document.querySelector('[data-tab-id="untitled-1"]').getBoundingClientRect().left + 40;
+        const rect = third.getBoundingClientRect();
+        const down = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: rect.left + 80, clientY: rect.top + 10, button: 0, pointerId: 2, pointerType: 'mouse' });
+        third.dispatchEvent(down);
+        await new Promise((r) => requestAnimationFrame(r));
+        for (let step = 0; step < 8; step += 1) {
+          document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: targetX + step * 8, clientY: rect.top + 10, button: 0, pointerId: 2, pointerType: 'mouse' }));
+          await new Promise((r) => requestAnimationFrame(r));
+        }
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, clientX: targetX, clientY: rect.top + 10, button: 0, pointerId: 2, pointerType: 'mouse' }));
+        await new Promise((r) => requestAnimationFrame(r));
+        return [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.getAttribute('data-tab-id'));
+      })()
+    `);
+    assert.deepEqual(reordered, ['untitled-3', 'untitled-1', 'untitled-2']);
   } finally {
     await finish();
   }
