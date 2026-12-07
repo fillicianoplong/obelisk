@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatCoverageReport, parseLcov } from './coverage-report.mjs';
@@ -124,6 +124,29 @@ function collectTestFiles(directory) {
   return files.sort();
 }
 
+function expandTestArgs(args) {
+  const files = [];
+  for (const arg of args) {
+    const resolved = path.resolve(root, arg);
+    let stats;
+    try {
+      stats = statSync(resolved);
+    } catch (error) {
+      if (error?.code === 'ENOENT') {
+        files.push(path.relative(root, resolved));
+        continue;
+      }
+      throw error;
+    }
+    if (stats.isDirectory()) {
+      files.push(...collectTestFiles(resolved));
+      continue;
+    }
+    files.push(path.relative(root, resolved));
+  }
+  return [...new Set(files)].sort();
+}
+
 function readLcov(file) {
   try {
     const text = readFileSync(file, 'utf8');
@@ -194,7 +217,12 @@ let lcovText;
 
 if (extra.length > 0) {
   const extraLcov = path.join(coverageDir, 'lcov.extra.info');
-  testCode = exitCode(runTests(extraLcov, extra));
+  const testFiles = expandTestArgs(extra);
+  if (testFiles.length === 0) {
+    console.error('No test files matched the given paths.');
+    process.exit(1);
+  }
+  testCode = exitCode(runTests(extraLcov, ['--test-concurrency=1', ...testFiles]));
   lcovText = readLcov(extraLcov);
 } else {
   const electronLcov = path.join(coverageDir, 'lcov.electron.info');
