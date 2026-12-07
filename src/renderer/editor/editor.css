@@ -51,7 +51,9 @@
 }
 
 .block-handle[hidden] {
-  display: none;
+  display: flex;
+  pointer-events: none;
+  visibility: hidden;
 }
 
 .block-drop-indicator {
