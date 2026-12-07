@@ -315,6 +315,12 @@
   max-width: 232px;
 }
 
+.drawing-popover .bubble-color-menu {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
 .drawing-popover-title {
   color: var(--color-text-secondary);
   font-size: var(--font-size-caption);

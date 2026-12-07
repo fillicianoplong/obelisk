@@ -94,11 +94,10 @@ function syncBlockToolbarDock(view: EditorView): void {
     }
     return;
   }
-  // In image draw mode the draw tools sit next to the image tools.
-  const drawRoot = doc.documentElement.dataset.obeliskImageDrawBlock
-    ? doc.querySelector<HTMLElement>('.image-drawing-toolbar:not([hidden])')
+  const drawRoot = active.getAttribute('aria-label') === 'Image'
+    ? doc.querySelector<HTMLElement>('.image-drawing-toolbar.bubble--shown:not([hidden])')
     : null;
-  const withDraw = drawRoot !== null && active.getAttribute('aria-label') === 'Image';
+  const withDraw = drawRoot !== null;
   dockBubbleRoot(active, withDraw ? drawRoot : null);
   if (withDraw) {
     dockBubbleRoot(drawRoot, active);
