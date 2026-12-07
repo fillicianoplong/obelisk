@@ -33,6 +33,14 @@ import {
   sheetStackHeight,
   textAreaHeight,
 } from './paginate.js';
+import {
+  codeBlockContentElement,
+  isAtomicStructuredType,
+  measureCodeBlockLines,
+  measureElementBand,
+  measureTableRows,
+  structuredBlockType,
+} from './paginate-measure.js';
 
 export interface PageLayoutReport {
   pageCount: number;
@@ -324,6 +332,19 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
       view.dispatch(view.state.tr.setMeta(paginationKey, next));
       host.onLayout({ pageCount, page, label });
     }
+    if (mode === 'pages') {
+      const win = view.dom.ownerDocument.defaultView;
+      const run = () => {
+        if (!view.isDestroyed) {
+          placeCodeSpacersOutsidePre(view);
+        }
+      };
+      if (win !== null && typeof win.requestAnimationFrame === 'function') {
+        win.requestAnimationFrame(run);
+      } else {
+        run();
+      }
+    }
     if (mode === 'pages' && hasColumns) {
       applyColumnPageFlow(view, box, layout.pageCount, mode);
     } else {
@@ -381,6 +402,24 @@ function decorationsFor(doc: ProseNode, layout: PageLayout): DecorationSet {
   return DecorationSet.create(doc, decorations);
 }
 
+/** Hoist block-level page spacers from inside the pre to the host wrapper. */
+function placeCodeSpacersOutsidePre(view: EditorView): void {
+  for (const host of view.dom.querySelectorAll('.code-block-host')) {
+    if (!(host instanceof HTMLElement)) {
+      continue;
+    }
+    const pre = host.querySelector('pre[data-code-block]');
+    if (!(pre instanceof HTMLElement)) {
+      continue;
+    }
+    for (const child of [...pre.children]) {
+      if (child instanceof HTMLElement && child.classList.contains('page-flow-spacer')) {
+        host.insertBefore(child, pre.nextSibling);
+      }
+    }
+  }
+}
+
 function spacerElement(height: number): HTMLElement {
   const element = document.createElement('span');
   element.className = 'page-flow-spacer';
@@ -413,15 +452,7 @@ function applySheetBox(view: EditorView, mode: 'pages' | 'pageless', box: PageBo
   sheet.dataset.pageCount = String(pageCount);
 }
 
-interface RawUnit {
-  kind: 'line' | 'page-break';
-  pos: number;
-  blockPos: number;
-  top: number;
-  bottom: number;
-  startsBlock: boolean;
-  columnsInternal?: boolean;
-}
+type RawUnit = import('./paginate-measure.js').RawFlowUnit;
 
 /** Space below the block before a page break, which the break's gap cannot reclaim. */
 function marginBeforeBreak(view: EditorView, pos: number): number {
@@ -600,6 +631,10 @@ function rawToUnits(view: EditorView, raw: RawUnit[], startCursor: number): { un
       height,
       startsBlock: item.startsBlock,
       columnsInternal: item.columnsInternal,
+      atomic: item.atomic,
+      spacerAtBlock: item.spacerAtBlock,
+      blockFitsOnePage: item.blockFitsOnePage,
+      blockHeight: item.blockHeight,
     });
     if (bottom > cursor) {
       cursor = bottom;
@@ -679,9 +714,35 @@ function measureBlock(
     measureColumnsBlock(view, dom, pos, raw, box);
     return;
   }
+  const structuredType = structuredBlockType(node);
+  if (structuredType === 'table') {
+    raw.push(...measureTableRows(dom, pos));
+    return;
+  }
+  if (structuredType !== null && isAtomicStructuredType(structuredType)) {
+    raw.push(measureElementBand(dom, pos, pos, true, true));
+    return;
+  }
+  if (node.type.name === 'code_block') {
+    const pre = codeBlockContentElement(dom);
+    const contentStart = pos + 1;
+    const lineStartAt = (rect: DOMRect, fallback: number) => lineStart(view, rect, fallback);
+    raw.push(...measureCodeBlockLines(pre, contentStart, pos, box, lineRects, lineStartAt));
+    return;
+  }
+  if (node.type.name === 'horizontal_rule' || node.type.name === 'foreign_block') {
+    raw.push(measureElementBand(dom, pos, pos, true, true));
+    return;
+  }
   const contentStart = pos + 1;
   const caretOnly = emptyParagraphBetweenStructured(view.state.doc, blockIndex, node);
   const rects = caretOnly ? [] : lineRects(dom);
+  const limit = textAreaHeight(box);
+  const blockRect = dom.getBoundingClientRect();
+  const blockHeight = blockRect.height;
+  const fitsOnePage = blockHeight > 0
+    && blockHeight <= limit + 1
+    && (node.type.name === 'heading' || rects.length === 1);
   if (rects.length === 0) {
     const rect = dom.getBoundingClientRect();
     if (caretOnly || rect.height <= 0) {
@@ -692,6 +753,9 @@ function measureBlock(
         top: rect.top,
         bottom: rect.top,
         startsBlock: true,
+        blockFitsOnePage: fitsOnePage,
+        blockHeight: fitsOnePage ? blockHeight : undefined,
+        spacerAtBlock: fitsOnePage ? true : undefined,
       });
       return;
     }
@@ -702,6 +766,9 @@ function measureBlock(
       top: rect.top,
       bottom: rect.bottom,
       startsBlock: true,
+      blockFitsOnePage: fitsOnePage,
+      blockHeight: fitsOnePage ? blockHeight : undefined,
+      spacerAtBlock: fitsOnePage ? true : undefined,
     });
     return;
   }
@@ -716,6 +783,9 @@ function measureBlock(
       top: rect.top,
       bottom: rect.bottom,
       startsBlock: index === 0,
+      blockFitsOnePage: fitsOnePage && index === 0 ? true : undefined,
+      blockHeight: fitsOnePage && index === 0 ? blockHeight : undefined,
+      spacerAtBlock: fitsOnePage && index === 0 ? true : undefined,
     });
   });
 }
