@@ -252,15 +252,15 @@
 .page-sheet .table-block[data-gap-caret-after='true']::after,
 .page-sheet .structured-block[data-gap-caret-after='true']::after,
 .page-sheet pre[data-code-block][data-gap-caret-after='true']::after {
-  animation: block-gap-caret-blink 1.05s steps(1) infinite;
+  animation: block-gap-caret-blink var(--duration-caret-blink) steps(1) infinite;
   background: var(--color-text-primary);
-  bottom: calc(var(--space-2xs) + 1px);
+  bottom: calc(var(--space-2xs) + var(--space-2xs) / 2);
   content: '';
   height: 1.1em;
   pointer-events: none;
   position: absolute;
   right: var(--space-2xs);
-  width: 1.5px;
+  width: calc(var(--space-2xs) * 0.75);
 }
 
 @keyframes block-gap-caret-blink {

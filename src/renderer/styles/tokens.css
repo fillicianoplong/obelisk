@@ -97,6 +97,7 @@
   --size-scrollbar: 12px;
   --size-scrollbar-inset: 2px;
   --size-scrollbar-thin: 4px;
+  --scrollbar-gutter: stable;
   --size-block-handle-column: 24px;
   --size-block-handle-hit: 12px;
   --size-block-handle-bar: 3px;
@@ -133,6 +134,7 @@
   --duration-fast: 83ms;     /* hover and pressed fades */
   --duration-normal: 167ms;  /* menus, tooltips, tab moves */
   --duration-slow: 250ms;    /* dialogs */
+  --duration-caret-blink: 1050ms;
   --scroll-behavior: auto;
   --easing-standard: cubic-bezier(0.33, 0, 0.67, 1);
   --easing-decelerate: cubic-bezier(0, 0, 0, 1);

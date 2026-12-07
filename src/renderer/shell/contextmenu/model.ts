@@ -164,9 +164,13 @@ const PARAGRAPH_FORMAT_ITEM: MenuItem = item({
   command: 'format-paragraph',
 });
 
-/** Text block: clipboard, Paragraph…, then Block. */
+/** Text selection: spelling and clipboard first, then flat block actions and Paragraph…. */
 export function paragraphBlockContextEntries(options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {}): MenuEntry[] {
-  return blockMenuWithClipboard('Paragraph', [PARAGRAPH_FORMAT_ITEM], options);
+  return joinSections([
+    TEXT_MENU_ENTRIES,
+    blockActionsFlat(options),
+    blockSpecificSubmenu('Paragraph', [PARAGRAPH_FORMAT_ITEM]),
+  ]);
 }
 
 /** Table cell context: clipboard, row/column actions, then block submenu. */
@@ -331,7 +335,7 @@ export function composeContextMenu(
     case 'text':
       return paragraphBlockContextEntries({ insertSide });
     case 'block':
-      return paragraphBlockContextEntries({ insertSide });
+      return unifiedBlockContextMenu('Paragraph', [PARAGRAPH_FORMAT_ITEM], { insertSide });
     case 'table-cell':
       return tableCellContextEntries({ insertSide });
     case 'image':
