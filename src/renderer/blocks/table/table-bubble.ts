@@ -44,6 +44,17 @@ const FONT_MENU_BY_FAMILY: Record<string, string> = Object.fromEntries(
   BUNDLED_FONT_FAMILIES.map((row) => [row.family, row.menuId]),
 );
 
+function setSelectElementValue(select: HTMLSelectElement, value: string): void {
+  for (const option of select.options) {
+    option.selected = option.value === value;
+  }
+  try {
+    select.value = value;
+  } catch {
+    // Some DOM implementations expose value as read-only.
+  }
+}
+
 export class TableBubble {
   readonly toolbar: BubbleToolbar;
 
@@ -173,11 +184,11 @@ export class TableBubble {
       }
     }
     if (fontMenu.length > 0 && this.fontSelect.value !== fontMenu) {
-      this.fontSelect.value = fontMenu;
+      setSelectElementValue(this.fontSelect, fontMenu);
     }
     const sizeValue = `format-size-${sizePt}`;
     if ([...this.sizeSelect.options].some((option) => option.value === sizeValue)) {
-      this.sizeSelect.value = sizeValue;
+      setSelectElementValue(this.sizeSelect, sizeValue);
     }
   }
 
