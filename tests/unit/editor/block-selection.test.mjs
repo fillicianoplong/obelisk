@@ -680,6 +680,92 @@ test('structured table blocks resolve hover layout from the block root', async (
   }
 });
 
+test('hovering the bottom row of a table still mounts the block handle', async () => {
+  const tableDocUrl = new URL('../../../src/renderer/blocks/table/document.ts', import.meta.url);
+  const tableViewUrl = new URL('../../../src/renderer/blocks/table/view.ts', import.meta.url);
+  const { defaultTableBody } = await loadRenderer(tableDocUrl);
+  const { structuredNodeViews } = await loadRenderer(tableViewUrl);
+  const { createTabEditorState } = await loadRenderer(stateUrl);
+  const { editorDocFromDocument } = await loadRenderer(mappingUrl);
+  const shellCss = await readFile(path.join(root, 'src/renderer/shell/shell.css'), 'utf8');
+  const tokensCss = await readFile(path.join(root, 'src/renderer/styles/tokens.css'), 'utf8');
+  const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
+  const { document, window } = parseHTML('<!DOCTYPE html><html><head></head><body></body></html>');
+  const restore = prepareEditorDom(document, window);
+  const style = document.createElement('style');
+  style.textContent = `${tokensCss}\n${shellCss}\n${css}`;
+  document.head.append(style);
+  const region = document.createElement('div');
+  region.className = 'page-region';
+  const host = document.createElement('div');
+  region.append(host);
+  document.body.append(region);
+  const state = createTabEditorState(editorDocFromDocument(documentWithBlocks([
+    paragraph('Above'),
+    {
+      type: 'table',
+      id: id(31),
+      ...defaultTableBody(),
+    },
+  ])));
+  const view = new EditorView(host, {
+    state,
+    nodeViews: structuredNodeViews(),
+    attributes: { class: 'page-sheet', 'data-region': 'page-editor' },
+  });
+  try {
+    const tableDom = view.dom.querySelector('.table-block');
+    assert.ok(tableDom instanceof view.dom.ownerDocument.defaultView.HTMLElement);
+    const lastCell = tableDom.querySelector('[data-table-cell][data-row="3"]');
+    assert.ok(lastCell instanceof view.dom.ownerDocument.defaultView.HTMLElement);
+    const layoutRect = {
+      top: 60,
+      left: 220,
+      right: 520,
+      bottom: 220,
+      width: 300,
+      height: 160,
+      x: 220,
+      y: 60,
+    };
+    tableDom.getBoundingClientRect = () => layoutRect;
+    const cellRect = {
+      top: layoutRect.bottom - 32,
+      left: layoutRect.left + 8,
+      right: layoutRect.right - 8,
+      bottom: layoutRect.bottom - 4,
+      width: layoutRect.width - 16,
+      height: 28,
+      x: layoutRect.left + 8,
+      y: layoutRect.bottom - 32,
+    };
+    lastCell.getBoundingClientRect = () => cellRect;
+    const table = tableDom.querySelector('.obelisk-table');
+    assert.ok(table instanceof view.dom.ownerDocument.defaultView.HTMLElement);
+    table.getBoundingClientRect = () => ({
+      top: layoutRect.top + 8,
+      left: layoutRect.left,
+      right: layoutRect.right,
+      bottom: layoutRect.bottom,
+      width: layoutRect.width,
+      height: layoutRect.height - 8,
+      x: layoutRect.x,
+      y: layoutRect.top + 8,
+    });
+    const { blockIndexFromStructuredDomTarget, blockHandleLayoutForBlock } = blockHandleModule;
+    assert.equal(blockIndexFromStructuredDomTarget(view, lastCell), 1);
+  const layer = handleRoot(view).querySelector('.block-handle-layer');
+  assert.ok(layer instanceof view.dom.ownerDocument.defaultView.HTMLElement);
+  layer.getBoundingClientRect = () => ({ top: 0, left: 0, right: 800, bottom: 600, width: 800, height: 600, x: 0, y: 0 });
+  const layout = blockHandleLayoutForBlock(view, 1, layer);
+  assert.ok(layout !== null);
+  assert.ok(layout.height >= layoutRect.height - 8, `layout height ${layout.height} should cover the table`);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
 test('clicking empty page space clears block selection to a text caret', async () => {
   const { clearBlockSelectionForPointerClick, selectedBlockCount } = await loadRenderer(blockHandleUrl);
   const { view, restore } = await editorViewFromBlocks([
