@@ -41,6 +41,8 @@ export class BubbleToolbar {
 
   private moreOpen = false;
 
+  private overflowedIds: string[] = [];
+
   private outsideClose: ((event: PointerEvent) => void) | null = null;
 
   private hostElement: HTMLElement | null = null;
@@ -64,6 +66,7 @@ export class BubbleToolbar {
     this.moreButton.setAttribute('aria-expanded', 'false');
     this.moreButton.setAttribute('aria-haspopup', 'menu');
     this.moreButton.append(createLucideIcon('ellipsis', this.doc));
+    this.moreButton.addEventListener('mousedown', (event) => event.preventDefault());
     this.moreButton.addEventListener('click', (event) => {
       event.stopPropagation();
       this.setMoreOpen(!this.moreOpen);
@@ -264,7 +267,23 @@ export class BubbleToolbar {
       || id === 'motion-div';
   }
 
+  private overflowSetUnchanged(overflowed: string[]): boolean {
+    return this.overflowedIds.length === overflowed.length
+      && this.overflowedIds.every((id, index) => id === overflowed[index]);
+  }
+
   private paintOverflow(overflowed: string[]): void {
+    // Rebuilding the menu on layout between pointerup and click drops the item
+    // and the browser never fires the click.
+    if (
+      this.moreOpen
+      && this.overflowSetUnchanged(overflowed)
+      && this.overflowMenu.childElementCount > 0
+    ) {
+      placeMenuInFront(this.overflowMenu, this.moreButton);
+      return;
+    }
+    this.overflowedIds = [...overflowed];
     this.overflowMenu.replaceChildren();
     if (overflowed.length === 0) {
       this.overflowHost.hidden = true;
@@ -381,11 +400,11 @@ export class BubbleToolbar {
       }
       this.setMoreOpen(false);
     };
-    window.setTimeout(() => {
+    scheduleFrame(this.doc, () => {
       if (this.outsideClose !== null) {
         this.doc.addEventListener('pointerdown', this.outsideClose, true);
       }
-    }, 0);
+    });
   }
 
   private unbindOutsideMore(): void {
