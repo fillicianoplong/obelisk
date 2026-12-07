@@ -9,13 +9,15 @@ import { tmpdir } from 'node:os';
 import { pngHeader } from '../../../scripts/make-hostile-fixtures/images.mjs';
 import { blockId, minimalDocument } from '../../../scripts/make-hostile-fixtures/documents.mjs';
 import { loadRenderer } from '../editor/load-renderer.mjs';
+import { buildMarkdownExport } from '../../../dist/main/export/markdown/write.js';
 import { buildManifestForSave } from '../../../dist/shared/manifest/build.js';
+import { SIGNATURE_WIDTH_MAX_IN, SIGNATURE_WIDTH_MIN_IN } from '../../../src/shared/schema/limits.ts';
 
 const documentUrl = new URL('../../../src/renderer/blocks/signature/document.ts', import.meta.url);
 const commandsUrl = new URL('../../../src/renderer/blocks/signature/commands.ts', import.meta.url);
 const rasterUrl = new URL('../../../src/renderer/blocks/signature/raster.ts', import.meta.url);
 const { signaturePayloadFromBlock, parseSignaturePayload } = await loadRenderer(documentUrl);
-const { signatureBlockJsonFromAttrs } = await loadRenderer(commandsUrl);
+const { signatureBlockJsonFromAttrs, signatureMenuCommand } = await loadRenderer(commandsUrl);
 const { signatureInkCropBounds } = await loadRenderer(rasterUrl);
 
 function sha256(bytes) {
@@ -74,6 +76,75 @@ test('signature block json preserves width limits', () => {
   assert.equal(json.width, 3);
   assert.equal(json.blank, true);
   assert.equal(json.align, 'right');
+});
+
+test('AC-26 signature options clamp to the reference limits', () => {
+  const attrs = {
+    blockId: 'sig-opt',
+    payload: JSON.stringify({
+      type: 'signature',
+      id: 'sig-opt',
+      sha256: 'c'.repeat(64),
+      line: true,
+      width: 99,
+      labels: ['Name', 'Title', 'Extra'],
+      align: 'center',
+      blank: true,
+    }),
+  };
+  const parsed = parseSignaturePayload(attrs);
+  assert.ok(parsed);
+  assert.equal(parsed.width, SIGNATURE_WIDTH_MAX_IN);
+  const narrow = parseSignaturePayload({
+    ...attrs,
+    payload: JSON.stringify({
+      ...JSON.parse(attrs.payload),
+      width: 0.5,
+      align: 'bogus',
+      labels: ['Only'],
+      blank: false,
+    }),
+  });
+  assert.equal(narrow.width, SIGNATURE_WIDTH_MIN_IN);
+  assert.equal(narrow.align, 'left');
+  assert.deepEqual(narrow.labels, ['Only']);
+  assert.equal(narrow.blank, false);
+  assert.equal(parsed.blank, true);
+  assert.equal(parsed.line, true);
+});
+
+test('signature block commands cover blank mode and width reset', () => {
+  for (const id of [
+    'signature-change',
+    'signature-edit-labels',
+    'signature-blank-mode',
+    'signature-reset-size',
+  ]) {
+    assert.equal(typeof signatureMenuCommand(id), 'function', id);
+  }
+});
+
+test('AC-26 Markdown export embeds a signature as an image link', async () => {
+  const bytes = pngHeader(80, 30);
+  const hash = sha256(bytes);
+  const document = minimalDocument([{
+    type: 'signature',
+    id: blockId(51),
+    sha256: hash,
+    line: true,
+    width: 3,
+    labels: ['Signed'],
+    align: 'center',
+    blank: false,
+  }]);
+  const { markdown } = buildMarkdownExport(document, {
+    mathml: [],
+    formulaPngs: [],
+    firstFramePngs: [],
+    images: [Buffer.from(bytes).toString('base64')],
+  }, '/tmp/export/signed.md');
+  assert.match(markdown, /!\[Signature\]\(/);
+  assert.doesNotMatch(markdown, /Signed/);
 });
 
 test('signature PNG is stored in manifest images and round-trips through .obk', async () => {
