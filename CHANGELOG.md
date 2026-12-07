@@ -16,6 +16,13 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 ### Fixed
 
 - Closing the last document tab shows the start page.
+- Dragging tabs commits the new order on release.
+- Text colour and highlight toolbar buttons show the active swatch, including a bar under the glyph and a ring on the selected colour.
+- Underlined text uses the current text colour.
+- List toolbar buttons toggle off when the active list type is chosen again.
+- The text toolbar includes line spacing and simple before/after spacing controls that persist in the document.
+- Pen and highlighter drawing tools open their popups from the tool icon and show the selected colour in a tighter layout.
+- `/image` and `/signature` open the image picker and signature dialog again.
 
 ## [0.1.88.0]
 
