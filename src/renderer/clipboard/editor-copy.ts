@@ -12,13 +12,14 @@ import { blocksJsonFromRange } from '../editor/schema/mapping.js';
 import { OBELISK_BLOCKS_MIME, serializeObeliskClipboard } from './blocks-json.js';
 import { blocksPlainText, blocksRichHtml } from './copy-html.js';
 import { InlineStyleClipboardSerializer } from './inline-style-serializer.js';
+import { wordClipboardHtml } from './word-clipboard-html.js';
 
 function writeBlockClipboard(data: DataTransfer, view: EditorView, from: number, to: number): boolean {
   const blocks = blocksJsonFromRange(view.state.doc, from, to);
   if (blocks.length === 0) {
     return false;
   }
-  const html = blocksRichHtml(blocks);
+  const html = wordClipboardHtml(blocksRichHtml(blocks));
   const text = blocksPlainText(blocks);
   data.clearData();
   data.setData('text/html', html);
@@ -178,7 +179,7 @@ function menuCopyPayload(view: EditorView): { text: string; html: string; blocks
     }
     return {
       text: blocksPlainText(blocks),
-      html: blocksRichHtml(blocks),
+      html: wordClipboardHtml(blocksRichHtml(blocks)),
       blocks: serializeObeliskClipboard(blocks),
     };
   }
@@ -187,7 +188,7 @@ function menuCopyPayload(view: EditorView): { text: string; html: string; blocks
   }
   const slice = view.state.selection.content();
   const { dom, text } = view.serializeForClipboard(slice);
-  return { text, html: dom.innerHTML };
+  return { text, html: wordClipboardHtml(dom.innerHTML) };
 }
 
 async function writeOsClipboard(
