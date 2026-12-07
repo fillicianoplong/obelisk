@@ -196,7 +196,7 @@ function listToHtml(block: Extract<Block, { type: 'list' }>): string {
     }
     return `<li style="margin-left: ${pad}in; color: ${TEXT_COLOR}">${body}</li>`;
   }).join('');
-  const listStyle = checklist ? 'list-style-type: none; padding-left: 0' : `list-style-position: outside; padding-left: ${INDENT_STEP_IN}in`;
+  const listStyle = checklist ? 'list-style-type: none; padding-left: 0' : 'list-style-position: outside; padding-left: 0';
   return `<${tag} style="${listStyle}; color: ${TEXT_COLOR}">${items}</${tag}>`;
 }
 

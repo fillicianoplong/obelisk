@@ -45,7 +45,7 @@ function listNumberingLevels(
       style: {
         paragraph: {
           indent: {
-            left: (level + 1) * INDENT_STEP_TWIPS,
+            left: level * INDENT_STEP_TWIPS,
             hanging,
           },
         },
