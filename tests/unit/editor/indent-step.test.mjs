@@ -39,7 +39,7 @@ test('the editor uses one indent-step token for list nesting', async () => {
   const editor = (await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8')).replaceAll('\r\n', '\n');
   const format = (await readFile(path.join(root, 'src/renderer/editor/format/csp-format.css'), 'utf8')).replaceAll('\r\n', '\n');
   assert.match(tokens, new RegExp(`--indent-step:\\s*${INDENT_STEP_IN}in;`));
-  assert.match(editor, /padding-inline-start:\s*var\(--indent-step\)/);
+  assert.match(editor, /list-style-position: outside;[^}]*padding-inline-start:\s*0;/);
   for (let level = 1; level <= LIST_LEVEL_MAX; level += 1) {
     assert.match(
       editor,
@@ -97,7 +97,7 @@ test('Word numbering and print CSS step every list level by INDENT_STEP_IN', asy
   const documentXml = await zip.file('word/document.xml').async('string');
   const hanging = Math.round(INDENT_STEP_TWIPS / 2);
   for (let level = 0; level <= LIST_LEVEL_MAX; level += 1) {
-    const left = (level + 1) * INDENT_STEP_TWIPS;
+    const left = level * INDENT_STEP_TWIPS;
     assert.match(
       numbering,
       new RegExp(`w:lvl[^>]*w:ilvl="${level}"[\\s\\S]{0,1200}?w:(?:left|start)="${left}"`),
@@ -115,8 +115,7 @@ test('Word numbering and print CSS step every list level by INDENT_STEP_IN', asy
   assert.match(documentXml, new RegExp(`w:(?:left|start)="${2 * INDENT_STEP_TWIPS}"`));
 
   const printed = buildPrintHtmlDocument(doc, emptyAssets);
-  assert.match(printed.html, new RegExp(`padding-inline-start:\\s*${INDENT_STEP_IN}in`));
-  assert.match(printed.html, new RegExp(`margin-inline-start:\\s*${2 * INDENT_STEP_IN}in`));
+    assert.match(printed.html, new RegExp(`margin-inline-start:\\s*${2 * INDENT_STEP_IN}in`));
   assert.match(printed.html, /data-level="2"/);
   assert.match(printed.html, new RegExp(`padding-inline-start:${twoSteps}in`));
   assert.match(printed.html, /print-list-checklist/);

@@ -308,7 +308,7 @@
 .page-sheet ol[data-list-style] {
   list-style-position: outside;
   margin-block: 0.5em;
-  padding-inline-start: var(--indent-step);
+  padding-inline-start: 0;
 }
 
 .page-sheet li[data-level='1'] {
