@@ -190,6 +190,7 @@ const TABLE_OWN: readonly MenuEntry[] = [
   separator('table-sep-1'),
   item({ id: 'table-delete-row', label: 'Delete row', accessKey: 'd', command: 'table-delete-row' }),
   item({ id: 'table-delete-column', label: 'Delete column', accessKey: 'e', command: 'table-delete-column' }),
+  item({ id: 'table-delete-table', label: 'Delete table', accessKey: 't', command: 'table-delete-table' }),
   separator('table-sep-2'),
   item({ id: 'table-sort-ascending', label: 'Sort ascending', accessKey: 's', command: 'table-sort-ascending' }),
   item({ id: 'table-sort-descending', label: 'Sort descending', accessKey: 'o', command: 'table-sort-descending' }),
