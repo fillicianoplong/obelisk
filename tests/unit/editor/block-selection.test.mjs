@@ -561,9 +561,6 @@ test('hover handle and highlight styles live in the editor stylesheet', async ()
 
 function dispatchEditorMouseMove(view, extra) {
   const event = syntheticMouseMove(extra);
-  if (extra.target instanceof view.dom.ownerDocument.defaultView.HTMLElement) {
-    Object.defineProperty(event, 'target', { value: extra.target });
-  }
   view.someProp('handleDOMEvents', (handlers) => handlers.mousemove?.(view, event));
 }
 
@@ -681,6 +678,46 @@ test('structured table blocks resolve hover layout from the block root', async (
     const handle = handleElement(view, 1);
     assert.equal(handle.hidden, false);
     assert.equal(handle.getAttribute('data-block-kind'), 'table');
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('hovering the bottom half of a tall structured block still shows handles', async () => {
+  const tableDocUrl = new URL('../../../src/renderer/blocks/table/document.ts', import.meta.url);
+  const { defaultTableBody } = await loadRenderer(tableDocUrl);
+  const { blockHandleState } = blockHandleModule;
+  const { blockPosAtIndex } = blockHandleModule;
+  const { view, restore } = await editorViewFromBlocks([
+    paragraph('Above'),
+    {
+      type: 'table',
+      id: id(31),
+      ...defaultTableBody(),
+    },
+  ]);
+  try {
+    const blockPos = blockPosAtIndex(view.state.doc, 1);
+    const tableDom = view.nodeDOM(blockPos);
+    assert.ok(tableDom instanceof view.dom.ownerDocument.defaultView.HTMLElement);
+    const layoutRect = {
+      top: 60,
+      left: 200,
+      right: 520,
+      bottom: 360,
+      width: 320,
+      height: 300,
+      x: 200,
+      y: 60,
+    };
+    tableDom.getBoundingClientRect = () => layoutRect;
+    dispatchEditorMouseMove(view, {
+      target: tableDom,
+      clientX: Math.round(layoutRect.left + layoutRect.width / 2),
+      clientY: Math.round(layoutRect.bottom - 12),
+    });
+    assert.equal(blockHandleState(view.state).hoverBlock, 1);
   } finally {
     view.destroy();
     restore();

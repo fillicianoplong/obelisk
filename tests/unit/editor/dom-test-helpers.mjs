@@ -203,12 +203,22 @@ export function syntheticMouseDown(extra = {}) {
 
 export function syntheticMouseMove(extra = {}) {
   const Ctor = globalThis.MouseEvent ?? Event;
-  return new Ctor('mousemove', {
+  const event = new Ctor('mousemove', {
     bubbles: true,
     cancelable: true,
     button: 0,
     ...extra,
   });
+  if (Number.isFinite(extra.clientX)) {
+    Object.defineProperty(event, 'clientX', { value: extra.clientX });
+  }
+  if (Number.isFinite(extra.clientY)) {
+    Object.defineProperty(event, 'clientY', { value: extra.clientY });
+  }
+  if (extra.target !== undefined) {
+    Object.defineProperty(event, 'target', { value: extra.target });
+  }
+  return event;
 }
 
 export function syntheticMouseUp(extra = {}) {
