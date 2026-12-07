@@ -89,6 +89,14 @@ export function blockGapCaretPlugin(): Plugin {
         } else {
           el.setAttribute('data-gap-caret-before', 'true');
         }
+        if (el.classList.contains('table-block')) {
+          const doc = view.dom.ownerDocument;
+          for (const input of el.querySelectorAll<HTMLElement>('.table-cell-input')) {
+            if (doc.activeElement === input) {
+              input.blur();
+            }
+          }
+        }
       };
       syncDom();
       return {
