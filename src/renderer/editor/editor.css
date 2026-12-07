@@ -241,6 +241,40 @@
   display: none;
 }
 
+.page-sheet .drawing-block[data-gap-caret-after='true'],
+.page-sheet .table-block[data-gap-caret-after='true'],
+.page-sheet .structured-block[data-gap-caret-after='true'],
+.page-sheet pre[data-code-block][data-gap-caret-after='true'] {
+  position: relative;
+}
+
+.page-sheet .drawing-block[data-gap-caret-after='true']::after,
+.page-sheet .table-block[data-gap-caret-after='true']::after,
+.page-sheet .structured-block[data-gap-caret-after='true']::after,
+.page-sheet pre[data-code-block][data-gap-caret-after='true']::after {
+  animation: block-gap-caret-blink 1.05s steps(1) infinite;
+  background: var(--color-text-primary);
+  bottom: calc(var(--space-2xs) + 1px);
+  content: '';
+  height: 1.1em;
+  pointer-events: none;
+  position: absolute;
+  right: var(--space-2xs);
+  width: 1.5px;
+}
+
+@keyframes block-gap-caret-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
 .page-sheet pre[data-code-block].block-is-selected:not(:focus-within) {
   user-select: none;
 }

@@ -5,6 +5,7 @@ import type { EditorView } from 'prosemirror-view';
 import { caretInsideBlock, insertTextBlock } from './block-commands.js';
 import { blockIndexAtPos, blockPosAtIndex } from './block-handle-plugin.js';
 import { newBlockId } from './block-id.js';
+import { isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
 
 /** Structured blocks the caret must skip when moving vertically or clicking below. */
 export const CARET_EXIT_BLOCK_TYPES = new Set([
@@ -151,6 +152,12 @@ export function landCaretBesideExitBlockCommand(
     const next = nextTextBlockIndex(state.doc, exitIndex);
     if (next !== null) {
       dispatch?.(landInTextBlock(state, next, 0));
+      return true;
+    }
+    if (isComplexBlockGapCaret(node)) {
+      if (dispatch) {
+        dispatch(setBlockGapCaretAfter(state.tr, exitIndex).scrollIntoView());
+      }
       return true;
     }
     if (dispatch) {
