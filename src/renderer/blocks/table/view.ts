@@ -9,7 +9,6 @@ import { setCellText } from './model.js';
 import { blockStartPos } from './position.js';
 import {
   clearTableBubbleOutsideSuppression,
-  reaffirmTableSelection,
   paintTableSelectionInDom,
   moveSelectionOutsideTableFromDoc,
   setTableSelection,
@@ -137,8 +136,8 @@ export class TableBlockView implements NodeView {
       this.dragSelecting = false;
     };
     const resetDragStateOutside = (event: Event) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest('.table-block') === this.dom) {
+      const target = domEventElement(event.target);
+      if (target !== null && target.closest('.table-block') === this.dom) {
         return;
       }
       this.dragAnchor = null;
@@ -148,10 +147,14 @@ export class TableBlockView implements NodeView {
       if (event.button !== 0) {
         return;
       }
-      if (this.dragSelecting) {
+      const wasDrag = this.dragSelecting;
+      const pendingClick = this.dragAnchor;
+      if (wasDrag) {
         this.view.dom.ownerDocument.getSelection()?.removeAllRanges();
         paintTableSelectionInDom(this.view.dom, this.view.state);
         syncPortaledBubbles(this.view);
+      } else if (pendingClick !== null) {
+        this.focusCell(pendingClick.row, pendingClick.col, false);
       }
       onDocumentMouseUp();
     };
@@ -246,20 +249,9 @@ export class TableBlockView implements NodeView {
       }
       this.dragAnchor = { row, col };
       this.dragSelecting = false;
-      const head = { blockIndex, row, col };
       clearTableBubbleOutsideSuppression(this.view);
-      const tr = setTableSelection(this.view.state.tr, {
-        active: head,
-        anchor: head,
-        head,
-      }).setMeta('tablePointer', true);
-      this.view.dispatch(tr);
       syncBlockFocusRing(this.dom, { selected: false });
       this.dom.classList.remove('ProseMirror-selectednode');
-      syncPortaledBubbles(this.view);
-      setTimeout(() => {
-        reaffirmTableSelection(this.view, head);
-      }, 50);
     });
     this.render(node);
   }
