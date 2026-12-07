@@ -242,7 +242,8 @@ test('Esc and Backspace close the slash menu from + and leave the paragraph empt
   }
 });
 
-test('clicking the grip opens a searchable menu headed by the block type', async () => {
+test('left-clicking the grip selects the block without opening the search menu', async () => {
+  const { selectedBlockRange } = blockHandleModule;
   const { view, restore, document } = await editorViewFromBlocks([
     paragraph('Alpha'),
     paragraph('Beta', id(4)),
@@ -259,28 +260,12 @@ test('clicking the grip opens a searchable menu headed by the block type', async
     grip.dispatchEvent(syntheticMouseDown({ shiftKey: true }));
     document.dispatchEvent(syntheticMouseUp());
     assert.equal(handleRoot(view).querySelector('.block-menu'), null);
+    assert.ok(selectedBlockRange(view.state));
 
     grip.dispatchEvent(syntheticMouseDown());
     document.dispatchEvent(syntheticMouseUp());
-    const menu = handleRoot(view).querySelector('.block-menu');
-    assert.ok(menu);
-    assert.equal(menu.hidden, false);
-    assert.equal(menu.querySelector('.block-menu-header').textContent, 'Paragraph');
-    assert.equal(menu.querySelector('.block-menu-search').getAttribute('aria-label'), 'Search actions');
-    const search = menu.querySelector('.block-menu-search');
-    search.value = 'heading';
-    search.dispatchEvent(new view.dom.ownerDocument.defaultView.Event('input', { bubbles: true }));
-    const labels = [...menu.querySelectorAll('.block-menu-label')].map((node) => node.textContent);
-    assert.deepEqual(labels, [
-      'Turn into Heading 1',
-      'Turn into Heading 2',
-      'Turn into Heading 3',
-    ]);
-    menu.querySelector('[data-action="block-turn-into-heading-1"]').dispatchEvent(new view.dom.ownerDocument.defaultView.Event('click', { bubbles: true }));
-    assert.equal(view.state.doc.child(0).type.name, 'heading');
-    assert.equal(view.state.doc.child(0).attrs.level, 1);
-    assert.equal(blockText(view, 0), 'Alpha');
-    assert.equal(menu.hidden, true);
+    assert.equal(handleRoot(view).querySelector('.block-menu'), null);
+    assert.ok(selectedBlockRange(view.state));
   } finally {
     view.destroy();
     restore();

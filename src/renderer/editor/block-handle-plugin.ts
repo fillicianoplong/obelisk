@@ -1125,19 +1125,10 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     if (!Number.isInteger(blockIndex)) {
       return;
     }
-    const onGrip = target.closest('.block-gutter-grip') !== null;
-    // A second click on the grip of the open menu closes it, like a menu button.
-    const toggleClose = onGrip && menuOpen && Number(menu.root.dataset.blockIndex) === blockIndex;
     if (menuOpen) {
       closeMenu(false);
     }
-    const openOnClick = !event.shiftKey && onGrip && !toggleClose;
-    blockHandleMouseDown(
-      view,
-      event,
-      blockIndex,
-      openOnClick ? () => openMenu(blockIndex) : null,
-    );
+    blockHandleMouseDown(view, event, blockIndex, null);
   });
   for (const control of [add, grip]) {
     control.addEventListener('focus', () => {
