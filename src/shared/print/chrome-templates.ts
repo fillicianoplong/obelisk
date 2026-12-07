@@ -3,6 +3,7 @@ import { escapeHtml } from './escape.js';
 import { PRINT_COLORS } from './colors.js';
 import { HEADER_OFFSET_IN } from '../schema/limits.js';
 import type { PageBox } from './pagination.js';
+import { printPageBox } from './page-box.js';
 import type { PageFieldFormat, PageFieldKind } from './page-field.js';
 
 const DEFAULT_BAND_FONT = "'Liberation Serif', 'Times New Roman', serif";
@@ -146,7 +147,8 @@ export interface PrintChromeTemplates {
   footerTemplate: string;
 }
 
-export function buildPrintChromeTemplates(document: DocumentMessage, pageBox: PageBox): PrintChromeTemplates {
+export function buildPrintChromeTemplates(document: DocumentMessage, pageBox?: PageBox): PrintChromeTemplates {
+  const box = pageBox ?? printPageBox(document);
   const headerAlign = typeof document.header?.align === 'string' ? document.header.align : 'left';
   const footerAlign = typeof document.footer?.align === 'string' ? document.footer.align : 'center';
   const headerTypography = resolveBandTypography(document.header);
@@ -154,8 +156,8 @@ export function buildPrintChromeTemplates(document: DocumentMessage, pageBox: Pa
   const headerInner = chromeRunsHtml(document.header, headerTypography);
   const footerInner = chromeRunsHtml(document.footer, footerTypography);
   return {
-    headerTemplate: wrapChromeTemplate(headerInner, headerAlign, headerTypography, 'header', pageBox),
-    footerTemplate: wrapChromeTemplate(footerInner, footerAlign, footerTypography, 'footer', pageBox),
+    headerTemplate: wrapChromeTemplate(headerInner, headerAlign, headerTypography, 'header', box),
+    footerTemplate: wrapChromeTemplate(footerInner, footerAlign, footerTypography, 'footer', box),
   };
 }
 

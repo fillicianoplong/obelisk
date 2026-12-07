@@ -48,7 +48,7 @@ function clipboardFilePath(): string {
       ? clipboardEx.availableFormats()
       : [];
     if (formats.includes('FileNameW') && typeof clipboardEx.readBuffer === 'function') {
-      return clipboardEx.readBuffer.call(clipboard, 'FileNameW').toString('ucs2').replace(/\u0000/g, '').trim();
+      return clipboardEx.readBuffer.call(clipboard, 'FileNameW').toString('ucs2').split('\0').join('').trim();
     }
   } catch {
     return '';
