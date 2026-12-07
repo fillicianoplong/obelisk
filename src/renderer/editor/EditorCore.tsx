@@ -66,6 +66,7 @@ import {
   emptyBlockHandleState,
   selectBlockByIndex,
   selectedBlockCount,
+  selectedBlockIndices,
   selectedBlockRange,
   holdBlockSelectionForParagraphDialog,
   releaseBlockSelectionForParagraphDialog,
@@ -673,6 +674,9 @@ function installEditorCommands(
     },
     selectedBlockRange() {
       return selectedBlockRange(view.state);
+    },
+    selectedBlockIndices() {
+      return selectedBlockIndices(view.state);
     },
     openParagraphDialog() {
       requestShellCommand('format-paragraph', view.dom.ownerDocument.defaultView);

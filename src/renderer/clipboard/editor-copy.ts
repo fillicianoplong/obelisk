@@ -7,15 +7,15 @@ import {
   emptyBlockHandleState,
 } from '../editor/block-handle-plugin.js';
 import { newBlockId } from '../editor/block-id.js';
-import { activeBlockRange, deleteBlockRange } from '../editor/block-move-commands.js';
-import { blocksJsonFromRange } from '../editor/schema/mapping.js';
+import { activeBlockIndices, deleteBlocksAtIndices } from '../editor/block-move-commands.js';
+import { blocksJsonFromIndices } from '../editor/schema/mapping.js';
 import { OBELISK_BLOCKS_MIME, serializeObeliskClipboard } from './blocks-json.js';
 import { blocksPlainText, blocksRichHtml } from './copy-html.js';
 import { InlineStyleClipboardSerializer } from './inline-style-serializer.js';
 import { wordClipboardHtml } from './word-clipboard-html.js';
 
-function writeBlockClipboard(data: DataTransfer, view: EditorView, from: number, to: number): boolean {
-  const blocks = blocksJsonFromRange(view.state.doc, from, to);
+function writeBlockClipboard(data: DataTransfer, view: EditorView, indices: readonly number[]): boolean {
+  const blocks = blocksJsonFromIndices(view.state.doc, indices);
   if (blocks.length === 0) {
     return false;
   }
@@ -41,11 +41,13 @@ function emptyParagraph(view: EditorView) {
   });
 }
 
-function deleteBlockSelection(view: EditorView, from: number, to: number): void {
-  const coversDocument = from === 0 && to === view.state.doc.childCount - 1;
+function deleteBlockSelection(view: EditorView, indices: readonly number[]): void {
+  const coversDocument = indices.length === view.state.doc.childCount
+    && indices[0] === 0
+    && indices[indices.length - 1] === view.state.doc.childCount - 1;
   let tr = coversDocument
     ? view.state.tr.replaceWith(0, view.state.doc.content.size, emptyParagraph(view))
-    : deleteBlockRange(view.state.tr, from, to);
+    : deleteBlocksAtIndices(view.state.tr, indices);
   if (tr.doc.childCount === 0) {
     tr = tr.insert(0, emptyParagraph(view));
   }
@@ -61,22 +63,22 @@ function handleBlockClipboard(view: EditorView, event: ClipboardEvent, cut: bool
   if (!blockSelectionIsActive(view.state)) {
     return false;
   }
-  const { from, to } = activeBlockRange(view.state);
-  if (from < 0 || to >= view.state.doc.childCount) {
+  const indices = activeBlockIndices(view.state);
+  if (indices.some((index) => index < 0 || index >= view.state.doc.childCount)) {
     return false;
   }
   const data = event.clipboardData;
   if (!data) {
     return false;
   }
-  if (!writeBlockClipboard(data, view, from, to)) {
+  if (!writeBlockClipboard(data, view, indices)) {
     return false;
   }
   event.preventDefault();
   // Read the selection before a cut removes it.
   void syncMenuCopyToOs(view);
   if (cut) {
-    deleteBlockSelection(view, from, to);
+    deleteBlockSelection(view, indices);
   }
   return true;
 }
@@ -115,7 +117,7 @@ function copyBlocksFromKey(view: EditorView, cut: boolean): boolean {
   if (payload === null || payload.blocks === undefined) {
     return false;
   }
-  const { from, to } = activeBlockRange(view.state);
+  const indices = activeBlockIndices(view.state);
   const doc = view.dom.ownerDocument;
   let copied = false;
   const mark = (event: Event) => {
@@ -135,7 +137,7 @@ function copyBlocksFromKey(view: EditorView, cut: boolean): boolean {
   if (!copied) {
     void writeOsClipboard(view, payload);
     if (cut) {
-      deleteBlockSelection(view, from, to);
+      deleteBlockSelection(view, indices);
     }
   }
   return true;
@@ -169,11 +171,11 @@ export function editorCopyPlugin(): Plugin {
 
 function menuCopyPayload(view: EditorView): { text: string; html: string; blocks?: string } | null {
   if (blockSelectionIsActive(view.state)) {
-    const { from, to } = activeBlockRange(view.state);
-    if (from < 0 || to >= view.state.doc.childCount) {
+    const indices = activeBlockIndices(view.state);
+    if (indices.some((index) => index < 0 || index >= view.state.doc.childCount)) {
       return null;
     }
-    const blocks = blocksJsonFromRange(view.state.doc, from, to);
+    const blocks = blocksJsonFromIndices(view.state.doc, indices);
     if (blocks.length === 0) {
       return null;
     }
