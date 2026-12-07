@@ -53,7 +53,7 @@ import {
 import { FindBar } from './find/FindBar.js';
 import { StatusBar } from './statusbar/StatusBar.js';
 import { ClosePrompt } from './tabs/ClosePrompt.js';
-import { closeTab, firstUnsavedTabId } from './tabs/close.js';
+import { appliedTabClose, closeTab, firstUnsavedTabId } from './tabs/close.js';
 import type { ClosePromptChoice } from './tabs/close.js';
 import { PAGE_LABEL, statusViewLabel } from './statusbar/model.js';
 import { useDebouncedStatusText } from './statusbar/use-debounced-text.js';
@@ -513,8 +513,8 @@ export function Shell() {
       }
       const currentActive = activeIdRef.current;
       const targets = existing.map((tab) => ({ id: tab.id, unsaved: tabHasUnsavedChanges(tab) }));
-      const result = closeTab(targets, tabId, currentActive, { force: true });
-      if (result.action !== 'close') {
+      const outcome = appliedTabClose(targets, tabId, currentActive, { force: true });
+      if ('action' in outcome) {
         return;
       }
       const closing = existing.find((tab) => tab.id === tabId);
@@ -525,7 +525,7 @@ export function Shell() {
       }
       if (closing?.handle) {
         const handles = remaining.flatMap((tab) => (tab.handle ? [tab.handle] : []));
-        const nextActiveId = remaining.length === 0 ? null : (result.activeId ?? remaining[0].id);
+        const nextActiveId = remaining.length === 0 ? null : outcome.activeId;
         const active = nextActiveId === null ? undefined : remaining.find((tab) => tab.id === nextActiveId);
         let released = false;
         try {
@@ -550,6 +550,8 @@ export function Shell() {
           finishQuit();
           return;
         }
+        sessionSync.current.cancel();
+        await sessionSync.current.push({ handles: [], activeHandle: null }, true);
         nextNumber.current = 1;
         tabsRef.current = [];
         activeIdRef.current = '';
@@ -558,11 +560,10 @@ export function Shell() {
         continueQuitIfNeeded();
         return;
       }
-      const nextActive = result.activeId ?? remaining[0].id;
       tabsRef.current = remaining;
-      activeIdRef.current = nextActive;
-      setTabs(remaining);
-      setActiveId(nextActive);
+      activeIdRef.current = outcome.activeId;
+      setTabs([...remaining]);
+      setActiveId(outcome.activeId);
       continueQuitIfNeeded();
     },
     [continueQuitIfNeeded, finishQuit],
