@@ -1,9 +1,6 @@
 import katex from 'katex';
-import type { DocumentMessage, ExportAssets, JsonObject } from '../../shared/ipc/types.js';
-
-function isRecord(value: unknown): value is JsonObject {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
+import type { DocumentMessage, ExportAssets } from '../../shared/ipc/types.js';
+import { flattenBlocksForPrint } from '../../shared/print/flatten-blocks.js';
 
 /** Fill export asset slots that the renderer could not produce (e.g. MathML for PDF). */
 export function enrichExportAssets(document: DocumentMessage, assets: ExportAssets): ExportAssets {
@@ -11,8 +8,8 @@ export function enrichExportAssets(document: DocumentMessage, assets: ExportAsse
   const formulaPngs = [...assets.formulaPngs];
   const firstFramePngs = [...assets.firstFramePngs];
   let formulaSlot = 0;
-  for (const block of document.blocks) {
-    if (!isRecord(block) || typeof block.type !== 'string') {
+  for (const block of flattenBlocksForPrint(document)) {
+    if (typeof block.type !== 'string') {
       continue;
     }
     if (block.type === 'formula' || block.type === 'equation') {

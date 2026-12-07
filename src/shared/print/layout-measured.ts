@@ -14,6 +14,7 @@ import type { MeasuredPrintUnit } from './measure-script.js';
 import { renderFlowLineHtml } from './flow-line.js';
 import { bodyColumnWidthPx, lineHeightPxForBlock, simulatedLineCount } from './wrap.js';
 import { estimateBlockHeight } from './measure.js';
+import { flattenBlocksForPrint, printBlockAt } from './flatten-blocks.js';
 
 export { estimatePrintPageCount, buildFlowBodyHtml } from './flow-body.js';
 
@@ -39,11 +40,9 @@ export function simulateMeasuredUnits(document: DocumentMessage): MeasuredPrintU
   const pageBox = printPageBox(document);
   const columnWidthPx = bodyColumnWidthPx(pageBox);
   const units: MeasuredPrintUnit[] = [];
-  for (let blockIndex = 0; blockIndex < document.blocks.length; blockIndex += 1) {
-    const block = document.blocks[blockIndex];
-    if (!isRecord(block)) {
-      continue;
-    }
+  const flatBlocks = flattenBlocksForPrint(document);
+  for (let blockIndex = 0; blockIndex < flatBlocks.length; blockIndex += 1) {
+    const block = flatBlocks[blockIndex]!;
     const type = typeof block.type === 'string' ? block.type : '';
     if (type === 'pageBreak') {
       units.push({ blockIndex, lineIndex: 0, height: 0, startsBlock: true, atomic: true });
@@ -80,7 +79,7 @@ export function measuredUnitsToFlow(
   measured: readonly MeasuredPrintUnit[],
 ): FlowUnit[] {
   return measured.map((unit, index) => {
-    const block = document.blocks[unit.blockIndex];
+    const block = printBlockAt(document, unit.blockIndex);
     const isBreak = isRecord(block) && block.type === 'pageBreak';
     return {
       pos: index,
@@ -136,7 +135,7 @@ export function buildMeasuredPrintLayout(
     const unit = measured[index]!;
     const pageIndex = layout.unitPage[index] ?? 0;
     usedHeightsPerPage[pageIndex] = (usedHeightsPerPage[pageIndex] ?? 0) + unit.height;
-    const block = document.blocks[unit.blockIndex] as JsonObject;
+    const block = printBlockAt(document, unit.blockIndex);
     if (!isRecord(block)) {
       continue;
     }
@@ -165,7 +164,7 @@ export function buildMeasuredPrintLayout(
       fragmentsByBlock.set(fragment.blockIndex, list);
     }
     for (const fragment of slice.fragments) {
-      const block = document.blocks[fragment.blockIndex] as JsonObject;
+      const block = printBlockAt(document, fragment.blockIndex);
       if (!isRecord(block)) {
         continue;
       }

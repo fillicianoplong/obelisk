@@ -206,6 +206,13 @@ export function defaultPrintBlock(block: JsonObject, context: PrintBlockContext)
       return renderDiagram(block, context);
     case 'drawing':
       return renderDrawing(block, context);
+    case 'signature':
+      return renderImage({
+        type: 'image',
+        sha256: typeof block.sha256 === 'string' ? block.sha256 : '',
+        alt: Array.isArray(block.labels) && typeof block.labels[0] === 'string' ? block.labels[0] : 'Signature',
+        width: typeof block.width === 'number' ? block.width : 2,
+      }, context);
     default:
       return '';
   }
@@ -214,7 +221,7 @@ export function defaultPrintBlock(block: JsonObject, context: PrintBlockContext)
 export function registerBuiltinPrintBlockRenderers(): void {
   for (const type of [
     'paragraph', 'heading', 'list', 'quote', 'code', 'divider', 'pageBreak',
-    'table', 'image', 'formula', 'equation', 'diagram', 'drawing',
+    'table', 'image', 'formula', 'equation', 'diagram', 'drawing', 'signature',
   ]) {
     registerPrintBlockRenderer(type, (block, context) => defaultPrintBlock(block, context));
   }
