@@ -54,6 +54,10 @@
   color: var(--color-accent);
 }
 
+.block-handle[data-block-selected='true'] .block-gutter-grip:not(:focus-visible) {
+  color: var(--color-accent);
+}
+
 .block-gutter-button:focus-visible {
   background: transparent;
   box-shadow:

@@ -526,6 +526,7 @@ export interface ParagraphDialogApply {
   scope: ParagraphDialogScope;
   /** Blocks captured when the dialog opened (multi-block gutter selection). */
   selectedBlockRange?: { from: number; to: number } | null;
+  selectedBlockIndices?: readonly number[] | null;
   lineSpacing?: DialogLineSpacing;
   lineSpacingAt?: number | null;
   spaceBefore?: SpacePt;
@@ -543,11 +544,34 @@ function paragraphsInScope(
   state: EditorState,
   scope: ParagraphDialogScope,
   selectedBlockRange?: { from: number; to: number } | null,
+  selectedBlockIndices?: readonly number[] | null,
 ): Array<{ pos: number; node: ProseNode }> {
   const matches: Array<{ pos: number; node: ProseNode }> = [];
   const { $from, $to } = state.selection;
   const seen = new Set<number>();
   if (scope === 'selection') {
+    const blockIndices = selectedBlockIndices !== null && selectedBlockIndices !== undefined && selectedBlockIndices.length > 0
+      ? [...selectedBlockIndices].sort((left, right) => left - right)
+      : null;
+    if (blockIndices !== null) {
+      for (const index of blockIndices) {
+        if (index < 0 || index >= state.doc.childCount) {
+          continue;
+        }
+        const node = state.doc.child(index);
+        if (node.type.name !== 'paragraph') {
+          continue;
+        }
+        const pos = blockPosAtIndex(state.doc, index);
+        if (!seen.has(pos)) {
+          seen.add(pos);
+          matches.push({ pos, node });
+        }
+      }
+      if (matches.length > 0) {
+        return matches;
+      }
+    }
     const blockRange = selectedBlockRange;
     if (blockRange !== null && blockRange !== undefined) {
       const start = Math.min(blockRange.from, blockRange.to);
@@ -593,7 +617,12 @@ function paragraphsInScope(
 
 export function applyParagraphDialogCommand(options: ParagraphDialogApply): Command {
   return (state, dispatch) => {
-    const targets = paragraphsInScope(state, options.scope, options.selectedBlockRange);
+    const targets = paragraphsInScope(
+      state,
+      options.scope,
+      options.selectedBlockRange,
+      options.selectedBlockIndices,
+    );
     if (targets.length === 0) {
       return false;
     }
