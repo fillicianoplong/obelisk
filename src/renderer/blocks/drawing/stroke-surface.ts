@@ -3,11 +3,11 @@ import {
   appendPoint,
   effectiveStrokeWidth,
   PEN_WIDTHS,
-  removeStrokeAtIndex,
-  strokeIndexAtPoint,
+  strokeIndicesAlongPath,
   type DrawingTool,
   type PenWidthKey,
 } from '../../../shared/drawing/strokes.js';
+import { isHighlighterStroke } from '../../../shared/drawing/strokes.js';
 import { renderStrokeElement, strokeSvgAttributes, type StrokeRenderOptions } from '../../../shared/drawing/render.js';
 import { pageThemeIsDark } from '../../../shared/drawing/colors.js';
 
@@ -56,10 +56,24 @@ function lineStroke(start: Point, end: Point, color: string, width: number): Str
   return { points: [start, end], width, color };
 }
 
+function toolWidth(state: StrokeSurfaceToolState): number {
+  return state.width ?? PEN_WIDTHS[state.widthKey];
+}
+
+function newStroke(state: StrokeSurfaceToolState, points: Point[], width: number): Stroke {
+  const stroke: Stroke = { points, width, color: state.color };
+  if (state.tool === 'highlighter') {
+    stroke.highlighter = true;
+  }
+  return stroke;
+}
+
 export interface StrokeSurfaceToolState {
   tool: DrawingTool;
   color: string;
   widthKey: PenWidthKey;
+  /** Stroke width in document units; wins over widthKey when set. */
+  width?: number;
 }
 
 export interface StrokeSurfaceModel {
@@ -89,6 +103,14 @@ export function bindStrokeSurface(options: StrokeSurfaceOptions): () => void {
   let pointerId: number | null = null;
   let activeStroke: Stroke | null = null;
   let lineStart: Point | null = null;
+  let erased: Set<number> | null = null;
+  let eraserLast: Point | null = null;
+
+  const hideErased = (indices: readonly number[]): void => {
+    for (const index of indices) {
+      svg.querySelector(`[data-stroke-index="${index}"]`)?.setAttribute('visibility', 'hidden');
+    }
+  };
 
   const isDark = (): boolean => pageThemeIsDark(surface.ownerDocument);
 
@@ -124,25 +146,26 @@ export function bindStrokeSurface(options: StrokeSurfaceOptions): () => void {
     const local = clientToLocalSvg(svg, event.clientX, event.clientY);
 
     if (toolState.tool === 'eraser') {
-      const index = strokeIndexAtPoint(layer.strokes, local.x, local.y);
-      if (index >= 0) {
-        onCommit(removeStrokeAtIndex(layer.strokes, index));
-      }
+      erased = new Set<number>();
+      eraserLast = local;
+      const hits = strokeIndicesAlongPath(layer.strokes, local, local);
+      hits.forEach((index) => erased!.add(index));
+      hideErased(hits);
       return;
     }
 
     if (toolState.tool === 'line') {
       lineStart = local;
-      activeStroke = lineStroke(local, local, toolState.color, PEN_WIDTHS[toolState.widthKey]);
+      activeStroke = lineStroke(local, local, toolState.color, toolWidth(toolState));
       renderLiveStroke();
       return;
     }
 
     const width = effectiveStrokeWidth(
-      { points: [local], width: PEN_WIDTHS[toolState.widthKey], color: toolState.color },
+      { points: [local], width: toolWidth(toolState), color: toolState.color },
       pointerPressure(event),
     );
-    activeStroke = { points: [local], width, color: toolState.color };
+    activeStroke = newStroke(toolState, [local], width);
     renderLiveStroke();
   };
 
@@ -151,13 +174,21 @@ export function bindStrokeSurface(options: StrokeSurfaceOptions): () => void {
       return;
     }
     const layer = getLayer();
+    if (layer !== null && erased !== null && eraserLast !== null) {
+      const here = clientToLocalSvg(svg, event.clientX, event.clientY);
+      const hits = strokeIndicesAlongPath(layer.strokes, eraserLast, here).filter((index) => !erased!.has(index));
+      hits.forEach((index) => erased!.add(index));
+      hideErased(hits);
+      eraserLast = here;
+      return;
+    }
     if (layer === null || activeStroke === null) {
       return;
     }
     const toolState = getToolState();
     const local = clientToLocalSvg(svg, event.clientX, event.clientY);
     if (toolState.tool === 'line' && lineStart !== null) {
-      activeStroke = lineStroke(lineStart, local, toolState.color, PEN_WIDTHS[toolState.widthKey]);
+      activeStroke = lineStroke(lineStart, local, toolState.color, toolWidth(toolState));
       renderLiveStroke();
       return;
     }
@@ -180,6 +211,15 @@ export function bindStrokeSurface(options: StrokeSurfaceOptions): () => void {
     }
     surface.releasePointerCapture(event.pointerId);
     pointerId = null;
+    if (erased !== null) {
+      const removed = erased;
+      erased = null;
+      eraserLast = null;
+      if (removed.size > 0) {
+        onCommit(layer.strokes.filter((_, index) => !removed.has(index)));
+      }
+      return;
+    }
     if (activeStroke === null) {
       return;
     }
@@ -230,9 +270,13 @@ export function paintStrokeLayer(
     svg.removeChild(svg.firstChild!);
   }
   const strokeLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-  layer.strokes.forEach((stroke, index) => {
-    strokeLayer.append(renderStrokeElement(doc, stroke, index, options));
-  });
+  for (const highlighterPass of [true, false]) {
+    layer.strokes.forEach((stroke, index) => {
+      if (isHighlighterStroke(stroke) === highlighterPass) {
+        strokeLayer.append(renderStrokeElement(doc, stroke, index, options));
+      }
+    });
+  }
   svg.insertBefore(strokeLayer, liveLayer);
   svg.setAttribute('viewBox', `0 0 ${layer.width} ${layer.height}`);
   svg.setAttribute('width', '100%');
