@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
-import path from 'node:path';
 import type { DecodeResult } from '../codec/decode.js';
 import { encodeDocumentMessage } from '../document/encodeMessage.js';
 import { ipcImagesFromDecoded, toDocumentMessage } from '../document/ipcImages.js';
@@ -17,10 +16,9 @@ import type {
   RecoverySummary,
 } from '../../shared/ipc/types.js';
 import { writeAtomic } from '../file/writeAtomic.js';
+import { isRecoveryId, recoveryDirectory, recoveryRecordPaths } from './paths.js';
 
-const RECOVERY_DIR = 'recovery';
 const METADATA_SUFFIX = '.json';
-const PACKAGE_SUFFIX = '.obk';
 const UNTITLED = 'Untitled';
 
 interface RecoveryMetadata {
@@ -40,18 +38,6 @@ export interface RecoveryService {
   list(): Promise<RecoveryListResult>;
   restore(request: RecoveryRestoreRequest): Promise<RecoveryRestoreResult>;
   drop(request: RecoveryDropRequest): Promise<RecoveryDropResult>;
-}
-
-function recoveryRoot(userData: string): string {
-  return path.join(userData, RECOVERY_DIR);
-}
-
-function obkPath(root: string, id: string): string {
-  return path.join(root, `${id}${PACKAGE_SUFFIX}`);
-}
-
-function metaPath(root: string, id: string): string {
-  return path.join(root, `${id}${METADATA_SUFFIX}`);
 }
 
 function newRecoveryId(): string {
@@ -93,21 +79,25 @@ async function fileStat(filePath: string): Promise<FileStat | null> {
 
 export function createRecoveryService(deps: RecoveryServiceDeps): RecoveryService {
   async function put(request: RecoveryPutRequest): Promise<RecoveryPutResult> {
-    const root = recoveryRoot(deps.userData());
+    const userData = deps.userData();
     const id = request.recoveryId ?? newRecoveryId();
+    const paths = recoveryRecordPaths(userData, id);
+    if (paths === null) {
+      return ipcError('ENOENT', 'That recovery copy was not found.');
+    }
     if (request.recoveryId !== null) {
-      const meta = await readFile(metaPath(root, id), 'utf8').catch(() => null);
+      const meta = await readFile(paths.meta, 'utf8').catch(() => null);
       if (meta === null || parseMetadata(meta) === null) {
         return ipcError('ENOENT', 'That recovery copy was not found.');
       }
     }
+    const root = recoveryDirectory(userData);
     await mkdir(root, { recursive: true });
     const encoded = await encodeDocumentMessage(request.document, request.images, deps.writer);
     if (!('bytes' in encoded)) {
       return encoded;
     }
-    const obk = obkPath(root, id);
-    const written = await writeAtomic(obk, encoded.bytes, {
+    const written = await writeAtomic(paths.obk, encoded.bytes, {
       kind: 'record',
       privateAppData: deps.privateAppData,
     });
@@ -119,19 +109,20 @@ export function createRecoveryService(deps: RecoveryServiceDeps): RecoveryServic
       time: new Date().toISOString(),
     };
     const metaWritten = await writeAtomic(
-      metaPath(root, id),
+      paths.meta,
       Buffer.from(JSON.stringify(metadata), 'utf8'),
       { kind: 'record', privateAppData: deps.privateAppData },
     );
     if (metaWritten.status !== 'ok') {
-      await rm(obk, { force: true });
+      await rm(paths.obk, { force: true });
       return metaWritten as IpcErrorResult;
     }
     return { status: 'ok', recoveryId: id };
   }
 
   async function list(): Promise<RecoveryListResult> {
-    const root = recoveryRoot(deps.userData());
+    const userData = deps.userData();
+    const root = recoveryDirectory(userData);
     let names: string[];
     try {
       names = await readdir(root);
@@ -147,8 +138,14 @@ export function createRecoveryService(deps: RecoveryServiceDeps): RecoveryServic
         continue;
       }
       const id = name.slice(0, -METADATA_SUFFIX.length);
-      const obk = obkPath(root, id);
-      const metaText = await readFile(metaPath(root, id), 'utf8').catch(() => null);
+      if (!isRecoveryId(id)) {
+        continue;
+      }
+      const paths = recoveryRecordPaths(userData, id);
+      if (paths === null) {
+        continue;
+      }
+      const metaText = await readFile(paths.meta, 'utf8').catch(() => null);
       if (metaText === null) {
         continue;
       }
@@ -156,7 +153,7 @@ export function createRecoveryService(deps: RecoveryServiceDeps): RecoveryServic
       if (meta === null) {
         continue;
       }
-      const recorded = await fileStat(obk);
+      const recorded = await fileStat(paths.obk);
       if (recorded === null) {
         continue;
       }
@@ -167,9 +164,11 @@ export function createRecoveryService(deps: RecoveryServiceDeps): RecoveryServic
   }
 
   async function restore(request: RecoveryRestoreRequest): Promise<RecoveryRestoreResult> {
-    const root = recoveryRoot(deps.userData());
-    const obk = obkPath(root, request.recoveryId);
-    const metaText = await readFile(metaPath(root, request.recoveryId), 'utf8').catch(() => null);
+    const paths = recoveryRecordPaths(deps.userData(), request.recoveryId);
+    if (paths === null) {
+      return { status: 'refused', reason: 'notFound', message: 'That recovery copy was not found.' };
+    }
+    const metaText = await readFile(paths.meta, 'utf8').catch(() => null);
     if (metaText === null) {
       return { status: 'refused', reason: 'notFound', message: 'That recovery copy was not found.' };
     }
@@ -177,11 +176,11 @@ export function createRecoveryService(deps: RecoveryServiceDeps): RecoveryServic
     if (meta === null) {
       return { status: 'refused', reason: 'unreadable', message: 'This recovery copy could not be read.' };
     }
-    const recorded = await fileStat(obk);
+    const recorded = await fileStat(paths.obk);
     if (recorded === null) {
       return { status: 'refused', reason: 'unreadable', message: 'This recovery copy could not be read.' };
     }
-    const decoded = await deps.readObk(obk);
+    const decoded = await deps.readObk(paths.obk);
     if (!decoded.ok) {
       const message = decoded.message.length > 0 ? decoded.message : 'This recovery copy could not be read.';
       return { status: 'refused', reason: 'unreadable', message };
@@ -200,16 +199,17 @@ export function createRecoveryService(deps: RecoveryServiceDeps): RecoveryServic
   }
 
   async function drop(request: RecoveryDropRequest): Promise<RecoveryDropResult> {
-    const root = recoveryRoot(deps.userData());
-    const obk = obkPath(root, request.recoveryId);
-    const meta = metaPath(root, request.recoveryId);
-    const hasMeta = await readFile(meta, 'utf8').then(() => true, () => false);
+    const paths = recoveryRecordPaths(deps.userData(), request.recoveryId);
+    if (paths === null) {
+      return { status: 'notFound' };
+    }
+    const hasMeta = await readFile(paths.meta, 'utf8').then(() => true, () => false);
     if (!hasMeta) {
       return { status: 'notFound' };
     }
     await Promise.all([
-      rm(obk, { force: true }),
-      rm(meta, { force: true }),
+      rm(paths.obk, { force: true }),
+      rm(paths.meta, { force: true }),
     ]);
     return { status: 'ok' };
   }
