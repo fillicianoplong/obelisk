@@ -299,7 +299,7 @@
 
 .image-block--empty .image-block-frame {
   display: flex;
-  min-height: 1.75in;
+  min-height: calc(1.75in * var(--page-zoom, 1));
   min-width: 0;
   width: 100%;
 }
@@ -315,7 +315,7 @@
   gap: var(--space-xs);
   justify-content: center;
   line-height: 1.35;
-  min-height: 1.75in;
+  min-height: calc(1.75in * var(--page-zoom, 1));
   padding: var(--space-s);
   text-align: center;
   width: 100%;
