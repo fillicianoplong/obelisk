@@ -7,6 +7,7 @@ import {
 } from '../../shell/dialog/modal.js';
 import { installDialogDrag } from '../../shell/dialog/dialog-drag.js';
 import { paintFormulaPreview } from './preview.js';
+import { createLucideIcon } from '../bubble/lucide.js';
 
 export interface EquationDialogOptions {
   latex: string;
@@ -56,7 +57,7 @@ export function openEquationDialog(options: EquationDialogOptions): EquationDial
   closeBtn.type = 'button';
   closeBtn.className = 'dir-close';
   closeBtn.setAttribute('aria-label', 'Close');
-  closeBtn.textContent = '×';
+  closeBtn.append(createLucideIcon('X', doc));
   header.append(headerMain, closeBtn);
 
   const label = doc.createElement('label');
