@@ -262,6 +262,26 @@ export function resolveMenuKind(
   return kindForBlockType(blockType, domTarget);
 }
 
+/** The top-level index of the image block under the pointer, read from the DOM so a layout gap can't pick the block above. */
+export function imageBlockIndexFromDom(view: EditorView, domTarget: EventTarget | null): number | null {
+  const element = elementFromTarget(domTarget);
+  const host = element?.closest('.image-block');
+  if (!(host instanceof HTMLElement) || !view.dom.contains(host)) {
+    return null;
+  }
+  try {
+    const pos = view.posAtDOM(host, 0);
+    if (pos < 0) {
+      return null;
+    }
+    const index = view.state.doc.resolve(pos).index(0);
+    const node = view.state.doc.maybeChild(index);
+    return node !== null && node.type.name === 'structured_block' && node.attrs.blockType === 'image' ? index : null;
+  } catch {
+    return null;
+  }
+}
+
 function tableBlockIndexFromDom(view: EditorView, domTarget: EventTarget | null): number | null {
   const element = elementFromTarget(domTarget);
   const host = element?.closest('.table-block');
@@ -303,11 +323,12 @@ export function resolveContextTarget(
       };
     }
   }
+  const imageIndex = keyboard ? null : imageBlockIndexFromDom(view, domTarget);
   const blockIndex = keyboard
     ? (blockSelectionActive(view.state)
       ? view.state.selection.$anchor.index(0)
       : view.state.selection.$head.index(0))
-    : blockIndexAtPointer(view, clientX, clientY);
+    : (imageIndex ?? blockIndexAtPointer(view, clientX, clientY));
   const insertSide = insertSideForBlock(view, blockIndex, clientY);
   const node = view.state.doc.child(blockIndex);
   const blockType = proseBlockType(node);
