@@ -9,6 +9,10 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 - Ctrl+click on a block handle adds that block to a disjoint selection, and the same move and clipboard commands apply to the selected blocks.
 
+### Changed
+
+- Dark mode uses neutral gray surfaces and off-white text (Word- and Obsidian-like) instead of blue-tinted Slate chrome.
+
 ### Fixed
 
 - Closing the last document tab shows the start page.

@@ -9,9 +9,9 @@ export const SHELL_FRAME = {
     window: '#D9DBE0',
   },
   dark: {
-    titleBar: '#20252C',
-    symbol: '#E6EAF0',
-    window: '#16191E',
+    titleBar: '#232323',
+    symbol: '#DADADA',
+    window: '#1F1F1F',
   },
 } as const;
 

@@ -205,7 +205,7 @@ test('dark table gridlines stay visible on hover and when the table is selected'
   const css = await readFile(path.join(root, 'src/renderer/blocks/table/table.css'), 'utf8');
   const tokens = await readFile(path.join(root, 'src/renderer/styles/tokens.css'), 'utf8');
   assert.doesNotMatch(tokens, /--color-table-grid:\s*#6E7785/i);
-  assert.match(tokens, /:root\[data-theme="dark"\][\s\S]*--color-table-grid:\s*#9AA4B2/);
+  assert.match(tokens, /:root\[data-theme="dark"\][\s\S]*--color-table-grid:\s*#8A8A8A/);
   assert.match(css, /background-clip:\s*padding-box/);
   assert.match(
     css,
