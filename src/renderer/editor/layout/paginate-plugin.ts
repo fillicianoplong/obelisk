@@ -1092,8 +1092,9 @@ function measureBlock(
     && node.type.name !== 'list_item'
     && node.type.name !== 'checklist_item'
     && listRootPos === null;
+  const exceedsOnePage = blockHeight > limit + 1;
   let rects = caretOnly ? [] : lineRects(dom);
-  if (!fitsOnePage && rects.length > 0) {
+  if (exceedsOnePage && rects.length > 0) {
     rects = segmentTallLineRects(rects, limit, heightScale, dom);
   }
   if (rects.length === 0) {
@@ -1113,7 +1114,7 @@ function measureBlock(
       applySheetChildMargins(view, blockIndex, raw, unitBlockPos, dom);
       return;
     }
-    const tallBands = !fitsOnePage
+    const tallBands = exceedsOnePage
       ? segmentTallLineRects([rect], limit, heightScale, dom)
       : [rect];
     tallBands.forEach((band, index) => {

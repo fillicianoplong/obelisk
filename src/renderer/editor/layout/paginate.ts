@@ -335,6 +335,25 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
       used += height;
       continue;
     }
+    if (unit.atomic !== true && height > limit + TEXT_SLACK_PX) {
+      let remaining = height;
+      while (remaining > TEXT_SLACK_PX) {
+        if (used > TEXT_SLACK_PX && used + remaining > limit + TEXT_SLACK_PX) {
+          advance(breakPosForUnit(unit));
+          continue;
+        }
+        if (used <= TEXT_SLACK_PX && remaining > limit + TEXT_SLACK_PX) {
+          used += limit;
+          remaining -= limit;
+          advance(breakPosForUnit(unit));
+          continue;
+        }
+        used += remaining;
+        remaining = 0;
+      }
+      unitPage.push(page);
+      continue;
+    }
     if (unitOverflowsPage(used, height, limit)) {
       advance(breakPosForUnit(unit));
     }

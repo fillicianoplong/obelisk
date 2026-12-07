@@ -126,7 +126,7 @@ export function segmentTallLineRects(
   element?: HTMLElement,
 ): DOMRect[] {
   const scale = Number.isFinite(heightScale) && heightScale > 0 ? heightScale : 1;
-  const lineCss = element === undefined ? 0 : estimatedLineHeightPx(element, scale);
+  const lineCss = element === undefined ? 0 : estimatedLineHeightCss(element);
   const out: DOMRect[] = [];
   for (const rect of rects) {
     const cssHeight = rect.height / scale;
@@ -149,7 +149,7 @@ export function segmentTallLineRects(
   return out;
 }
 
-function estimatedLineHeightPx(element: HTMLElement, heightScale: number): number {
+function estimatedLineHeightCss(element: HTMLElement): number {
   const view = element.ownerDocument.defaultView;
   const style = view?.getComputedStyle(element);
   if (style === undefined) {
@@ -157,11 +157,11 @@ function estimatedLineHeightPx(element: HTMLElement, heightScale: number): numbe
   }
   const lineHeight = Number.parseFloat(style.lineHeight);
   if (Number.isFinite(lineHeight) && lineHeight > 0) {
-    return lineHeight * heightScale;
+    return lineHeight;
   }
   const fontSize = Number.parseFloat(style.fontSize);
   if (Number.isFinite(fontSize) && fontSize > 0) {
-    return fontSize * 1.2 * heightScale;
+    return fontSize * 1.2;
   }
   return 0;
 }
