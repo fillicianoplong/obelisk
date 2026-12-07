@@ -1,4 +1,5 @@
 import { NodeSelection, Plugin, TextSelection } from 'prosemirror-state';
+import { colorPickerOpen } from '../blocks/bubble/color-swatch-menu.js';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { BubbleToolbar } from '../blocks/bubble/bubble-toolbar.js';
@@ -53,6 +54,9 @@ function setSelectValue(select: HTMLSelectElement, value: string): void {
 }
 
 function documentFocused(doc: Document, view: EditorView, toolbar: HTMLElement): boolean {
+  if (colorPickerOpen(doc)) {
+    return true;
+  }
   if (typeof doc.hasFocus === 'function' && doc.hasFocus()) {
     return true;
   }
