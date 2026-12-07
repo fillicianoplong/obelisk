@@ -79,6 +79,20 @@
   display: none !important;
 }
 
+.bubble-color-btn {
+  flex-direction: column;
+  gap: 1px;
+  padding-block: 2px;
+}
+
+.bubble-color-bar {
+  background: var(--color-text-primary);
+  border-radius: var(--radius-round);
+  display: block;
+  height: 3px;
+  width: 14px;
+}
+
 .bubble-color-swatch {
   border: var(--size-focus-inner) solid var(--color-border-subtle);
   border-radius: var(--radius-control);
@@ -87,6 +101,11 @@
   height: 1.25rem;
   padding: 0;
   width: 1.25rem;
+}
+
+.bubble-color-swatch.is-selected,
+.bubble-color-swatch[aria-selected='true'] {
+  box-shadow: 0 0 0 2px var(--color-accent);
 }
 
 .bubble-color-custom {
