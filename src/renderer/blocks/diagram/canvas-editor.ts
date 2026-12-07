@@ -34,6 +34,7 @@ import {
 } from '../../../shared/diagram/shape-model.js';
 import { blockStartPos } from '../table/position.js';
 import { bubbleInteractionTarget, syncBlockFocusRing } from '../bubble/block-focus.js';
+import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { replaceDiagramPayload } from './commands.js';
@@ -204,6 +205,9 @@ export class ShapeDiagramSession {
   }
 
   deselectNode(): void {
+    if (colorPickerOpen(this.view.dom.ownerDocument)) {
+      return;
+    }
     this.commitTextEdit();
     this.bubble.closeColor();
     this.bubble.toolbar.setPortaledVisible(false);
