@@ -1,4 +1,5 @@
 import type { Transaction } from 'prosemirror-state';
+import { NodeSelection } from 'prosemirror-state';
 import type { JsonObject } from '../../shared/ipc/types.js';
 import { caretInsideBlock, insertTextBlock } from './block-commands.js';
 
@@ -47,12 +48,36 @@ export function withPlainParagraphAfter(
   return withParagraph.setSelection(caretInsideBlock(withParagraph.doc, blockIndex + 1, 0)).scrollIntoView();
 }
 
+function structuredBlockIndexAtInsertPos(tr: Transaction, insertPos: number): number {
+  return tr.doc.resolve(Math.min(insertPos, tr.doc.content.size)).index(0);
+}
+
+function structuredBlockStartPos(tr: Transaction, blockIndex: number): number {
+  let pos = 0;
+  for (let index = 0; index < blockIndex; index += 1) {
+    pos += tr.doc.child(index).nodeSize;
+  }
+  return pos;
+}
+
 /** After inserting or replacing with a structured block at `insertPos`, land the caret in a new paragraph. */
 export function finishStructuredBlockInsert(
   tr: Transaction,
   insertPos: number,
   mint: () => string,
 ): Transaction {
-  const blockIndex = tr.doc.resolve(Math.min(insertPos, tr.doc.content.size)).index(0);
+  const blockIndex = structuredBlockIndexAtInsertPos(tr, insertPos);
   return withTrailingParagraphAfterStructured(tr, blockIndex, mint);
+}
+
+/** After inserting a structured block, keep a trailing paragraph but select the structured block. */
+export function finishStructuredBlockInsertWithNodeSelection(
+  tr: Transaction,
+  insertPos: number,
+  mint: () => string,
+): Transaction {
+  const blockIndex = structuredBlockIndexAtInsertPos(tr, insertPos);
+  const nodePos = structuredBlockStartPos(tr, blockIndex);
+  const withParagraph = insertTextBlock(tr, 'paragraph', mint, { after: blockIndex });
+  return withParagraph.setSelection(NodeSelection.create(withParagraph.doc, nodePos)).scrollIntoView();
 }
