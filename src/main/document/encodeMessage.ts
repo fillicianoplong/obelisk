@@ -49,7 +49,7 @@ export async function encodeDocumentMessage(
     return ipcError('ENCODE_FAILED', 'This document could not be saved. The document data could not be written.');
   }
   if (!encoded.ok) {
-    return ipcError('ENCODE_FAILED', encodeFailureUserMessage(encoded));
+    return ipcError('ENCODE_FAILED', encodeFailureUserMessage(encoded, document));
   }
   return { ok: true, bytes: encoded.bytes };
 }
