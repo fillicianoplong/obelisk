@@ -261,27 +261,25 @@ export function blockIndexFromGutterColumn(
   if (!(layer instanceof HTMLElement)) {
     return null;
   }
-  const blockIndex = dropIndexFromClientY(view, clientY);
-  if (blockIndex < 0 || blockIndex >= doc.childCount) {
-    return null;
-  }
-  const blockEl = blockContentElement(view, blockIndex);
-  if (blockEl === null) {
-    return null;
-  }
-  const blockRect = blockEl.getBoundingClientRect();
-  if (clientY < blockRect.top || clientY > blockRect.bottom) {
-    return null;
-  }
   const gutterWidth = blockGutterWidthPx(view, layer);
-  const gutterLeft = blockRect.left - gutterWidth;
-  if (clientX >= gutterLeft && clientX < blockRect.left) {
-    return blockIndex;
+  for (let blockIndex = 0; blockIndex < doc.childCount; blockIndex += 1) {
+    const blockEl = blockContentElement(view, blockIndex);
+    if (blockEl === null) {
+      continue;
+    }
+    const blockRect = blockEl.getBoundingClientRect();
+    if (clientY < blockRect.top || clientY > blockRect.bottom) {
+      continue;
+    }
+    const gutterLeft = blockRect.left - gutterWidth;
+    if (clientX >= gutterLeft && clientX < blockRect.left) {
+      return blockIndex;
+    }
   }
   return null;
 }
 
-function pointerOverBlockContentBox(
+export function pointerOverBlockContentBox(
   view: EditorView,
   blockIndex: number,
   clientX: number,
@@ -303,6 +301,21 @@ function pointerOverBlockContentBox(
     && clientX <= rect.right
     && clientY >= rect.top
     && clientY <= bottom;
+}
+
+/** Block index whose content box contains the pointer, regardless of ProseMirror hit testing. */
+export function blockIndexAtClientPoint(
+  view: EditorView,
+  clientX: number,
+  clientY: number,
+): number | null {
+  const { doc } = view.state;
+  for (let index = 0; index < doc.childCount; index += 1) {
+    if (pointerOverBlockContentBox(view, index, clientX, clientY)) {
+      return index;
+    }
+  }
+  return null;
 }
 
 function pointerInBlockHandleHit(
@@ -330,6 +343,10 @@ function hoverBlockIndexFromPointer(view: EditorView, event: MouseEvent): number
   const gutterIndex = blockIndexFromGutterColumn(view, event.clientX, event.clientY);
   if (gutterIndex !== null) {
     return gutterIndex;
+  }
+  const boxIndex = blockIndexAtClientPoint(view, event.clientX, event.clientY);
+  if (boxIndex !== null) {
+    return boxIndex;
   }
   const index = blockIndexFromPointer(view, event);
   if (index !== null && pointerOverBlockContentBox(view, index, event.clientX, event.clientY)) {
