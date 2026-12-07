@@ -290,6 +290,19 @@ export function insertBlockMenuCommand(menuId: string): Command | null {
   };
 }
 
+function listKindForNode(node: ProseNode): TextBlockKind | null {
+  switch (node.type.name) {
+    case 'bullet_list':
+      return 'bulleted-list';
+    case 'ordered_list':
+      return 'numbered-list';
+    case 'checklist':
+      return 'checklist';
+    default:
+      return null;
+  }
+}
+
 function turnBlockIntoRef(
   state: EditorState,
   blockIndex: number,
@@ -297,6 +310,11 @@ function turnBlockIntoRef(
 ): Transaction | null {
   const text = textTurnKind(ref);
   if (text !== null) {
+    const current = state.doc.child(blockIndex);
+    const activeList = listKindForNode(current);
+    if (activeList !== null && activeList === text.kind) {
+      return turnBlockInto(state, blockIndex, 'paragraph');
+    }
     return turnBlockInto(state, blockIndex, text.kind, text.level);
   }
   if (blockIndex < 0 || blockIndex >= state.doc.childCount) {
