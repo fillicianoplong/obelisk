@@ -64,6 +64,39 @@ export function closeTab(
   return { action: 'close', activeId: nextActive };
 }
 
+export interface AppliedTabClose {
+  remaining: readonly TabCloseTarget[];
+  /** Empty when no tabs remain and the shell should show the start page. */
+  activeId: string;
+}
+
+function isCloseAction(
+  result: CloseTabResult,
+): result is Extract<CloseTabResult, { action: 'close' }> {
+  return result.action === 'close';
+}
+
+/** Resolves closeTab into the next tab list and active id for the shell. */
+export function appliedTabClose(
+  tabs: readonly TabCloseTarget[],
+  tabId: string,
+  activeId: string,
+  options?: { force?: boolean },
+): CloseTabResult | AppliedTabClose {
+  const result = closeTab(tabs, tabId, activeId, options);
+  if (!isCloseAction(result)) {
+    return result;
+  }
+  const remaining = tabs.filter((tab) => tab.id !== tabId);
+  if (remaining.length === 0) {
+    return { remaining: [], activeId: '' };
+  }
+  return {
+    remaining,
+    activeId: result.activeId ?? remaining[0].id,
+  };
+}
+
 export function firstUnsavedTabId(
   tabs: readonly TabCloseTarget[],
   activeId: string,
