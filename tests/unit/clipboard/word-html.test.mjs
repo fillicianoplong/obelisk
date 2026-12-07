@@ -3,6 +3,7 @@ import test from 'node:test';
 import { loadRenderer } from '../editor/load-renderer.mjs';
 
 const copyUrl = new URL('../../../src/renderer/clipboard/copy-html.ts', import.meta.url);
+const wordClipboardUrl = new URL('../../../src/renderer/clipboard/word-clipboard-html.ts', import.meta.url);
 
 function id(n) {
   return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -63,6 +64,31 @@ test('Word HTML keeps syntax colors, quotes, checklists, and columns', async () 
     { type: 'list', id: id(3), style: 'checklist', items: [{ level: 0, checked: true, content: [{ type: 'text', text: 'Done' }] }] },
   ]);
   assert.match(text, /\[x\] Done/);
+});
+
+test('OBL-304: clipboard HTML wraps headings with color and highlight for Word', async () => {
+  const { wordClipboardHtml } = await loadRenderer(wordClipboardUrl);
+  const { blocksRichHtml } = await loadRenderer(copyUrl);
+  const fragment = blocksRichHtml([
+    {
+      type: 'heading',
+      id: id(10),
+      level: 1,
+      content: [{
+        type: 'text',
+        text: 'Colored title',
+        marks: { color: '#c62828', highlight: '#fff59d', bold: true },
+      }],
+    },
+  ]);
+  const html = wordClipboardHtml(fragment);
+  assert.match(html, /^<html><body><!--StartFragment-->/);
+  assert.match(html, /<!--EndFragment--><\/body><\/html>$/);
+  assert.match(html, /<h1[^>]*font-weight: bold[^>]*>/);
+  assert.match(html, /color: #c62828/);
+  assert.match(html, /background-color: #fff59d/);
+  assert.match(html, /mso-highlight: #fff59d/);
+  assert.match(html, /<h1[^>]*>.*Colored title.*<\/h1>/);
 });
 
 test('Word HTML includes every copied block type', async () => {
