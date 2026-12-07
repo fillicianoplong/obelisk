@@ -1,8 +1,9 @@
-import type { DocumentMessage, ExportAssets, JsonObject } from '../ipc/types.js';
+import type { DocumentMessage, ExportAssets } from '../ipc/types.js';
 import { registerBuiltinPrintBlockRenderers } from './blocks/builtins.js';
 import { defaultPrintBlock } from './blocks/builtins.js';
 import { renderPrintBlock } from './blocks/registry.js';
 import { orderedAssetSlots } from './assets.js';
+import { flattenBlocksForPrint } from './flatten-blocks.js';
 import { measuredUnitsToFlow, simulateMeasuredUnits } from './layout-measured.js';
 import { paginateFlow } from './pagination.js';
 import { printPageBox } from './page-box.js';
@@ -16,10 +17,6 @@ function ensureBuiltins(): void {
   }
   registerBuiltinPrintBlockRenderers();
   builtinsReady = true;
-}
-
-function isRecord(value: unknown): value is JsonObject {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 /** Rough page count for UI; Chromium paginates the flowing body at export time. */
@@ -42,10 +39,7 @@ export function buildFlowBodyHtml(document: DocumentMessage, assets: ExportAsset
   const slots = orderedAssetSlots(document);
   const context = { assets, slots, pageCount };
   const parts: string[] = [];
-  for (const raw of document.blocks) {
-    if (!isRecord(raw)) {
-      continue;
-    }
+  for (const raw of flattenBlocksForPrint(document)) {
     const html = renderPrintBlock(raw, context, defaultPrintBlock);
     if (html.length > 0) {
       parts.push(html);

@@ -50,12 +50,12 @@ export function takeImagePng(context: WordExportContext): Buffer | null {
   const index = context.imageIndex;
   context.imageIndex += 1;
   const packaged = context.assets.images[index];
+  const frame = context.assets.firstFramePngs[context.frameIndex];
+  context.frameIndex += 1;
   if (typeof packaged === 'string' && packaged.length > 0) {
     return Buffer.from(packaged, 'base64');
   }
-  const frame = context.assets.firstFramePngs[context.frameIndex];
   if (typeof frame === 'string' && frame.length > 0) {
-    context.frameIndex += 1;
     return Buffer.from(frame, 'base64');
   }
   return null;

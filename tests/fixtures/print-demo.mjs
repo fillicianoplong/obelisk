@@ -176,9 +176,11 @@ export function demoParagraphSnippets() {
 }
 
 export function demoExportAssets() {
+  const png = demoImageBase64();
   return {
     mathml: [demoFormulaKatexHtml()],
     formulaPngs: [''],
-    firstFramePngs: [demoImageBase64(), ''],
+    firstFramePngs: [png, ''],
+    images: [png, ''],
   };
 }
