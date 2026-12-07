@@ -224,6 +224,24 @@ export function lockBlockMenuGutter(
   blockMenuSyncs.get(view)?.(view);
 }
 
+const STRUCTURED_BLOCK_HOST =
+  '.diagram-block, .image-block, .drawing-block, .table-block';
+
+export function blockIndexFromStructuredDomTarget(view: EditorView, target: EventTarget | null): number | null {
+  if (!(target instanceof HTMLElement)) {
+    return null;
+  }
+  const host = target.closest(STRUCTURED_BLOCK_HOST);
+  if (!(host instanceof HTMLElement) || !view.dom.contains(host)) {
+    return null;
+  }
+  const pos = view.posAtDOM(host, 0);
+  if (pos < 0) {
+    return null;
+  }
+  return blockIndexAtPos(view.state.doc, pos);
+}
+
 function pointerOverBlockContentBox(
   view: EditorView,
   blockIndex: number,
@@ -235,10 +253,17 @@ function pointerOverBlockContentBox(
     return false;
   }
   const rect = blockEl.getBoundingClientRect();
+  let bottom = rect.bottom;
+  if (blockEl.classList.contains('table-block')) {
+    const table = blockEl.querySelector('.obelisk-table');
+    if (table instanceof HTMLElement) {
+      bottom = Math.max(bottom, table.getBoundingClientRect().bottom);
+    }
+  }
   return clientX >= rect.left
     && clientX <= rect.right
     && clientY >= rect.top
-    && clientY <= rect.bottom;
+    && clientY <= bottom;
 }
 
 function pointerInBlockHandleHit(
@@ -283,6 +308,10 @@ function blockIndexFromPointer(view: EditorView, event: MouseEvent): number | nu
   }
   if (!view.dom.contains(event.target)) {
     return null;
+  }
+  const structuredIndex = blockIndexFromStructuredDomTarget(view, event.target);
+  if (structuredIndex !== null) {
+    return structuredIndex;
   }
   const { doc } = view.state;
   if (doc.childCount === 0) {
@@ -745,9 +774,6 @@ export function textSelectionFromDocumentCoords(doc: ProseNode, anchor: number, 
   }
 }
 
-const STRUCTURED_BLOCK_HOST =
-  '.diagram-block, .image-block, .drawing-block, .table-block';
-
 export function clearBlockSelectionForPointerClick(view: EditorView, event: MouseEvent): boolean {
   if (!(event.target instanceof HTMLElement)) {
     return false;
@@ -876,7 +902,15 @@ export function blockHandleLayoutForBlock(
   }
   const blockRect = blockEl.getBoundingClientRect();
   const layerRect = layer.getBoundingClientRect();
-  if (blockRect.height <= 0) {
+  let blockHeight = blockRect.height;
+  if (blockEl.classList.contains('table-block')) {
+    const table = blockEl.querySelector('.obelisk-table');
+    if (table instanceof HTMLElement) {
+      const tableRect = table.getBoundingClientRect();
+      blockHeight = Math.max(blockHeight, tableRect.height);
+    }
+  }
+  if (blockHeight <= 0) {
     return null;
   }
   const rootStyle = getComputedStyle(view.dom.ownerDocument.documentElement);
@@ -884,7 +918,7 @@ export function blockHandleLayoutForBlock(
   return {
     top: blockRect.top - layerRect.top,
     left: blockRect.left - layerRect.left - gutterWidth,
-    height: blockRect.height,
+    height: blockHeight,
   };
 }
 
