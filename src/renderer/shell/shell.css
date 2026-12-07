@@ -582,7 +582,9 @@
   overflow: auto;
   overflow-anchor: none;
   padding: var(--page-gap);
+  padding-inline-start: calc(var(--page-gap) + var(--size-block-gutter));
   scroll-behavior: var(--scroll-behavior);
+  scrollbar-gutter: stable;
   position: relative;
 }
 

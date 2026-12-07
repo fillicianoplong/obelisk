@@ -74,6 +74,8 @@ test('the page sheet uses the tokens and does not shrink to the window', async (
   assert.match(shellCss, /\.page-region\s*\{[^}]*overflow:\s*auto/);
   assert.match(shellCss, /\.page-region\s*\{[^}]*overflow-anchor:\s*none/);
   assert.match(shellCss, /\.page-region\s*\{[^}]*padding:\s*var\(--page-gap\)/);
+  assert.match(shellCss, /\.page-region\s*\{[^}]*padding-inline-start:\s*calc\(var\(--page-gap\) \+ var\(--size-block-gutter\)\)/);
+  assert.match(shellCss, /\.page-region\s*\{[^}]*scrollbar-gutter:\s*stable/);
   assert.match(shellCss, /\.page-region\s*\{[^}]*background:\s*var\(--color-surface-canvas\)/);
   assert.match(pageCss, /\.page-frame\s*\{[^}]*background:\s*var\(--color-surface-page\)/);
   assert.match(pageCss, /\.page-frame\s*\{[^}]*box-shadow:\s*var\(--shadow-page\)/);
