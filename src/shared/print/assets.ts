@@ -1,4 +1,5 @@
 import type { DocumentMessage, ExportAssets, JsonObject } from '../ipc/types.js';
+import { flattenBlocksForPrint } from './flatten-blocks.js';
 
 const IMAGE_LIKE = new Set(['image', 'diagram', 'drawing', 'signature']);
 const FORMULA_LIKE = new Set(['formula', 'equation']);
@@ -13,8 +14,8 @@ export function orderedAssetSlots(document: DocumentMessage): OrderedAssetSlots 
   const formulaIndices = new Map<string, number>();
   let imageSlot = 0;
   let formulaSlot = 0;
-  for (const block of document.blocks) {
-    if (!isRecord(block) || typeof block.id !== 'string') {
+  for (const block of flattenBlocksForPrint(document)) {
+    if (typeof block.id !== 'string') {
       continue;
     }
     const type = typeof block.type === 'string' ? block.type : '';
@@ -64,8 +65,4 @@ export function formulaAssetsForBlock(
     mathml: typeof mathml === 'string' && mathml.length > 0 ? mathml : null,
     png: typeof png === 'string' && png.length > 0 ? png : null,
   };
-}
-
-function isRecord(value: unknown): value is JsonObject {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

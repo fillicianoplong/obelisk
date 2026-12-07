@@ -1,10 +1,8 @@
 import type { DocumentMessage, ExportAssets, ExportFormat } from '../../shared/ipc/types.js';
 import { exportWriter } from './writers/index.js';
-import type { ExportWriterResult } from './writers/types.js';
+import type { ExportTarget, ExportWriterResult } from './writers/types.js';
 
-export interface ExportTarget {
-  filePath: string;
-}
+export type { ExportTarget } from './writers/types.js';
 
 // Architecture ADR-006 and OBL-65: export(format, document, assets, target).
 export async function exportDocument(
