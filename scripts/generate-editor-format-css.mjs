@@ -140,7 +140,19 @@ for (const right of rightValues) {
 }
 lines.push('');
 
-lines.push('.page-sheet span[data-underline="true"] { text-decoration: underline; }');
+lines.push('.page-sheet span[data-underline="true"] {');
+lines.push('  text-decoration-line: underline;');
+lines.push('  text-decoration-color: currentColor;');
+lines.push('}');
+lines.push('');
+lines.push('.page-sheet span[data-underline="true"] span[data-text-color] {');
+lines.push('  text-decoration-line: underline;');
+lines.push('  text-decoration-color: currentColor;');
+lines.push('}');
+lines.push('');
+lines.push('.page-sheet span[data-underline="true"]:has(span[data-text-color]) {');
+lines.push('  text-decoration: none;');
+lines.push('}');
 lines.push('');
 
 const fontSizeScopes = ['.page-sheet', '.page-band-text', '.page-band-editor'];
