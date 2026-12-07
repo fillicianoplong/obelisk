@@ -12,6 +12,7 @@ import { ShapeDiagramSession } from './canvas-editor.js';
 import { DiagramBubble } from './diagram-bubble.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
+import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import '../bubble/bubble.css';
 
@@ -406,6 +407,9 @@ class MermaidDiagramView implements NodeView {
   }
 
   deselectNode(): void {
+    if (colorPickerOpen(this.view.dom.ownerDocument)) {
+      return;
+    }
     if (this.holdSourceEdit || document.activeElement === this.source) {
       this.dockToolbar();
       return;
