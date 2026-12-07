@@ -32,6 +32,7 @@ import {
   tableSelectionState,
 } from '../../blocks/table/selection.js';
 import { scheduleFrame } from '../../blocks/bubble/schedule-frame.js';
+import { markPreventEditorScrollToSelection } from '../../editor/selection-scroll.js';
 import { imageBlockIndexFromDom, insertSideForBlock, pointerInTextContent, proseBlockType, resolveContextTarget, resolveMenuKind } from './target.js';
 
 function clearNativeTextSelection(view: EditorView): void {
@@ -192,7 +193,7 @@ function restoreEditorAfterContextMenu(view: EditorView, detail: ContextMenuRest
     active.blur();
   }
   resetPageFocusToPointer(view.dom);
-  view.focus();
+  view.dom.focus({ preventScroll: true });
   resetPageFocusToPointer(view.dom);
   queueMicrotask(() => {
     resetPageFocusToPointer(view.dom);
@@ -281,13 +282,13 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
     } else if (target.kind === 'block' && target.blockIndex !== null && !inTextContent) {
       const tr = selectBlockByIndex(view.state, target.blockIndex, false);
       if (tr !== null) {
-        view.dispatch(tr);
+        view.dispatch(markPreventEditorScrollToSelection(tr.setMeta('pointer', true)).setMeta('uiEvent', 'contextmenu'));
         clearNativeTextSelection(view);
       }
     } else if (target.blockIndex !== null && imageBlockIndexFromDom(view, event.target) === target.blockIndex) {
       const tr = selectBlockByIndex(view.state, target.blockIndex, false);
       if (tr !== null) {
-        view.dispatch(tr);
+        view.dispatch(markPreventEditorScrollToSelection(tr.setMeta('pointer', true)).setMeta('uiEvent', 'contextmenu'));
         clearNativeTextSelection(view);
       }
     } else if (selectedBlockRange(view.state) === null && !pointerInsideTextSelection(view, event)) {
@@ -357,7 +358,7 @@ export function contextMenuEditorPlugin(tabId: string) {
         if (kind === 'block') {
           const tr = selectBlockByIndex(view.state, detail.blockIndex, false);
           if (tr !== null) {
-            view.dispatch(tr);
+            view.dispatch(markPreventEditorScrollToSelection(tr.setMeta('pointer', true)).setMeta('uiEvent', 'contextmenu'));
             clearNativeTextSelection(view);
           }
         }
@@ -403,7 +404,7 @@ export function contextMenuEditorPlugin(tabId: string) {
           } else if (target.kind === 'block' && target.blockIndex !== null && !inTextContent) {
             const tr = selectBlockByIndex(view.state, target.blockIndex, false);
             if (tr !== null) {
-              view.dispatch(tr);
+              view.dispatch(markPreventEditorScrollToSelection(tr.setMeta('pointer', true)).setMeta('uiEvent', 'contextmenu'));
               clearNativeTextSelection(view);
             }
           }
