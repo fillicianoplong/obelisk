@@ -1,6 +1,7 @@
 import { OBELISK_BLOCKS_MIME } from '../../shared/clipboard.js';
 import { CLIPBOARD_IMAGE_TYPES } from '../../shared/clipboard-image-types.js';
 import { inspectFileImageBytes } from '../images/inspect.js';
+import { resolveClipboardImageBytes } from './original-image.js';
 
 const TEXT_MAX = 1_000_000;
 const HTML_MAX = 2_000_000;
@@ -99,15 +100,21 @@ export function clipboardImageFromNativePng(png: Uint8Array): string | null {
 }
 
 /** Text comes from readText. HTML comes from a text/html clipboard item. */
+export interface ClipboardReadOptions {
+  loadImageSource?: (source: string) => Promise<Uint8Array | null>;
+  filePath?: string;
+}
+
 export async function readClipboardItems(
   items: readonly ClipboardItemLike[],
   plainText = '',
   nativeImage: Uint8Array | null = null,
+  options: ClipboardReadOptions = {},
 ): Promise<{ text: string; html: string; image: string | null; blocks?: string }> {
   let text = typeof plainText === 'string' ? plainText : '';
   let html = '';
   let blocks = '';
-  let image: string | null = null;
+  let imageBytes: Uint8Array | null = null;
   for (const item of items) {
     if (blocks.length === 0 && item.types.includes(OBELISK_BLOCKS_MIME)) {
       blocks = await asText(await item.getType(OBELISK_BLOCKS_MIME));
@@ -118,16 +125,21 @@ export async function readClipboardItems(
     if (text.length === 0 && item.types.includes('text/plain')) {
       text = await asText(await item.getType('text/plain'));
     }
-    if (image === null) {
-      const bytes = await imageBytesFromItem(item);
-      if (bytes !== null) {
-        image = inspectedClipboardImage(bytes);
-      }
+    if (imageBytes === null) {
+      imageBytes = await imageBytesFromItem(item);
     }
   }
-  if (image === null && nativeImage !== null) {
-    image = clipboardImageFromNativePng(nativeImage);
+  if (imageBytes === null && nativeImage !== null) {
+    imageBytes = nativeImage;
   }
+  imageBytes = await resolveClipboardImageBytes({
+    html,
+    text,
+    filePath: options.filePath,
+    current: imageBytes,
+    loadSource: options.loadImageSource,
+  });
+  const image = imageBytes !== null ? inspectedClipboardImage(imageBytes) : null;
   if (text.trim().length === 0 && html.trim().length > 0) {
     const fragment = clipboardHtmlFragment(html);
     text = fragment
