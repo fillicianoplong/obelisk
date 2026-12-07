@@ -3,6 +3,7 @@ import {
   classifyLinkAddress,
   linkRefusalMessage,
 } from '../../../shared/links/address.js';
+import { DirModal } from '../dialog/DirModal.js';
 import type { LinkDraft } from '../../editor/link/commands.js';
 
 interface LinkDialogProps {
@@ -46,9 +47,9 @@ export function LinkDialog({ draft, onCancel, onSubmit }: LinkDialogProps) {
   }
 
   return (
-    <div className="link-dialog-backdrop">
+    <DirModal onEscape={onCancel}>
       <form
-        className="link-dialog"
+        className="dir-dialog dir-dialog--alert dir-form-stack link-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -58,30 +59,23 @@ export function LinkDialog({ draft, onCancel, onSubmit }: LinkDialogProps) {
           event.preventDefault();
           submit();
         }}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            onCancel();
-          }
-        }}
       >
-        <h2 id={titleId} className="link-dialog-title">{title}</h2>
-        <label className="link-dialog-label" htmlFor={textId}>Text</label>
+        <h2 id={titleId} className="dir-title">{title}</h2>
+        <label className="dir-col-label" htmlFor={textId}>Text</label>
         <input
           id={textId}
           ref={textRef}
-          className="link-dialog-input"
+          className="dir-input dir-input--boxed"
           type="text"
           value={text}
           data-link-text=""
           onChange={(event) => setText(event.target.value)}
         />
-        <label className="link-dialog-label" htmlFor={addressId}>Address</label>
+        <label className="dir-col-label" htmlFor={addressId}>Address</label>
         <input
           id={addressId}
           ref={addressRef}
-          className="link-dialog-input"
+          className="dir-input dir-input--boxed"
           type="text"
           value={address}
           spellCheck={false}
@@ -93,22 +87,19 @@ export function LinkDialog({ draft, onCancel, onSubmit }: LinkDialogProps) {
           }}
         />
         {error !== null ? (
-          <p id={errorId} className="link-dialog-error" role="alert">{error}</p>
+          <p id={errorId} className="dir-error" role="alert">{error}</p>
         ) : null}
-        <div className="link-dialog-actions">
-          <button type="submit" className="link-dialog-button" data-link-ok="">
-            OK
-          </button>
-          <button
-            type="button"
-            className="link-dialog-button"
-            data-link-cancel=""
-            onClick={onCancel}
-          >
-            Cancel
-          </button>
+        <div className="dir-footer dir-footer--end">
+          <div className="dir-actions">
+            <button type="button" className="dir-btn" data-link-cancel="" onClick={onCancel}>
+              Cancel
+            </button>
+            <button type="submit" className="dir-btn dir-btn--primary" data-link-ok="">
+              OK
+            </button>
+          </div>
         </div>
       </form>
-    </div>
+    </DirModal>
   );
 }
