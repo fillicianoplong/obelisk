@@ -68,6 +68,50 @@ test('changing pageless width marks the tab unsaved', async () => {
   assert.equal(tabHasUnsavedChanges(wide), true);
 });
 
+test('switching Pages and back keeps the stored Pageless width', async () => {
+  const {
+    createTab,
+    documentPagelessWidth,
+    documentView,
+    withDocumentView,
+    withPagelessWidth,
+  } = await loadRenderer(modelUrl);
+  const tab = withPagelessWidth(createTab(1, 'pageless'), 'narrow');
+  const inPages = withDocumentView(tab, 'pages');
+  assert.equal(documentView(inPages), 'pages');
+  assert.equal(documentPagelessWidth(inPages), 'narrow');
+  const back = withDocumentView(inPages, 'pageless');
+  assert.equal(documentView(back), 'pageless');
+  assert.equal(documentPagelessWidth(back), 'narrow');
+});
+
+test('pageless width survives encode and decode', async () => {
+  const { encodeObk } = await import('../../../dist/main/codec/encode/index.js');
+  const { decodeObk } = await import('../../../dist/main/codec/decode.js');
+  const { emptyManifest, minimalDocument, paragraph, textRun } = await import('../../../scripts/make-hostile-fixtures/documents.mjs');
+  const { mkdtemp, rm, writeFile } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const path = await import('node:path');
+  const document = {
+    ...minimalDocument([paragraph(3, [textRun('Draft')])]),
+    view: 'pageless',
+    pagelessWidth: 'wide',
+  };
+  const encoded = await encodeObk(document, emptyManifest('0.1.88.0'));
+  assert.equal(encoded.ok, true);
+  const dir = await mkdtemp(path.join(tmpdir(), 'obelisk-pageless-width-'));
+  const file = path.join(dir, 'width.obk');
+  try {
+    await writeFile(file, encoded.bytes);
+    const decoded = await decodeObk(file);
+    assert.equal(decoded.ok, true);
+    assert.equal(decoded.document.pagelessWidth, 'wide');
+    assert.equal(decoded.document.view, 'pageless');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('page margins do not change the stored pageless width', async () => {
   const { createTab, documentPagelessWidth, withPageSetup } = await loadRenderer(modelUrl);
   const { defaultPageSetup, marginsForPreset } = await loadRenderer(pageSetupUrl);
