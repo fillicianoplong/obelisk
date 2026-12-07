@@ -42,6 +42,14 @@ export interface FlowUnit {
   columnsInternal?: boolean;
   /** A page break sits after the space below the block before it; that space fills the page first. */
   leadingMargin?: number;
+  /** The whole block is one unit (image, table row, short code block, etc.). */
+  atomic?: boolean;
+  /** Page-gap widgets sit before the owning block, not mid-line (code blocks). */
+  spacerAtBlock?: boolean;
+  /** Set on the first unit when the block must not straddle a page gap while it fits on one page. */
+  blockFitsOnePage?: boolean;
+  /** Total measured height of the block; only on the first unit with blockFitsOnePage. */
+  blockHeight?: number;
 }
 
 export interface LayoutSpacer {
@@ -161,6 +169,22 @@ function gapAfterUsed(used: number, box: PageBox): number {
   return remain + box.marginBottom + box.gap + box.marginTop;
 }
 
+/** Document position for a page-gap widget before a flow unit. */
+export function spacerPosForUnit(unit: FlowUnit): number {
+  if (unit.spacerAtBlock === true || unit.atomic === true) {
+    return unit.blockPos;
+  }
+  return unit.startsBlock ? unit.blockPos : unit.pos;
+}
+
+export function unitOverflowsPage(used: number, height: number, limit: number): boolean {
+  return used > TEXT_SLACK_PX && used + height > limit + TEXT_SLACK_PX;
+}
+
+function breakPosForUnit(unit: FlowUnit): number {
+  return spacerPosForUnit(unit);
+}
+
 export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayout {
   const limit = textAreaHeight(box);
   const spacers: LayoutSpacer[] = [];
@@ -187,7 +211,7 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
       continue;
     }
     if (unit.columnsInternal === true) {
-      if (used > TEXT_SLACK_PX && used + height > limit + TEXT_SLACK_PX) {
+      if (unitOverflowsPage(used, height, limit)) {
         page += 1;
         used = 0;
       }
@@ -195,8 +219,18 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
       used += height;
       continue;
     }
-    if (used > TEXT_SLACK_PX && used + height > limit + TEXT_SLACK_PX) {
-      advance(unit.startsBlock ? unit.blockPos : unit.pos, 'widget');
+    if (unit.blockFitsOnePage === true) {
+      if (unit.startsBlock
+        && unit.blockHeight !== undefined
+        && unitOverflowsPage(used, unit.blockHeight, limit)) {
+        advance(breakPosForUnit(unit), 'widget');
+      }
+      unitPage.push(page);
+      used += height;
+      continue;
+    }
+    if (unitOverflowsPage(used, height, limit)) {
+      advance(breakPosForUnit(unit), 'widget');
     }
     unitPage.push(page);
     used += height;
