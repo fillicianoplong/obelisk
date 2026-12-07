@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatCoverageReport, parseLcov } from './coverage-report.mjs';
@@ -124,6 +124,16 @@ function collectTestFiles(directory) {
   return files.sort();
 }
 
+function expandTestArgs(args) {
+  return args.flatMap((arg) => {
+    const full = path.isAbsolute(arg) ? arg : path.join(root, arg);
+    if (existsSync(full) && statSync(full).isDirectory()) {
+      return collectTestFiles(full);
+    }
+    return [path.relative(root, full)];
+  });
+}
+
 function readLcov(file) {
   try {
     const text = readFileSync(file, 'utf8');
@@ -194,7 +204,7 @@ let lcovText;
 
 if (extra.length > 0) {
   const extraLcov = path.join(coverageDir, 'lcov.extra.info');
-  testCode = exitCode(runTests(extraLcov, extra));
+  testCode = exitCode(runTests(extraLcov, expandTestArgs(extra)));
   lcovText = readLcov(extraLcov);
 } else {
   const electronLcov = path.join(coverageDir, 'lcov.electron.info');
