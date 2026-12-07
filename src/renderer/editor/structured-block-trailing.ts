@@ -24,21 +24,6 @@ export function withTrailingParagraphAfterStructured(
   return next.setSelection(caretInsideBlock(next.doc, structuredBlockIndex + 1, 0));
 }
 
-/** Put the caret in a plain paragraph immediately after `blockIndex`, adding one when the next block is not already a paragraph. */
-export function withPlainParagraphAfter(
-  tr: Transaction,
-  blockIndex: number,
-  mint: () => string,
-): Transaction {
-  const nextIndex = blockIndex + 1;
-  const next = nextIndex < tr.doc.childCount ? tr.doc.child(nextIndex) : null;
-  if (next !== null && next.type.name === 'paragraph') {
-    return tr.setSelection(caretInsideBlock(tr.doc, nextIndex, 0)).scrollIntoView();
-  }
-  const withParagraph = insertTextBlock(tr, 'paragraph', mint, { after: blockIndex });
-  return withParagraph.setSelection(caretInsideBlock(withParagraph.doc, blockIndex + 1, 0)).scrollIntoView();
-}
-
 function structuredBlockIndexAtInsertPos(tr: Transaction, insertPos: number): number {
   return tr.doc.resolve(Math.min(insertPos, tr.doc.content.size)).index(0);
 }
@@ -51,8 +36,14 @@ export function finishStructuredBlockInsert(
 ): Transaction {
   const blockIndex = structuredBlockIndexAtInsertPos(tr, insertPos);
   const node = tr.doc.child(blockIndex);
+  const blockType = node.type.name === 'structured_block'
+    ? String(node.attrs.blockType ?? '')
+    : node.type.name;
+  if (blockTypeNeedsTrailingParagraph(blockType)) {
+    return withTrailingParagraphAfterStructured(tr, blockIndex, mint);
+  }
   if (isComplexBlockGapCaret(node)) {
     return setBlockGapCaretAfter(tr, blockIndex).scrollIntoView();
   }
-  return withTrailingParagraphAfterStructured(tr, blockIndex, mint);
+  return tr.scrollIntoView();
 }

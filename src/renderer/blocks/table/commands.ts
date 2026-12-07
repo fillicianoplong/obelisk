@@ -5,7 +5,8 @@ import type { TableBlock } from '../../../shared/schema/types.js';
 import { deleteBlockRange } from '../../editor/block-move-commands.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
-import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
+import { clearBlockGapCaret } from '../../editor/block-gap-caret.js';
+import { blockPosAtIndex } from '../../editor/block-handle-plugin.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
 import {
@@ -24,7 +25,20 @@ import {
 } from './model.js';
 import { blockStartPos } from './position.js';
 import { selectionAfterStructureChange } from './format-commands.js';
-import { setTableSelection, tableSelectionState } from './selection.js';
+import { setTableSelection, tableProgrammaticFocusKey, tableSelectionState } from './selection.js';
+
+/** New tables open in the first cell (top-left data cell) so typing starts where readers expect. */
+export function focusFirstTableCellAfterInsert(tr: Transaction, blockIndex: number): Transaction {
+  const head = { blockIndex, row: 0, col: 0 };
+  const pos = blockPosAtIndex(tr.doc, blockIndex);
+  let next = clearBlockGapCaret(tr)
+    .setSelection(NodeSelection.create(tr.doc, pos));
+  next = setTableSelection(next, head);
+  return next
+    .setMeta(tableProgrammaticFocusKey, head)
+    .setMeta('tableFocusCell', true)
+    .scrollIntoView();
+}
 
 function insertTablePos(tr: Transaction, after: number | undefined): number {
   if (after === undefined || after < 0 || after >= tr.doc.childCount) {
@@ -120,7 +134,9 @@ export function insertTableCommand(): Command {
     });
     const after = caretBlockIndex(state);
     const pos = insertTablePos(state.tr, after);
-    const tr = finishStructuredBlockInsert(state.tr.insert(pos, node), pos, newBlockId).scrollIntoView();
+    let tr = state.tr.insert(pos, node);
+    const blockIndex = tr.doc.resolve(Math.min(pos, tr.doc.content.size)).index(0);
+    tr = focusFirstTableCellAfterInsert(tr, blockIndex);
     if (dispatch) {
       dispatch(tr);
     }
