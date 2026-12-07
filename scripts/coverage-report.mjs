@@ -92,9 +92,21 @@ export function coverageRows(records, { root, target = LINE_COVERAGE_TARGET } = 
     if (!record.file) {
       continue;
     }
-    byFile.set(normalizeModulePath(record.file, root), {
+    const file = normalizeModulePath(record.file, root);
+    const next = {
       linesHit: record.linesHit,
       linesFound: record.linesFound,
+    };
+    const previous = byFile.get(file);
+    if (!previous) {
+      byFile.set(file, next);
+      continue;
+    }
+    // Node can emit more than one record for a module on long runs; keep the
+    // fuller measurement so NFR-23 buckets stay stable.
+    byFile.set(file, {
+      linesHit: Math.max(previous.linesHit, next.linesHit),
+      linesFound: Math.max(previous.linesFound, next.linesFound),
     });
   }
   return [...byFile.entries()]
@@ -130,7 +142,7 @@ export function formatCoverageReport(records, options = {}) {
   if (rows.length === 0) {
     lines.push('No modules were measured.');
     lines.push(
-      `The ${target}% column is the NFR-23 line-coverage target for the file format, save, and table math modules. This report does not fail the run when a module is under that target.`,
+      `The ${target}% column is the NFR-23 line-coverage target for the file format, save, and table math modules. Per-module rows are informational. CI fails only when an NFR-23 bucket is under the ${target}% target.`,
     );
     return `${lines.join('\n')}\n`;
   }
@@ -184,7 +196,67 @@ export function formatCoverageReport(records, options = {}) {
     `${rows.length} module${rows.length === 1 ? '' : 's'} measured. ${under} ${under === 1 ? 'is' : 'are'} under the ${target}% target.`,
   );
   lines.push(
-    `The ${target}% column is the NFR-23 line-coverage target for the file format, save, and table math modules. This report does not fail the run when a module is under that target.`,
+    `The ${target}% column is the NFR-23 line-coverage target for the file format, save, and table math modules. Per-module rows are informational. CI fails only when an NFR-23 bucket is under the ${target}% target.`,
   );
   return `${lines.join('\n')}\n`;
+}
+
+/** NFR-23 buckets from SRS section 5 (file format, save, table math). */
+export const NFR23_COVERAGE_BUCKETS = [
+  {
+    id: 'file-format',
+    label: 'file format (codec and schema)',
+    match: (file) => file.startsWith('src/main/codec/') || file.startsWith('src/shared/schema/'),
+  },
+  {
+    id: 'save',
+    label: 'save (atomic write and package save)',
+    match: (file) => file === 'src/main/file/writeAtomic.ts' || file === 'src/main/file/packageIo.ts',
+  },
+  {
+    id: 'table-math',
+    label: 'table math',
+    match: (file) => file.startsWith('src/shared/table/math/'),
+  },
+];
+
+export function nfr23BucketCoverage(records, options = {}) {
+  const target = options.target ?? LINE_COVERAGE_TARGET;
+  const rows = coverageRows(records, { root: options.root, target });
+  return NFR23_COVERAGE_BUCKETS.map((bucket) => {
+    const matched = rows.filter((row) => bucket.match(row.file));
+    const linesHit = matched.reduce((sum, row) => sum + row.linesHit, 0);
+    const linesFound = matched.reduce((sum, row) => sum + row.linesFound, 0);
+    const measured = linesFound > 0;
+    return {
+      id: bucket.id,
+      label: bucket.label,
+      linesHit,
+      linesFound,
+      fileCount: matched.length,
+      met: measured && meetsLineTarget(linesHit, linesFound, target),
+      measured,
+    };
+  });
+}
+
+export function formatNfr23GateReport(buckets, target = LINE_COVERAGE_TARGET) {
+  const lines = [`NFR-23 coverage gate (${target}% line coverage per bucket)`, ''];
+  for (const bucket of buckets) {
+    const status = !bucket.measured
+      ? 'not measured'
+      : bucket.met
+        ? 'met'
+        : 'under target';
+    lines.push(
+      `- ${bucket.label}: ${formatLinePercent(bucket.linesHit, bucket.linesFound)} (${bucket.linesHit}/${bucket.linesFound} lines, ${bucket.fileCount} files) — ${status}`,
+    );
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+export function nfr23CoverageGate(records, options = {}) {
+  const buckets = nfr23BucketCoverage(records, options);
+  const failures = buckets.filter((bucket) => !bucket.met || !bucket.measured);
+  return { ok: failures.length === 0, buckets, failures };
 }

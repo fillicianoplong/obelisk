@@ -3,12 +3,8 @@ import { chmod, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const moduleUrl = pathToFileURL(path.join(root, 'dist/main/file/writeAtomic.js')).href;
-
-const {
+import { fileURLToPath } from 'node:url';
+import {
   RENAME_ATTEMPTS,
   RENAME_RETRY_MS,
   SAVE_TIMEOUT_MS,
@@ -20,7 +16,9 @@ const {
   saveClearedUnsavedMark,
   tempFileName,
   writeAtomic,
-} = await import(moduleUrl);
+} from '../../../dist/main/file/writeAtomic.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 const OLD = Buffer.from('previous paper');
 const NEXT = Buffer.from('complete new paper');
@@ -115,6 +113,9 @@ function createFakeFs(seed = {}) {
           if (seed.shortWrite) {
             return { bytesWritten: 0 };
           }
+          if (seed.oversizedWrite) {
+            return { bytesWritten: chunk.byteLength + 1 };
+          }
           const current = files.get(key(file));
           const chunk = Buffer.from(data);
           current.data = Buffer.concat([current.data, chunk]);
@@ -131,6 +132,9 @@ function createFakeFs(seed = {}) {
         },
         async close() {
           calls.push(['close', file, stalled]);
+          if (seed.closeError) {
+            throw codeError(seed.closeError);
+          }
         },
       };
     },
@@ -535,6 +539,92 @@ test('launch removes stale temp files in the folder it is given', async () => {
   const smoke = entry.indexOf("process.env.OBELISK_PACKAGED_SMOKE === '1'");
   assert.ok(configured !== -1 && cleanup !== -1 && smoke !== -1);
   assert.ok(configured < cleanup && cleanup < smoke);
+});
+
+test('temp names reject lengths other than 16 bytes', () => {
+  assert.throws(() => tempFileName(Buffer.alloc(15)), /16 random bytes/);
+});
+
+test('stale cleanup returns when the folder is missing', async () => {
+  const fs = createFakeFs({ readdirError: 'ENOENT' });
+  await removeStaleTempFiles('missing', { fs });
+  assert.deepEqual(fs.calls, [['readdir', 'missing']]);
+});
+
+test('a rename failure with an unknown code is reported as a denied save', async () => {
+  const { target, fs } = folderFixture({ alwaysRename: 'EIO' });
+  const result = await writeAtomic(target, NEXT, { fs });
+  assert.equal(result.status, 'error');
+  assert.equal(result.code, 'EACCES');
+  assert.match(result.message, /not saved/i);
+});
+
+test('a replaced file with the wrong size is treated as a full disk', async () => {
+  const { target, fs } = folderFixture();
+  const originalRename = fs.rename.bind(fs);
+  fs.rename = async (from, to) => {
+    await originalRename(from, to);
+    const entry = fs.get(to);
+    entry.data = Buffer.from('short');
+  };
+  const result = await writeAtomic(target, NEXT, { fs });
+  assert.equal(result.status, 'error');
+  assert.equal(result.code, 'ENOSPC');
+});
+
+test('an open failure is reported through the shared IO mapper', async () => {
+  const { target, fs } = folderFixture({ openError: 'EIO' });
+  const result = await writeAtomic(target, NEXT, { fs });
+  assert.equal(result.status, 'error');
+  assert.equal(result.code, 'EACCES');
+});
+
+test('a failed save still runs cleanup when the folder cannot be listed twice', async () => {
+  const { target, fs } = folderFixture({ openError: 'ENOENT' });
+  let reads = 0;
+  const original = fs.readdir.bind(fs);
+  fs.readdir = async (directory) => {
+    reads += 1;
+    if (reads >= 2) {
+      throw codeError('ENOENT');
+    }
+    return original(directory);
+  };
+  const result = await writeAtomic(target, NEXT, { fs });
+  assert.equal(result.status, 'error');
+  assert.equal(result.code, 'ENOENT');
+  assert.equal(reads >= 2, true);
+});
+
+test('a failed close on the temp handle still reports the original error', async () => {
+  const { target, fs } = folderFixture({ writeError: 'EIO', closeError: 'EIO' });
+  const result = await writeAtomic(target, NEXT, { fs });
+  assert.equal(result.status, 'error');
+  assert.equal(result.code, 'EACCES');
+});
+
+test('a write that reports too many bytes is a failed save', async () => {
+  const { target, fs } = folderFixture({ oversizedWrite: true });
+  const result = await writeAtomic(target, NEXT, { fs });
+  assert.equal(result.status, 'error');
+  assert.equal(result.code, 'EACCES');
+  assert.match(result.message, /not saved/i);
+});
+
+test('after a successful rename a missing stat still reports ok with the written size', async () => {
+  const clock = createClock(1_000);
+  const { target, fs } = folderFixture();
+  const originalStat = fs.stat.bind(fs);
+  fs.stat = async (file) => {
+    if (file === target) {
+      throw codeError('ENOENT');
+    }
+    return originalStat(file);
+  };
+  const result = await writeAtomic(target, NEXT, { fs, now: clock.now, sleep: clock.sleep });
+  assert.equal(result.status, 'ok');
+  assert.equal(result.stat.size, NEXT.length);
+  assert.equal(result.stat.modifiedMs, 1_000);
 });
 
 test('the real file system replaces a file and removes only an old temp', async () => {
