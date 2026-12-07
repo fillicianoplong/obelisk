@@ -47,6 +47,10 @@ export interface DecodeSuccess extends DecodeCounts {
 
 export type DecodeResult = DecodeSuccess | DecodeFailure;
 
+function plainDocumentJson<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 function countsOf(result: ArchiveResult): DecodeCounts {
   return {
     opened: result.opened,
@@ -149,8 +153,8 @@ export async function decodeObk(filePath: string): Promise<DecodeResult> {
     path: '',
     message: '',
     entry: '',
-    document: checked.document,
-    manifest: checked.manifest,
+    document: plainDocumentJson(checked.document),
+    manifest: plainDocumentJson(checked.manifest),
     packedImages,
     ...countsOf(opened.result),
   };
