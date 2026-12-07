@@ -24,7 +24,6 @@ const NEEDS_RANGE = new Set([
 /** Present in the menu bar but not wired to a handler yet. */
 export const CONTEXT_ONLY_UNWIRED: ReadonlySet<string> = new Set([
   'ctx-spelling',
-  'image-replace',
   'equation-edit-latex',
   'equation-copy-latex',
   'diagram-edit-source',
