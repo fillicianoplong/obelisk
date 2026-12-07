@@ -4,6 +4,7 @@ import { TextSelection } from 'prosemirror-state';
 import type { JsonObject } from '../../shared/ipc/types.js';
 import type { TextBlockKind } from './schema/index.js';
 import { blockNodeFromJson, cloneBlockWithNewId } from './schema/mapping.js';
+import { withNewBlockIds } from '../../shared/document/block-ids.js';
 import {
   blockTypeNeedsTrailingParagraphFromJson,
   withTrailingParagraphAfterStructured,
@@ -88,6 +89,20 @@ export function insertTextBlock(
   return tr.insert(pos, node);
 }
 
+/** A structured block's payload with new ids for any blocks held inside its columns. */
+function payloadWithNewBlockIds(payload: string, mint: () => string): string {
+  try {
+    const parsed: unknown = JSON.parse(payload);
+    if (typeof parsed !== 'object' || parsed === null || !Array.isArray((parsed as { columns?: unknown }).columns)) {
+      return payload;
+    }
+    const columns = withNewBlockIds({ type: 'columns', columns: (parsed as { columns: unknown[] }).columns }, mint).columns;
+    return JSON.stringify({ ...(parsed as object), columns });
+  } catch {
+    return payload;
+  }
+}
+
 export function duplicateBlockAt(
   tr: Transaction,
   blockIndex: number,
@@ -96,6 +111,9 @@ export function duplicateBlockAt(
   const node = tr.doc.child(blockIndex);
   const json = node.toJSON() as { type: string; attrs?: Record<string, unknown> };
   json.attrs = { ...json.attrs, blockId: mint() };
+  if (typeof json.attrs.payload === 'string') {
+    json.attrs.payload = payloadWithNewBlockIds(json.attrs.payload, mint);
+  }
   const copy = ProseNode.fromJSON(tr.doc.type.schema, json);
   const pos = docInsertPos(tr.doc, blockIndex);
   return tr.insert(pos, copy);
