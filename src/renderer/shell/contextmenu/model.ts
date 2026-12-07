@@ -131,23 +131,15 @@ function blockSpecificSubmenu(label: string, own: readonly MenuEntry[]): MenuEnt
 }
 
 /** Clipboard and text edits, the block's own items, then one Block submenu. */
-function blockSubmenu(options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {}): MenuEntry[] {
-  const actions = blockActionsFlat(options);
-  if (actions.length === 0) {
-    return [];
-  }
-  return [submenu('ctx-block', 'Block', 'b', actions)];
-}
-
 export function unifiedBlockContextMenu(
   specificLabel: string,
   own: readonly MenuEntry[],
   options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {},
 ): MenuEntry[] {
   return joinSections([
+    blockActionsFlat(options),
     TEXT_MENU_ENTRIES,
     blockSpecificSubmenu(specificLabel, own),
-    blockSubmenu(options),
   ]);
 }
 
