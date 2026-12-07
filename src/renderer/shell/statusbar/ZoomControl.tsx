@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FocusEvent, KeyboardEvent, MouseEvent } from 'react';
 import { MenuCheck } from '../menus/icons.js';
+import { createLucideIcon } from '../../icons/lucide-icon.js';
 import { watchOutsidePress } from '../outside-press.js';
 import { commitPageKeyboardFocus } from '../page-focus.js';
 import { tooltipDelay } from './model.js';
@@ -265,9 +266,11 @@ export function ZoomControl({ zoom, onZoom }: ZoomControlProps) {
         onBlur={onBlur}
       >
         <span className="status-zoom-value">{zoomLabel(zoom)}</span>
-        <svg className="status-zoom-chevron" viewBox="0 0 8 8" aria-hidden="true" focusable="false">
-          <path d="M1 2.75 L4 5.75 L7 2.75" fill="none" stroke="currentColor" />
-        </svg>
+        {createLucideIcon('ChevronDown', {
+          className: 'status-zoom-chevron',
+          'aria-hidden': true,
+          focusable: 'false',
+        })}
       </button>
       <span
         id={TOOLTIP_ID}

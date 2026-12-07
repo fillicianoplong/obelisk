@@ -7,6 +7,7 @@ import { editShellShortcut } from '../shortcuts.js';
 import { escapeWouldCloseSomethingElse } from '../../editor/find/find-plugin.js';
 import { activeEditorFindCommands } from './find-bridge.js';
 import type { FindSnapshot } from './find-bridge.js';
+import { createLucideIcon } from '../../icons/lucide-icon.js';
 
 interface FindBarProps {
   visible: boolean;
@@ -24,27 +25,6 @@ function emptySnapshot(): FindSnapshot {
     matchCount: 0,
     currentIndex: 0,
   };
-}
-
-function Glyph({ d, chevron }: { d: string; chevron?: 'right' | 'down' }) {
-  return (
-    <svg
-      className="find-bubble-glyph"
-      viewBox="0 0 16 16"
-      aria-hidden="true"
-      focusable="false"
-      {...(chevron !== undefined ? { 'data-chevron': chevron } : {})}
-    >
-      <path
-        d={d}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="square"
-        strokeLinejoin="miter"
-      />
-    </svg>
-  );
 }
 
 function IconButton({
@@ -342,7 +322,7 @@ export function FindBar({ visible, onVisibilityChange }: FindBarProps) {
           expanded={snap.showReplace}
           onClick={() => patch({ showReplace: !snap.showReplace })}
         >
-          <Glyph d={snap.showReplace ? 'M3.75 4.5 L8 8.25 L12.25 4.5' : 'M3.75 4 L9 8 L3.75 12'} />
+          {createLucideIcon(snap.showReplace ? 'ChevronDown' : 'ChevronRight', { className: 'find-bubble-glyph' })}
         </IconButton>
         <label className="find-bubble-field">
           <input
@@ -391,7 +371,7 @@ export function FindBar({ visible, onVisibilityChange }: FindBarProps) {
           disabled={snap.matchCount === 0}
           onClick={() => step('previous')}
         >
-          <Glyph d="M3.5 10 L8 5.5 L12.5 10" />
+          {createLucideIcon('ChevronUp', { className: 'find-bubble-glyph' })}
         </IconButton>
         <IconButton
           label="Next"
@@ -399,10 +379,10 @@ export function FindBar({ visible, onVisibilityChange }: FindBarProps) {
           disabled={snap.matchCount === 0}
           onClick={() => step('next')}
         >
-          <Glyph d="M3.5 6 L8 10.5 L12.5 6" />
+          {createLucideIcon('ChevronDown', { className: 'find-bubble-glyph' })}
         </IconButton>
         <IconButton label="Close" shortcut="Escape" onClick={closeBar}>
-          <Glyph d="M3.75 3.75 L12.25 12.25 M12.25 3.75 L3.75 12.25" />
+          {createLucideIcon('X', { className: 'find-bubble-glyph' })}
         </IconButton>
       </div>
       {snap.showReplace ? (
@@ -426,7 +406,7 @@ export function FindBar({ visible, onVisibilityChange }: FindBarProps) {
             disabled={snap.matchCount === 0}
             onClick={() => step('replace')}
           >
-            <Glyph d="M3 8 H12.5 M9 4.5 L12.5 8 L9 11.5" />
+            {createLucideIcon('Replace', { className: 'find-bubble-glyph' })}
           </IconButton>
           <IconButton
             label="Replace all"
@@ -434,7 +414,7 @@ export function FindBar({ visible, onVisibilityChange }: FindBarProps) {
             disabled={snap.matchCount === 0}
             onClick={() => step('replace-all')}
           >
-            <Glyph d="M2.5 4.5 H11.5 M8.5 2 L11.5 4.5 L8.5 7 M2.5 11.5 H11.5 M8.5 9 L11.5 11.5 L8.5 14" />
+            {createLucideIcon('ReplaceAll', { className: 'find-bubble-glyph' })}
           </IconButton>
         </div>
       ) : null}

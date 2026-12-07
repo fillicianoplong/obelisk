@@ -19,6 +19,7 @@ import { nodeForSlashRef } from './slash/slash-commands.js';
 import { openSlashMenuWithoutSlash, slashMenuPluginKey } from './slash/slash-menu-plugin.js';
 import { BLOCK_KIND_CHOICES, type SlashMenuBlockRef } from './slash/reference.js';
 import { withPlainParagraphAfter } from './structured-block-trailing.js';
+import { createLucideIcon } from '../blocks/bubble/lucide.js';
 
 export const ADD_BLOCK_LABEL = 'Add block below';
 export const GRIP_LABEL = 'Block menu';
@@ -417,40 +418,10 @@ export function emptyBlockHintDecoration(state: EditorState): Decoration | null 
   });
 }
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
 function iconSvg(doc: Document, kind: 'add' | 'grip'): SVGSVGElement {
-  const svg = doc.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('aria-hidden', 'true');
+  const svg = createLucideIcon(kind === 'add' ? 'Plus' : 'GripVertical', doc);
   svg.classList.add('block-gutter-icon');
-  if (kind === 'add') {
-    const path = doc.createElementNS(SVG_NS, 'path');
-    path.setAttribute('d', 'M8 3.5v9M3.5 8h9');
-    path.setAttribute('fill', 'none');
-    path.setAttribute('stroke', 'currentColor');
-    path.setAttribute('stroke-width', '1.5');
-    path.setAttribute('stroke-linecap', 'round');
-    svg.append(path);
-    return svg;
-  }
-  const dots: ReadonlyArray<readonly [number, number]> = [
-    [5.5, 4],
-    [10.5, 4],
-    [5.5, 8],
-    [10.5, 8],
-    [5.5, 12],
-    [10.5, 12],
-  ];
-  for (const [cx, cy] of dots) {
-    const circle = doc.createElementNS(SVG_NS, 'circle');
-    circle.setAttribute('cx', String(cx));
-    circle.setAttribute('cy', String(cy));
-    circle.setAttribute('r', '1.15');
-    circle.setAttribute('fill', 'currentColor');
-    svg.append(circle);
-  }
-  return svg;
+  return svg as SVGSVGElement;
 }
 
 export function createGutterButton(doc: Document, kind: 'add' | 'grip'): HTMLButtonElement {

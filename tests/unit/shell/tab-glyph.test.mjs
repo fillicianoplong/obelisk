@@ -33,22 +33,19 @@ test('the close and new-tab icons share a stroke and use their own sizes', async
   assert.deepEqual(closeBox, {
     width: '8',
     height: '8',
-    stroke: '2',
-    viewBox: '0 0 8 8',
-    cap: 'square',
+    stroke: '1.5',
+    viewBox: '0 0 24 24',
+    cap: 'round',
   });
   assert.deepEqual(addedBox, {
     width: '10',
     height: '10',
-    stroke: '2',
-    viewBox: '0 0 10 10',
-    cap: 'square',
+    stroke: '1.5',
+    viewBox: '0 0 24 24',
+    cap: 'round',
   });
   assert.match(close, /stroke="currentColor"/);
   assert.match(added, /stroke="currentColor"/);
-  assert.match(added, /d="M5 1 V9 M1 5 H9"/);
-  assert.match(added, /shape-rendering="crispEdges"/);
-  assert.doesNotMatch(close, /shape-rendering/);
   assert.match(close, /data-tab-glyph="close"/);
   assert.match(added, /data-tab-glyph="new"/);
 
