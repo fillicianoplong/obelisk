@@ -16,11 +16,17 @@ export function codeHighlightPlugin(): Plugin {
             return;
           }
           const base = offset + 1;
+          const textSize = node.textContent.length;
           for (const token of highlightCode(language, node.textContent)) {
             if (token.to <= token.from) {
               continue;
             }
-            decorations.push(Decoration.inline(base + token.from, base + token.to, {
+            const from = Math.max(0, Math.min(token.from, textSize));
+            const to = Math.max(from, Math.min(token.to, textSize));
+            if (to <= from) {
+              continue;
+            }
+            decorations.push(Decoration.inline(base + from, base + to, {
               class: `code-token code-token-${token.kind}`,
             }));
           }
