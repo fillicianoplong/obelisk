@@ -1,0 +1,6 @@
+Bundled sample document cat photo
+
+Image: Cat (Pixabay id 2083492)
+Source: https://pixabay.com/photos/cat-kitten-pet-animal-cute-2083492/
+License: Pixabay Content License — https://pixabay.com/service/license/
+File in repository: assets/sample-document/cat-photo.jpg
