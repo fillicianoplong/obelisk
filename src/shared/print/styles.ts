@@ -81,19 +81,20 @@ p.print-block, blockquote.print-block {
 .print-table th,
 .print-table td {
   border: 1px solid ${PRINT_COLORS.border} !important;
-  padding: 6px 8px !important;
+  padding: 3px 8px !important;
   vertical-align: top;
   word-break: break-word;
   height: auto;
   overflow: visible;
+  line-height: 1.15;
 }
 .print-table .print-cell-body {
   white-space: pre-wrap;
-  line-height: 1.5;
+  line-height: 1.15;
 }
 .print-table tr {
-  break-inside: avoid;
-  page-break-inside: avoid;
+  break-inside: auto;
+  page-break-inside: auto;
   height: auto;
 }
 .print-table tbody {
