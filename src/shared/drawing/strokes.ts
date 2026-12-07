@@ -37,6 +37,17 @@ export type PenWidthKey = keyof typeof PEN_WIDTHS;
 
 export type DrawingTool = 'pen' | 'highlighter' | 'eraser' | 'line';
 
+/** Preset sizes (document units) offered in the pen and highlighter dropdowns. */
+export const PEN_SIZE_PRESETS = [1, 2, 3, 4, 6, 8, 12] as const;
+export const HIGHLIGHTER_SIZE_PRESETS = [8, 12, 16, 20, 28] as const;
+export const PEN_SIZE_RANGE = { min: 0.5, max: 24 } as const;
+export const HIGHLIGHTER_SIZE_RANGE = { min: 4, max: 48 } as const;
+export const DEFAULT_PEN_SIZE = 3;
+export const DEFAULT_HIGHLIGHTER_SIZE = 16;
+export const DEFAULT_HIGHLIGHTER_COLOR = '#FACC15';
+/** Eraser hit radius in document units. */
+export const ERASER_RADIUS = 10;
+
 export function strokePointsLiteral(points: readonly Point[]): string {
   return points.map((point) => `${point.x},${point.y}`).join(' ');
 }
@@ -134,4 +145,37 @@ export function removeStrokeAtIndex(strokes: readonly Stroke[], index: number): 
 export function isHighlighterColor(color: string): boolean {
   const normalized = color.toLowerCase();
   return (HIGHLIGHTER_COLORS as readonly string[]).includes(normalized);
+}
+/** True for strokes made with the highlighter, including older ones stored by palette color. */
+export function isHighlighterStroke(stroke: Pick<Stroke, 'color' | 'highlighter'>): boolean {
+  return stroke.highlighter === true || isHighlighterColor(stroke.color);
+}
+
+/**
+ * Indices of strokes the eraser touches while moving from one point to the
+ * next, so a drag removes everything it crosses.
+ */
+export function strokeIndicesAlongPath(
+  strokes: readonly Stroke[],
+  from: Point,
+  to: Point,
+  radius: number = ERASER_RADIUS,
+): number[] {
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  const steps = Math.max(1, Math.ceil(length / Math.max(radius / 2, 1)));
+  const hits = new Set<number>();
+  for (let step = 0; step <= steps; step += 1) {
+    const x = from.x + ((to.x - from.x) * step) / steps;
+    const y = from.y + ((to.y - from.y) * step) / steps;
+    for (let index = 0; index < strokes.length; index += 1) {
+      if (hits.has(index)) {
+        continue;
+      }
+      const stroke = strokes[index]!;
+      if (strokeHitDistance(stroke, x, y) <= radius + stroke.width / 2) {
+        hits.add(index);
+      }
+    }
+  }
+  return [...hits].sort((a, b) => a - b);
 }

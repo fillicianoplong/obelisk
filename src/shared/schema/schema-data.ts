@@ -1123,6 +1123,9 @@ export const documentSchema: JsonSchema = {
         },
         "color": {
           "$ref": "#/$defs/color"
+        },
+        "highlighter": {
+          "type": "boolean"
         }
       }
     },

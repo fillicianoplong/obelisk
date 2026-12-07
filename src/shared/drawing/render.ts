@@ -1,5 +1,5 @@
 import type { Stroke } from '../schema/types.js';
-import { isHighlighterColor, strokePointsLiteral } from './strokes.js';
+import { isHighlighterStroke, strokePointsLiteral } from './strokes.js';
 import { strokeDisplayColor, strokeExportColor } from './colors.js';
 
 export interface StrokeRenderOptions {
@@ -13,24 +13,30 @@ function strokePaint(stroke: Stroke, options: StrokeRenderOptions): { color: str
   const base = options.forExport === true || options.useDocumentColors === true
     ? strokeExportColor(stroke.color)
     : strokeDisplayColor(stroke.color, options.darkTheme === true);
-  const highlighter = isHighlighterColor(stroke.color);
+  const highlighter = isHighlighterStroke(stroke);
   return {
     color: base,
-    opacity: highlighter ? 0.45 : 1,
+    opacity: highlighter ? 0.4 : 1,
   };
 }
 
 export function strokeSvgAttributes(stroke: Stroke, options: StrokeRenderOptions = {}): Record<string, string> {
   const paint = strokePaint(stroke, options);
-  return {
+  const highlighter = isHighlighterStroke(stroke);
+  const attrs: Record<string, string> = {
     fill: 'none',
     stroke: paint.color,
     'stroke-width': String(stroke.width),
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
+    // A highlighter has a flat, chisel-like tip and darkens what is under it.
+    'stroke-linecap': highlighter ? 'butt' : 'round',
+    'stroke-linejoin': highlighter ? 'bevel' : 'round',
     'stroke-opacity': String(paint.opacity),
     points: strokePointsLiteral(stroke.points),
   };
+  if (highlighter) {
+    attrs.style = 'mix-blend-mode: multiply';
+  }
+  return attrs;
 }
 
 export function renderStrokeElement(
@@ -60,8 +66,12 @@ export function renderStrokesSvg(
   svg.setAttribute('width', String(width));
   svg.setAttribute('height', String(height));
   svg.setAttribute('aria-hidden', 'true');
-  strokes.forEach((stroke, index) => {
-    svg.append(renderStrokeElement(doc, stroke, index, options));
-  });
+  for (const highlighterPass of [true, false]) {
+    strokes.forEach((stroke, index) => {
+      if (isHighlighterStroke(stroke) === highlighterPass) {
+        svg.append(renderStrokeElement(doc, stroke, index, options));
+      }
+    });
+  }
   return svg;
 }
