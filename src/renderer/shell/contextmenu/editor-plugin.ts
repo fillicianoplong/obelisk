@@ -252,6 +252,11 @@ function lockGutterForBlockMenu(
 
 function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEvent): void {
   event.preventDefault();
+  view.dom.ownerDocument.querySelectorAll('.block-gutter-tooltip').forEach((tip) => {
+    if (tip instanceof HTMLElement) {
+      tip.dataset.open = 'false';
+    }
+  });
   noteLiveSelection();
   try {
     const grip = anchorFromBlockGrip(view, event.target, event);
