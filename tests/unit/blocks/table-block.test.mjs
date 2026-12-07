@@ -421,7 +421,7 @@ test('Mod-b bolds every cell in a multi-cell table range from the editor keymap'
 test('a plain table cell click focuses the cell on mouseup instead of deferred reaffirm', async () => {
   const viewSource = await readFile(path.join(root, 'src/renderer/blocks/table/view.ts'), 'utf8');
   assert.doesNotMatch(viewSource, /reaffirmTableSelection/);
-  assert.match(viewSource, /pendingClick !== null[\s\S]*this\.focusCell\(pendingClick\.row, pendingClick\.col, false\)/);
+  assert.match(viewSource, /pendingClick !== null[\s\S]*this\.focusCell\(pendingClick\.row, pendingClick\.col, false,/);
   assert.match(viewSource, /this\.dragAnchor = \{ row, col \};/);
   assert.doesNotMatch(viewSource, /mousedown[\s\S]*setTimeout\(\(\) => {\s*reaffirmTableSelection/);
 });

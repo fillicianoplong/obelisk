@@ -72,8 +72,7 @@ function chooseSlash(view, word) {
   dispatchEditorKeyDown(view, 'Enter');
 }
 
-test('/image inserts an empty image block with a gap caret after it', async () => {
-  const { NodeSelection } = await import('prosemirror-state');
+test('/image inserts an empty image block with the gap caret after it', async () => {
   const { slashMenuState } = await loadRenderer(slashUrl);
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
   try {
@@ -85,11 +84,8 @@ test('/image inserts an empty image block with a gap caret after it', async () =
     const payload = JSON.parse(image.attrs.payload);
     assert.equal(payload.sha256, '');
     assert.equal(view.state.doc.childCount, 1);
-    assert.ok(view.state.selection instanceof NodeSelection);
-    dispatchEditorKeyDown(view, 'Enter');
-    assert.equal(view.state.doc.child(1).type.name, 'paragraph');
-    assert.equal(view.state.selection.$from.parent.type.name, 'paragraph');
-    assert.equal(view.state.selection.$from.index(0), 1);
+    const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
+    assert.equal(blockGapCaretState(view.state)?.blockIndex, 0);
     const drop = view.dom.querySelector('.image-placeholder');
     assert.ok(drop, 'empty image shows a drop area');
     assert.equal(drop.querySelector('input[type="file"]') !== null, true);
@@ -110,9 +106,6 @@ test('/signature inserts a signature block with a line and draw, type, and image
     assert.equal(payload.sha256, '');
     assert.equal(payload.line, true);
     assert.equal(view.state.doc.childCount, 1);
-    dispatchEditorKeyDown(view, 'Enter');
-    assert.equal(view.state.doc.child(1).type.name, 'paragraph');
-    assert.equal(view.state.selection.$from.index(0), 1);
     assert.ok(view.dom.querySelector('.signature-block-line'));
     const tabs = [...view.dom.querySelectorAll('.signature-composer-tab')].map((node) => node.textContent);
     assert.deepEqual(tabs, ['Draw', 'Type', 'Image']);
@@ -125,7 +118,7 @@ test('/signature inserts a signature block with a line and draw, type, and image
   }
 });
 
-test('/equation opens a dialog and uses a gap caret until Enter adds a paragraph', async () => {
+test('/equation opens a dialog after inserting a formula block', async () => {
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
   try {
     chooseSlash(view, 'equation');

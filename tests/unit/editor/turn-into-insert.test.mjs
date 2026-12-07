@@ -47,8 +47,9 @@ test('Turn into lists every block type and converts a paragraph', async () => {
     next = state.apply(tr);
   }), true);
   assert.equal(next.doc.child(0).attrs.blockType, 'image');
-  assert.equal(next.doc.child(1).type.name, 'paragraph');
-  assert.equal(next.selection.$from.parent.type.name, 'paragraph');
+  assert.equal(next.doc.childCount, 1);
+  const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
+  assert.equal(blockGapCaretState(next)?.blockIndex, 0);
 });
 
 test('Insert block adds the chosen type above or below the nearest block', async () => {
@@ -61,8 +62,8 @@ test('Insert block adds the chosen type above or below the nearest block', async
   assert.equal(insertSideForClientY(100, 0, 90), 'above');
   const belowLabels = menuEntryLabels(composeContextMenu('image', { insertSide: 'below' }));
   const aboveLabels = menuEntryLabels(composeContextMenu('signature', { insertSide: 'above' }));
-  assert.ok(belowLabels.includes('Insert block'));
-  assert.ok(aboveLabels.includes('Insert block'));
+  assert.ok(belowLabels.includes('Insert'));
+  assert.ok(aboveLabels.includes('Insert'));
   assert.equal(aboveLabels.includes('Turn into'), false);
   let state = insertText(createTabEditorState(), 'Stay');
   let next = state;

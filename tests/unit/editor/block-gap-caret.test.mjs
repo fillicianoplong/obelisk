@@ -49,15 +49,15 @@ function documentWithBlocks(blocks) {
   };
 }
 
-test('insert table command leaves a gap caret without a trailing paragraph', async () => {
+test('insert table command selects the first cell without a trailing paragraph', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { insertTableCommand } = await loadRenderer(tableCommandsUrl);
-  const { blockGapCaretState } = await loadRenderer(gapUrl);
+  const { tableSelectionState } = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
   let state = createTabEditorState();
   assert.ok(insertTableCommand()(state, (tr) => { state = state.apply(tr); }));
-  assert.equal(state.doc.childCount, 2);
-  assert.ok(state.selection instanceof NodeSelection);
-  assert.equal(blockGapCaretState(state)?.side, 'after');
+  const tableIndex = [...Array(state.doc.childCount)].findIndex((_, i) => state.doc.child(i).attrs.blockType === 'table');
+  assert.ok(tableIndex >= 0);
+  assert.deepEqual(tableSelectionState(state).active, { blockIndex: tableIndex, row: 0, col: 0 });
 });
 
 test('Enter from the gap caret inserts a paragraph below', async () => {
