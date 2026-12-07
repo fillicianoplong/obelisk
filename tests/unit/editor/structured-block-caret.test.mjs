@@ -148,7 +148,8 @@ test('ArrowDown past a table lands in the next paragraph', async () => {
   }
 });
 
-test('ArrowDown past the last table inserts a new paragraph', async () => {
+test('ArrowDown past the last table lands the gap caret on the table', async () => {
+  const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
   const { view, restore } = await editorView([
     paragraph('Only'),
     tableBlock(),
@@ -158,6 +159,10 @@ test('ArrowDown past the last table inserts a new paragraph', async () => {
     const end = 1 + first.content.size;
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));
     dispatchEditorKeyDown(view, 'ArrowDown');
+    assert.equal(view.state.doc.childCount, 2);
+    assert.ok(view.state.selection instanceof NodeSelection);
+    assert.equal(blockGapCaretState(view.state)?.blockIndex, 1);
+    dispatchEditorKeyDown(view, 'Enter');
     assert.equal(view.state.doc.childCount, 3);
     assert.ok(view.state.selection instanceof TextSelection);
     assert.equal(view.state.selection.$head.index(0), 2);
@@ -186,9 +191,10 @@ test('with a table selected, ArrowDown opens the text block below', async () => 
   }
 });
 
-test('inserting a drawing block then leaving it via arrow keeps a text caret', async () => {
+test('inserting a drawing block then leaving it via arrow keeps the gap caret', async () => {
   const { insertDrawingCommand } = await loadRenderer(drawingCommandsUrl);
   const { landCaretAfterExitBlock } = await loadRenderer(caretUrl);
+  const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
   const { view, restore } = await editorView([paragraph('')]);
   try {
     let state = view.state;
@@ -196,11 +202,12 @@ test('inserting a drawing block then leaving it via arrow keeps a text caret', a
     view.updateState(state);
     const blockIndex = 1;
     assert.equal(view.state.doc.child(blockIndex).attrs.blockType, 'drawing');
+    assert.equal(blockGapCaretState(view.state)?.blockIndex, blockIndex);
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, view.state.doc.child(0).nodeSize)));
     landCaretAfterExitBlock(view, blockIndex);
-    assert.ok(view.state.selection instanceof TextSelection);
-    assert.equal(view.state.selection.$head.parentOffset, 0);
-    assert.equal(view.state.doc.childCount, 3);
+    assert.ok(view.state.selection instanceof NodeSelection);
+    assert.equal(blockGapCaretState(view.state)?.blockIndex, blockIndex);
+    assert.equal(view.state.doc.childCount, 2);
   } finally {
     view.destroy();
     restore();

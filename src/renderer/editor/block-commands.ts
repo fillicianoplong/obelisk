@@ -5,6 +5,7 @@ import type { JsonObject } from '../../shared/ipc/types.js';
 import type { TextBlockKind } from './schema/index.js';
 import { blockNodeFromJson, cloneBlockWithNewId } from './schema/mapping.js';
 import { withNewBlockIds } from '../../shared/document/block-ids.js';
+import { isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
 import {
   blockTypeNeedsTrailingParagraphFromJson,
   withTrailingParagraphAfterStructured,
@@ -132,10 +133,14 @@ export function pasteBlockJson(
   }
   const pos = docInsertPos(tr.doc, after);
   const next = tr.insert(pos, node);
+  const blockIndex = next.doc.resolve(pos).index(0);
+  const inserted = next.doc.child(blockIndex);
+  if (isComplexBlockGapCaret(inserted)) {
+    return setBlockGapCaretAfter(next, blockIndex);
+  }
   if (!blockTypeNeedsTrailingParagraphFromJson(withId)) {
     return next;
   }
-  const blockIndex = next.doc.resolve(pos).index(0);
   return withTrailingParagraphAfterStructured(next, blockIndex, mint);
 }
 
