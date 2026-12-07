@@ -173,15 +173,14 @@ export function contextMenuEditorPlugin(tabId: string) {
         }
         const node = view.state.doc.child(blockIndex);
         lockBlockMenuGutter(view, blockIndex, 'context');
-        const rect = handle.getBoundingClientRect();
         const selection = { selectionAnchor: view.state.selection.anchor, selectionHead: view.state.selection.head };
         void publishContextMenu(view, {
           tabId,
           kind: 'block',
           blockType: proseBlockType(node),
           blockIndex,
-          clientX: rect.right,
-          clientY: rect.top + rect.height / 2,
+          clientX: event.clientX,
+          clientY: event.clientY,
           keyboard: false,
           ...selection,
         });
