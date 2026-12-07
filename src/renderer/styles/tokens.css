@@ -102,6 +102,7 @@
   --size-block-handle-bar: 3px;
   /* Two small controls plus the gap between them. Sits in the page margin. */
   --size-block-gutter: 52px;
+  --size-block-handle-gap: 8px;
   --size-block-selection-inset-y: 6px;
   --size-block-selection-inset-x: 8px;
   --size-block-hover-outline: 1px;
