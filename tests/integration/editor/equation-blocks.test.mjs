@@ -103,27 +103,41 @@ test('AC-10: Equation reference samples render live and a broken fraction shows 
     assert.match(previews[0].message ?? '', /expected/i);
 
     await run(session.client, `commands.setEquationLatex(${equationIndex}, '\\\\frac{a+b}{c}');`);
-    const source = await evaluate(
+    const liveEdit = await evaluate(
       session.client,
       `(() => {
-        const field = document.querySelector('.equation-source');
-        if (!field) {
-          return null;
+        const block = document.querySelector('.equation-block');
+        if (!block) {
+          return 'no block';
         }
-        const old = field.value;
-        field.focus();
-        field.value = old + ' + d';
+        block.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+        const field = document.querySelector('[data-equation-dialog] textarea');
+        if (!field) {
+          return 'no dialog';
+        }
+        field.value = field.value + ' + d';
         field.dispatchEvent(new Event('input', { bubbles: true }));
-        return field.value;
+        const hasPreview = document.querySelector('.equation-dialog-preview .katex') !== null;
+        return hasPreview ? field.value : 'no preview';
       })()`,
     );
-    assert.equal(source, '\\frac{a+b}{c} + d');
+    assert.equal(liveEdit, '\\frac{a+b}{c} + d');
+
+    await run(session.client, `commands.setEquationLatex(${equationIndex}, '');`);
+    const blockCount = await evaluate(
+      session.client,
+      `(() => {
+        const blocks = document.querySelector('[data-region="page-editor"]').editorCommands.blockSnapshot();
+        return blocks.filter((block) => block.type === 'formula').length;
+      })()`,
+    );
+    assert.equal(blockCount, 1);
     previews = await evaluate(
       session.client,
       `document.querySelector('[data-region="page-editor"]').editorCommands.equationPreviews()`,
     );
     assert.equal(previews[0].error, false);
-    assert.equal(previews[0].hasKatex, true);
+    assert.equal(previews[0].hasKatex, false);
   } finally {
     await finish();
   }
