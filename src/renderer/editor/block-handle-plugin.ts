@@ -407,7 +407,7 @@ const BLOCK_CONTENT_SELECTOR = 'p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, p
 
 const DRAG_START_PX = 4;
 
-function blockContentElement(view: EditorView, blockIndex: number): HTMLElement | null {
+export function blockContentElement(view: EditorView, blockIndex: number): HTMLElement | null {
   const pos = blockPosAtIndex(view.state.doc, blockIndex) + 1;
   const dom = view.nodeDOM(pos);
   if (dom instanceof HTMLElement) {
@@ -429,7 +429,7 @@ function blockContentElement(view: EditorView, blockIndex: number): HTMLElement 
   return null;
 }
 
-function gapCenterY(view: EditorView, dropIndex: number): number | null {
+export function gapCenterY(view: EditorView, dropIndex: number): number | null {
   const { doc } = view.state;
   try {
     if (dropIndex <= 0) {
