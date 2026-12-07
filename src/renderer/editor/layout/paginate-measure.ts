@@ -125,6 +125,9 @@ export function segmentTallLineRects(
   heightScale: number,
   element?: HTMLElement,
 ): DOMRect[] {
+  if (element?.closest('.obelisk-table') !== null) {
+    return rects;
+  }
   const scale = Number.isFinite(heightScale) && heightScale > 0 ? heightScale : 1;
   const lineCss = element === undefined ? 0 : estimatedLineHeightCss(element);
   const out: DOMRect[] = [];
