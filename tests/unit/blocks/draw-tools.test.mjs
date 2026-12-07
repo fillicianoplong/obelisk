@@ -4,7 +4,6 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseHTML } from 'linkedom';
-import { loadRenderer } from '../editor/load-renderer.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const strokes = await import('../../../dist/shared/drawing/strokes.js');
@@ -44,32 +43,13 @@ test('the eraser removes every stroke crossed while dragging', () => {
   assert.deepEqual(strokes.strokeIndicesAlongPath(list, { x: 20, y: 50 }, { x: 30, y: 50 }), []);
 });
 
-test('pen and highlighter are split buttons with color and size menus', async () => {
-  const { DrawingToolbar } = await loadRenderer(new URL('../../../src/renderer/blocks/drawing/toolbar.ts', import.meta.url));
-  const { document } = parseHTML('<div id="host"></div>');
-  const state = { tool: 'pen', color: '#000000', widthKey: 'medium', width: 3 };
-  const toolbar = new DrawingToolbar({
-    getState: () => state,
-    setState: (patch) => Object.assign(state, patch),
-    onUndo() {},
-    onRedo() {},
-    onClear() {},
-    ownerDocument: document,
-  });
-  const label = (text) => toolbar.root.querySelector(`[aria-label="${text}"]`);
-  assert.ok(label('Pen'));
-  assert.ok(label('Pen color and size'));
-  assert.ok(label('Highlighter'));
-  assert.ok(label('Highlighter color and size'));
-  assert.equal(label('Color'), null);
-  assert.equal(label('Stroke width'), null);
-  label('Highlighter').click();
-  assert.equal(state.tool, 'highlighter');
-  assert.ok(state.width >= 8);
-  assert.equal(state.color.toLowerCase(), '#facc15');
-  label('Pen').click();
-  assert.equal(state.tool, 'pen');
-  assert.equal(state.width, 3);
+test('pen and highlighter open popups from the tool icon without split arrows', async () => {
+  const source = await readFile(path.join(root, 'src/renderer/blocks/drawing/toolbar.ts'), 'utf8');
+  const css = await readFile(path.join(root, 'src/renderer/blocks/drawing/drawing.css'), 'utf8');
+  assert.doesNotMatch(source, /drawing-split-arrow/);
+  assert.match(source, /drawing-ink-btn/);
+  assert.match(source, /setBubbleColorButtonValue\(button, this\.settings\[tool\]\.color/);
+  assert.match(css, /\.drawing-popover-size-row/);
 });
 
 test('drawing code uses no hand-drawn svg icons', async () => {

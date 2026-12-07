@@ -12,7 +12,7 @@ import {
 } from '../../../shared/drawing/strokes.js';
 import { FONT_HIGHLIGHT_COLORS, FONT_TEXT_COLORS } from '../../editor/font-dialog.js';
 import { BubbleToolbar } from '../bubble/bubble-toolbar.js';
-import { trackNativeColorPicker } from '../bubble/color-swatch-menu.js';
+import { setBubbleColorButtonValue, trackNativeColorPicker } from '../bubble/color-swatch-menu.js';
 import { placeMenuInFront, restoreParkedMenu } from '../bubble/place-floating-menu.js';
 import { cloneToolIcon } from './icons.js';
 
@@ -61,18 +61,13 @@ export type DrawingToolbarPopover = InkTool | null;
 
 const INK_LABEL: Record<InkTool, string> = { pen: 'Pen', highlighter: 'Highlighter' };
 
-/**
- * Pen, highlighter, line and eraser. Pen and highlighter are split buttons:
- * the left half picks the tool and the arrow opens its color and size menu.
- */
+/** Pen, highlighter, line, and eraser. Ink tools open a compact colour and size popup from the tool icon. */
 export class DrawingToolbar {
   readonly bubble: BubbleToolbar;
 
   private readonly callbacks: DrawingToolbarCallbacks;
 
   private readonly toolButtons = new Map<DrawingTool, HTMLButtonElement>();
-
-  private readonly arrows = new Map<InkTool, HTMLButtonElement>();
 
   private readonly hosts = new Map<InkTool, HTMLElement>();
 
@@ -131,6 +126,13 @@ export class DrawingToolbar {
     for (const [tool, button] of this.toolButtons) {
       button.setAttribute('aria-pressed', tool === state.tool ? 'true' : 'false');
     }
+    for (const tool of ['pen', 'highlighter'] as const) {
+      const button = this.toolButtons.get(tool);
+      if (button !== undefined) {
+        const fallback = tool === 'highlighter' ? DEFAULT_HIGHLIGHTER_COLOR : DEFAULT_INK;
+        setBubbleColorButtonValue(button, this.settings[tool].color, fallback);
+      }
+    }
   }
 
   private applyTool(tool: DrawingTool): void {
@@ -161,9 +163,13 @@ export class DrawingToolbar {
     menu.replaceChildren();
     const current = this.settings[tool];
     const palette = tool === 'highlighter' ? FONT_HIGHLIGHT_COLORS : FONT_TEXT_COLORS;
+    const fallback = tool === 'highlighter' ? DEFAULT_HIGHLIGHTER_COLOR : DEFAULT_INK;
+
+    const body = doc.createElement('div');
+    body.className = 'drawing-popover-body';
 
     const colorPanel = doc.createElement('div');
-    colorPanel.className = 'bubble-color-menu';
+    colorPanel.className = 'bubble-color-menu drawing-popover-colors';
     colorPanel.setAttribute('role', 'listbox');
     for (const color of palette) {
       const swatch = doc.createElement('button');
@@ -173,8 +179,9 @@ export class DrawingToolbar {
       swatch.title = color;
       swatch.setAttribute('aria-label', color);
       swatch.setAttribute('role', 'option');
-      swatch.dataset.color = color;
-      swatch.setAttribute('aria-selected', current.color.toLowerCase() === color.toLowerCase() ? 'true' : 'false');
+      const selected = current.color.toLowerCase() === color.toLowerCase();
+      swatch.setAttribute('aria-selected', selected ? 'true' : 'false');
+      swatch.classList.toggle('is-selected', selected);
       swatch.addEventListener('mousedown', (event) => event.preventDefault());
       swatch.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -188,7 +195,7 @@ export class DrawingToolbar {
     const customInput = doc.createElement('input');
     customInput.type = 'color';
     customInput.className = 'bubble-color-input';
-    customInput.value = COLOR_PATTERN.test(current.color) ? current.color.toLowerCase() : DEFAULT_INK;
+    customInput.value = COLOR_PATTERN.test(current.color) ? current.color.toLowerCase() : fallback;
     customInput.setAttribute('aria-label', 'Custom color');
     customInput.addEventListener('mousedown', (event) => event.stopPropagation());
     trackNativeColorPicker(customInput);
@@ -201,12 +208,10 @@ export class DrawingToolbar {
     });
     customRow.append(customInput, doc.createTextNode('Custom'));
     colorPanel.append(customRow);
-    menu.append(colorPanel);
+    body.append(colorPanel);
 
-    const sizeTitle = doc.createElement('div');
-    sizeTitle.className = 'drawing-popover-title';
-    sizeTitle.textContent = 'Size';
-    menu.append(sizeTitle);
+    const sizeRow = doc.createElement('div');
+    sizeRow.className = 'drawing-popover-size-row';
     const presets = tool === 'highlighter' ? HIGHLIGHTER_SIZE_PRESETS : PEN_SIZE_PRESETS;
     const sizes = doc.createElement('div');
     sizes.className = 'drawing-popover-sizes';
@@ -237,7 +242,7 @@ export class DrawingToolbar {
       });
       sizes.append(option);
     }
-    menu.append(sizes);
+    sizeRow.append(sizes);
 
     const range = tool === 'highlighter' ? HIGHLIGHTER_SIZE_RANGE : PEN_SIZE_RANGE;
     const slider = doc.createElement('input');
@@ -257,7 +262,9 @@ export class DrawingToolbar {
         button.setAttribute('aria-pressed', Number(button.dataset.size) === this.settings[tool].width ? 'true' : 'false');
       });
     });
-    menu.append(slider);
+    sizeRow.append(slider);
+    body.append(sizeRow);
+    menu.append(body);
   }
 
   private setPopover(next: DrawingToolbarPopover): void {
@@ -266,15 +273,15 @@ export class DrawingToolbar {
     for (const tool of ['pen', 'highlighter'] as const) {
       const menu = this.menus.get(tool);
       const host = this.hosts.get(tool);
-      const arrow = this.arrows.get(tool);
-      if (menu === undefined || host === undefined || arrow === undefined) {
+      const button = this.toolButtons.get(tool);
+      if (menu === undefined || host === undefined || button === undefined) {
         continue;
       }
       const open = next === tool;
-      arrow.setAttribute('aria-expanded', open ? 'true' : 'false');
+      button.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (open) {
         this.renderMenu(tool);
-        placeMenuInFront(menu, arrow);
+        placeMenuInFront(menu, button);
       } else if (previous === tool || !menu.hidden) {
         restoreParkedMenu(menu, host);
       }
@@ -326,32 +333,27 @@ export class DrawingToolbar {
 
     const buildInk = (tool: InkTool): void => {
       const host = doc.createElement('span');
-      host.className = 'drawing-split-host';
-      const main = iconButton(doc, tool, INK_LABEL[tool]);
-      main.classList.add('drawing-split-main');
-      main.append(cloneToolIcon(tool, doc));
-      main.dataset.tool = tool;
-      main.addEventListener('click', () => {
-        this.applyTool(tool);
-        this.setPopover(null);
-        this.sync();
-      });
-      const arrow = iconButton(doc, `${tool}-options`, `${INK_LABEL[tool]} color and size`);
-      arrow.classList.add('drawing-split-arrow');
-      arrow.append(cloneToolIcon('more', doc));
-      arrow.setAttribute('aria-haspopup', 'true');
-      arrow.setAttribute('aria-expanded', 'false');
-      arrow.addEventListener('click', (event) => {
+      host.className = 'drawing-ink-host';
+      const button = iconButton(doc, tool, INK_LABEL[tool]);
+      button.classList.add('drawing-ink-btn', 'bubble-color-btn');
+      button.append(cloneToolIcon(tool, doc));
+      button.dataset.tool = tool;
+      button.setAttribute('aria-haspopup', 'true');
+      button.setAttribute('aria-expanded', 'false');
+      const fallback = tool === 'highlighter' ? DEFAULT_HIGHLIGHTER_COLOR : DEFAULT_INK;
+      setBubbleColorButtonValue(button, this.settings[tool].color, fallback);
+      button.addEventListener('click', (event) => {
         event.stopPropagation();
+        this.applyTool(tool);
         this.setPopover(this.openPopover === tool ? null : tool);
+        this.sync();
       });
       const menu = doc.createElement('div');
       menu.className = 'drawing-popover';
       menu.setAttribute('aria-label', `${INK_LABEL[tool]} color and size`);
       menu.hidden = true;
-      host.append(main, arrow, menu);
-      this.toolButtons.set(tool, main);
-      this.arrows.set(tool, arrow);
+      host.append(button, menu);
+      this.toolButtons.set(tool, button);
       this.hosts.set(tool, host);
       this.menus.set(tool, menu);
       this.bubble.register({ id: `tool-${tool}`, node: host, pinned: true });
