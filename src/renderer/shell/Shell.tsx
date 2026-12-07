@@ -212,6 +212,7 @@ export function Shell() {
   const paragraphDialogOpenRef = useRef(paragraphDialogOpen);
   paragraphDialogOpenRef.current = paragraphDialogOpen;
   const paragraphDialogBlockRangeRef = useRef<{ from: number; to: number } | null>(null);
+  const paragraphDialogBlockIndicesRef = useRef<number[] | null>(null);
   const [spellingOn, setSpellingOn] = useState(true);
   const [showPageEdges, setShowPageEdges] = useState(true);
   const [zoom, setZoom] = useState<ZoomPreset>(() => zoomFromSaved(window.obeliskZoom));
@@ -1199,11 +1200,15 @@ export function Shell() {
             editorCommands?: {
               selectedBlockCount?: () => number;
               selectedBlockRange?: () => { from: number; to: number } | null;
+              selectedBlockIndices?: () => number[];
               holdBlockSelectionForParagraphDialog?: () => void;
               proseMirrorState?: () => EditorState;
             };
           }>('[data-region="page-editor"]');
           const selectedBlocks = page?.editorCommands?.selectedBlockCount?.() ?? 0;
+          paragraphDialogBlockIndicesRef.current = selectedBlocks > 1
+            ? page?.editorCommands?.selectedBlockIndices?.() ?? null
+            : null;
           paragraphDialogBlockRangeRef.current = selectedBlocks > 1
             ? page?.editorCommands?.selectedBlockRange?.() ?? null
             : null;
@@ -1632,6 +1637,7 @@ export function Shell() {
             setParagraphDialogEditor(null);
             setParagraphDialogShowScope(false);
             paragraphDialogBlockRangeRef.current = null;
+            paragraphDialogBlockIndicesRef.current = null;
             document.querySelector<HTMLElement & {
               editorCommands?: { releaseBlockSelectionForParagraphDialog?: () => void };
             }>('[data-region="page-editor"]')?.editorCommands?.releaseBlockSelectionForParagraphDialog?.();
@@ -1645,15 +1651,22 @@ export function Shell() {
               editorCommands?: {
                 applyParagraphDialog?: (options: ReturnType<typeof paragraphDialogApplyOptions> & {
                   selectedBlockRange?: { from: number; to: number } | null;
+                  selectedBlockIndices?: readonly number[] | null;
                 }) => boolean;
                 releaseBlockSelectionForParagraphDialog?: () => void;
               };
             }>('[data-region="page-editor"]');
             const options = paragraphDialogApplyOptions(value);
-            if (value.scope === 'selection' && paragraphDialogBlockRangeRef.current !== null) {
-              options.selectedBlockRange = paragraphDialogBlockRangeRef.current;
+            if (value.scope === 'selection') {
+              if (paragraphDialogBlockIndicesRef.current !== null && paragraphDialogBlockIndicesRef.current.length > 0) {
+                options.selectedBlockIndices = paragraphDialogBlockIndicesRef.current;
+              }
+              if (paragraphDialogBlockRangeRef.current !== null) {
+                options.selectedBlockRange = paragraphDialogBlockRangeRef.current;
+              }
             }
             paragraphDialogBlockRangeRef.current = null;
+            paragraphDialogBlockIndicesRef.current = null;
             page?.editorCommands?.releaseBlockSelectionForParagraphDialog?.();
             if (value.scope === 'document') {
               setTabs((current) => {

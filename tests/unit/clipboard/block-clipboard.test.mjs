@@ -215,14 +215,20 @@ test('rich HTML and plain text flavors are written for copied blocks', async () 
 });
 
 function selectBlocks(view, blockHandlePluginKey, finishBlockRangeTransaction, from, to) {
+  const indices = [];
+  for (let index = from; index <= to; index += 1) {
+    indices.push(index);
+  }
   let tr = finishBlockRangeTransaction(view.state.tr, from, to);
   tr = tr.setMeta(blockHandlePluginKey, {
     anchor: from,
+    selected: indices,
     from,
     to,
     drag: null,
     hoverBlock: null,
     hoverPinned: false,
+    retainForParagraphDialog: false,
   });
   view.dispatch(tr);
 }
@@ -268,6 +274,41 @@ test('AC-15: Ctrl+X on the only selected block removes it and it can be pasted',
     target.destroy();
     restore();
     restoreTarget();
+  }
+});
+
+test('Ctrl+C copies disjoint selected blocks in document order', async () => {
+  const { blockHandlePluginKey } = await loadRenderer(blockHandleUrl);
+  const { finishBlockIndicesTransaction } = await loadRenderer(blockMoveUrl);
+  const { view, restore } = await editorView([
+    paragraph('Alpha', id(60)),
+    paragraph('Beta', id(61)),
+    paragraph('Gamma', id(62)),
+    paragraph('Delta', id(63)),
+  ]);
+  try {
+    let tr = finishBlockIndicesTransaction(view.state.tr, [0, 2, 3]);
+    tr = tr.setMeta(blockHandlePluginKey, {
+      anchor: 3,
+      selected: [0, 2, 3],
+      from: 0,
+      to: 3,
+      drag: null,
+      hoverBlock: null,
+      hoverPinned: false,
+      retainForParagraphDialog: false,
+    });
+    view.dispatch(tr);
+    const { data, store } = clipboardStore();
+    const event = new view.dom.ownerDocument.defaultView.Event('copy', { bubbles: true, cancelable: true });
+    event.clipboardData = data;
+    view.dom.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, true);
+    assert.match(store.get('text/plain'), /Alpha[\s\S]*Gamma[\s\S]*Delta/);
+    assert.ok(store.get('text/plain').indexOf('Beta') === -1);
+  } finally {
+    view.destroy();
+    restore();
   }
 });
 

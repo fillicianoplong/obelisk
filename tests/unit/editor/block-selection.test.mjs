@@ -399,6 +399,54 @@ test('the first block in the document keeps block-is-selected when it ends an up
   }
 });
 
+test('Ctrl+click on handles toggles disjoint block selection', async () => {
+  const { selectedBlockIndices, selectedBlockRange, selectedBlockCount } = await loadRenderer(blockHandleUrl);
+  const { view, restore } = await editorViewFromBlocks([
+    paragraph('One'),
+    paragraph('Two'),
+    paragraph('Three'),
+    paragraph('Four'),
+    paragraph('Five'),
+  ]);
+  try {
+    dispatchHandleMouseDown(view, 0);
+    assert.deepEqual(selectedBlockIndices(view.state), [0]);
+    dispatchHandleMouseDown(view, 2, { ctrlKey: true });
+    dispatchHandleMouseDown(view, 4, { ctrlKey: true });
+    assert.deepEqual(selectedBlockIndices(view.state), [0, 2, 4]);
+    assert.equal(selectedBlockCount(view.state), 3);
+    assert.equal(selectedBlockRange(view.state), null);
+    assert.equal(view.dom.querySelectorAll('[data-block-selected="true"]').length, 3);
+
+    dispatchHandleMouseDown(view, 2, { ctrlKey: true });
+    assert.deepEqual(selectedBlockIndices(view.state), [0, 4]);
+    assert.equal(view.dom.querySelectorAll('[data-block-selected="true"]').length, 2);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('Shift+click after Ctrl+click extends from the last clicked handle', async () => {
+  const { selectedBlockIndices } = await loadRenderer(blockHandleUrl);
+  const { view, restore } = await editorViewFromBlocks([
+    paragraph('One'),
+    paragraph('Two'),
+    paragraph('Three'),
+    paragraph('Four'),
+    paragraph('Five'),
+  ]);
+  try {
+    dispatchHandleMouseDown(view, 0);
+    dispatchHandleMouseDown(view, 2, { ctrlKey: true });
+    dispatchHandleMouseDown(view, 4, { shiftKey: true });
+    assert.deepEqual(selectedBlockIndices(view.state), [0, 2, 3, 4]);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
 test('Escape with a text range selected does not select the block', async () => {
   const { selectedBlockCount } = await loadRenderer(blockHandleUrl);
   const { view, restore } = await editorViewFromBlocks([
