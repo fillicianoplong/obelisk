@@ -1020,29 +1020,32 @@ function blockDecorations(state: EditorState): DecorationSet {
   if (hint !== null) {
     decorations.push(hint);
   }
-  let pos = 0;
-  for (let index = 0; index < state.doc.childCount; index += 1) {
-    const node = state.doc.child(index);
-    const blockStart = pos;
-    if (pluginState.hoverBlock === index) {
-      decorations.push(
-        Decoration.node(blockStart, blockStart + node.nodeSize, {
-          class: 'block-is-hovered',
-          'data-block-hovered': 'true',
-        }),
-      );
-    }
-    if (blockIsSelected(pluginState, index)) {
-      decorations.push(
-        Decoration.node(blockStart, blockStart + node.nodeSize, {
-          class: 'block-is-selected',
-          'data-block-selected': 'true',
-        }),
-      );
-    }
-    pos += node.nodeSize;
-  }
   const drag = pluginState.drag;
+  const showBlockChrome = drag === null || drag.dropIndex === null;
+  if (showBlockChrome) {
+    let pos = 0;
+    for (let index = 0; index < state.doc.childCount; index += 1) {
+      const node = state.doc.child(index);
+      const blockStart = pos;
+      if (pluginState.hoverBlock === index) {
+        decorations.push(
+          Decoration.node(blockStart, blockStart + node.nodeSize, {
+            class: 'block-is-hovered',
+            'data-block-hovered': 'true',
+          }),
+        );
+      }
+      if (blockIsSelected(pluginState, index)) {
+        decorations.push(
+          Decoration.node(blockStart, blockStart + node.nodeSize, {
+            class: 'block-is-selected',
+            'data-block-selected': 'true',
+          }),
+        );
+      }
+      pos += node.nodeSize;
+    }
+  }
   if (drag !== null && drag.dropIndex !== null) {
     const dropIndex = drag.dropIndex;
     const dropPos = dropIndex >= state.doc.childCount
@@ -1271,6 +1274,10 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     clearBlockGripTooltipLayout(tooltip);
   };
   const showTooltip = (immediate: boolean): void => {
+    if (view.dom.ownerDocument.querySelector('[data-region="context-menu"]') !== null) {
+      hideTooltip();
+      return;
+    }
     hideTooltip();
     const reveal = (): void => {
       tooltipTimer = null;
@@ -1601,6 +1608,7 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     if (!(event instanceof MouseEvent) || destroyed || view.isDestroyed) {
       return;
     }
+    hideTooltip();
     const target = eventElement(event.target);
     if (target === null) {
       return;
@@ -1871,6 +1879,24 @@ export function blockHandleKeymap(): Record<string, Command> {
 
 export { BLOCK_HANDLE_FOCUS_BINDING } from './keymap/block-handle-keyboard.js';
 
+const GRIP_MODIFIER_KEYS = new Set(['Control', 'Shift', 'Meta', 'Alt']);
+
+function gripModifierSelectHeld(doc: Document): boolean {
+  return doc.documentElement.dataset.gripModifierSelect === 'true';
+}
+
+function setGripModifierSelectHeld(doc: Document, held: boolean): void {
+  if (held) {
+    doc.documentElement.dataset.gripModifierSelect = 'true';
+  } else {
+    delete doc.documentElement.dataset.gripModifierSelect;
+  }
+}
+
+function refreshGripModifierSelect(doc: Document, event: KeyboardEvent): void {
+  setGripModifierSelectHeld(doc, event.ctrlKey || event.metaKey || event.shiftKey);
+}
+
 export function blockHandlePlugin(): Plugin {
   let overlay: BlockHandleOverlay | null = null;
   return new Plugin({
@@ -1932,7 +1958,11 @@ export function blockHandlePlugin(): Plugin {
           const handleState = blockHandleState(view.state);
           if (index !== null) {
             dispatchHover(view, index, false);
-          } else if (!handleState.hoverPinned && handleState.drag === null) {
+          } else if (
+            !handleState.hoverPinned
+            && handleState.drag === null
+            && !gripModifierSelectHeld(view.dom.ownerDocument)
+          ) {
             dispatchHover(view, null, false);
           }
           return false;
@@ -1967,7 +1997,11 @@ export function blockHandlePlugin(): Plugin {
           return false;
         },
         keydown(view, event) {
+          refreshGripModifierSelect(view.dom.ownerDocument, event);
           if (blockHandleState(view.state).drag !== null || blockMenuLocks.has(view)) {
+            return false;
+          }
+          if (GRIP_MODIFIER_KEYS.has(event.key)) {
             return false;
           }
           if (!(event.target instanceof HTMLElement)) {
@@ -1976,7 +2010,9 @@ export function blockHandlePlugin(): Plugin {
           if (event.target.closest('.block-handle') !== null) {
             return false;
           }
-          dispatchHover(view, null, false);
+          if (!gripModifierSelectHeld(view.dom.ownerDocument)) {
+            dispatchHover(view, null, false);
+          }
           return false;
         },
       },
@@ -1984,11 +2020,20 @@ export function blockHandlePlugin(): Plugin {
     view(editorView) {
       overlay = mountBlockHandleOverlay(editorView);
       overlay.sync(editorView);
+      const doc = editorView.dom.ownerDocument;
+      const onModifierKey = (event: KeyboardEvent) => {
+        refreshGripModifierSelect(doc, event);
+      };
+      doc.addEventListener('keydown', onModifierKey, true);
+      doc.addEventListener('keyup', onModifierKey, true);
       return {
         update(view) {
           overlay?.sync(view);
         },
         destroy() {
+          doc.removeEventListener('keydown', onModifierKey, true);
+          doc.removeEventListener('keyup', onModifierKey, true);
+          setGripModifierSelectHeld(doc, false);
           overlay?.destroy();
           overlay = null;
         },
