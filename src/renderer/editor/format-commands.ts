@@ -13,6 +13,7 @@ import {
 import { paragraphMenuCommand } from './paragraph-format-commands.js';
 import { imageLayoutMenuCommand } from '../blocks/image/commands.js';
 import { tableFormatMenuCommand } from '../blocks/table/format-commands.js';
+import { tableSelectionRange } from '../blocks/table/selection.js';
 
 const CHARACTER_MARK_TYPES = [
   'bold',
@@ -270,11 +271,27 @@ export function applyCharacterMarksForTest(
   return applyCommand(state, applyCharacterMarksCommand(marks));
 }
 
+function tableRangeThenTextFormat(menuId: string, textCommand: Command): Command {
+  const tableCommand = tableFormatMenuCommand(menuId);
+  if (tableCommand === null) {
+    return textCommand;
+  }
+  return chainCommands(
+    (state, dispatch) => {
+      if (tableSelectionRange(state) === null) {
+        return false;
+      }
+      return tableCommand(state, dispatch);
+    },
+    textCommand,
+  );
+}
+
 export function editorFormatKeymap(): Record<string, Command> {
   return {
-    'Mod-b': toggleNamedMark('bold'),
-    'Mod-i': toggleNamedMark('italic'),
-    'Mod-u': toggleNamedMark('underline'),
+    'Mod-b': tableRangeThenTextFormat('format-bold', toggleNamedMark('bold')),
+    'Mod-i': tableRangeThenTextFormat('format-italic', toggleNamedMark('italic')),
+    'Mod-u': tableRangeThenTextFormat('format-underline', toggleNamedMark('underline')),
     'Mod-Shift-x': toggleNamedMark('strike'),
     'Mod-Space': clearFormattingCommand(),
     'Mod-\\': clearFormattingCommand(),
