@@ -11,6 +11,38 @@ export function editorFromDocument(document: DocumentMessage): EditorState {
   return createTabEditorState(doc);
 }
 
+export function createRecoveredTab(opened: {
+  recoveryId: string;
+  name: string;
+  document: DocumentMessage;
+  images: IpcImagePayload[];
+}): PageTab {
+  const tabId = `recovery-${opened.recoveryId}`;
+  const editor = editorFromDocument(opened.document);
+  const store = imageStoreForTab(tabId);
+  for (const image of opened.images) {
+    store.put(assetFromPicked(image));
+  }
+  const view = documentView({ baseDocument: opened.document });
+  return {
+    id: tabId,
+    title: opened.name,
+    recoveryId: opened.recoveryId,
+    editor,
+    savedDoc: editor.doc,
+    revision: 0,
+    stat: null,
+    savePhase: null,
+    baseDocument: opened.document,
+    savedView: view,
+    savedPagelessWidth: documentPagelessWidth({ baseDocument: opened.document }),
+    savedPage: pageSetupFromUnknown(opened.document.page),
+    savedHeader: opened.document.header,
+    savedFooter: opened.document.footer,
+    blockIds: blockIdsFromDocument(opened.document),
+  };
+}
+
 export function createOpenedTab(opened: {
   handle: string;
   name: string;
@@ -46,6 +78,45 @@ export interface OpenApply {
   tabs: PageTab[];
   activeId: string;
   message: string | null;
+}
+
+export function applyRecoveredOpen(
+  tabs: readonly PageTab[],
+  activeId: string,
+  result: FileOpenResult,
+): OpenApply {
+  if (result.status === 'cancelled') {
+    return { tabs: tabs as PageTab[], activeId, message: null };
+  }
+  if (result.status === 'ok') {
+    const existing = tabs.find((tab) => tab.recoveryId === result.handle);
+    if (existing) {
+      return {
+        tabs: withoutLoneReplaceableUntitled(tabs, existing.id),
+        activeId: existing.id,
+        message: null,
+      };
+    }
+    const tab = createRecoveredTab({
+      recoveryId: result.handle,
+      name: result.name,
+      document: result.document,
+      images: result.images,
+    });
+    if (tabs.length === 0 || (tabs.length === 1 && isReplaceableUntitledTab(tabs[0]))) {
+      return { tabs: [tab], activeId: tab.id, message: null };
+    }
+    const merged = [...tabs, tab];
+    return {
+      tabs: withoutLoneReplaceableUntitled(merged, tab.id),
+      activeId: tab.id,
+      message: null,
+    };
+  }
+  if (result.status === 'refused' || result.status === 'error') {
+    return { tabs: tabs as PageTab[], activeId, message: result.message };
+  }
+  return { tabs: tabs as PageTab[], activeId, message: 'This recovery copy could not be opened.' };
 }
 
 export function applyOpenResult(
