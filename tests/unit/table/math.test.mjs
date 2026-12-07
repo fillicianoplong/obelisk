@@ -3,10 +3,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { loadRenderer } from '../editor/load-renderer.mjs';
-
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const math = await loadRenderer(new URL('../../../src/shared/table/math/index.ts', import.meta.url));
+const math = await import('../../../dist/shared/table/math/index.js');
 
 function textCell(text) {
   if (text === '') {

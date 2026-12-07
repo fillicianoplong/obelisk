@@ -1,8 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { formatCoverageReport, parseLcov } from './coverage-report.mjs';
+import {
+  formatCoverageReport,
+  formatNfr23GateReport,
+  nfr23CoverageGate,
+  parseLcov,
+} from './coverage-report.mjs';
 import { ensureElectronBinary } from './electron-binary.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -111,6 +116,24 @@ function run(args) {
   });
 }
 
+function expandTestArgs(args) {
+  const expanded = [];
+  for (const arg of args) {
+    const relative = path.normalize(arg).replace(/^(\.\/|\.\\)/, '');
+    const full = path.join(root, relative);
+    if (
+      relative.endsWith('/') ||
+      relative.endsWith('\\') ||
+      (existsSync(full) && statSync(full).isDirectory())
+    ) {
+      expanded.push(...collectTestFiles(full));
+      continue;
+    }
+    expanded.push(relative);
+  }
+  return expanded;
+}
+
 function collectTestFiles(directory) {
   const files = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -159,16 +182,15 @@ console.log(`Electron binary: ${electronBinaryPath}`);
 
 mkdirSync(coverageDir, { recursive: true });
 
-// NFR-23 is a reported 80% line-coverage target, not a failing threshold.
-// Do not pass --test-coverage-lines; that flag fails the process.
+// NFR-23 buckets fail the run when under 80%; see nfr23CoverageGate below.
+// Do not pass --test-coverage-lines; that flag fails the process globally.
 const coverageArgs = [
   '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON',
   '--enable-source-maps',
   '--test',
   '--experimental-test-coverage',
-  '--test-reporter=spec',
   '--test-reporter=lcov',
-  '--test-reporter-destination=stdout',
+  '--test-reporter=spec',
   '--test-coverage-exclude=**/node_modules/**',
   '--test-coverage-exclude=**/tests/**',
   '--test-coverage-exclude=**/*test.mjs',
@@ -176,19 +198,24 @@ const coverageArgs = [
   '--test-coverage-exclude=**/coverage/**',
   '--test-coverage-exclude=**/docs/**',
   '--test-coverage-exclude=**/dist/renderer/**',
-  // Node's coverage tree stores a leaf on a property named "file". A directory
-  // with that name makes the report throw and the run exit 1.
-  '--test-coverage-exclude=**/main/file/**',
+  // Node's coverage tree can store a leaf named "file" under its temp output.
+  // Do not exclude src/main/file; that is the atomic save module (NFR-23).
+  '--test-coverage-exclude=**/.tmp-coverage-file/**',
   '--test-coverage-exclude=**/eslint.config.mjs',
   '--test-coverage-exclude=**/vite.config.mts',
   '--test-coverage-exclude=**/vite.preload.config.mts',
 ];
 
 function runTests(lcovFile, args) {
-  return run([...coverageArgs, `--test-reporter-destination=${lcovFile}`, ...args]);
+  return run([
+    ...coverageArgs,
+    `--test-reporter-destination=${lcovFile}`,
+    '--test-reporter-destination=stdout',
+    ...args,
+  ]);
 }
 
-const extra = process.argv.slice(2);
+const extra = expandTestArgs(process.argv.slice(2));
 let testCode;
 let lcovText;
 
@@ -232,10 +259,21 @@ try {
 }
 
 process.stdout.write(`\n${report}`);
+const gate = nfr23CoverageGate(parseLcov(lcovText), { root });
+const gateReport = formatNfr23GateReport(gate.buckets);
+process.stdout.write(`\n${gateReport}`);
 if (testCode !== 0) {
   process.exit(testCode);
 }
 if (!report.includes('module') || report.includes('No modules were measured.')) {
   console.error('The coverage report did not list any modules.');
+  process.exit(1);
+}
+if (!gate.ok) {
+  for (const bucket of gate.failures) {
+    console.error(
+      `NFR-23 coverage gate failed for ${bucket.label}: ${bucket.linesHit}/${bucket.linesFound} lines covered.`,
+    );
+  }
   process.exit(1);
 }
