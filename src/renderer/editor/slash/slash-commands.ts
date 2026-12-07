@@ -17,6 +17,7 @@ import { createColumnsNode } from '../../blocks/columns/commands.js';
 import { defaultColumnsBody } from '../../blocks/columns/document.js';
 import { caretInsideBlock, createTextBlockNode } from '../block-commands.js';
 import { withTrailingParagraphAfterStructured } from '../structured-block-trailing.js';
+import { isComplexBlockGapCaret, setBlockGapCaretAfter } from '../block-gap-caret.js';
 import { newBlockId } from '../block-id.js';
 import type { TextBlockKind } from '../schema/index.js';
 import {
@@ -207,13 +208,6 @@ function slashBlockNeedsTrailingParagraph(kind: SlashMenuBlockRef['kind']): bool
   switch (kind) {
     case 'divider':
     case 'page-break':
-    case 'columns':
-    case 'image':
-    case 'signature':
-    case 'equation':
-    case 'table':
-    case 'diagram':
-    case 'drawing':
       return true;
     case 'paragraph':
     case 'heading':
@@ -222,6 +216,13 @@ function slashBlockNeedsTrailingParagraph(kind: SlashMenuBlockRef['kind']): bool
     case 'checklist':
     case 'quote':
     case 'code':
+    case 'columns':
+    case 'image':
+    case 'signature':
+    case 'equation':
+    case 'table':
+    case 'diagram':
+    case 'drawing':
       return false;
     default: {
       const unreachable: never = kind;
@@ -304,6 +305,10 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
   const replaced = tr.replaceWith(pos, pos + old.nodeSize, node);
   if (slashBlockNeedsTrailingParagraph(ref.kind)) {
     return withTrailingParagraphAfterStructured(replaced, blockIndex, newBlockId);
+  }
+  const inserted = replaced.doc.child(blockIndex);
+  if (isComplexBlockGapCaret(inserted)) {
+    return setBlockGapCaretAfter(replaced, blockIndex);
   }
   const selection = caretInsideBlock(replaced.doc, blockIndex, 0);
   return replaced.setSelection(selection);
