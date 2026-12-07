@@ -82,7 +82,7 @@ test('formula block mapping emits OMML when MathML is present (FR-57)', async ()
   assert.doesNotMatch(xml, /<w:drawing[\s\S]*equation/);
 });
 
-test('formula block mapping embeds a PNG when conversion is off (FR-56)', async () => {
+test('OBL-68 formula block mapping embeds a PNG when conversion is off (FR-56, AC-11)', async () => {
   const { bytes } = await exportWordDocument({
     view: 'pageless',
     page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
