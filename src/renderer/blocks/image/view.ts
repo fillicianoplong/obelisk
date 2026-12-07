@@ -2,7 +2,7 @@ import type { Node as ProseNode } from 'prosemirror-model';
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import type { DrawingLayer, ImageBlock, Stroke } from '../../../shared/schema/types.js';
-import { DEFAULT_INK } from '../../../shared/drawing/strokes.js';
+import { DEFAULT_INK, DEFAULT_PEN_SIZE } from '../../../shared/drawing/strokes.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { redo, undo } from 'prosemirror-history';
@@ -13,6 +13,7 @@ import { createImagePlaceholderUi, type ImagePlaceholderUi } from './placeholder
 import { defaultImageDrawingLayer, parseImagePayload } from './document.js';
 import { clampImageWidthInches, pixelsPerInch } from './layout.js';
 import { tableNodeViews } from '../table/view.js';
+import { cloneToolIcon } from '../drawing/icons.js';
 import { DrawingToolbar, type DrawingToolbarToolState } from '../drawing/toolbar.js';
 import { bindStrokeSurface, paintStrokeLayer } from '../drawing/stroke-surface.js';
 import { imageDrawModeBlockId, setImageDrawMode, subscribeImageDrawMode } from './draw-mode.js';
@@ -142,6 +143,7 @@ export class ImageBlockView implements NodeView {
     tool: 'pen',
     color: DEFAULT_INK,
     widthKey: 'medium',
+    width: DEFAULT_PEN_SIZE,
   };
 
   private strokeUnbind: (() => void) | null = null;
@@ -228,7 +230,7 @@ export class ImageBlockView implements NodeView {
     this.drawToggleVis.className = 'bubble-btn';
     this.drawToggleVis.setAttribute('aria-label', 'Show or hide drawing');
     this.drawToggleVis.title = 'Show or hide drawing';
-    this.drawToggleVis.textContent = '◐';
+    this.drawToggleVis.append(cloneToolIcon('visibility'));
     this.drawToggleVis.addEventListener('mousedown', (event) => event.preventDefault());
     this.drawToggleVis.addEventListener('click', () => this.runImageCommand('image-drawing-toggle'));
 
@@ -758,9 +760,9 @@ export class ImageBlockView implements NodeView {
     const column = this.view.dom.closest('.page-sheet') ?? this.view.dom;
     if (globalToolbarEnabled(this.view.dom.ownerDocument)) {
       if (drawMode) {
-        this.imageBubble.setPortaledVisible(false);
-        parkBubble(this.imageBubble.root);
-        dockBubbleRoot(this.drawingToolbar.root);
+        this.imageBubble.setPortaledVisible(true);
+        dockBubbleRoot(this.imageBubble.root, this.drawingToolbar.root);
+        dockBubbleRoot(this.drawingToolbar.root, this.imageBubble.root);
       } else {
         this.drawingToolbar.root.hidden = true;
         parkBubble(this.drawingToolbar.root);
