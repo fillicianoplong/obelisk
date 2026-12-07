@@ -48,7 +48,7 @@ test('H-26 export text, alt text, and link text are escaped for Markdown', () =>
   assert.equal(cleaned.includes('\uD800'), false);
 });
 
-test('AC-12 Markdown export maps blocks, images, tables, and alt text', async () => {
+test('OBL-69 AC-12 Markdown export maps blocks, images, tables, and alt text', async () => {
   const document = pagelessDoc([
     { type: 'heading', id: id(3), level: 1, content: [{ type: 'text', text: 'Report' }] },
     { type: 'paragraph', id: id(4), align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [{ type: 'text', text: 'Intro' }] },
