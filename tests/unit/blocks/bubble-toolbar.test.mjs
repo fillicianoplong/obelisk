@@ -129,6 +129,41 @@ test('overflow menu runs commands and renders dividers, not raw ids', async () =
   assert.deepEqual(clicks, ['rotate']);
 });
 
+test('clicking an overflow item still runs its command after a layout during pointerup', async () => {
+  const { BubbleToolbar, bubbleButton } = await loadRenderer(new URL('../../../src/renderer/blocks/bubble/bubble-toolbar.ts', import.meta.url));
+  const { document } = parseHTML('<div id="host" style="width:80px"></div>');
+  const host = document.getElementById('host');
+  const bubble = new BubbleToolbar({ ariaLabel: 'Code', ownerDocument: document });
+  host.append(bubble.root);
+  Object.defineProperty(host, 'clientWidth', { configurable: true, get: () => 80 });
+  Object.defineProperty(host, 'getBoundingClientRect', { configurable: true, value: () => ({ width: 80, left: 0, right: 80, top: 0, bottom: 36, height: 36 }) });
+  bubble.bindHost(host);
+  const clicks = [];
+  const bullets = bubbleButton(document, { label: 'Bulleted list', icon: 'List', title: 'Bulleted list' });
+  bullets.addEventListener('click', () => clicks.push('bullets'));
+  bubble.register({ id: 'lists', node: bullets });
+  for (const slot of bubble.root.querySelectorAll('.bubble-slot, [data-tool-id]')) {
+    Object.defineProperty(slot, 'offsetWidth', { configurable: true, get: () => 80 });
+    Object.defineProperty(slot, 'getBoundingClientRect', { configurable: true, value: () => ({ width: 80, left: 0, right: 80, top: 0, bottom: 36, height: 36 }) });
+  }
+  Object.defineProperty(bubble.root, 'parentElement', { configurable: true, get: () => host });
+  bubble.layout();
+  const more = bubble.root.querySelector('.bubble-more');
+  assert.ok(more);
+  more.click();
+  const menu = [...document.querySelectorAll('.overflow-menu')].find((node) => node.getAttribute('role') === 'menu');
+  assert.ok(menu, 'overflow menu is open');
+  const item = [...menu.querySelectorAll('button')].find((btn) => (btn.textContent ?? '').includes('Bulleted list') || btn.title === 'Bulleted list');
+  assert.ok(item, 'list item is in the overflow');
+  item.dispatchEvent(new document.defaultView.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  item.dispatchEvent(new document.defaultView.MouseEvent('pointerup', { bubbles: true, cancelable: true }));
+  // The dock plugin layouts the toolbar in a microtask after pointerup.
+  bubble.layout();
+  assert.equal(item.isConnected, true, 'layout during pointerup must keep the overflow item');
+  item.dispatchEvent(new document.defaultView.MouseEvent('click', { bubbles: true, cancelable: true }));
+  assert.deepEqual(clicks, ['bullets']);
+});
+
 test('bubbleButton sets a tooltip from the label and optional shortcut', async () => {
   const { bubbleButton } = await loadRenderer(new URL('../../../src/renderer/blocks/bubble/bubble-toolbar.ts', import.meta.url));
   const { document } = parseHTML('<div></div>');

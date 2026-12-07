@@ -3,6 +3,7 @@ import type { EditorView } from 'prosemirror-view';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { tableBubbleSuppressedByOutsideClick, tableSelectionState } from '../blocks/table/selection.js';
 import { syncPortaledBubbles } from '../blocks/bubble/bubble-portal.js';
+import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
 import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
 
 const TOOLBAR_PRIORITY = [
@@ -136,7 +137,10 @@ export function globalBlockToolbarPlugin(): Plugin {
         syncPortaledBubbles(view);
         syncBlockToolbarDock(view);
       };
-      const afterInteraction = () => {
+      const afterInteraction = (event?: Event) => {
+        if (event !== undefined && bubbleInteractionTarget(event.target)) {
+          return;
+        }
         queueMicrotask(run);
         scheduleFrame(doc, run);
       };
