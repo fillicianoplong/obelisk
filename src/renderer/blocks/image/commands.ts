@@ -25,7 +25,7 @@ import {
 import { setImageDrawMode } from './draw-mode.js';
 import { INDENT_LEFT_MAX_IN, INDENT_LEFT_MIN_IN, stepIndentInches } from '../../editor/format/reference.js';
 import { clampImageWidthInches, naturalWidthInches } from './layout.js';
-import { runImagePick } from './pick.js';
+import { runImagePick, runImageReplace } from './pick.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { selectedImageBlock, selectedImageBlockIndex } from './selection.js';
 
@@ -202,6 +202,44 @@ export async function fillImagePlaceholder(
   }
   view.dispatch(tr);
   return null;
+}
+
+function replacementPatch(image: ImageBlock, asset: StoredImageAsset): Partial<Omit<ImageBlock, 'type' | 'id'>> {
+  const old = activeImageStore().get(image.sha256);
+  const sameShape = old !== undefined
+    && old.pixelWidth === asset.pixelWidth
+    && old.pixelHeight === asset.pixelHeight;
+  return {
+    sha256: asset.sha256,
+    ...(sameShape ? {} : { drawing: undefined, drawingHidden: undefined }),
+  };
+}
+
+/** Swap the picture in an image block, keeping its size, rotation, flips, alignment, indents and alt text. */
+export function replaceImageAssetAt(view: EditorView, blockId: string, asset: StoredImageAsset): boolean {
+  const index = imageBlockIndexById(view.state, blockId);
+  if (index === null) {
+    return false;
+  }
+  const image = parseImagePayload(view.state.doc.child(index).attrs);
+  if (image === null) {
+    return false;
+  }
+  activeImageStore().put(asset);
+  const tr = updateImageAt(view.state, index, replacementPatch(image, asset));
+  if (tr === null) {
+    return false;
+  }
+  view.dispatch(markCloseHistoryGroup(tr));
+  return true;
+}
+
+export async function replaceImageBytesAt(view: EditorView, blockId: string, bytes: Uint8Array): Promise<string | null> {
+  const asset = await assetFromRawBytes(bytes);
+  if (asset === null) {
+    return 'That file is not a supported image (PNG, JPEG, GIF, or WebP).';
+  }
+  return replaceImageAssetAt(view, blockId, asset) ? null : 'The image could not be replaced.';
 }
 
 export async function insertPastedImageBytes(
@@ -381,6 +419,16 @@ export function imageMenuCommand(menuId: string): Command | null {
         requestShellCommand(menuId, view?.dom.ownerDocument.defaultView ?? null);
         return true;
       };
+    case 'image-replace':
+      return (state, _dispatch, view) => {
+        const index = selectedImageBlockIndex(state);
+        if (index === null || !view) {
+          return false;
+        }
+        const blockId = String(state.doc.child(index).attrs.blockId ?? '');
+        runImageReplace(view, blockId);
+        return true;
+      };
     case 'image-rotate-left':
       return rotateCommand(-1);
     case 'image-rotate-right':
@@ -472,6 +520,7 @@ export function imageMenuCommand(menuId: string): Command | null {
 }
 
 const IMAGE_SELECTION_MENUS = new Set([
+  'image-replace',
   'format-picture',
   'image-alt-text',
   'image-rotate-left',
