@@ -16,6 +16,24 @@ import { katexPrintCss } from './katex-css.js';
 
 const PRINT_READY_TIMEOUT_MS = 30_000;
 
+export async function waitForPrintPaint(webContents: WebContents): Promise<void> {
+  await webContents.executeJavaScript(`(async () => {
+    if (document.fonts?.ready) {
+      await document.fonts.ready;
+    }
+    const images = [...document.images];
+    await Promise.all(images.map((img) => (
+      img.complete
+        ? Promise.resolve()
+        : (typeof img.decode === 'function' ? img.decode().catch(() => undefined) : new Promise((resolve) => {
+          img.addEventListener('load', () => resolve(undefined), { once: true });
+          img.addEventListener('error', () => resolve(undefined), { once: true });
+        }))
+    )));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  })()`, true);
+}
+
 export interface PrintToPdfOptions {
   pageWidthIn: number;
   pageHeightIn: number;
@@ -41,8 +59,16 @@ async function loadHtml(
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('print-timeout')), PRINT_READY_TIMEOUT_MS);
     const finish = () => {
-      clearTimeout(timer);
-      resolve();
+      void waitForPrintPaint(webContents).then(
+        () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        (error: unknown) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      );
     };
     webContents.once('did-finish-load', finish);
     void webContents.loadURL(url).catch((error: unknown) => {

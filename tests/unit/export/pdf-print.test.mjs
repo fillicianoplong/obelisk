@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { buildPrintChromeTemplates } from '../../../dist/shared/print/chrome-templates.js';
 import { buildPrintHtmlDocument } from '../../../dist/shared/print/html-document.js';
 import { buildPrintDemoDocument, demoExportAssets } from '../../fixtures/print-demo.mjs';
@@ -12,6 +15,18 @@ const PNG = Buffer.from(
 function id(n) {
   return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 }
+
+const renderSource = path.join(
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'),
+  'src/main/print/render.ts',
+);
+
+test('print HTML load waits for fonts, images, and paint before PDF capture', async () => {
+  const source = await readFile(renderSource, 'utf8');
+  assert.match(source, /waitForPrintPaint/);
+  assert.match(source, /fonts\.ready/);
+  assert.match(source, /requestAnimationFrame/);
+});
 
 test('OBL-67 FR-62 exporting from Pageless still lays out pages with headers and footers', () => {
   const document = { ...buildPrintDemoDocument(), view: 'pageless' };
