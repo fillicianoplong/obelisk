@@ -7,6 +7,7 @@ import {
   blockGapCaretState,
   blockGapCaretTargetsBlock,
   insertParagraphAfterGapBlock,
+  moveBlockGapCaretVerticallyCommand,
 } from './block-gap-caret.js';
 import type { BlockGapCaretState } from './block-gap-caret.js';
 
@@ -63,6 +64,14 @@ export function blockGapCaretPlugin(): Plugin {
         if (event.key === 'Backspace') {
           event.preventDefault();
           return deleteSelectedBlocksCommand()(view.state, view.dispatch);
+        }
+        if (event.key === 'ArrowDown' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
+          event.preventDefault();
+          return moveBlockGapCaretVerticallyCommand(1)(view.state, view.dispatch);
+        }
+        if (event.key === 'ArrowUp' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
+          event.preventDefault();
+          return moveBlockGapCaretVerticallyCommand(-1)(view.state, view.dispatch);
         }
         return false;
       },
