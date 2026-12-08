@@ -62,8 +62,8 @@ test('Insert block adds the chosen type above or below the nearest block', async
   assert.equal(insertSideForClientY(100, 0, 90), 'above');
   const belowLabels = menuEntryLabels(composeContextMenu('image', { insertSide: 'below' }));
   const aboveLabels = menuEntryLabels(composeContextMenu('signature', { insertSide: 'above' }));
-  assert.ok(belowLabels.includes('Insert'));
-  assert.ok(aboveLabels.includes('Insert'));
+  assert.ok(belowLabels.includes('Insert below'));
+  assert.ok(aboveLabels.includes('Insert below'));
   assert.equal(aboveLabels.includes('Turn into'), false);
   let state = insertText(createTabEditorState(), 'Stay');
   let next = state;

@@ -312,6 +312,20 @@ export function blockIndexForGapClick(view: EditorView, clientY: number, clickPa
   if (doc.childCount === 0) {
     return 0;
   }
+  for (let index = 0; index < doc.childCount; index += 1) {
+    if (clickPage !== null && !blockOverlapsPageFrame(view, index, clickPage)) {
+      continue;
+    }
+    const content = blockContentElement(view, index);
+    if (content === null) {
+      continue;
+    }
+    const rect = content.getBoundingClientRect();
+    const slack = doc.child(index).isTextblock ? 12 : 4;
+    if (clientY >= rect.top - slack && clientY <= rect.bottom + slack) {
+      return index;
+    }
+  }
   const drop = dropIndexFromClientY(view, clientY);
   const center = gapCenterY(view, drop);
   let index = center !== null && clientY < center

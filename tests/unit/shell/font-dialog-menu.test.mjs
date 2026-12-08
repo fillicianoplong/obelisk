@@ -17,20 +17,21 @@ test('Format lists Font dialog first and keeps quick font menus', async () => {
   assert.ok(top.includes('Font size'));
 });
 
-test('the block context menu groups clipboard, format, and block actions', async () => {
+test('the block context menu groups clipboard, block actions, and format', async () => {
   const { composeContextMenu, menuEntryLabels } = await loadRenderer(ctxUrl);
   const labels = menuEntryLabels(composeContextMenu('block'));
   const pasteAt = labels.indexOf('Paste');
   const paragraphAt = labels.indexOf('Paragraph');
   const turnIntoAt = labels.indexOf('Turn into');
+  const deleteAt = labels.indexOf('Delete');
   assert.ok(turnIntoAt >= 0 && pasteAt >= 0);
-  assert.ok(turnIntoAt < pasteAt, 'block actions stay above clipboard and format entries');
-  assert.ok(paragraphAt > pasteAt);
+  assert.ok(pasteAt < turnIntoAt, 'clipboard stays above block actions');
+  assert.ok(paragraphAt > turnIntoAt);
+  assert.ok(deleteAt > turnIntoAt);
   assert.equal(labels.indexOf('Block'), -1, 'block actions are flat at the top level');
   assert.equal(labels.indexOf('Font…'), -1, 'Font dialog is only on the Format menu');
-  assert.ok(labels.includes('Turn into'));
-  assert.ok(labels.includes('Duplicate'));
-  assert.ok(labels.includes('Delete'));
+  assert.ok(labels.includes('Insert below'));
+  assert.equal(labels.includes('Insert above'), false);
 });
 
 test('Format > Font… stays enabled on an empty caret', async () => {

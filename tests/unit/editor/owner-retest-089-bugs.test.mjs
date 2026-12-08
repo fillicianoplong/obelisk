@@ -33,13 +33,13 @@ test('bug 4: grip tooltips stay hidden while a context menu is opening', async (
   assert.match(source, /context-menu/);
 });
 
-test('bug 5: Insert above and below both open the untyped slash menu', async () => {
+test('bug 5: Insert below opens the untyped slash menu', async () => {
   const { editorMenuCommand } = await loadRenderer(new URL('../../../src/renderer/editor/menu-commands.ts', import.meta.url));
   const { slashMenuOpenWithoutSlash } = await loadRenderer(new URL('../../../src/renderer/editor/block-gutter.ts', import.meta.url));
   const { createTabEditorState, insertText } = await loadRenderer(stateUrl);
   const { menuEntryLabels, composeContextMenu } = await loadRenderer(ctxUrl);
   const labels = menuEntryLabels(composeContextMenu('block'));
-  assert.ok(labels.includes('Insert'));
+  assert.ok(labels.includes('Insert below'));
   let state = insertText(createTabEditorState(), 'Anchor');
   let next = state;
   assert.equal(editorMenuCommand('block-insert-below')(state, (tr) => { next = state.apply(tr); }), true);
@@ -54,9 +54,8 @@ test('bug 6: table cell context menus list table actions before block actions', 
   assert.ok(tableAt >= 0 && turnAt > tableAt);
 });
 
-test('bug 8: inserting a table puts the caret in a blank paragraph below the grid', async () => {
+test('bug 8: inserting a table selects the grid with gap caret', async () => {
   const { insertTableCommand } = await loadRenderer(tableCmdUrl);
-  const { tableSelectionState } = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
   const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
   const { createTabEditorState } = await loadRenderer(stateUrl);
   let state = createTabEditorState();
@@ -65,10 +64,8 @@ test('bug 8: inserting a table puts the caret in a blank paragraph below the gri
   const tableIndex = [...Array(next.doc.childCount)].findIndex((_, i) => next.doc.child(i).attrs.blockType === 'table');
   assert.ok(tableIndex >= 0);
   assert.equal(next.doc.child(tableIndex).attrs.blockType, 'table');
-  assert.equal(blockGapCaretState(next), null);
-  assert.equal(next.doc.child(tableIndex + 1).type.name, 'paragraph');
-  assert.equal(next.selection.$from.index(0), tableIndex + 1);
-  assert.equal(tableSelectionState(next).active, null);
+  assert.deepEqual(blockGapCaretState(next), { blockIndex: tableIndex, side: 'after' });
+  assert.equal(next.doc.childCount, tableIndex + 1);
 });
 
 test('bug 9: slash and turn-into code block paths keep valid highlight ranges', async () => {

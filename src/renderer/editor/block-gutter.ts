@@ -19,14 +19,13 @@ import type { TextBlockKind } from './schema/index.js';
 import { nodeForSlashRef } from './slash/slash-commands.js';
 import { openSlashMenuWithoutSlash, slashMenuPluginKey } from './slash/slash-menu-plugin.js';
 import { BLOCK_KIND_CHOICES, type SlashMenuBlockRef } from './slash/reference.js';
-import { focusFirstTableCellAfterInsert } from '../blocks/table/commands.js';
 import { isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
 import { createLucideIcon } from '../blocks/bubble/lucide.js';
 import { requestShellCommand } from './editor-command-event.js';
 
 export const ADD_BLOCK_LABEL = 'Add block below';
 export const GRIP_LABEL = 'Block menu';
-export const GRIP_TOOLTIP = 'Drag to move, or press Enter to open the menu (Ctrl+Shift+.)';
+export const GRIP_TOOLTIP = 'Drag to move · Enter opens menu';
 export const EMPTY_BLOCK_HINT = 'Press / to insert blocks';
 export const BLOCK_MENU_SEARCH_LABEL = 'Search actions';
 /** Same wait as the status-bar tooltip. Keyboard focus shows it immediately. */
@@ -76,7 +75,6 @@ export const BLOCK_MENU_ACTIONS: readonly BlockMenuAction[] = [
   { id: 'edit-duplicate', label: 'Duplicate', shortcut: 'Ctrl+Shift+D' },
   { id: 'block-delete', label: 'Delete' },
   ...TURN_INTO.map(({ id, label }) => ({ id, label })),
-  { id: 'block-insert-above', label: 'Insert above' },
   { id: 'block-insert-below', label: 'Insert below' },
   { id: 'block-move-up', label: 'Move up' },
   { id: 'block-move-down', label: 'Move down' },
@@ -258,9 +256,7 @@ export function insertBlockBeside(
   const text = textTurnKind(ref);
   if (text === null) {
     const inserted = tr.doc.child(insertIndex);
-    if (inserted.type.name === 'structured_block' && inserted.attrs.blockType === 'table') {
-      tr = focusFirstTableCellAfterInsert(tr, insertIndex);
-    } else if (isComplexBlockGapCaret(inserted)) {
+    if (isComplexBlockGapCaret(inserted)) {
       tr = setBlockGapCaretAfter(tr, insertIndex);
     }
   } else if (tr.doc.child(insertIndex).type.name === 'code_block') {
@@ -331,9 +327,7 @@ function turnBlockIntoRef(
   const node = nodeForSlashRef(state.schema, ref, blockId);
   const pos = blockPosAtIndex(state.doc, blockIndex);
   let tr = state.tr.replaceWith(pos, pos + old.nodeSize, node);
-  if (node.type.name === 'structured_block' && node.attrs.blockType === 'table') {
-    tr = focusFirstTableCellAfterInsert(tr, blockIndex);
-  } else if (isComplexBlockGapCaret(node)) {
+  if (isComplexBlockGapCaret(node)) {
     tr = setBlockGapCaretAfter(tr, blockIndex);
   }
   tr = tr.setMeta(blockHandlePluginKey, emptyBlockHandleState());

@@ -7,7 +7,11 @@ export function markPreventEditorScrollToSelection(tr: Transaction): Transaction
 }
 
 export function noteEditorScrollSuppression(tr: Transaction): void {
-  if (tr.getMeta('obeliskPreventScroll') === true || tr.getMeta('uiEvent') === 'contextmenu') {
+  if (
+    tr.getMeta('obeliskPreventScroll') === true
+    || tr.getMeta('uiEvent') === 'contextmenu'
+    || tr.getMeta('pointer') === true
+  ) {
     suppressNextScrollToSelection = true;
   }
 }

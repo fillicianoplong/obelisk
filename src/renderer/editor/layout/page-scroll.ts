@@ -42,6 +42,8 @@ export interface CaretViewportBox {
 
 // Keeps the left edge in view. A resize does not move the scroll unless the
 // reader has scrolled, or the caret would sit outside the window.
+import { consumeEditorScrollSuppression } from '../selection-scroll.js';
+
 export function bindPageOriginScroll(
   region: HTMLElement,
   caretInViewport: () => CaretViewportBox | null,
@@ -77,6 +79,9 @@ export function bindPageOriginScroll(
   };
 
   const onSelection = () => {
+    if (consumeEditorScrollSuppression()) {
+      return;
+    }
     const contextMenu = region.ownerDocument?.querySelector?.('[data-region="context-menu"]');
     if (contextMenu != null) {
       return;

@@ -54,10 +54,10 @@ test('a caret between a table and an image does not keep a line box or a top mar
   assert.equal(spacer.height, expected);
 });
 
-test('a table insert leaves an empty paragraph below for the caret', async () => {
+test('a table insert does not leave a caret-only spacer paragraph', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { insertTableCommand } = await loadRenderer(commandsUrl);
-  const { tableSelectionState } = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
+  const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
   const { syncParagraphSpacingDom } = await loadRenderer(spacingUrl);
   const { document, window } = parseHTML('<!DOCTYPE html><html><head></head><body></body></html>');
   const restore = prepareEditorDom(document, window);
@@ -76,10 +76,8 @@ test('a table insert leaves an empty paragraph below for the caret', async () =>
     }
   });
   assert.ok(tableIndex >= 0);
-  assert.equal(inserted.doc.childCount, tableIndex + 2);
-  assert.equal(inserted.doc.child(tableIndex + 1).type.name, 'paragraph');
-  assert.equal(tableSelectionState(inserted).active, null);
-  assert.equal(inserted.selection.$from.index(0), tableIndex + 1);
+  assert.equal(inserted.doc.childCount, tableIndex + 1);
+  assert.deepEqual(blockGapCaretState(inserted), { blockIndex: tableIndex, side: 'after' });
   const view = new EditorView(host, { state: inserted });
   try {
     syncParagraphSpacingDom(view, {
@@ -90,7 +88,6 @@ test('a table insert leaves an empty paragraph below for the caret', async () =>
       blocks: [],
     });
     const paragraphs = [...host.querySelectorAll('p')];
-    assert.ok(paragraphs.length >= 1);
     assert.equal(paragraphs.every((node) => node.dataset.caretOnly !== 'true'), true);
   } finally {
     view.destroy();

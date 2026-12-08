@@ -14,7 +14,7 @@ function checklistToggleFromEvent(view: EditorView, event: MouseEvent): boolean 
     return false;
   }
   const rect = item.getBoundingClientRect();
-  if (event.clientX - rect.left > MARKER_WIDTH_PX && target !== item) {
+  if (event.clientX - rect.left > MARKER_WIDTH_PX) {
     return false;
   }
   const pos = view.posAtDOM(item, 0);

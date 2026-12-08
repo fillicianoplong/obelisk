@@ -292,22 +292,28 @@
 }
 
 .page-sheet hr[data-divider] {
-  margin: 1em 0;
+  box-sizing: border-box;
+  margin: 0.75em 0;
   border: none;
   border-top: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
+  min-height: 1.5em;
+  width: 100%;
 }
 
 /* Pageless draws the break. Pages view hides the mark and uses the gap from layout. */
 .page-sheet .page-break {
   align-items: center;
   border: 0;
+  box-sizing: border-box;
   display: flex;
   height: 1lh;
   justify-content: center;
   margin: 0;
-  pointer-events: none;
+  min-height: 1.5em;
+  pointer-events: auto;
   position: relative;
   user-select: none;
+  width: 100%;
 }
 
 .page-sheet .page-break::before {
@@ -338,8 +344,9 @@
 
 .page-canvas[data-page-view='pages'] .page-break {
   display: block;
-  height: 0;
-  overflow: hidden;
+  height: auto;
+  min-height: 1.25rem;
+  overflow: visible;
 }
 
 .page-canvas[data-page-view='pages'] .page-break::before,

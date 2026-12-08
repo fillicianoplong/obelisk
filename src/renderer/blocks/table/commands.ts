@@ -7,7 +7,7 @@ import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
 import { clearBlockGapCaret } from '../../editor/block-gap-caret.js';
 import { blockPosAtIndex } from '../../editor/block-handle-plugin.js';
-import { withTrailingParagraphAfterStructured } from '../../editor/structured-block-trailing.js';
+import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
 import {
@@ -136,8 +136,7 @@ export function insertTableCommand(): Command {
     const after = caretBlockIndex(state);
     const pos = insertTablePos(state.tr, after);
     let tr = state.tr.insert(pos, node);
-    const blockIndex = tr.doc.resolve(Math.min(pos, tr.doc.content.size)).index(0);
-    tr = withTrailingParagraphAfterStructured(tr, blockIndex, newBlockId);
+    tr = finishStructuredBlockInsert(tr, pos, newBlockId);
     if (dispatch) {
       dispatch(tr);
     }

@@ -50,17 +50,12 @@ export type InsertBlockSide = 'above' | 'below';
 function blockActionItems(): MenuEntry[] {
   return [
     submenu('block-turn-into', 'Turn into', 'u', TURN_INTO_ITEMS),
-    separator('ctx-block-actions-sep-1'),
     item({ id: 'edit-duplicate', label: 'Duplicate', accessKey: 'd', shortcut: 'Ctrl+Shift+D', command: 'edit-duplicate' }),
-    separator('ctx-block-actions-sep-2'),
-    submenu('block-insert', 'Insert', 'i', [
-      item({ id: 'block-insert-above', label: 'Above', accessKey: 'a', command: 'block-insert-above' }),
-      item({ id: 'block-insert-below', label: 'Below', accessKey: 'b', accessOccurrence: 1, command: 'block-insert-below' }),
+    submenu('block-insert', 'Insert below', 'i', [
+      item({ id: 'block-insert-below', label: 'Empty block', accessKey: 'b', command: 'block-insert-below' }),
       separator('block-insert-sep-types'),
-      submenu('block-insert-above-types', 'Block above', 'o', insertBlockItems('above')),
-      submenu('block-insert-below-types', 'Block below', 'w', insertBlockItems('below')),
+      ...insertBlockItems('below'),
     ]),
-    separator('ctx-block-actions-sep-3'),
     item({
       id: 'block-move-up',
       label: 'Move up',
@@ -76,7 +71,7 @@ function blockActionItems(): MenuEntry[] {
       shortcut: 'Alt+Shift+Down',
       command: 'block-move-down',
     }),
-    separator('ctx-block-actions-sep-4'),
+    separator('ctx-block-actions-sep-delete'),
     item({ id: 'block-delete', label: 'Delete', accessKey: 'e', shortcut: 'Del', command: 'block-delete' }),
   ];
 }
@@ -99,27 +94,18 @@ export const TEXT_MENU_ENTRIES: readonly MenuEntry[] = [
   item({ id: 'format-clear', label: 'Clear formatting', accessKey: 'r', shortcut: 'Ctrl+Space', command: 'format-clear' }),
 ];
 
-/** Block grip menu: full flat action list (unchanged layout). */
+const CLIPBOARD_MENU_ENTRIES: readonly MenuEntry[] = [
+  item({ id: 'edit-cut', label: 'Cut', accessKey: 't', shortcut: 'Ctrl+X', command: 'edit-cut' }),
+  item({ id: 'edit-copy', label: 'Copy', accessKey: 'c', shortcut: 'Ctrl+C', command: 'edit-copy' }),
+  item({ id: 'edit-paste', label: 'Paste', accessKey: 'p', shortcut: 'Ctrl+V', command: 'edit-paste' }),
+];
+
+/** Block grip menu: clipboard, block actions, then delete. */
 export function blockHandleEntries(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
-  const entries: MenuEntry[] = [
-    item({ id: 'edit-cut', label: 'Cut', accessKey: 't', shortcut: 'Ctrl+X', command: 'edit-cut' }),
-    item({ id: 'edit-copy', label: 'Copy', accessKey: 'c', shortcut: 'Ctrl+C', command: 'edit-copy' }),
-    item({ id: 'edit-paste', label: 'Paste', accessKey: 'p', shortcut: 'Ctrl+V', command: 'edit-paste' }),
-    item({ id: 'edit-duplicate', label: 'Duplicate', accessKey: 'd', shortcut: 'Ctrl+Shift+D', command: 'edit-duplicate' }),
-    item({ id: 'block-delete', label: 'Delete', accessKey: 'e', command: 'block-delete' }),
-  ];
-  if (options.omitTurnInto !== true) {
-    entries.push(submenu('block-turn-into', 'Turn into', 'u', TURN_INTO_ITEMS));
-  }
-  entries.push(
-    submenu('block-insert', 'Insert', 'i', [
-      item({ id: 'block-insert-above', label: 'Above', accessKey: 'a', command: 'block-insert-above' }),
-      item({ id: 'block-insert-below', label: 'Below', accessKey: 'b', accessOccurrence: 1, command: 'block-insert-below' }),
-    ]),
-    item({ id: 'block-move-up', label: 'Move up', accessKey: 'u', accessOccurrence: 1, command: 'block-move-up' }),
-    item({ id: 'block-move-down', label: 'Move down', accessKey: 'w', command: 'block-move-down' }),
-  );
-  return entries;
+  return joinSections([
+    CLIPBOARD_MENU_ENTRIES,
+    blockActionsFlat(options),
+  ]);
 }
 
 function blockActionsFlat(options: { omitTurnInto?: boolean } = {}): MenuEntry[] {
@@ -143,8 +129,12 @@ export function unifiedBlockContextMenu(
   options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {},
 ): MenuEntry[] {
   return joinSections([
+    [
+      item({ id: 'edit-cut', label: 'Cut', accessKey: 't', shortcut: 'Ctrl+X', command: 'edit-cut' }),
+      item({ id: 'edit-copy', label: 'Copy', accessKey: 'c', shortcut: 'Ctrl+C', command: 'edit-copy' }),
+      item({ id: 'edit-paste', label: 'Paste', accessKey: 'p', shortcut: 'Ctrl+V', command: 'edit-paste' }),
+    ],
     blockActionsFlat(options),
-    TEXT_MENU_ENTRIES,
     blockSpecificSubmenu(specificLabel, own),
   ]);
 }
