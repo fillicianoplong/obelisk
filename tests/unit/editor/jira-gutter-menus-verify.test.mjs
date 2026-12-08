@@ -36,7 +36,7 @@ test('OBL-223: hovering a menubar label opens its menu without a click first', a
   assert.equal(switched.session.menuId, 'edit');
 });
 
-test('OBL-280: Shift+Enter inserts a newline inside a code block', async () => {
+test('OBL-280: Enter inserts a newline inside a code block', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { editorDocFromDocument } = await loadRenderer(mappingUrl);
   const { codeBlockKeymap } = await loadRenderer(new URL('../../../src/renderer/editor/keymap/code-tab.ts', import.meta.url));
@@ -56,7 +56,7 @@ test('OBL-280: Shift+Enter inserts a newline inside a code block', async () => {
   const view = new EditorView(host, { state: createTabEditorState(editorDocFromDocument(doc)) });
   try {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5, 5)));
-    const handler = codeBlockKeymap()['Shift-Enter'];
+    const handler = codeBlockKeymap().Enter;
     assert.ok(handler(view.state, view.dispatch.bind(view)));
     assert.match(view.state.doc.child(0).textContent, /line\n/);
   } finally {
