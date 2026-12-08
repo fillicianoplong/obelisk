@@ -710,6 +710,9 @@ export class TableBlockView implements NodeView {
     if (node.type !== this.node.type || node.attrs.blockType !== 'table') {
       return false;
     }
+    if (node.attrs.payload !== this.node.attrs.payload) {
+      this.editing = null;
+    }
     this.render(node);
     if (this.tabTarget !== null) {
       this.placeCaretInCell(this.tabTarget.row, this.tabTarget.col, { selectAll: true });
