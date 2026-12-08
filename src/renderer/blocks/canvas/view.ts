@@ -9,12 +9,13 @@ import { clearBlockGapCaret } from '../../editor/block-gap-caret.js';
 import { blockStartPos } from '../table/position.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { parseCanvasPayload, defaultCanvasBody } from './document.js';
-import { replaceCanvasPayload } from './commands.js';
+import { replaceCanvasPayload, selectedCanvasBlockIndex } from './commands.js';
 import { DEFAULT_DRAWING_WIDTH } from '../../../shared/drawing/pad-size.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { scheduleFrame } from '../bubble/schedule-frame.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { CanvasGraphicsToolbar } from './toolbar.js';
 import { CanvasStage } from './stage.js';
@@ -74,6 +75,8 @@ export class CanvasBlockView implements NodeView {
       frameHost: this.frameHost,
       onCommit: (body) => this.commitBody(body),
       readBody: () => this.bodyFromNode(),
+      readNode: () => this.node,
+      onActivate: () => this.activateBlock(),
     });
     const callbacks = this.stage.createToolbarCallbacks(view);
     this.toolbar = new CanvasGraphicsToolbar(view, {
@@ -160,13 +163,43 @@ export class CanvasBlockView implements NodeView {
     this.view.dispatch(tr);
   }
 
+  private activateBlock(): void {
+    const pos = typeof this.getPos() === 'number'
+      ? this.getPos()!
+      : blockStartPos(this.view.state.doc, this.blockIndex() ?? 0);
+    const tr = clearBlockGapCaret(this.view.state.tr)
+      .setSelection(NodeSelection.create(this.view.state.doc, pos))
+      .setMeta('pointer', true);
+    this.view.dispatch(tr);
+    this.selectNode();
+    this.view.focus();
+  }
+
   private blockIndex(): number | null {
     const fromGetPos = this.getPos();
-    const resolved = typeof fromGetPos === 'number' ? fromGetPos : this.view.posAtDOM(this.dom, 0);
-    if (typeof resolved !== 'number' || resolved < 0) {
-      return null;
+    if (typeof fromGetPos === 'number') {
+      return this.view.state.doc.resolve(fromGetPos).index(0);
     }
-    return this.view.state.doc.resolve(resolved).index(0);
+    const resolved = this.view.posAtDOM(this.dom, 0);
+    if (typeof resolved === 'number' && resolved >= 0) {
+      return this.view.state.doc.resolve(resolved).index(0);
+    }
+    const fromSelection = selectedCanvasBlockIndex(this.view.state);
+    if (fromSelection !== null) {
+      return fromSelection;
+    }
+    const blockId = typeof this.node.attrs.blockId === 'string' ? this.node.attrs.blockId : '';
+    if (blockId.length > 0) {
+      for (let index = 0; index < this.view.state.doc.childCount; index += 1) {
+        const child = this.view.state.doc.child(index);
+        if (child.type.name === 'structured_block'
+          && child.attrs.blockType === 'canvas'
+          && child.attrs.blockId === blockId) {
+          return index;
+        }
+      }
+    }
+    return null;
   }
 
   private render(node: ProseNode): void {
@@ -263,9 +296,11 @@ export class CanvasBlockView implements NodeView {
       dockBubbleRoot(this.toolbar.root);
       const row = doc.querySelector('[data-global-toolbar-row]');
       if (row instanceof HTMLElement) {
+        this.toolbar.bindLayoutHost(row);
         this.toolbar.root.style.maxWidth = `${row.clientWidth}px`;
       }
       this.toolbar.layout();
+      scheduleFrame(doc, () => this.toolbar.layout());
     }
     syncGlobalBlockToolbar(this.view);
   }

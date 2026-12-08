@@ -42,7 +42,7 @@ export class CanvasGraphicsToolbar {
   constructor(view: EditorView, callbacks: CanvasGraphicsToolbarCallbacks) {
     this.callbacks = callbacks;
     const doc = view.dom.ownerDocument;
-    this.bubble = new BubbleToolbar({ ariaLabel: 'Graphics canvas', ownerDocument: doc });
+    this.bubble = new BubbleToolbar({ ariaLabel: 'Graphics', ownerDocument: doc });
     this.root = this.bubble.root;
     this.root.classList.add('canvas-graphics-toolbar');
 
@@ -84,8 +84,8 @@ export class CanvasGraphicsToolbar {
       ...callbacks.diagram,
       hostToolbar: this.bubble,
       setTool: (tool) => {
-        callbacks.diagram.setTool(tool);
         this.callbacks.setMode('diagram');
+        callbacks.diagram.setTool(tool);
         this.syncMode();
       },
     });
@@ -132,7 +132,16 @@ export class CanvasGraphicsToolbar {
     this.diagramBubble.syncConnectorStyle(style);
   }
 
+  bindLayoutHost(host: HTMLElement): void {
+    this.bubble.bindHost(host);
+  }
+
   layout(): void {
+    const docked = this.root.classList.contains('bubble--docked');
+    const row = docked ? this.root.parentElement : null;
+    if (docked && row instanceof HTMLElement) {
+      this.root.style.maxWidth = `${row.clientWidth}px`;
+    }
     this.bubble.layout();
   }
 

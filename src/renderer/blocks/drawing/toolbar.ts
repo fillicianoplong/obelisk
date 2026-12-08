@@ -371,7 +371,7 @@ export class DrawingToolbar {
       this.toolButtons.set(tool, button);
       this.hosts.set(tool, host);
       this.menus.set(tool, menu);
-      this.bubble.register({ id: `tool-${tool}`, node: host, pinned: true });
+      this.bubble.register({ id: `tool-${tool}`, node: host, pinned: this.ownsBubble });
     };
 
     buildInk('pen');
@@ -391,7 +391,7 @@ export class DrawingToolbar {
       this.setPopover(ink);
       this.sync();
     });
-    this.bubble.register({ id: 'ink-size', node: sizeBtn, pinned: true });
+    this.bubble.register({ id: 'ink-size', node: sizeBtn, pinned: this.ownsBubble });
 
     for (const tool of [
       { id: 'line' as const, tooltip: 'Line' },

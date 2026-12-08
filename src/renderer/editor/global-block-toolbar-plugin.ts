@@ -15,6 +15,7 @@ const TOOLBAR_PRIORITY = [
   'Table',
   'Image',
   'Diagram',
+  'Graphics',
   'Drawing tools',
   'Signature',
   'Equation',
@@ -326,7 +327,8 @@ function canvasBlockSelected(view: EditorView): boolean {
   if (active instanceof HTMLElement) {
     const block = active.closest('.canvas-block');
     if (block instanceof HTMLElement && view.dom.contains(block)) {
-      return true;
+      return active.closest('.canvas-objects-stage, .canvas-object-shell, .canvas-ink-surface, .drawing-surface, .canvas-diagram-host') !== null
+        || active.closest('[data-global-toolbar-row] .bubble[aria-label="Graphics"]') !== null;
     }
   }
   return false;

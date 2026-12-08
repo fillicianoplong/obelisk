@@ -180,6 +180,16 @@ export class BubbleToolbar {
     }
     const moreWidth = Math.ceil(this.moreButton.getBoundingClientRect().width) || 36;
     const padding = 16;
+    let gap = 0;
+    try {
+      const raw = this.root.ownerDocument.defaultView?.getComputedStyle(this.root).columnGap ?? '';
+      const parsed = Number.parseFloat(raw);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        gap = parsed;
+      }
+    } catch {
+      gap = 0;
+    }
     for (const id of ids) {
       const row = this.slots.get(id);
       if (row === undefined) {
@@ -192,15 +202,21 @@ export class BubbleToolbar {
     const overflowed: string[] = [];
     const visibleWidth = (): number => {
       let total = padding;
+      let count = 0;
       for (const id of ids) {
         const row = this.slots.get(id);
         if (row === undefined || row.slot.classList.contains('bubble-slot--hidden')) {
           continue;
         }
         total += widths.get(id) ?? 0;
+        count += 1;
       }
       if (overflowed.length > 0) {
         total += moreWidth;
+        count += 1;
+      }
+      if (count > 1 && gap > 0) {
+        total += gap * (count - 1);
       }
       return total;
     };
@@ -234,17 +250,28 @@ export class BubbleToolbar {
       row.slot.style.display = 'none';
       this.overflowHost.hidden = false;
     };
-    while (visibleWidth() > maxW) {
-      let victim = pickVictim(true);
+    const hideOne = (): boolean => {
+      const victim = pickVictim(true) ?? pickVictim(false);
       if (victim === null) {
-        victim = pickVictim(false);
-      }
-      if (victim === null) {
-        break;
+        return false;
       }
       const widthBefore = visibleWidth();
       hideVictim(victim);
-      if (visibleWidth() >= widthBefore) {
+      return visibleWidth() < widthBefore;
+    };
+    while (visibleWidth() > maxW) {
+      if (!hideOne()) {
+        break;
+      }
+    }
+    let guard = ids.length;
+    while (guard > 0 && this.root.scrollWidth > maxW + 1) {
+      guard -= 1;
+      const before = this.root.scrollWidth;
+      if (!hideOne()) {
+        break;
+      }
+      if (this.root.scrollWidth >= before) {
         break;
       }
     }
