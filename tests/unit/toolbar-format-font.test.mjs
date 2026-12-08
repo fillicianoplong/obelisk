@@ -61,7 +61,13 @@ function markOnRange(state, name) {
 }
 
 function selectedValue(select) {
-  return [...select.options].find((option) => option.selected)?.value;
+  for (let index = 0; index < select.options.length; index += 1) {
+    const option = select.options[index];
+    if (option.selected) {
+      return option.value;
+    }
+  }
+  return undefined;
 }
 
 test('OBL-275/276: font and size commands replace marks on the selection', async () => {
@@ -129,16 +135,12 @@ test('OBL-277: text style dropdown reflects and applies heading turns', async ()
     assert.ok(styleSelect);
     syncSharedTextFormatTools(toolbar.root, view.state);
     assert.equal(selectedValue(styleSelect), 'block-turn-into-heading-2');
-    for (const option of styleSelect.options) {
-      option.selected = option.value === 'block-turn-into-heading-1';
-    }
+    styleSelect.options[1].selected = true;
     styleSelect.dispatchEvent(new document.defaultView.Event('change', { bubbles: true }));
     assert.equal(view.state.doc.child(0).type.name, 'heading');
     assert.equal(view.state.doc.child(0).attrs.level, 1);
     assert.equal(selectedValue(styleSelect), 'block-turn-into-heading-1');
-    for (const option of styleSelect.options) {
-      option.selected = option.value === 'block-turn-into-text';
-    }
+    styleSelect.options[0].selected = true;
     styleSelect.dispatchEvent(new document.defaultView.Event('change', { bubbles: true }));
     assert.equal(view.state.doc.child(0).type.name, 'paragraph');
     assert.equal(selectedValue(styleSelect), 'block-turn-into-text');

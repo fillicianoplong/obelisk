@@ -66,10 +66,19 @@ test('OBL-275/276: font and size dropdowns sync after applying to a selection', 
     syncSharedTextFormatTools(toolbar.root, view.state);
     const fontSelect = toolbar.root.querySelector('select[aria-label="Font"]');
     const sizeSelect = toolbar.root.querySelector('select[aria-label="Size"]');
-    assert.equal([...fontSelect.options].find((option) => option.selected)?.value, altFont.menuId);
+    const selectedOptionValue = (select) => {
+      for (let index = 0; index < select.options.length; index += 1) {
+        const option = select.options[index];
+        if (option.selected) {
+          return option.value;
+        }
+      }
+      return undefined;
+    };
+    assert.equal(selectedOptionValue(fontSelect), altFont.menuId);
     formatMenuCommand('format-size-18')?.(view.state, view.dispatch.bind(view));
     syncSharedTextFormatTools(toolbar.root, view.state);
-    assert.equal([...sizeSelect.options].find((option) => option.selected)?.value, 'format-size-18');
+    assert.equal(selectedOptionValue(sizeSelect), 'format-size-18');
     assert.ok(view.state.doc.rangeHasMark(1, 4, view.state.schema.marks.fontFamily));
     assert.ok(view.state.doc.rangeHasMark(1, 4, view.state.schema.marks.fontSize));
   } finally {

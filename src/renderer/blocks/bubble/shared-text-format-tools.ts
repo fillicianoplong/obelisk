@@ -94,13 +94,37 @@ function setPressed(button: HTMLElement | null, on: boolean): void {
   button.classList.toggle('is-on', on);
 }
 
+function selectedOptionValue(select: HTMLSelectElement): string {
+  for (let index = 0; index < select.options.length; index += 1) {
+    const option = select.options[index];
+    if (option.selected) {
+      return option.value;
+    }
+  }
+  try {
+    return select.value;
+  } catch {
+    return '';
+  }
+}
+
 function selectShowsValue(select: HTMLSelectElement, value: string): boolean {
-  return [...select.options].some((option) => option.selected && option.value === value);
+  for (let index = 0; index < select.options.length; index += 1) {
+    const option = select.options[index];
+    if (option.selected && option.value === value) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function setSelectValue(select: HTMLSelectElement, value: string): void {
-  for (const option of select.querySelectorAll('option')) {
-    option.selected = option.value === value;
+  for (let index = 0; index < select.options.length; index += 1) {
+    const option = select.options[index];
+    if (option.value === value) {
+      option.selected = true;
+      break;
+    }
   }
   try {
     select.value = value;
@@ -177,25 +201,6 @@ export function syncSharedTextFormatTools(root: HTMLElement, state: EditorState)
   setPressed(listToolButton(root, 'Numbered list'), list === 'numbered');
   setPressed(listToolButton(root, 'Checklist'), list === 'checklist');
 
-  const styleSelect = root.querySelector<HTMLSelectElement>('[data-tool-id="text-style"] select, select[aria-label="Text style"]');
-  if (styleSelect !== null) {
-    const styleMenu = currentTextStyleMenu(state);
-    if ([...styleSelect.options].some((option) => option.value === styleMenu)
-      && !selectShowsValue(styleSelect, styleMenu)) {
-      setSelectValue(styleSelect, styleMenu);
-    }
-  }
-  const fontMenu = BUNDLED_FONT_FAMILIES.find((row) => row.family === format.family)?.menuId;
-  const fontSelect = root.querySelector<HTMLSelectElement>('[data-tool-id="font"] select, select[aria-label="Font"]');
-  if (fontSelect !== null && fontMenu !== undefined && !selectShowsValue(fontSelect, fontMenu)) {
-    setSelectValue(fontSelect, fontMenu);
-  }
-  const sizeValue = `format-size-${format.sizePt}`;
-  const sizeSelect = root.querySelector<HTMLSelectElement>('[data-tool-id="size"] select, select[aria-label="Size"]');
-  if (sizeSelect !== null && [...sizeSelect.options].some((option) => option.value === sizeValue)
-    && !selectShowsValue(sizeSelect, sizeValue)) {
-    setSelectValue(sizeSelect, sizeValue);
-  }
   const textColorBtn = toolButton(root, 'text-color', 'Text colour');
   if (textColorBtn !== null) {
     setBubbleColorButtonValue(textColorBtn, format.textColor, DEFAULT_TEXT_COLOR);
@@ -205,6 +210,28 @@ export function syncSharedTextFormatTools(root: HTMLElement, state: EditorState)
     setBubbleColorButtonValue(highlightBtn, format.highlight, DEFAULT_HIGHLIGHT_COLOR);
   }
   syncLineSpacingMenuInToolbar(root, state);
+
+  const styleMenu = currentTextStyleMenu(state);
+  syncToolbarSelect(root, '[data-tool-id="text-style"] select, select[aria-label="Text style"]', styleMenu);
+  const fontMenu = BUNDLED_FONT_FAMILIES.find((row) => row.family === format.family)?.menuId;
+  if (fontMenu !== undefined) {
+    syncToolbarSelect(root, '[data-tool-id="font"] select, select[aria-label="Font"]', fontMenu);
+  }
+  syncToolbarSelect(root, '[data-tool-id="size"] select, select[aria-label="Size"]', `format-size-${format.sizePt}`);
+}
+
+function syncToolbarSelect(root: HTMLElement, selector: string, value: string): void {
+  const select = root.querySelector<HTMLSelectElement>(selector);
+  if (select === null) {
+    return;
+  }
+  if (![...select.options].some((option) => option.value === value)) {
+    return;
+  }
+  if (selectShowsValue(select, value)) {
+    return;
+  }
+  setSelectValue(select, value);
 }
 
 export function registerSharedTextFormatTools(
@@ -225,7 +252,7 @@ export function registerSharedTextFormatTools(
     option.textContent = row.label;
     styleSelect.append(option);
   }
-  styleSelect.addEventListener('change', () => run(styleSelect.value));
+  styleSelect.addEventListener('change', () => run(selectedOptionValue(styleSelect)));
   styleWrap.append(styleSelect);
   toolbar.register({ id: 'text-style', node: styleWrap });
 
@@ -241,7 +268,7 @@ export function registerSharedTextFormatTools(
     option.textContent = row.family;
     fontSelect.append(option);
   }
-  fontSelect.addEventListener('change', () => run(fontSelect.value));
+  fontSelect.addEventListener('change', () => run(selectedOptionValue(fontSelect)));
   if (view !== undefined) {
     const fontMemory = rememberSelection(view);
     fontSelect.addEventListener('mousedown', () => {
@@ -266,7 +293,7 @@ export function registerSharedTextFormatTools(
     option.textContent = String(pt);
     sizeSelect.append(option);
   }
-  sizeSelect.addEventListener('change', () => run(sizeSelect.value));
+  sizeSelect.addEventListener('change', () => run(selectedOptionValue(sizeSelect)));
   if (view !== undefined) {
     const sizeMemory = rememberSelection(view);
     sizeSelect.addEventListener('mousedown', () => {
