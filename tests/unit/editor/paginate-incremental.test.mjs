@@ -159,3 +159,40 @@ test('measureThroughStableBlock reuses cached tail when breaks stabilize', async
   assert.equal(result.stoppedEarly, true);
   assert.equal(result.units.length, previousUnits.length);
 });
+
+test('measureThroughStableBlock keeps measuring when page count must grow', async () => {
+  const { measureThroughStableBlock } = await loadRenderer(incrementalUrl);
+  const { paginateFlow, textAreaHeight } = await loadRenderer(paginateUrl);
+  const page = box();
+  const limit = textAreaHeight(page);
+  const shortUnits = [
+    line(1, 22, true),
+    line(20, 22),
+    line(40, 22),
+  ];
+  const previousUnits = [...shortUnits, line(60, 22, true, 59)];
+  const previousLayout = paginateFlow(previousUnits, page);
+  assert.equal(previousLayout.pageCount, 1);
+  const prefix = [{
+    blockIndex: 0,
+    blockPos: 0,
+    units: shortUnits,
+    cursorAfter: 120,
+  }];
+  const tall = line(80, limit * 3, true, 79);
+  const result = measureThroughStableBlock(
+    page,
+    2,
+    1,
+    1,
+    previousLayout,
+    previousUnits,
+    prefix,
+    false,
+    () => ({ blockIndex: 1, blockPos: 60, units: [tall], cursorAfter: 4000 }),
+    0,
+    prefix,
+  );
+  const layout = paginateFlow(result.units, page);
+  assert.ok(layout.pageCount > 1, `expected multiple pages, got ${layout.pageCount}`);
+});

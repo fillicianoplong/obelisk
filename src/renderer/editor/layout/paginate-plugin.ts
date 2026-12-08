@@ -382,6 +382,7 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
         });
       };
       const observer = new ResizeObserver(() => {
+        caches.delete(editorView);
         schedule(false);
       });
       observer.observe(editorView.dom);
@@ -467,6 +468,16 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
     }
     units = measured.units;
     layout = paginateFlow(units, layoutBox);
+    if (
+      mode === 'pages'
+      && layout.pageCount <= 1
+      && contentOverflowsSinglePageArea(view, layoutBox, zoomFactor)
+    ) {
+      caches.delete(view);
+      measured = measureFlow(view, layoutBox, undefined, view.state.selection.head, zoomFactor);
+      units = measured.units;
+      layout = paginateFlow(units, layoutBox);
+    }
     caches.set(view, {
       doc: view.state.doc,
       width,
@@ -512,8 +523,8 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
       view.dispatch(view.state.tr
         .setMeta('addToHistory', false)
         .setMeta(paginationKey, next));
-      host.onLayout({ pageCount, page, label });
     }
+    host.onLayout({ pageCount, page, label });
     if (mode === 'pages') {
       if (hasColumns) {
         applyColumnPageFlow(view, box, layout.pageCount, mode);
@@ -710,6 +721,38 @@ function extendRawWithBlockMargins(raw: RawUnit[], blockPos: number, dom: HTMLEl
   if (firstUnit.blockHeight !== undefined) {
     firstUnit.blockHeight += top + bottom;
   }
+}
+
+function contentOverflowsSinglePageArea(
+  view: EditorView,
+  layoutBox: PageBox,
+  zoomFactor: number,
+): boolean {
+  const scale = Number.isFinite(zoomFactor) && zoomFactor > 0 ? zoomFactor : 1;
+  const limit = textAreaHeight(layoutBox);
+  for (let index = 0; index < view.state.doc.childCount; index += 1) {
+    const el = blockContentElement(view, index) ?? view.nodeDOM(blockPosForIndex(view.state.doc, index));
+    if (!(el instanceof HTMLElement)) {
+      continue;
+    }
+    const rect = el.getBoundingClientRect();
+    const margins = blockMarginInsetsPx(el);
+    const height = rect.height / scale + margins.top + margins.bottom;
+    if (height > limit + 2) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function blockPosForIndex(doc: ProseNode, blockIndex: number): number {
+  let pos = 0;
+  doc.forEach((child, offset, index) => {
+    if (index === blockIndex) {
+      pos = offset;
+    }
+  });
+  return pos;
 }
 
 function marginBeforeBreak(view: EditorView, pos: number): number {
