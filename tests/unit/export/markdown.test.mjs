@@ -174,3 +174,11 @@ test('AC-30 animated GIF is kept in the Markdown images folder', () => {
   assert.deepEqual(Buffer.from(built.companions[0].bytes), GIF_ANIMATED);
   assert.equal(String.fromCharCode(built.companions[0].bytes[0], built.companions[0].bytes[1], built.companions[0].bytes[2]), 'GIF');
 });
+
+test('multiline code blocks export as fenced Markdown', () => {
+  const document = pagelessDoc([
+    { type: 'code', id: id(8), language: 'javascript', text: 'function one() {\n  return 1;\n}\n' },
+  ]);
+  const built = buildMarkdownExport(document, { mathml: [], formulaPngs: [], firstFramePngs: [], images: [] }, '/tmp/code.md');
+  assert.match(built.markdown, /```[\s\S]*function one\(\) \{[\s\S]*return 1;[\s\S]*```/);
+});

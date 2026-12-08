@@ -204,3 +204,20 @@ test('heading indent is written into Word export', async () => {
   assert.match(xml, /w:ind[^>]*w:(?:left|start)="720"/);
   assert.match(xml, />Title</);
 });
+
+test('code block mapping keeps line breaks inside one shaded paragraph', async () => {
+  const document = {
+    view: 'pageless',
+    page: { paper: 'letter', orientation: 'portrait', margins: { top: 1, right: 1, bottom: 1, left: 1 } },
+    header: { id: 'h', align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    footer: { id: 'f', align: 'left', lineSpacing: 'single', spaceBefore: 0, spaceAfter: 0, indents: { left: 0, first: 0, hanging: 0 }, content: [] },
+    blocks: [{ type: 'code', id: 'code', text: 'alpha\nbeta', language: 'plain' }],
+  };
+  const { bytes } = await exportWordDocument(document, emptyAssets);
+  const zip = await JSZip.loadAsync(bytes);
+  const xml = await zip.file('word/document.xml')?.async('string');
+  assert.equal(typeof xml, 'string');
+  assert.match(xml, /<w:br[^/]*\/>|<w:br\/>/);
+  assert.match(xml, />alpha</);
+  assert.match(xml, />beta</);
+});

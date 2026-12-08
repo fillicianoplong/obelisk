@@ -1,5 +1,5 @@
 import type { JsonObject } from '../../../shared/ipc/types.js';
-import { AlignmentType, type IParagraphOptions } from 'docx';
+import { AlignmentType, LineRuleType, type IParagraphOptions } from 'docx';
 import {
   LETTER_WIDTH_TWIPS,
   TWIPS_PER_INCH,
@@ -40,17 +40,19 @@ export function paragraphOptions(block: JsonObject): IParagraphOptions {
   const indents = (typeof block.indents === 'object' && block.indents !== null && !Array.isArray(block.indents))
     ? block.indents as JsonObject
     : {};
-  const line = typeof block.lineSpacing === 'string' ? LINE_SPACING[block.lineSpacing] ?? 240 : 240;
+  const preset = typeof block.lineSpacing === 'string' ? block.lineSpacing : '';
+  const line = LINE_SPACING[preset] ?? 240;
   const before = typeof block.spaceBefore === 'number' ? block.spaceBefore * TWIPS_PER_POINT : 0;
   const after = typeof block.spaceAfter === 'number' && block.spaceAfter > 0
     ? block.spaceAfter * TWIPS_PER_POINT
     : DEFAULT_SPACE_AFTER_TWIPS;
+  const baseSpacing = textLineSpacing(before, after);
+  const spacing = preset === 'double'
+    ? { ...baseSpacing, line, lineRule: LineRuleType.EXACT }
+    : { ...baseSpacing, line };
   return {
     alignment: alignment(block.align),
-    spacing: {
-      ...textLineSpacing(before, after),
-      line,
-    },
+    spacing,
     indent: {
       left: indentTwips(indents.left),
       firstLine: indentTwips(indents.first),

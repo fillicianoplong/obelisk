@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { tmpdir } from 'node:os';
-import path from 'node:path';
 import test from 'node:test';
 import { readPngSize } from '../../../dist/main/codec/images/png.js';
 import { exportWordDocument } from '../../../dist/main/export/word/index.js';
@@ -15,6 +16,27 @@ const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADvbycTT0AAAAAElFTkSuQmCC',
   'base64',
 );
+
+const coreSource = path.join(
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'),
+  'src/main/export/word/blocks/core.ts',
+);
+
+test('drawing export rasterizes strokes before consuming first-frame PNG slots', async () => {
+  const source = await readFile(coreSource, 'utf8');
+  const fn = source.slice(source.indexOf('function rasterPngFromAssets'));
+  assert.match(fn, /block\.type === 'drawing'[\s\S]*rasterizeDrawingBlock/);
+  assert.ok(fn.indexOf('takeFirstFramePng') > fn.indexOf('rasterizeDrawingBlock'));
+});
+
+test('signature export uses first-frame PNG directly instead of image export slots', async () => {
+  const source = await readFile(coreSource, 'utf8');
+  const start = source.indexOf('export function mapSignatureBlock');
+  const end = source.indexOf('export function mapDiagramBlock', start);
+  const fn = source.slice(start, end);
+  assert.match(fn, /takeFirstFramePng\(context\)/);
+  assert.doesNotMatch(fn, /mapImageBlock\(/);
+});
 
 test('stroke raster paints ink on a white pad', () => {
   const { width, height, rgba } = rasterizeStrokesRgba({
