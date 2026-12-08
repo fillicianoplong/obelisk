@@ -4,7 +4,14 @@ import { TextSelection } from 'prosemirror-state';
 import { BUNDLED_FONT_FAMILIES } from '../../../shared/fonts/manifest.js';
 import { fontDialogValueFromState } from '../../editor/font-dialog.js';
 import { DEFAULT_FONT_SIZE, FONT_SIZE_PT } from '../../editor/format/reference.js';
-import { attachColorSwatchMenu, FONT_HIGHLIGHT_COLORS, FONT_TEXT_COLORS } from './color-swatch-menu.js';
+import {
+  attachColorSwatchMenu,
+  FONT_HIGHLIGHT_COLORS,
+  FONT_TEXT_COLORS,
+  setBubbleColorButtonValue,
+} from './color-swatch-menu.js';
+import { DEFAULT_HIGHLIGHT_COLOR, DEFAULT_TEXT_COLOR } from '../../editor/font-dialog.js';
+import { isLineSpacingRule } from '../../../shared/schema/line-spacing.js';
 import { bubbleButton, type BubbleToolRegistration } from './bubble-toolbar.js';
 
 /** Where the common tools go: a docked toolbar's slots, or a plain bar. */
@@ -100,6 +107,47 @@ function currentAlign(state: EditorState): string {
   return 'left';
 }
 
+const LINE_SPACING_TOOL_OPTIONS = [
+  { menu: 'format-line-single', label: '1.0', value: 'single' },
+  { menu: 'format-line-115', label: '1.15', value: '1.15' },
+  { menu: 'format-line-150', label: '1.5', value: '1.5' },
+  { menu: 'format-line-double', label: '2.0', value: 'double' },
+] as const;
+
+const SPACE_TOOL_OPTIONS = [
+  { menu: 'format-space-before-0', label: 'Before 0 pt', group: 'before', value: 0 },
+  { menu: 'format-space-before-12', label: 'Before 12 pt', group: 'before', value: 12 },
+  { menu: 'format-space-after-0', label: 'After 0 pt', group: 'after', value: 0 },
+  { menu: 'format-space-after-12', label: 'After 12 pt', group: 'after', value: 12 },
+] as const;
+
+function currentParagraphAttrs(state: EditorState): {
+  lineSpacing: string;
+  spaceBefore: number;
+  spaceAfter: number;
+} | null {
+  const { $from } = state.selection;
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    const node = $from.node(depth);
+    if (node.type.name === 'paragraph' || node.type.name === 'heading') {
+      const lineSpacing = typeof node.attrs.lineSpacing === 'string' && isLineSpacingRule(node.attrs.lineSpacing)
+        ? node.attrs.lineSpacing
+        : 'single';
+      return {
+        lineSpacing,
+        spaceBefore: Number(node.attrs.spaceBefore ?? 0),
+        spaceAfter: Number(node.attrs.spaceAfter ?? 0),
+      };
+    }
+  }
+  return null;
+}
+
+function lineSpacingMenuValue(lineSpacing: string): string {
+  const row = LINE_SPACING_TOOL_OPTIONS.find((entry) => entry.value === lineSpacing);
+  return row?.menu ?? 'format-line-single';
+}
+
 function currentList(state: EditorState): 'bullets' | 'numbered' | 'checklist' | null {
   const { $from } = state.selection;
   for (let depth = $from.depth; depth > 0; depth -= 1) {
@@ -142,6 +190,29 @@ export function syncSharedTextFormatTools(root: HTMLElement, state: EditorState)
   const sizeSelect = root.querySelector<HTMLSelectElement>('[data-tool-id="size"] select, select[aria-label="Size"]');
   if (sizeSelect !== null && [...sizeSelect.options].some((option) => option.value === sizeValue)) {
     setSelectValue(sizeSelect, sizeValue);
+  }
+  const paragraph = currentParagraphAttrs(state);
+  const lineSelect = root.querySelector<HTMLSelectElement>('[data-tool-id="line-spacing"] select, select[aria-label="Line spacing"]');
+  if (lineSelect !== null && paragraph !== null) {
+    setSelectValue(lineSelect, lineSpacingMenuValue(paragraph.lineSpacing));
+  }
+  const spaceSelect = root.querySelector<HTMLSelectElement>('[data-tool-id="paragraph-space"] select, select[aria-label="Paragraph spacing"]');
+  if (spaceSelect !== null && paragraph !== null) {
+    const before = SPACE_TOOL_OPTIONS.find((entry) => entry.group === 'before' && entry.value === paragraph.spaceBefore);
+    const after = SPACE_TOOL_OPTIONS.find((entry) => entry.group === 'after' && entry.value === paragraph.spaceAfter);
+    const menu = before?.menu ?? 'format-space-before-0';
+    const combined = `${menu}|${after?.menu ?? 'format-space-after-0'}`;
+    if ([...spaceSelect.options].some((option) => option.value === combined)) {
+      setSelectValue(spaceSelect, combined);
+    }
+  }
+  const textColorBtn = toolButton(root, 'text-color', 'Text colour');
+  if (textColorBtn !== null) {
+    setBubbleColorButtonValue(textColorBtn, format.textColor, DEFAULT_TEXT_COLOR);
+  }
+  const highlightBtn = toolButton(root, 'highlight', 'Highlight');
+  if (highlightBtn !== null) {
+    setBubbleColorButtonValue(highlightBtn, format.highlight, DEFAULT_HIGHLIGHT_COLOR);
   }
 }
 
@@ -233,7 +304,7 @@ export function registerSharedTextFormatTools(
   attachColorSwatchMenu(textColor, FONT_TEXT_COLORS, (color) => {
     colorMemory?.restore();
     run(`format-text-color:${color}`);
-  });
+  }, DEFAULT_TEXT_COLOR);
   toolbar.register({ id: 'text-color', node: textColor });
 
   const highlight = bubbleButton(doc, { label: 'Highlight', icon: 'Highlighter', title: 'Highlight' });
@@ -247,8 +318,68 @@ export function registerSharedTextFormatTools(
   attachColorSwatchMenu(highlight, FONT_HIGHLIGHT_COLORS, (color) => {
     colorMemory?.restore();
     run(`format-highlight:${color}`);
-  });
+  }, DEFAULT_HIGHLIGHT_COLOR);
   toolbar.register({ id: 'highlight', node: highlight });
+
+  const lineWrap = doc.createElement('span');
+  lineWrap.className = 'select-wrap';
+  const lineSelect = doc.createElement('select');
+  lineSelect.className = 'bubble-select bubble-select--line-spacing';
+  lineSelect.setAttribute('aria-label', 'Line spacing');
+  lineSelect.title = 'Line spacing';
+  for (const row of LINE_SPACING_TOOL_OPTIONS) {
+    const option = doc.createElement('option');
+    option.value = row.menu;
+    option.textContent = row.label;
+    lineSelect.append(option);
+  }
+  lineSelect.addEventListener('change', () => run(lineSelect.value));
+  if (view !== undefined) {
+    const lineMemory = rememberSelection(view);
+    lineSelect.addEventListener('mousedown', () => {
+      lineMemory.capture();
+    });
+    lineSelect.addEventListener('change', () => {
+      lineMemory.restore();
+    }, true);
+  }
+  lineWrap.append(lineSelect);
+  toolbar.register({ id: 'line-spacing', node: lineWrap });
+
+  const spaceWrap = doc.createElement('span');
+  spaceWrap.className = 'select-wrap';
+  const spaceSelect = doc.createElement('select');
+  spaceSelect.className = 'bubble-select bubble-select--paragraph-space';
+  spaceSelect.setAttribute('aria-label', 'Paragraph spacing');
+  spaceSelect.title = 'Spacing before and after';
+  for (const before of SPACE_TOOL_OPTIONS.filter((row) => row.group === 'before')) {
+    for (const after of SPACE_TOOL_OPTIONS.filter((row) => row.group === 'after')) {
+      const option = doc.createElement('option');
+      option.value = `${before.menu}|${after.menu}`;
+      option.textContent = `${before.label}, ${after.label.toLowerCase()}`;
+      spaceSelect.append(option);
+    }
+  }
+  spaceSelect.addEventListener('change', () => {
+    const [beforeMenu, afterMenu] = spaceSelect.value.split('|');
+    if (beforeMenu !== undefined && beforeMenu.length > 0) {
+      run(beforeMenu);
+    }
+    if (afterMenu !== undefined && afterMenu.length > 0) {
+      run(afterMenu);
+    }
+  });
+  if (view !== undefined) {
+    const spaceMemory = rememberSelection(view);
+    spaceSelect.addEventListener('mousedown', () => {
+      spaceMemory.capture();
+    });
+    spaceSelect.addEventListener('change', () => {
+      spaceMemory.restore();
+    }, true);
+  }
+  spaceWrap.append(spaceSelect);
+  toolbar.register({ id: 'paragraph-space', node: spaceWrap });
 
   toolbar.divider('div-align');
 

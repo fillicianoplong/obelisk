@@ -23,6 +23,7 @@ export const markSpecs: { [name: string]: MarkSpec } = {
   bold: booleanMark('strong'),
   italic: booleanMark('em'),
   underline: {
+    priority: 49,
     parseDOM: [{ tag: 'span[data-underline="true"]' }],
     toDOM() {
       return ['span', { 'data-underline': 'true' }, 0];
@@ -87,6 +88,7 @@ export const markSpecs: { [name: string]: MarkSpec } = {
     },
   },
   textColor: {
+    priority: 61,
     attrs: { color: {} },
     parseDOM: [{
       tag: 'span[data-text-color]',
@@ -104,6 +106,7 @@ export const markSpecs: { [name: string]: MarkSpec } = {
     },
   },
   highlight: {
+    priority: 62,
     attrs: { color: {} },
     parseDOM: [{
       tag: 'span[data-highlight]',

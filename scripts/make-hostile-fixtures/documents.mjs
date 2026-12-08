@@ -38,8 +38,24 @@ export function paragraph(n, content) {
   return { type: 'paragraph', id: blockId(n), ...paragraphFields(), content };
 }
 
-export function textRun(text) {
-  return { type: 'text', text };
+export function textRun(text, marks) {
+  if (marks === undefined) {
+    return { type: 'text', text };
+  }
+  return { type: 'text', text, marks };
+}
+
+export function paragraphWithSpacing(n, content, lineSpacing) {
+  return {
+    type: 'paragraph',
+    id: blockId(n),
+    align: 'left',
+    lineSpacing,
+    spaceBefore: 0,
+    spaceAfter: 0,
+    indents: indents(),
+    content,
+  };
 }
 
 export function linkRun(address, text = 'link') {

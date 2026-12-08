@@ -37,15 +37,52 @@ export function trackNativeColorPicker(input: HTMLInputElement): void {
   input.addEventListener('focus', arm);
 }
 
+const COLOR_BAR_CLASS = 'bubble-color-bar';
+
+function normalizeHex(color: string | null | undefined): string | null {
+  if (typeof color !== 'string' || !/^#[0-9A-Fa-f]{6}$/.test(color)) {
+    return null;
+  }
+  return color.toLowerCase();
+}
+
+function syncSwatchSelection(menu: HTMLElement, current: string | null): void {
+  for (const swatch of menu.querySelectorAll<HTMLButtonElement>('.bubble-color-swatch')) {
+    const picked = normalizeHex(swatch.title);
+    const selected = picked !== null && current !== null && picked === current;
+    swatch.setAttribute('aria-selected', selected ? 'true' : 'false');
+    swatch.classList.toggle('is-selected', selected);
+  }
+}
+
+export function setBubbleColorButtonValue(button: HTMLElement, color: string | null, fallback: string): void {
+  const normalized = normalizeHex(color) ?? normalizeHex(fallback) ?? '#000000';
+  let bar = button.querySelector<HTMLElement>(`.${COLOR_BAR_CLASS}`);
+  if (bar === null) {
+    bar = button.ownerDocument.createElement('span');
+    bar.className = COLOR_BAR_CLASS;
+    bar.setAttribute('aria-hidden', 'true');
+    button.append(bar);
+  }
+  bar.style.backgroundColor = normalized;
+  button.dataset.currentColor = normalized;
+  const menu = button.querySelector<HTMLElement>('.bubble-color-menu');
+  if (menu !== null) {
+    syncSwatchSelection(menu, normalized);
+  }
+}
+
 export function attachColorSwatchMenu(
   button: HTMLButtonElement,
   colors: readonly string[],
   onPick: (color: string) => void,
+  fallbackColor: string,
 ): void {
   const doc = button.ownerDocument;
   button.classList.add('bubble-color-btn');
   button.setAttribute('aria-haspopup', 'true');
   button.setAttribute('aria-expanded', 'false');
+  setBubbleColorButtonValue(button, fallbackColor, fallbackColor);
   const menu = doc.createElement('div');
   menu.className = 'bubble-color-menu';
   menu.hidden = true;
@@ -58,6 +95,7 @@ export function attachColorSwatchMenu(
     swatch.style.backgroundColor = color;
     swatch.title = color;
     swatch.setAttribute('role', 'option');
+    swatch.setAttribute('aria-selected', 'false');
     swatch.setAttribute('aria-label', color);
     swatch.addEventListener('mousedown', (event) => {
       event.preventDefault();
@@ -66,6 +104,7 @@ export function attachColorSwatchMenu(
     swatch.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
+      setBubbleColorButtonValue(button, color, fallbackColor);
       onPick(color);
       close();
     });
@@ -83,7 +122,9 @@ export function attachColorSwatchMenu(
   });
   trackNativeColorPicker(input);
   input.addEventListener('input', () => {
-    onPick(input.value.toLowerCase());
+    const picked = input.value.toLowerCase();
+    setBubbleColorButtonValue(button, picked, fallbackColor);
+    onPick(picked);
   });
   const caption = doc.createElement('span');
   caption.textContent = 'Custom';
@@ -96,12 +137,17 @@ export function attachColorSwatchMenu(
     restoreParkedMenu(menu, button);
   };
   const open = (): void => {
+    const current = normalizeHex(button.dataset.currentColor);
+    syncSwatchSelection(menu, current);
     placeMenuInFront(menu, button);
     button.setAttribute('aria-expanded', 'true');
   };
   button.addEventListener('click', (event) => {
     const target = event.target;
-    if (target instanceof Element && target.closest('.bubble-color-menu') !== null) {
+    const closest = target !== null && typeof target === 'object' && 'closest' in target && typeof target.closest === 'function'
+      ? target.closest('.bubble-color-menu')
+      : null;
+    if (closest !== null) {
       return;
     }
     event.stopPropagation();

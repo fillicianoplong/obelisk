@@ -46,8 +46,12 @@ function wrapMarks(text: string, marks: JsonObject | undefined): string {
   if (marks.strike === true) {
     html = `<s>${html}</s>`;
   }
+  const underlineColor = typeof marks.color === 'string' && marks.color.length > 0
+    ? `text-decoration-color:${escapeHtml(marks.color)};`
+    : '';
   if (marks.underline === true) {
-    html = `<span class="print-underline">${html}</span>`;
+    const style = underlineColor.length > 0 ? ` style="${underlineColor}"` : '';
+    html = `<span class="print-underline"${style}>${html}</span>`;
   }
   if (marks.superscript === true) {
     html = `<sup>${html}</sup>`;

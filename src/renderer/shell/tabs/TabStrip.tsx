@@ -10,7 +10,7 @@ import { announceTabMoved } from './announce.js';
 import {
   dropIndexFromPointer,
   moveTabKeyboard,
-  reorderTabIds,
+  commitTabReorder,
   scrollTabsFromDragEdge,
   tabDragExceeded,
 } from './reorder.js';
@@ -84,6 +84,8 @@ export function TabStrip({
   const listRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const dragActiveRef = useRef(false);
+  const dragFromIdRef = useRef<string | null>(null);
+  const dragDropIndexRef = useRef<number | null>(null);
 
   useEffect(() => {
     const strip = stripRef.current;
@@ -176,24 +178,25 @@ export function TabStrip({
   function endDrag(cancelled: boolean): void {
     dragActiveRef.current = false;
     const list = listRef.current;
-    const fromId = dragId;
-    const toIndex = dropIndex;
+    const fromId = dragFromIdRef.current;
+    const toIndex = dragDropIndexRef.current;
+    dragFromIdRef.current = null;
+    dragDropIndexRef.current = null;
     setDragId(null);
     setDropIndex(null);
     list?.removeAttribute('data-tab-drag');
-    if (fromId === null || toIndex === null || list === null) {
-      return;
-    }
-    if (cancelled) {
+    if (list === null) {
       return;
     }
     const ids = tabsRef.current.map((tab) => tab.id);
-    const fromIndex = ids.indexOf(fromId);
-    if (fromIndex === -1 || fromIndex === toIndex) {
+    const ordered = commitTabReorder(ids, fromId, toIndex, cancelled);
+    if (ordered === null) {
       return;
     }
-    const ordered = reorderTabIds(ids, fromIndex, toIndex);
     onReorderRef.current(ordered);
+    if (fromId === null) {
+      return;
+    }
     const tab = tabsRef.current.find((item) => item.id === fromId);
     if (tab !== undefined) {
       const position = ordered.indexOf(fromId) + 1;
@@ -228,10 +231,12 @@ export function TabStrip({
         dragging = true;
         dragActiveRef.current = true;
         row.setAttribute('data-tab-drag', 'true');
+        dragFromIdRef.current = tabId;
         setDragId(tabId);
       }
       const boxes = tabBoxes(row);
       const nextDrop = dropIndexFromPointer(boxes, tabId, move.clientX);
+      dragDropIndexRef.current = nextDrop;
       setDropIndex(nextDrop);
       const rect = row.getBoundingClientRect();
       scrollTabsFromDragEdge(row, rect, move.clientX);
