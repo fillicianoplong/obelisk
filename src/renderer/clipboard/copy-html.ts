@@ -22,6 +22,8 @@ const TEXT_COLOR = '#1F2630';
 const MUTED = '#5B6574';
 const CODE_BG = '#F4F6F9';
 const CODE_FONT = "Consolas, 'Courier New', monospace";
+const SYMBOL_FONT = 'Segoe UI Symbol';
+const CODE_FONT_SIZE = '10pt';
 const CODE_COLORS: Record<CodeTokenKind, string> = {
   keyword: '#8F1FB0',
   type: '#116E85',
@@ -190,6 +192,15 @@ function tableToHtml(block: TableBlock): string {
   return `<table style="border-collapse: collapse; border: 1px solid #5B6574">${rows}</table>`;
 }
 
+function checklistItemPrefix(checked: boolean): string {
+  const glyph = checked ? '\u2611' : '\u2610';
+  const input = checked ? '<input type="checkbox" checked disabled' : '<input type="checkbox" disabled';
+  const inputStyle = 'vertical-align: middle; width: 13px; height: 13px; margin: 0 4px 0 0';
+  const symbolStyle = `font-family: '${SYMBOL_FONT}'; font-size: 11pt; color: ${TEXT_COLOR}`;
+  return `${input} style="${inputStyle}">`
+    + `<span style="${symbolStyle}">${glyph}</span> `;
+}
+
 function listToHtml(block: Extract<Block, { type: 'list' }>): string {
   const checklist = block.style === 'checklist';
   const tag = block.style === 'numbered' ? 'ol' : 'ul';
@@ -198,41 +209,58 @@ function listToHtml(block: Extract<Block, { type: 'list' }>): string {
     const pad = level * INDENT_STEP_IN;
     let body = inlineToHtml(item.content);
     if (checklist) {
-      const mark = 'checked' in item && item.checked === true ? '☑' : '☐';
-      body = `${mark} ${body}`;
+      const checked = 'checked' in item && item.checked === true;
+      body = `${checklistItemPrefix(checked)}${body}`;
     }
-    return `<li style="margin-left: ${pad}in; color: ${TEXT_COLOR}">${body}</li>`;
+    const liStyle = checklist
+      ? `margin-left: ${pad}in; color: ${TEXT_COLOR}; list-style-type: none`
+      : `margin-left: ${pad}in; color: ${TEXT_COLOR}`;
+    return `<li style="${liStyle}">${body}</li>`;
   }).join('');
   const listStyle = checklist ? 'list-style-type: none; padding-left: 0' : 'list-style-position: outside; padding-left: 0';
   return `<${tag} style="${listStyle}; color: ${TEXT_COLOR}">${items}</${tag}>`;
 }
 
-function codeToHtml(text: string, language: string): string {
-  const tokens = highlightCode(language, text).slice().sort((a, b) => a.from - b.from);
+function highlightedLineHtml(line: string, language: string): string {
+  const tokens = highlightCode(language, line).slice().sort((a, b) => a.from - b.from);
   let html = '';
   let cursor = 0;
   for (const token of tokens) {
     if (token.from > cursor) {
-      html += escapeHtml(text.slice(cursor, token.from));
+      html += plainCodeSpan(line.slice(cursor, token.from));
     }
-    const slice = escapeHtml(text.slice(token.from, token.to));
-    html += `<span style="color: ${CODE_COLORS[token.kind]}">${slice}</span>`;
+    const slice = escapeHtml(line.slice(token.from, token.to));
+    html += `<span style="color: ${CODE_COLORS[token.kind]}; font-family: ${CODE_FONT}; font-size: ${CODE_FONT_SIZE}">${slice}</span>`;
     cursor = token.to;
   }
-  if (cursor < text.length) {
-    html += escapeHtml(text.slice(cursor));
+  if (cursor < line.length) {
+    html += plainCodeSpan(line.slice(cursor));
   }
-  const pre = styleAttr({
+  return html;
+}
+
+function plainCodeSpan(text: string): string {
+  if (text.length === 0) {
+    return '';
+  }
+  return `<span style="font-family: ${CODE_FONT}; font-size: ${CODE_FONT_SIZE}; color: ${TEXT_COLOR}">${escapeHtml(text)}</span>`;
+}
+
+function codeToHtml(text: string, language: string): string {
+  const normalized = text.replace(/\r\n/g, '\n');
+  const lines = normalized.split('\n');
+  const lineHtml = lines.map((line) => highlightedLineHtml(line, language)).join('<br>');
+  const cell = styleAttr({
     'background-color': CODE_BG,
     color: TEXT_COLOR,
     'font-family': CODE_FONT,
-    'font-size': '10pt',
+    'font-size': CODE_FONT_SIZE,
     padding: '8px 12px',
     margin: '0',
-    'white-space': 'pre-wrap',
-    'border': `1px solid #D7DEE8`,
+    border: '1px solid #D7DEE8',
+    'vertical-align': 'top',
   });
-  return `<pre${pre}><code style="font-family: ${CODE_FONT}; color: ${TEXT_COLOR}">${html}</code></pre>`;
+  return `<table style="border-collapse: collapse; border: none; margin: 0"><tr><td${cell}>${lineHtml}</td></tr></table>`;
 }
 
 function columnsToHtml(block: ColumnsBlock, context?: BlocksRichHtmlContext): string {
