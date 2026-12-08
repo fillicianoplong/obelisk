@@ -206,7 +206,7 @@ test('OBL-260: Enter adds a line inside a column, and a click under the column d
   assert.equal(selectedColumn, false, 'clicking under the column selected its contents');
 });
 
-test('OBL-262: Tab into a table cell accepts typing without another click', { timeout: 90_000 }, async (t) => {
+test('OBL-262/OBL-283: Tab into a table cell accepts typing without jumping to the first cell', { timeout: 90_000 }, async (t) => {
   const { port, session } = await launchEditor(t);
   await evaluateOnSession(
     port,

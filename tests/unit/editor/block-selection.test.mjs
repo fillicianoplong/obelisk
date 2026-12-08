@@ -732,7 +732,7 @@ test('structured table blocks resolve hover layout from the block root', async (
   }
 });
 
-test('hovering the bottom row of a table still mounts the block handle', async () => {
+test('OBL-316: hovering the bottom row of a table still mounts the block handle', async () => {
   const tableDocUrl = new URL('../../../src/renderer/blocks/table/document.ts', import.meta.url);
   const tableViewUrl = new URL('../../../src/renderer/blocks/table/view.ts', import.meta.url);
   const { defaultTableBody } = await loadRenderer(tableDocUrl);

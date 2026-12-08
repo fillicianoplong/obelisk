@@ -168,7 +168,7 @@ async function waitForActiveTableBubble(client, attempts = 30) {
 }
 
 test(
-  'table bubble toolbar appears when a cell is active',
+  'OBL-261: table bubble toolbar appears when a cell is active',
   { timeout: 60_000 },
   async (t) => {
     const client = await launchWithTable(t);

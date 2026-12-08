@@ -258,14 +258,14 @@ test('multi-cell range fills cells and survives context menu', { timeout: 90_000
   assert.ok(menu.labels.includes('Table') || menu.labels.includes('Insert row above'), 'table cell menu actions present');
 });
 
-test('table cell right-click opens row/column menu at pointer', { timeout: 90_000 }, async (t) => {
+test('OBL-234: table cell right-click opens row and column actions at the pointer', { timeout: 90_000 }, async (t) => {
   const client = await launch(t);
   await showGrip(client);
   const point = await evaluate(client, CELL_POINT(1, 1));
   await rightClick(client, point);
   const menu = await waitForMenu(client, (snap) => snap.open === true, 'table menu');
   assert.equal(menu.kind, 'table-cell');
-  assert.ok(menu.labels.includes('Table'), 'table block submenu on unified menu');
+  assert.ok(menu.labels.includes('Insert row above'), 'table row actions on the cell menu');
   const hostHeight = await evaluate(client, `(() => {
     const host = document.querySelector('[data-region="context-menu"]');
     return host ? Math.round(host.getBoundingClientRect().height) : 0;
@@ -274,9 +274,9 @@ test('table cell right-click opens row/column menu at pointer', { timeout: 90_00
     menu.top <= point.y + 4 && point.y <= menu.top + hostHeight + 4,
     `menu covers pointer Y (${menu.top}..${menu.top + hostHeight} vs ${point.y})`,
   );
+  const insertIdx = menu.labels.indexOf('Insert row above');
   const turnIntoIdx = menu.labels.indexOf('Turn into');
-  const tableMenuIdx = menu.labels.indexOf('Table');
-  assert.ok(turnIntoIdx >= 0 && tableMenuIdx > turnIntoIdx, 'table-specific items follow block actions');
+  assert.ok(insertIdx >= 0 && turnIntoIdx > insertIdx, 'table-specific items precede block actions');
 });
 
 test('grip context menu opens at pointer not below block', { timeout: 90_000 }, async (t) => {
