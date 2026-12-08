@@ -1,6 +1,7 @@
 import { NodeSelection, Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
+import { imageDrawModeBlockId } from '../blocks/image/draw-mode.js';
 import { tableBubbleSuppressedByOutsideClick, tableSelectionState } from '../blocks/table/selection.js';
 import { syncPortaledBubbles } from '../blocks/bubble/bubble-portal.js';
 import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
@@ -11,6 +12,7 @@ const TOOLBAR_PRIORITY = [
   'Image',
   'Diagram',
   'Drawing tools',
+  'Signature',
   'Code',
   'Date and time',
   'Document formatting',
@@ -27,10 +29,20 @@ function preferredToolbarLabel(view: EditorView): string | null {
       return 'Diagram';
     }
     if (blockType === 'image') {
+      const blockId = typeof selection.node.attrs.blockId === 'string' ? selection.node.attrs.blockId : '';
+      if (blockId.length > 0 && imageDrawModeBlockId() === blockId) {
+        return 'Drawing tools';
+      }
       return 'Image';
     }
     if (blockType === 'table') {
       return 'Table';
+    }
+    if (blockType === 'signature') {
+      return 'Signature';
+    }
+    if (blockType === 'formula') {
+      return null;
     }
   }
   if (tableSelectionState(view.state).active !== null && !tableBubbleSuppressedByOutsideClick(view)) {
