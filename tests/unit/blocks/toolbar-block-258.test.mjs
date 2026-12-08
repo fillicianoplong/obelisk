@@ -59,6 +59,13 @@ test('table bubble show logic keys off active cell without requiring paint', asy
   assert.match(source, /hostAtActive/);
 });
 
+test('shape diagram bubble keeps diagram tools after shared text tools without line spacing', async () => {
+  const source = await readFile(path.join(root, 'src/renderer/blocks/diagram/diagram-bubble.ts'), 'utf8');
+  assert.match(source, /registerSharedTextFormatTools/);
+  assert.doesNotMatch(source, /line-spacing/);
+  assert.match(source, /div-diagram/);
+});
+
 test('signature saved toolbar opens saved tab via shell command', async () => {
   const bubble = await readFile(path.join(root, 'src/renderer/blocks/signature/signature-bubble.ts'), 'utf8');
   const shell = await readFile(path.join(root, 'src/renderer/shell/Shell.tsx'), 'utf8');

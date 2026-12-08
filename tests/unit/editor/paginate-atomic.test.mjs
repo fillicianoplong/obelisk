@@ -161,5 +161,8 @@ test('paragraph spacing on pages scales with zoom in the format sheet', async ()
   const { fileURLToPath } = await import('node:url');
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
   const css = await readFile(path.join(root, 'src/renderer/editor/format/csp-format.css'), 'utf8');
-  assert.match(css, /\.page-sheet p\[data-effective-space-after="12"\][\s\S]*var\(--page-zoom/);
+  assert.match(
+    css,
+    /\.page-sheet :is\(p, li\[data-list-item\][\s\S]*\[data-effective-space-after="12"\][\s\S]*var\(--page-zoom/,
+  );
 });
