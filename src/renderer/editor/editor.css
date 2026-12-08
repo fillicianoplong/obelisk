@@ -358,13 +358,17 @@
 .page-sheet ol[data-list-style] {
   list-style-position: outside;
   margin-block: 0.5em;
-  padding-inline-start: 0;
+  padding-inline-start: 1.5em;
 }
 
-.page-sheet li[data-list-item][data-level='0'],
+.page-sheet li[data-list-item][data-level='0'] {
+  padding-inline-start: 0;
+  text-indent: 0;
+}
+
 .page-sheet li[data-checklist-item][data-level='0'] {
-  padding-inline-start: 1.5em;
-  text-indent: -1.5em;
+  padding-inline-start: 1.75em;
+  text-indent: -1.75em;
 }
 
 .page-sheet li[data-level='1'] {
@@ -396,7 +400,7 @@
 
 .page-sheet ul[data-list-style='checklist'] {
   list-style: none;
-  padding-inline-start: 0;
+  padding-inline-start: 1.5em;
 }
 
 .page-sheet li[data-checklist-item]::before {
