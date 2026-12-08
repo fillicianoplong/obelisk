@@ -186,7 +186,7 @@ export function ParagraphDialog({
                 suffix="pt"
                 value={value.spaceBefore}
                 step={6}
-                onChange={(next) => setValue((current) => ({ ...current, spaceBefore: next }))}
+                onChange={(next) => setValue((current) => ({ ...current, spaceBefore: snapSpacePt(next) }))}
                 snap={snapSpacePt}
               />
               <DialogSelect
@@ -214,7 +214,7 @@ export function ParagraphDialog({
                 suffix="pt"
                 value={value.spaceAfter}
                 step={6}
-                onChange={(next) => setValue((current) => ({ ...current, spaceAfter: next }))}
+                onChange={(next) => setValue((current) => ({ ...current, spaceAfter: snapSpacePt(next) }))}
                 snap={snapSpacePt}
               />
               <DialogSpin

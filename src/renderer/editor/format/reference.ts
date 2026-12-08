@@ -118,6 +118,48 @@ export function lineSpacingFromMenuId(menuId: string): (typeof LINE_SPACINGS)[nu
   return map[menuId] ?? null;
 }
 
+export const TOOLBAR_LINE_SPACING_MENU_IDS = [
+  'format-line-single',
+  'format-line-115',
+  'format-line-150',
+  'format-line-double',
+  'format-line-250',
+  'format-line-300',
+] as const;
+
+export function lineSpacingFieldsFromMenuId(menuId: string): Record<string, unknown> | null {
+  const preset = lineSpacingFromMenuId(menuId);
+  if (preset !== null) {
+    return { lineSpacing: preset, lineSpacingAt: null };
+  }
+  if (menuId === 'format-line-250') {
+    return { lineSpacing: 'multiple', lineSpacingAt: 2.5 };
+  }
+  if (menuId === 'format-line-300') {
+    return { lineSpacing: 'multiple', lineSpacingAt: 3 };
+  }
+  return null;
+}
+
+export function toolbarLineSpacingMenuId(rule: string, at: number | null): string | null {
+  if (rule === 'multiple' && at !== null) {
+    if (Math.abs(at - 2.5) < 0.01) {
+      return 'format-line-250';
+    }
+    if (Math.abs(at - 3) < 0.01) {
+      return 'format-line-300';
+    }
+    return null;
+  }
+  const map: Record<string, string> = {
+    single: 'format-line-single',
+    '1.15': 'format-line-115',
+    '1.5': 'format-line-150',
+    double: 'format-line-double',
+  };
+  return map[rule] ?? null;
+}
+
 export function spaceBeforeFromMenuId(menuId: string): (typeof SPACE_BEFORE_AFTER_PT)[number] | null {
   const match = /^format-space-before-(\d+)$/.exec(menuId);
   if (match === null) {

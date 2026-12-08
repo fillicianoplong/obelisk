@@ -1,37 +1,39 @@
 import { splitBlockAs } from 'prosemirror-commands';
 import type { Node as ProseNode } from 'prosemirror-model';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
-import { INDENT_FIRST_MAX_IN } from '../../shared/schema/limits.js';
+import { DEFAULT_SPACE_AFTER_PT, INDENT_FIRST_MAX_IN } from '../../shared/schema/limits.js';
 import {
+  effectiveLineSpacingAt,
+  effectiveLineSpacingRule,
   isLineSpacingRule,
   lineSpacingRuleNeedsAt,
   type LineSpacingRule,
+  type LineSpacingSource,
 } from '../../shared/schema/line-spacing.js';
 import {
   ALIGNMENTS,
   INDENT_LEFT_MAX_IN,
   INDENT_LEFT_MIN_IN,
-  LINE_SPACINGS,
   SPACE_BEFORE_AFTER_PT,
   alignmentFromMenuId,
   firstLineIndentFromMenuId,
   hangingIndentFromMenuId,
   leftIndentFromMenuId,
-  lineSpacingFromMenuId,
+  lineSpacingFieldsFromMenuId,
   spaceAfterFromMenuId,
   spaceBeforeFromMenuId,
   stepIndentInches,
+  toolbarLineSpacingMenuId,
   INDENT_STEP_IN,
 } from './format/reference.js';
 import { newBlockId } from './block-id.js';
 import { markCloseHistoryGroup } from './history/groups.js';
 import { parseImagePayload, imagePayloadFromBlock } from '../blocks/image/document.js';
 import { stringifyPayload } from '../blocks/structured/payload.js';
-import { blockPosAtIndex } from './block-handle-plugin.js';
+import { blockPosAtIndex, selectedBlockIndices, selectedBlockRange } from './block-handle-plugin.js';
 import { codeBlockKeymap } from './keymap/code-tab.js';
 
 type Align = (typeof ALIGNMENTS)[number];
-type LineSpacing = (typeof LINE_SPACINGS)[number];
 type DialogLineSpacing = LineSpacingRule;
 type SpacePt = (typeof SPACE_BEFORE_AFTER_PT)[number];
 
@@ -77,34 +79,24 @@ function updateParagraphAttrs(
   tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs });
 }
 
+function flowFormatTargets(state: EditorState): Array<{ pos: number; node: ProseNode }> {
+  return paragraphsInScope(
+    state,
+    'selection',
+    selectedBlockRange(state),
+    selectedBlockIndices(state),
+  );
+}
+
 function setParagraphFieldsCommand(fields: Record<string, unknown>): Command {
   return (state, dispatch) => {
-    const { $from, $to } = state.selection;
+    const targets = flowFormatTargets(state);
+    if (targets.length === 0) {
+      return false;
+    }
     const tr = state.tr;
     let changed = false;
-    const seen = new Set<number>();
-    state.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
-      if (!isFormatFlowBlock(node.type.name) || seen.has(pos)) {
-        return;
-      }
-      seen.add(pos);
-      const nextAttrs: Record<string, unknown> = layoutFieldsForNode(node, fields);
-      if (typeof nextAttrs.indentFirst === 'number' && nextAttrs.indentFirst > 0) {
-        nextAttrs.indentHanging = 0;
-      }
-      if (typeof nextAttrs.indentHanging === 'number' && nextAttrs.indentHanging > 0) {
-        nextAttrs.indentFirst = 0;
-      }
-      updateParagraphAttrs(tr, pos, node, nextAttrs);
-      changed = true;
-    });
-    if (!changed) {
-      const depth = textBlockDepth($from);
-      if (depth === null) {
-        return false;
-      }
-      const node = $from.node(depth);
-      const pos = $from.before(depth);
+    for (const { pos, node } of targets) {
       const nextAttrs: Record<string, unknown> = layoutFieldsForNode(node, fields);
       if (typeof nextAttrs.indentFirst === 'number' && nextAttrs.indentFirst > 0) {
         nextAttrs.indentHanging = 0;
@@ -144,10 +136,6 @@ function layoutFieldsForNode(node: ProseNode, fields: Record<string, unknown>): 
 
 function setAlignCommand(align: Align): Command {
   return setParagraphFieldsCommand({ align });
-}
-
-function setLineSpacingCommand(lineSpacing: LineSpacing): Command {
-  return setParagraphFieldsCommand({ lineSpacing });
 }
 
 function setSpaceBeforeCommand(spaceBefore: SpacePt): Command {
@@ -427,14 +415,92 @@ function indentSelectionCommand(deltaSteps: number): Command {
   };
 }
 
+function toggleSpaceFieldCommand(field: 'spaceBefore' | 'spaceAfter'): Command {
+  return (state, dispatch) => {
+    const targets = flowFormatTargets(state);
+    if (targets.length === 0) {
+      return false;
+    }
+    const addPt = DEFAULT_SPACE_AFTER_PT satisfies SpacePt;
+    const tr = state.tr;
+    let changed = false;
+    for (const { pos, node } of targets) {
+      const current = Number(node.attrs[field] ?? 0);
+      const next = current > 0 ? 0 : addPt;
+      updateParagraphAttrs(tr, pos, node, layoutFieldsForNode(node, { [field]: next }));
+      changed = true;
+    }
+    if (!changed) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(tr);
+    }
+    return true;
+  };
+}
+
+export interface SpacingToolbarSnapshot {
+  lineSpacingMenuId: string | null;
+  allSameLineSpacing: boolean;
+  showAddSpaceBefore: boolean;
+  showAddSpaceAfter: boolean;
+}
+
+export function spacingToolbarSnapshot(
+  state: EditorState,
+  document: LineSpacingSource,
+): SpacingToolbarSnapshot {
+  const targets = flowFormatTargets(state);
+  if (targets.length === 0) {
+    return {
+      lineSpacingMenuId: null,
+      allSameLineSpacing: false,
+      showAddSpaceBefore: true,
+      showAddSpaceAfter: true,
+    };
+  }
+  const menuIds: string[] = [];
+  let anyBefore = false;
+  let anyAfter = false;
+  for (const { node } of targets) {
+    const rule = effectiveLineSpacingRule(node.attrs.lineSpacing, document);
+    const at = effectiveLineSpacingAt(node.attrs.lineSpacing, node.attrs.lineSpacingAt, document);
+    const menuId = toolbarLineSpacingMenuId(rule, at);
+    if (menuId !== null) {
+      menuIds.push(menuId);
+    }
+    if (Number(node.attrs.spaceBefore ?? 0) > 0) {
+      anyBefore = true;
+    }
+    if (Number(node.attrs.spaceAfter ?? 0) > 0) {
+      anyAfter = true;
+    }
+  }
+  const first = menuIds[0] ?? null;
+  const allSame = menuIds.length === targets.length && menuIds.every((id) => id === first);
+  return {
+    lineSpacingMenuId: allSame ? first : null,
+    allSameLineSpacing: allSame,
+    showAddSpaceBefore: !anyBefore,
+    showAddSpaceAfter: !anyAfter,
+  };
+}
+
 export function paragraphMenuCommand(menuId: string): Command | null {
   const align = alignmentFromMenuId(menuId);
   if (align !== null) {
     return setAlignCommand(align);
   }
-  const lineSpacing = lineSpacingFromMenuId(menuId);
-  if (lineSpacing !== null) {
-    return setLineSpacingCommand(lineSpacing);
+  const lineFields = lineSpacingFieldsFromMenuId(menuId);
+  if (lineFields !== null) {
+    return setParagraphFieldsCommand(lineFields);
+  }
+  if (menuId === 'format-toggle-space-before') {
+    return toggleSpaceFieldCommand('spaceBefore');
+  }
+  if (menuId === 'format-toggle-space-after') {
+    return toggleSpaceFieldCommand('spaceAfter');
   }
   const spaceBefore = spaceBeforeFromMenuId(menuId);
   if (spaceBefore !== null) {

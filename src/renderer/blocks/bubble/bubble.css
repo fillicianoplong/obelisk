@@ -548,6 +548,30 @@
   width: 100%;
 }
 
+.bubble-line-spacing-check {
+  align-items: center;
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 1rem;
+  justify-content: center;
+  opacity: 0;
+  width: 1rem;
+}
+
+.bubble-line-spacing-option.is-selected .bubble-line-spacing-check {
+  opacity: 1;
+}
+
+.bubble-line-spacing-option.is-selected .bubble-line-spacing-check svg {
+  height: 0.875rem;
+  width: 0.875rem;
+}
+
+.bubble-line-spacing-divider {
+  border-top: 1px solid var(--color-border-subtle);
+  margin: var(--space-2xs) 0;
+}
+
 .bubble-dropdown-btn {
   gap: var(--space-2xs);
   white-space: nowrap;

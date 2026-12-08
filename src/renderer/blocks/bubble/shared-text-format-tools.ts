@@ -12,6 +12,7 @@ import {
 } from './color-swatch-menu.js';
 import { DEFAULT_HIGHLIGHT_COLOR, DEFAULT_TEXT_COLOR } from '../../editor/font-dialog.js';
 import { bubbleButton, type BubbleToolRegistration } from './bubble-toolbar.js';
+import { createLineSpacingTool, syncLineSpacingMenuInToolbar } from './line-spacing-menu.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 
 /** Where the common tools go: a docked toolbar's slots, or a plain bar. */
@@ -203,6 +204,7 @@ export function syncSharedTextFormatTools(root: HTMLElement, state: EditorState)
   if (highlightBtn !== null) {
     setBubbleColorButtonValue(highlightBtn, format.highlight, DEFAULT_HIGHLIGHT_COLOR);
   }
+  syncLineSpacingMenuInToolbar(root, state);
 }
 
 export function registerSharedTextFormatTools(
@@ -326,20 +328,30 @@ export function registerSharedTextFormatTools(
   }, DEFAULT_HIGHLIGHT_COLOR);
   toolbar.register({ id: 'highlight', node: highlight });
 
-  toolbar.divider('div-paragraph');
-  const paragraphFormat = bubbleButton(doc, {
-    label: 'Paragraph',
-    icon: 'Pilcrow',
-    title: 'Paragraph',
+  toolbar.divider('div-line-spacing');
+  const spacingMemory = view === undefined ? null : rememberSelection(view);
+  const lineSpacingHost = createLineSpacingTool({
+    ownerDocument: doc,
+    getState: () => view?.state ?? null,
+    run: (menuId) => {
+      spacingMemory?.restore();
+      run(menuId);
+    },
+    onMoreOptions: () => {
+      spacingMemory?.restore();
+      const win = view?.dom.ownerDocument.defaultView ?? doc.defaultView;
+      if (win !== null) {
+        requestShellCommand('format-paragraph', win);
+      }
+    },
   });
-  paragraphFormat.addEventListener('mousedown', (event) => event.preventDefault());
-  paragraphFormat.addEventListener('click', () => {
-    const win = view?.dom.ownerDocument.defaultView ?? doc.defaultView;
-    if (win !== null) {
-      requestShellCommand('format-paragraph', win);
-    }
-  });
-  toolbar.register({ id: 'paragraph', node: paragraphFormat });
+  if (view !== undefined) {
+    const spacingBtn = lineSpacingHost.querySelector('button');
+    spacingBtn?.addEventListener('mousedown', () => {
+      spacingMemory?.capture();
+    });
+  }
+  toolbar.register({ id: 'line-spacing', node: lineSpacingHost });
 
   toolbar.divider('div-align');
 
