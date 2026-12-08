@@ -1027,7 +1027,7 @@ export const documentSchema: JsonSchema = {
         },
         "latex": {
           "type": "string",
-          "minLength": 0,
+          "minLength": 1,
           "maxLength": 10000
         }
       }

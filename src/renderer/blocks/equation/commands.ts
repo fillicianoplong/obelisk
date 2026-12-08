@@ -72,6 +72,9 @@ export function equationBlockJsonFromAttrs(
 
 export function updateEquationLatexCommand(blockIndex: number, latex: string): Command {
   return (state, dispatch) => {
+    if (latex.trim().length === 0) {
+      return false;
+    }
     const node = state.doc.child(blockIndex);
     if (node.type.name !== 'structured_block' || node.attrs.blockType !== 'formula') {
       return false;

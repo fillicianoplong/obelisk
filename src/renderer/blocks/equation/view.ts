@@ -113,6 +113,9 @@ export class EquationBlockView implements NodeView {
       ownerDocument: this.dom.ownerDocument,
       onApply: (next) => {
         this.dialogOpen = false;
+        if (next.trim().length === 0) {
+          return;
+        }
         this.writeLatex(next, false);
       },
       onCancel: () => {

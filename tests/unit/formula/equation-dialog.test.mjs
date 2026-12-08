@@ -78,6 +78,34 @@ test('the equation dialog applies on Done and Enter, and cancels on Esc', async 
   closeEquationDialog();
 });
 
+test('Done stays disabled until LaTeX is non-empty', async () => {
+  const { openEquationDialog, closeEquationDialog } = await loadRenderer(
+    new URL('../../../src/renderer/blocks/equation/equation-dialog.ts', import.meta.url),
+  );
+  const { window, document } = parseHTML('<!doctype html><html><body></body></html>');
+  const applied = [];
+  const handle = openEquationDialog({
+    latex: 'a+b',
+    ownerDocument: document,
+    onApply: (latex) => applied.push(latex),
+    onCancel: () => {},
+  });
+  const field = handle.root.querySelector('textarea');
+  const done = [...handle.root.querySelectorAll('button')].find((btn) => btn.textContent === 'Done');
+  assert.ok(field && done);
+  field.value = '';
+  field.dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.equal(done.disabled, true);
+  done.click();
+  assert.deepEqual(applied, []);
+  field.value = 'c';
+  field.dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.equal(done.disabled, false);
+  done.click();
+  assert.deepEqual(applied, ['c']);
+  closeEquationDialog();
+});
+
 test('an empty equation can stay and shows a placeholder', async () => {
   const { paintFormulaPreview, EQUATION_PLACEHOLDER } = await loadRenderer(
     new URL('../../../src/renderer/blocks/equation/preview.ts', import.meta.url),
