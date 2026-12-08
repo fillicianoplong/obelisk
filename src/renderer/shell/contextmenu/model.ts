@@ -179,13 +179,50 @@ export function paragraphBlockContextEntries(options: { omitTurnInto?: boolean; 
   ]);
 }
 
+const TABLE_CELL_TRIM_WHEN_EMPTY = new Set([
+  'edit-cut',
+  'edit-copy',
+  'format-clear',
+  'insert-link',
+  'edit-paste-plain',
+]);
+
 /** Table cell context: row/column actions first, then clipboard and block actions. */
-export function tableCellContextEntries(options: { omitTurnInto?: boolean; insertSide?: InsertBlockSide } = {}): MenuEntry[] {
+export function tableCellContextEntries(
+  options: {
+    omitTurnInto?: boolean;
+    insertSide?: InsertBlockSide;
+    selectionEmpty?: boolean;
+    tableCellEmpty?: boolean;
+  } = {},
+): MenuEntry[] {
+  const trimText = options.selectionEmpty === true && options.tableCellEmpty === true;
+  const textEntries = trimText
+    ? []
+    : TEXT_MENU_ENTRIES;
   return joinSections([
     [...TABLE_OWN],
-    TEXT_MENU_ENTRIES,
+    textEntries,
     blockActionsFlat(options),
   ]);
+}
+
+export function pruneContextMenuForTarget(
+  entries: readonly MenuEntry[],
+  kind: ContextTargetKind,
+  options: { selectionEmpty?: boolean; tableCellEmpty?: boolean },
+): MenuEntry[] {
+  if (kind !== 'table-cell' || options.selectionEmpty !== true || options.tableCellEmpty !== true) {
+    return [...entries];
+  }
+  const out: MenuEntry[] = [];
+  for (const entry of entries) {
+    if (!isSeparator(entry) && TABLE_CELL_TRIM_WHEN_EMPTY.has(entry.id)) {
+      continue;
+    }
+    out.push(entry);
+  }
+  return out;
 }
 
 const TABLE_OWN: readonly MenuEntry[] = [
@@ -339,16 +376,28 @@ export function withSpellingSuggestions(
 
 export function composeContextMenu(
   kind: ContextTargetKind,
-  options: { insertSide?: InsertBlockSide } = {},
+  options: {
+    insertSide?: InsertBlockSide;
+    selectionEmpty?: boolean;
+    tableCellEmpty?: boolean;
+  } = {},
 ): readonly MenuEntry[] {
   const insertSide = options.insertSide ?? 'below';
+  const pruneOpts = {
+    selectionEmpty: options.selectionEmpty,
+    tableCellEmpty: options.tableCellEmpty,
+  };
   switch (kind) {
     case 'text':
       return paragraphBlockContextEntries({ insertSide });
     case 'block':
       return unifiedBlockContextMenu('Paragraph', [PARAGRAPH_FORMAT_ITEM], { insertSide });
     case 'table-cell':
-      return tableCellContextEntries({ insertSide });
+      return pruneContextMenuForTarget(
+        tableCellContextEntries({ insertSide, ...pruneOpts }),
+        kind,
+        pruneOpts,
+      );
     case 'image':
       return blockMenuWithClipboard('Image', IMAGE_OWN, { insertSide });
     case 'equation-block':

@@ -21,6 +21,7 @@ import {
   dispatchContextMenuRestoreFocus,
   type ContextMenuRequestDetail,
 } from './events.js';
+import { activeTableCellIsEmpty } from '../../blocks/table/selection.js';
 import { composeContextMenu, withSpellingSuggestions } from './model.js';
 import { rememberSpellingTarget } from '../spellcheck/context.js';
 
@@ -105,9 +106,15 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
   const entries = useMemo(() => {
     try {
       const spelling = open?.target.spelling ?? null;
+      const selectionEmpty = shownContext.selectionEmpty;
+      const tableCellEmpty = targetKind === 'table-cell' && shownContext.editorState !== null && shownContext.editorState !== undefined
+        ? activeTableCellIsEmpty(shownContext.editorState)
+        : false;
       return liveMenuEntries(
         withSpellingSuggestions(composeContextMenu(targetKind, {
           insertSide: open?.target.insertSide ?? 'below',
+          selectionEmpty,
+          tableCellEmpty,
         }), spelling),
         shownContext,
       );

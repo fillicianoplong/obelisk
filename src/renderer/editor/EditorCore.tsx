@@ -960,6 +960,16 @@ export function EditorCore({
       // paints the space after it. Returning true makes ProseMirror cancel that
       // default. The event still bubbles, so an open menu can close.
       handleDoubleClick(clickView, pos, event) {
+        if (event.button === 0 && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
+          const $pos = clickView.state.doc.resolve(pos);
+          const chip = $pos.nodeAfter?.type.name === 'date_chip'
+            ? $pos.nodeAfter
+            : ($pos.nodeBefore?.type.name === 'date_chip' ? $pos.nodeBefore : null);
+          if (chip !== null && chip !== undefined) {
+            requestShellCommand('date-time-edit', clickView.dom.ownerDocument.defaultView);
+            return true;
+          }
+        }
         return wordClicks.onDoubleClick(clickView, pos, event);
       },
       handleTripleClick(clickView, pos, event) {
@@ -1115,32 +1125,63 @@ export function EditorCore({
         })
       : () => {};
 
-    const syncKeyboardFocus = () => {
+    let scrollbarInline = -1;
+    let scrollbarBlock = -1;
+    let regionKeyboard: boolean | null = null;
+    let syncKeyboardFrame: number | null = null;
+    const applyKeyboardFocus = () => {
       const keyboard = view.dom.getAttribute('data-focus-source') === 'keyboard';
-      setKeyboardFocus(keyboard);
+      setKeyboardFocus((prior) => (prior === keyboard ? prior : keyboard));
       const region = view.dom.closest('.page-region');
       if (!(region instanceof HTMLElement)) {
         return;
       }
-      const bar = region.offsetWidth - region.clientWidth;
-      const track = region.offsetHeight - region.clientHeight;
-      region.style.setProperty('--page-scrollbar-inline', `${Math.max(0, bar)}px`);
-      region.style.setProperty('--page-scrollbar-block', `${Math.max(0, track)}px`);
-      if (viewModeRef.current === 'pageless' && keyboard) {
-        region.setAttribute('data-focus-source', 'keyboard');
-      } else {
-        region.removeAttribute('data-focus-source');
+      const bar = Math.max(0, region.offsetWidth - region.clientWidth);
+      const track = Math.max(0, region.offsetHeight - region.clientHeight);
+      if (bar !== scrollbarInline) {
+        scrollbarInline = bar;
+        region.style.setProperty('--page-scrollbar-inline', `${bar}px`);
       }
+      if (track !== scrollbarBlock) {
+        scrollbarBlock = track;
+        region.style.setProperty('--page-scrollbar-block', `${track}px`);
+      }
+      const pagelessKeyboard = viewModeRef.current === 'pageless' && keyboard;
+      if (pagelessKeyboard !== regionKeyboard) {
+        regionKeyboard = pagelessKeyboard;
+        if (pagelessKeyboard) {
+          region.setAttribute('data-focus-source', 'keyboard');
+        } else {
+          region.removeAttribute('data-focus-source');
+        }
+      }
+    };
+    const syncKeyboardFocus = () => {
+      if (syncKeyboardFrame !== null) {
+        return;
+      }
+      const win = view.dom.ownerDocument.defaultView;
+      if (win === null) {
+        applyKeyboardFocus();
+        return;
+      }
+      syncKeyboardFrame = win.requestAnimationFrame(() => {
+        syncKeyboardFrame = null;
+        applyKeyboardFocus();
+      });
     };
     const focusObserver = new MutationObserver(syncKeyboardFocus);
     focusObserver.observe(view.dom, { attributes: true, attributeFilter: ['data-focus-source'] });
     view.dom.addEventListener('focus', syncKeyboardFocus);
     view.dom.addEventListener('blur', syncKeyboardFocus);
-    syncKeyboardFocus();
+    applyKeyboardFocus();
     syncParagraphSpacingDom(view, paragraphSpacingDocument());
     layoutPagination(view, layoutHost);
 
     return () => {
+      if (syncKeyboardFrame !== null) {
+        view.dom.ownerDocument.defaultView?.cancelAnimationFrame(syncKeyboardFrame);
+      }
       focusObserver.disconnect();
       view.dom.removeEventListener('focus', syncKeyboardFocus);
       view.dom.removeEventListener('blur', syncKeyboardFocus);
