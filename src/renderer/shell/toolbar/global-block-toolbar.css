@@ -30,6 +30,10 @@
   top: auto;
 }
 
+.shell[data-global-toolbar='on'] [data-global-toolbar-row] > .bubble.bubble--docked:not(.bubble--shown) {
+  display: none !important;
+}
+
 .shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.bubble--docked {
   background: transparent;
   border: 0;
