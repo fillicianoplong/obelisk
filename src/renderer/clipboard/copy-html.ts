@@ -16,6 +16,7 @@ import type { Stroke } from '../../shared/schema/types.js';
 
 export interface BlocksRichHtmlContext {
   imageDataUrl?: (sha256: string) => string | null;
+  blockPngDataUrl?: (block: Block | JsonObject) => string | null;
 }
 
 const TEXT_COLOR = '#1F2630';
@@ -276,7 +277,18 @@ function placeholder(label: string, extra = ''): string {
   return `<p style="color: ${MUTED}; margin: 0">${escapeHtml(label)}${extra ? `: ${escapeHtml(extra)}` : ''}</p>`;
 }
 
-function drawingToHtml(block: JsonObject): string {
+function mediaImgHtml(alt: string, src: string | null): string {
+  if (typeof src === 'string' && src.length > 0) {
+    return `<p style="margin: 0"><img alt="${escapeAttr(alt)}" src="${escapeAttr(src)}" style="max-width: 100%"></p>`;
+  }
+  return `<p style="margin: 0"><img alt="${escapeAttr(alt)}" style="max-width: 100%"></p>`;
+}
+
+function drawingToHtml(block: JsonObject, context?: BlocksRichHtmlContext): string {
+  const raster = context?.blockPngDataUrl?.(block);
+  if (typeof raster === 'string' && raster.length > 0) {
+    return mediaImgHtml('Drawing', raster);
+  }
   const width = typeof block.width === 'number' ? block.width : 0;
   const height = typeof block.height === 'number' ? block.height : 0;
   const strokes = Array.isArray(block.strokes) ? block.strokes as unknown as Stroke[] : [];
@@ -285,7 +297,7 @@ function drawingToHtml(block: JsonObject): string {
   }
   const svg = drawingBlockToSvg({ width, height, strokes });
   const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-  return `<p style="margin: 0"><img alt="Drawing" src="${escapeAttr(src)}" style="max-width: 100%"></p>`;
+  return mediaImgHtml('Drawing', src);
 }
 
 function blockToHtml(block: Block | JsonObject, context?: BlocksRichHtmlContext): string {
@@ -331,22 +343,27 @@ function blockToHtml(block: Block | JsonObject, context?: BlocksRichHtmlContext)
     const alt = typeof block.alt === 'string' && block.alt.length > 0 ? block.alt : 'Image';
     const sha = typeof block.sha256 === 'string' ? block.sha256 : '';
     const src = sha.length > 0 ? context?.imageDataUrl?.(sha) : null;
-    if (typeof src === 'string' && src.length > 0) {
-      return `<p style="margin: 0"><img alt="${escapeAttr(alt)}" src="${escapeAttr(src)}" style="max-width: 100%"></p>`;
-    }
-    return `<p style="margin: 0"><img alt="${escapeAttr(alt)}" style="max-width: 100%"></p>`;
+    return mediaImgHtml(alt, typeof src === 'string' && src.length > 0 ? src : null);
   }
   if (type === 'formula') {
     const latex = typeof block.latex === 'string' ? block.latex : '';
     return placeholder('Formula', latex);
   }
   if (type === 'drawing') {
-    return drawingToHtml(block as JsonObject);
+    return drawingToHtml(block as JsonObject, context);
   }
   if (type === 'signature') {
+    const raster = context?.blockPngDataUrl?.(block);
+    if (typeof raster === 'string' && raster.length > 0) {
+      return mediaImgHtml('Signature', raster);
+    }
     return placeholder('Signature');
   }
   if (type === 'diagram') {
+    const raster = context?.blockPngDataUrl?.(block);
+    if (typeof raster === 'string' && raster.length > 0) {
+      return mediaImgHtml('Diagram', raster);
+    }
     return placeholder('Diagram');
   }
   const text = inlineText((block as JsonObject).content as unknown as BodyInline[] | undefined);
