@@ -232,6 +232,44 @@ test('OBL-260: Enter inside a column adds a line inside that column', async () =
     assert.equal(fields?.length, 2, 'Enter did not add a line inside the column');
     assert.equal(fields[0].textContent, 'Left');
     assert.equal((fields[1].textContent ?? '').length, 0);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
+test('OBL-279: column Backspace and Delete remove a nested newline line', async () => {
+  const { view, restore, window } = await editorView([
+    {
+      type: 'columns',
+      id: id(8),
+      columns: [
+        {
+          share: 0.5,
+          blocks: [paragraph('Left', id(9))],
+        },
+        {
+          share: 0.5,
+          blocks: [paragraph('', id(10))],
+        },
+      ],
+    },
+  ], { nodeViews: true });
+  try {
+    const stacks = view.dom.querySelectorAll('.column-stack');
+    const field = stacks[0]?.querySelector('[data-nested-editable]');
+    assert.ok(field, 'column field missing');
+    field.textContent = 'Left';
+    field.focus();
+    field.dispatchEvent(new window.KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    }));
+    const fields = view.dom.querySelectorAll('.column-stack')[0]?.querySelectorAll('[data-nested-editable]');
+    assert.equal(fields?.length, 2, 'Enter did not add a line inside the column');
+    assert.equal(fields[0].textContent, 'Left');
+    assert.equal((fields[1].textContent ?? '').length, 0);
     fields[1].dispatchEvent(new window.KeyboardEvent('keydown', {
       key: 'Backspace',
       bubbles: true,

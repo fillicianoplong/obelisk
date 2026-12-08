@@ -203,7 +203,7 @@ async function pageTarget(port) {
   return pages[0]?.webSocketDebuggerUrl ?? null;
 }
 
-test('column text continues on page two without painting in margins or the gap', async (t) => {
+test('OBL-84: column text continues on page two without painting in margins or the gap', async (t) => {
   const port = await freePort();
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'obk-columns-break-'));
   const session = { child: undefined, client: undefined, userDataDir };

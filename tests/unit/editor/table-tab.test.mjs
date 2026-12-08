@@ -89,7 +89,7 @@ function installSelection(document, window) {
   return selection;
 }
 
-test('Tab moves across a row into the next row and selects that cell', async () => {
+test('OBL-283: Tab moves across a row into the next row without jumping back to the first cell', async () => {
   const { document, window } = parseHTML('<!DOCTYPE html><html><body></body></html>');
   const restore = prepareEditorDom(document, window);
   allowSelectValue(window);

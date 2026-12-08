@@ -4,7 +4,7 @@ import { loadRenderer } from '../editor/load-renderer.mjs';
 
 const paginateUrl = new URL('../../../src/renderer/editor/layout/paginate.ts', import.meta.url);
 
-test('column row taller than a page splits into segments', async () => {
+test('OBL-84: column row taller than a page splits into segments', async () => {
   const { columnRowSegmentHeights, paginateFlow, textAreaHeight } = await loadRenderer(paginateUrl);
   const limit = 864;
   assert.deepEqual(columnRowSegmentHeights(400, limit), [400]);
