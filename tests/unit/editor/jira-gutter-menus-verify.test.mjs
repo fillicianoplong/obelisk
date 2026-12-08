@@ -24,16 +24,16 @@ function id(n) {
   return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 }
 
-test('OBL-223: hovering a menubar label opens its menu without a click first', async () => {
+test('OBL-223: hovering a menubar label does not open or switch menus', async () => {
   const { pointerHoverMenu, initialMenuSession } = await loadRenderer(keyboardUrl);
   const closed = initialMenuSession();
-  const opened = pointerHoverMenu(closed, 'file');
-  assert.equal(opened.handled, true);
-  assert.equal(opened.session.menuId, 'file');
-  assert.deepEqual(opened.session.panels, [null]);
-  const switched = pointerHoverMenu(opened.session, 'edit');
-  assert.equal(switched.handled, true);
-  assert.equal(switched.session.menuId, 'edit');
+  const hovered = pointerHoverMenu(closed, 'file');
+  assert.equal(hovered.handled, false);
+  assert.equal(hovered.session.menuId, null);
+  const opened = { ...initialMenuSession(), menuId: 'file', panels: [null] };
+  const switched = pointerHoverMenu(opened, 'edit');
+  assert.equal(switched.handled, false);
+  assert.equal(switched.session.menuId, 'file');
 });
 
 test('OBL-280: Enter inserts a newline inside a code block', async () => {

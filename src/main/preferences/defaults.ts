@@ -27,7 +27,7 @@ export function defaultPreferences(): PreferencesRecord {
     spelling: true,
     defaultFont: DEFAULT_DEFAULT_FONT,
     defaultSize: DEFAULT_FONT_SIZE_PT,
-    restoreTabs: false,
+    restoreTabs: true,
     showPageEdges: true,
     zoom: DEFAULT_ZOOM,
     view: DEFAULT_DOCUMENT_VIEW,

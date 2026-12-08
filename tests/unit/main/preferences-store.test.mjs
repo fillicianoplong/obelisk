@@ -21,7 +21,7 @@ test('preferences defaults survive a missing file', async () => {
   assert.equal(store.readSpelling(), true);
   assert.equal(store.readZoom(), 100);
   assert.equal(store.readView(), 'pages');
-  assert.equal(store.getValue('restoreTabs'), false);
+  assert.equal(store.getValue('restoreTabs'), true);
   assert.equal(store.getValue('showPageEdges'), true);
   assert.equal(store.getValue('defaultFont'), 'Liberation Serif');
   assert.equal(store.getValue('defaultSize'), 12);

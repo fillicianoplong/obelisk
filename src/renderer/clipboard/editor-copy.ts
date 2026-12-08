@@ -15,12 +15,19 @@ import { blocksPlainText, blocksRichHtml, type BlocksRichHtmlContext } from './c
 import { InlineStyleClipboardSerializer } from './inline-style-serializer.js';
 import { wordClipboardHtml } from './word-clipboard-html.js';
 
+const CLIPBOARD_IMAGE_MIME: Record<string, string> = {
+  png: 'image/png',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+};
+
 function imageDataUrlForTab(tabId: string, sha256: string): string | null {
   const asset = imageStoreForTab(tabId).get(sha256);
   if (!asset) {
     return null;
   }
-  const mime = asset.type === 'jpeg' ? 'image/jpeg' : asset.type === 'webp' ? 'image/webp' : 'image/png';
+  const mime = CLIPBOARD_IMAGE_MIME[asset.type] ?? 'image/png';
   const chunk = 0x8000;
   let binary = '';
   for (let index = 0; index < asset.bytes.length; index += chunk) {

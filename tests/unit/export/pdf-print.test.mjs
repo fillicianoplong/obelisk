@@ -28,6 +28,12 @@ test('print HTML load waits for fonts, images, and paint before PDF capture', as
   assert.match(source, /requestAnimationFrame/);
 });
 
+test('OBL-67 print HTML loads through an app-allowed data URL, not file:', async () => {
+  const source = await readFile(renderSource, 'utf8');
+  assert.match(source, /data:text\/html;charset=utf-8;base64/);
+  assert.doesNotMatch(source, /pathToFileURL/);
+});
+
 test('OBL-67 FR-62 exporting from Pageless still lays out pages with headers and footers', () => {
   const document = { ...buildPrintDemoDocument(), view: 'pageless' };
   const built = buildPrintHtmlDocument(document, demoExportAssets());

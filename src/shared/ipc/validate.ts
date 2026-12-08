@@ -111,6 +111,8 @@ export function parseInvokeRequest(channel: InvokeChannel, args: readonly unknow
       return parsed(parseRecentsOpen(args));
     case 'clipboard:write':
       return parsed(parseClipboardWrite(args));
+    case 'menu:popup':
+      return parsed(parseMenuPopup(args));
     default: {
       const neverChannel: never = channel;
       return neverChannel;
@@ -815,6 +817,39 @@ function parseSpellAdd(args: readonly unknown[]): SpellAddRequest | null {
 
 const CLIPBOARD_TEXT_MAX = 2_000_000;
 const CLIPBOARD_BLOCKS_MAX = 8_000_000;
+
+function parseMenuPopupTemplateItem(value: unknown): import('./types.js').MenuPopupTemplateItem | null {
+  if (!isPlainRecord(value)) {
+    return null;
+  }
+  if (value.type === 'separator') {
+    return { type: 'separator' };
+  }
+  const label = typeof value.label === 'string' ? value.label : '';
+  const enabled = value.enabled === undefined ? true : value.enabled === true;
+  const command = typeof value.command === 'string' ? value.command : undefined;
+  let submenu: import('./types.js').MenuPopupTemplateItem[] | undefined;
+  if (Array.isArray(value.submenu)) {
+    const items = value.submenu.map(parseMenuPopupTemplateItem).filter((item): item is NonNullable<typeof item> => item !== null);
+    submenu = items.length > 0 ? items : undefined;
+  }
+  return { label, enabled, command, submenu };
+}
+
+function parseMenuPopup(args: readonly unknown[]): import('./types.js').MenuPopupRequest | null {
+  const value = oneObject(args);
+  if (value === null) {
+    return null;
+  }
+  if (typeof value.x !== 'number' || typeof value.y !== 'number' || !Array.isArray(value.items)) {
+    return null;
+  }
+  const items = value.items.map(parseMenuPopupTemplateItem).filter((item): item is NonNullable<typeof item> => item !== null);
+  if (items.length < 1) {
+    return null;
+  }
+  return { x: value.x, y: value.y, items };
+}
 
 function parseClipboardWrite(args: readonly unknown[]): ClipboardWriteRequest | null {
   const value = oneObject(args);

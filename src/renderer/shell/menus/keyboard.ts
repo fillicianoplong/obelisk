@@ -77,16 +77,8 @@ export function pointerToggleMenu(session: MenuSession, menuId: string): MenuRes
   });
 }
 
-export function pointerHoverMenu(session: MenuSession, menuId: string): MenuResult {
-  if (session.menuId === menuId && session.panels.length > 0) {
-    return ignore(session);
-  }
-  return accept({
-    ...session,
-    keyboard: false,
-    menuId,
-    panels: [null],
-  });
+export function pointerHoverMenu(session: MenuSession, _menuId: string): MenuResult {
+  return ignore(session);
 }
 
 export function pointerHoverItem(

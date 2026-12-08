@@ -11,7 +11,6 @@ import {
   pointerActivate,
   pointerDismiss,
   pointerHoverItem,
-  pointerHoverMenu,
   pointerToggleMenu,
   reduceMenuKey,
 } from './keyboard.js';
@@ -226,9 +225,6 @@ export function MenuBar({ menuContext, onCommand }: MenuBarProps) {
           <div
             key={menu.id}
             className="menu"
-            onMouseEnter={() => {
-              applyResult(pointerHoverMenu(sessionRef.current, menu.id));
-            }}
           >
             <button
               type="button"
