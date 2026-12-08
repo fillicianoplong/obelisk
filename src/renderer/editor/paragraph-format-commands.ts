@@ -46,10 +46,22 @@ function applyCommand(state: EditorState, command: Command): EditorState | null 
   return next;
 }
 
+const FORMAT_FLOW_BLOCK_NAMES = new Set([
+  'paragraph',
+  'heading',
+  'blockquote',
+  'list_item',
+  'checklist_item',
+]);
+
+function isFormatFlowBlock(name: string): boolean {
+  return FORMAT_FLOW_BLOCK_NAMES.has(name);
+}
+
 function textBlockDepth($pos: { depth: number; node: (depth: number) => ProseNode }): number | null {
   for (let depth = $pos.depth; depth > 0; depth -= 1) {
     const name = $pos.node(depth).type.name;
-    if (name === 'paragraph' || name === 'heading') {
+    if (isFormatFlowBlock(name)) {
       return depth;
     }
   }
@@ -72,11 +84,11 @@ function setParagraphFieldsCommand(fields: Record<string, unknown>): Command {
     let changed = false;
     const seen = new Set<number>();
     state.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
-      if ((node.type.name !== 'paragraph' && node.type.name !== 'heading') || seen.has(pos)) {
+      if (!isFormatFlowBlock(node.type.name) || seen.has(pos)) {
         return;
       }
       seen.add(pos);
-      const nextAttrs: Record<string, unknown> = { ...fields };
+      const nextAttrs: Record<string, unknown> = layoutFieldsForNode(node, fields);
       if (typeof nextAttrs.indentFirst === 'number' && nextAttrs.indentFirst > 0) {
         nextAttrs.indentHanging = 0;
       }
@@ -93,7 +105,7 @@ function setParagraphFieldsCommand(fields: Record<string, unknown>): Command {
       }
       const node = $from.node(depth);
       const pos = $from.before(depth);
-      const nextAttrs: Record<string, unknown> = { ...fields };
+      const nextAttrs: Record<string, unknown> = layoutFieldsForNode(node, fields);
       if (typeof nextAttrs.indentFirst === 'number' && nextAttrs.indentFirst > 0) {
         nextAttrs.indentHanging = 0;
       }
@@ -111,6 +123,23 @@ function setParagraphFieldsCommand(fields: Record<string, unknown>): Command {
     }
     return true;
   };
+}
+
+function layoutFieldsForNode(node: ProseNode, fields: Record<string, unknown>): Record<string, unknown> {
+  if (node.type.name === 'paragraph' || node.type.name === 'heading') {
+    return { ...fields };
+  }
+  const next: Record<string, unknown> = {};
+  for (const key of ['align', 'lineSpacing', 'lineSpacingAt', 'spaceBefore', 'spaceAfter'] as const) {
+    if (Object.hasOwn(fields, key)) {
+      next[key] = fields[key];
+    }
+  }
+  if (fields.lineSpacing === null) {
+    next.lineSpacing = null;
+    next.lineSpacingAt = null;
+  }
+  return next;
 }
 
 function setAlignCommand(align: Align): Command {
@@ -559,14 +588,8 @@ function paragraphsInScope(
           continue;
         }
         const node = state.doc.child(index);
-        if (node.type.name !== 'paragraph') {
-          continue;
-        }
-        const pos = blockPosAtIndex(state.doc, index);
-        if (!seen.has(pos)) {
-          seen.add(pos);
-          matches.push({ pos, node });
-        }
+        const blockPos = blockPosAtIndex(state.doc, index);
+        collectFormatTargetsInBlock(node, blockPos, matches, seen);
       }
       if (matches.length > 0) {
         return matches;
@@ -578,21 +601,15 @@ function paragraphsInScope(
       const end = Math.max(blockRange.from, blockRange.to);
       for (let index = start; index <= end; index += 1) {
         const node = state.doc.child(index);
-        if (node.type.name !== 'paragraph') {
-          continue;
-        }
         const pos = blockPosAtIndex(state.doc, index);
-        if (!seen.has(pos)) {
-          seen.add(pos);
-          matches.push({ pos, node });
-        }
+        collectFormatTargetsInBlock(node, pos, matches, seen);
       }
       if (matches.length > 0) {
         return matches;
       }
     }
     state.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
-      if ((node.type.name !== 'paragraph' && node.type.name !== 'heading') || seen.has(pos)) {
+      if (!isFormatFlowBlock(node.type.name) || seen.has(pos)) {
         return;
       }
       seen.add(pos);
@@ -607,12 +624,45 @@ function paragraphsInScope(
     return matches;
   }
   state.doc.descendants((node, pos) => {
-    if (node.type.name !== 'paragraph') {
+    if (!isFormatFlowBlock(node.type.name)) {
       return;
     }
     matches.push({ pos, node });
   });
   return matches;
+}
+
+function collectFormatTargetsInBlock(
+  node: ProseNode,
+  blockPos: number,
+  matches: Array<{ pos: number; node: ProseNode }>,
+  seen: Set<number>,
+): void {
+  if (isFormatFlowBlock(node.type.name)) {
+    if (!seen.has(blockPos)) {
+      seen.add(blockPos);
+      matches.push({ pos: blockPos, node });
+    }
+    return;
+  }
+  const listItem = node.type.name === 'bullet_list' || node.type.name === 'ordered_list'
+    ? 'list_item'
+    : node.type.name === 'checklist'
+      ? 'checklist_item'
+      : null;
+  if (listItem === null) {
+    return;
+  }
+  node.forEach((child, offset) => {
+    if (child.type.name !== listItem) {
+      return;
+    }
+    const pos = blockPos + 1 + offset;
+    if (!seen.has(pos)) {
+      seen.add(pos);
+      matches.push({ pos, node: child });
+    }
+  });
 }
 
 export function applyParagraphDialogCommand(options: ParagraphDialogApply): Command {

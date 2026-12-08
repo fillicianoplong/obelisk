@@ -1,6 +1,6 @@
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { BubbleToolbar } from '../blocks/bubble/bubble-toolbar.js';
+import { BubbleToolbar, bubbleButton } from '../blocks/bubble/bubble-toolbar.js';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
 import { dateChipAt } from './date-time/commands.js';
@@ -10,8 +10,14 @@ const DATE_TIME_BUBBLE_LABEL = 'Date and time';
 
 function documentFocused(doc: Document, view: EditorView): boolean {
   const active = doc.activeElement;
-  if (active !== null && view.dom.contains(active)) {
-    return true;
+  if (active !== null) {
+    const row = doc.querySelector('[data-global-toolbar-row]');
+    if (row instanceof HTMLElement && row.contains(active)) {
+      return true;
+    }
+    if (view.dom.contains(active)) {
+      return true;
+    }
   }
   if (typeof doc.hasFocus === 'function' && doc.hasFocus()) {
     return true;
@@ -28,24 +34,19 @@ export function dateTimeBubblePlugin(): Plugin {
         editorMenuCommand(menuId)?.(view.state, view.dispatch.bind(view), view);
         view.focus();
       };
-      const body = document.createElement('div');
-      body.className = 'bubble-tools bubble-tools--date-time';
       for (const entry of [
-        { id: 'date-time-edit', label: 'Edit' },
-        { id: 'date-time-format', label: 'Format' },
-        { id: 'date-time-convert', label: 'Convert to text' },
-        { id: 'date-time-remove', label: 'Remove' },
-      ]) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'bubble-tool';
-        button.textContent = entry.label;
+        { id: 'date-time-edit', label: 'Edit date', icon: 'Calendar' },
+        { id: 'date-time-format', label: 'Date format', icon: 'Settings2' },
+        { id: 'date-time-convert', label: 'Convert to text', icon: 'CaseSensitive' },
+        { id: 'date-time-remove', label: 'Remove date', icon: 'Trash2' },
+      ] as const) {
+        const button = bubbleButton(doc, { label: entry.label, icon: entry.icon, title: entry.label });
+        button.addEventListener('mousedown', (event) => event.preventDefault());
         button.addEventListener('click', () => {
           run(entry.id);
         });
-        body.append(button);
+        toolbar.register({ id: entry.id, node: button });
       }
-      toolbar.root.append(body);
       doc.body.append(toolbar.root);
 
       const sync = () => {

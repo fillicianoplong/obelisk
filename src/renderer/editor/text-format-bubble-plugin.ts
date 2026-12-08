@@ -44,8 +44,17 @@ function documentFocused(doc: Document, view: EditorView): boolean {
     return true;
   }
   const active = doc.activeElement;
-  if (active !== null && view.dom.contains(active)) {
-    return true;
+  if (active instanceof Element) {
+    const row = doc.querySelector('[data-global-toolbar-row]');
+    if (row instanceof HTMLElement && row.contains(active)) {
+      return true;
+    }
+    if (active.closest('[data-region="menu-bar"]') !== null) {
+      return true;
+    }
+    if (view.dom.contains(active)) {
+      return true;
+    }
   }
   return view.hasFocus();
 }

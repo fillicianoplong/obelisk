@@ -54,6 +54,30 @@ async function paragraphEditor(text = 'Hello') {
   return { view, toolbar, document, restore };
 }
 
+test('OBL-275/276: font and size dropdowns sync after applying to a selection', async () => {
+  const { view, toolbar, document, restore } = await paragraphEditor('Alpha');
+  try {
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 4)));
+    const { formatMenuCommand } = await loadRenderer(formatUrl);
+    const { syncSharedTextFormatTools } = await loadRenderer(toolsUrl);
+    const { BUNDLED_FONT_FAMILIES } = await loadRenderer(new URL('../../src/shared/fonts/manifest.ts', import.meta.url));
+    const altFont = BUNDLED_FONT_FAMILIES[1];
+    formatMenuCommand(altFont.menuId)?.(view.state, view.dispatch.bind(view));
+    syncSharedTextFormatTools(toolbar.root, view.state);
+    const fontSelect = toolbar.root.querySelector('select[aria-label="Font"]');
+    const sizeSelect = toolbar.root.querySelector('select[aria-label="Size"]');
+    assert.equal([...fontSelect.options].find((option) => option.selected)?.value, altFont.menuId);
+    formatMenuCommand('format-size-18')?.(view.state, view.dispatch.bind(view));
+    syncSharedTextFormatTools(toolbar.root, view.state);
+    assert.equal([...sizeSelect.options].find((option) => option.selected)?.value, 'format-size-18');
+    assert.ok(view.state.doc.rangeHasMark(1, 4, view.state.schema.marks.fontFamily));
+    assert.ok(view.state.doc.rangeHasMark(1, 4, view.state.schema.marks.fontSize));
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
 test('font and size changes keep the saved text selection (supplement to OBL-275/276 e2e)', async () => {
   const { view, toolbar, document, restore } = await paragraphEditor('Word');
   try {

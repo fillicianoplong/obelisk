@@ -66,12 +66,16 @@ export interface DiagramShape {
   textColor: string;
 }
 
+export type DiagramConnectorArrow = 'end' | 'none';
+
 export interface DiagramConnector {
   id: string;
   from: string;
   to: string;
   label: string;
   stroke: string;
+  strokeWidth?: number;
+  arrow?: DiagramConnectorArrow;
 }
 
 export interface DiagramCanvas {
@@ -250,7 +254,13 @@ export function connectShapes(
   canvas: DiagramCanvas,
   fromId: string,
   toId: string,
-  options: { label?: string; stroke?: string; id?: string } = {},
+  options: {
+    label?: string;
+    stroke?: string;
+    id?: string;
+    strokeWidth?: number;
+    arrow?: DiagramConnectorArrow;
+  } = {},
 ): DiagramCanvas | null {
   if (fromId === toId) {
     return null;
@@ -273,6 +283,8 @@ export function connectShapes(
     to: toId,
     label: (options.label ?? '').slice(0, MAX_CONNECTOR_LABEL),
     stroke: normalizeDiagramColor(options.stroke ?? DIAGRAM_STROKE, DIAGRAM_STROKE),
+    strokeWidth: options.strokeWidth ?? 2,
+    arrow: options.arrow ?? 'end',
   };
   return { ...canvas, connectors: [...canvas.connectors, connector] };
 }
@@ -305,6 +317,20 @@ export function setConnectorStroke(canvas: DiagramCanvas, id: string, stroke: st
   return mapConnector(canvas, id, (connector) => ({
     ...connector,
     stroke: normalizeDiagramColor(stroke, connector.stroke),
+  }));
+}
+
+export function setConnectorStyle(
+  canvas: DiagramCanvas,
+  id: string,
+  patch: { strokeWidth?: number; arrow?: DiagramConnectorArrow },
+): DiagramCanvas {
+  return mapConnector(canvas, id, (connector) => ({
+    ...connector,
+    strokeWidth: patch.strokeWidth === undefined
+      ? connector.strokeWidth
+      : Math.min(6, Math.max(1, patch.strokeWidth)),
+    arrow: patch.arrow === undefined ? connector.arrow : patch.arrow,
   }));
 }
 
@@ -479,6 +505,8 @@ export function diagramCanvasToJson(canvas: DiagramCanvas): JsonObject {
       to: connector.to,
       label: connector.label,
       stroke: connector.stroke,
+      strokeWidth: connector.strokeWidth ?? 2,
+      arrow: connector.arrow ?? 'end',
     })),
   };
 }
@@ -712,7 +740,11 @@ function parseConnector(value: unknown, shapeIds: ReadonlySet<string>): DiagramC
   if (stroke === null) {
     return null;
   }
-  return { id: value.id, from: value.from, to: value.to, label: value.label, stroke };
+  const strokeWidth = typeof value.strokeWidth === 'number' && value.strokeWidth >= 1 && value.strokeWidth <= 6
+    ? value.strokeWidth
+    : 2;
+  const arrow = value.arrow === 'none' ? 'none' as const : 'end' as const;
+  return { id: value.id, from: value.from, to: value.to, label: value.label, stroke, strokeWidth, arrow };
 }
 
 function colorOrNull(value: unknown): string | null {

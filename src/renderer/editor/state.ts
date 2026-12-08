@@ -38,6 +38,9 @@ import { structuredBlockCaretPlugin } from './structured-block-caret-plugin.js';
 import { textFormatBubblePlugin } from './text-format-bubble-plugin.js';
 import { dateTimeBubblePlugin } from './date-time-bubble-plugin.js';
 import { globalBlockToolbarPlugin } from './global-block-toolbar-plugin.js';
+import { equationBubblePlugin } from './equation-bubble-plugin.js';
+import { columnsBubblePlugin } from './columns-bubble-plugin.js';
+import { atomBlockToolbarPlugin } from './atom-block-toolbar-plugin.js';
 import { drawingPointerSelectionPlugin } from '../blocks/drawing/pointer-selection-plugin.js';
 import { textPointerDragPlugin } from './text-pointer-drag-plugin.js';
 import { columnsPlainTextFromNode } from '../blocks/columns/text.js';
@@ -108,6 +111,9 @@ export function createTabEditorState(doc?: Node): EditorState {
       dateTimeBubblePlugin(),
       codeHighlightPlugin(),
       codeBlockToolbarPlugin(),
+      equationBubblePlugin(),
+      columnsBubblePlugin(),
+      atomBlockToolbarPlugin(),
       globalBlockToolbarPlugin(),
       drawingPointerSelectionPlugin(),
     ],

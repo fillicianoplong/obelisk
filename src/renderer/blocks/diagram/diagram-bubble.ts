@@ -5,7 +5,10 @@ import {
   type DiagramColors,
   type ShapeKind,
 } from '../../../shared/diagram/shape-model.js';
+import type { DiagramConnectorArrow } from '../../../shared/diagram/shape-model.js';
+import { BubbleDropdown } from '../bubble/bubble-dropdown.js';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
+import { registerSharedBlockLayoutTools } from '../bubble/shared-block-layout-tools.js';
 import { trackNativeColorPicker } from '../bubble/color-swatch-menu.js';
 import { placeMenuInFront, restoreParkedMenu } from '../bubble/place-floating-menu.js';
 import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
@@ -58,6 +61,8 @@ export interface ShapeDiagramBubbleCallbacks {
   setTool: (tool: DiagramTool) => void;
   getColors: () => DiagramColors;
   setColor: (channel: DiagramColorChannel, color: string) => void;
+  getConnectorStyle: () => { strokeWidth: number; arrow: DiagramConnectorArrow };
+  setConnectorStyle: (patch: { strokeWidth?: number; arrow?: DiagramConnectorArrow }) => void;
   deleteSelection: () => void;
 }
 
@@ -74,9 +79,9 @@ const SHAPE_TOOLS: readonly { id: DiagramTool; label: string; icon?: string }[] 
 ];
 
 const COLOR_CHANNELS: readonly { id: DiagramColorChannel; label: string }[] = [
-  { id: 'fill', label: 'Fill colour' },
-  { id: 'stroke', label: 'Line colour' },
-  { id: 'textColor', label: 'Text colour' },
+  { id: 'fill', label: 'Fill' },
+  { id: 'stroke', label: 'Line' },
+  { id: 'textColor', label: 'Text' },
 ];
 
 function isShapeCallbacks(
@@ -312,9 +317,15 @@ export class DiagramBubble {
     if (callbacks === null) {
       return;
     }
-    registerSharedTextFormatTools(this.toolbar, this.doc, (menuId) => this.runFormat(menuId), this.view);
+    registerSharedTextFormatTools(
+      this.toolbar,
+      this.doc,
+      (menuId) => this.runFormat(menuId),
+      this.view,
+      { lineSpacing: false, paragraphSpacing: false },
+    );
+    registerSharedBlockLayoutTools(this.toolbar, this.doc, this.view, { dividerId: 'div-diagram-layout' });
     this.toolbar.divider('div-diagram', true);
-    this.toolbar.section('diagram-section', 'Diagram');
 
     for (const tool of SHAPE_TOOLS) {
       const button = bubbleButton(this.doc, {
@@ -349,6 +360,40 @@ export class DiagramBubble {
     this.colorPopover.hidden = true;
     this.colorHost.append(this.colorPopover);
 
+  const connectorDropdown = new BubbleDropdown({
+      label: 'Connector',
+      ownerDocument: this.doc,
+      pinned: true,
+      items: [
+        {
+          id: 'connector-width-1',
+          label: 'Thin line',
+          onChoose: () => callbacks.setConnectorStyle({ strokeWidth: 1 }),
+        },
+        {
+          id: 'connector-width-2',
+          label: 'Medium line',
+          onChoose: () => callbacks.setConnectorStyle({ strokeWidth: 2 }),
+        },
+        {
+          id: 'connector-width-4',
+          label: 'Thick line',
+          onChoose: () => callbacks.setConnectorStyle({ strokeWidth: 4 }),
+        },
+        {
+          id: 'connector-arrow-end',
+          label: 'Arrow end',
+          onChoose: () => callbacks.setConnectorStyle({ arrow: 'end' }),
+        },
+        {
+          id: 'connector-arrow-none',
+          label: 'No arrow',
+          onChoose: () => callbacks.setConnectorStyle({ arrow: 'none' }),
+        },
+      ],
+    });
+    this.toolbar.register({ id: 'connector-style', node: connectorDropdown.root, pinned: true });
+
     for (const channel of COLOR_CHANNELS) {
       const button = bubbleButton(this.doc, { label: channel.label, title: channel.label });
       button.classList.add('diagram-color-btn');
@@ -357,7 +402,7 @@ export class DiagramBubble {
       const chip = this.doc.createElement('span');
       chip.className = 'diagram-color-chip';
       chip.setAttribute('aria-hidden', 'true');
-      button.append(chip);
+      button.replaceChildren(chip);
       button.addEventListener('mousedown', (event) => {
         event.preventDefault();
         event.stopPropagation();

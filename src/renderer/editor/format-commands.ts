@@ -2,6 +2,7 @@ import { chainCommands, toggleMark } from 'prosemirror-commands';
 import type { MarkType } from 'prosemirror-model';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import {
+  DEFAULT_FONT_FAMILY,
   DEFAULT_FONT_SIZE,
   DEFAULT_HIGHLIGHT_COLOR,
   DEFAULT_TEXT_COLOR,
@@ -73,6 +74,55 @@ function setMark(name: CharacterMarkName, attrs: Record<string, unknown>): Comma
     }
     if (dispatch) {
       dispatch(state.tr.addMark(from, to, type.create(attrs)));
+    }
+    return true;
+  };
+}
+
+/** Replace a single character mark on the selection or stored marks (font dialog style). */
+function setCharacterMark(name: 'fontFamily' | 'fontSize', attrs: Record<string, unknown>): Command {
+  return (state, dispatch) => {
+    const type = schemaMark(state, name);
+    if (type === null) {
+      return false;
+    }
+    const { empty, from, to } = state.selection;
+    const tr = state.tr;
+    const add = (): void => {
+      if (name === 'fontFamily') {
+        const family = attrs.family;
+        if (typeof family === 'string' && family !== DEFAULT_FONT_FAMILY) {
+          tr.addMark(from, to, type.create({ family }));
+        }
+        return;
+      }
+      const pt = Number(attrs.pt);
+      if (Number.isFinite(pt) && pt > 0 && pt !== DEFAULT_FONT_SIZE) {
+        tr.addMark(from, to, type.create({ pt }));
+      }
+    };
+    const addStored = (): void => {
+      if (name === 'fontFamily') {
+        const family = attrs.family;
+        if (typeof family === 'string' && family !== DEFAULT_FONT_FAMILY) {
+          tr.addStoredMark(type.create({ family }));
+        }
+        return;
+      }
+      const pt = Number(attrs.pt);
+      if (Number.isFinite(pt) && pt > 0 && pt !== DEFAULT_FONT_SIZE) {
+        tr.addStoredMark(type.create({ pt }));
+      }
+    };
+    if (!empty && from < to) {
+      tr.removeMark(from, to, type);
+      add();
+    } else {
+      tr.removeStoredMark(type);
+      addStored();
+    }
+    if (dispatch) {
+      dispatch(tr);
     }
     return true;
   };
@@ -168,11 +218,11 @@ export function formatMenuCommand(menuId: string): Command | null {
   }
   const font = fontFamilyFromMenuId(menuId);
   if (font !== null) {
-    return setMark('fontFamily', { family: font });
+    return setCharacterMark('fontFamily', { family: font });
   }
   const size = fontSizeFromMenuId(menuId);
   if (size !== null) {
-    return setMark('fontSize', { pt: size });
+    return setCharacterMark('fontSize', { pt: size });
   }
   const toggles: Record<string, CharacterMarkName> = {
     'format-bold': 'bold',

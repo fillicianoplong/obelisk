@@ -8,6 +8,7 @@ export type SignatureDialogMode = 'insert' | 'change' | 'labels';
 
 export interface SignatureDialogProps {
   mode: SignatureDialogMode;
+  initialTab?: TabId;
   initialLabels: string[];
   initialLine: boolean;
   onCancel: () => void;
@@ -53,6 +54,7 @@ function SavedThumb({ id }: { id: string }) {
 
 export function SignatureDialog({
   mode,
+  initialTab,
   initialLabels,
   initialLine,
   onCancel,
@@ -65,7 +67,11 @@ export function SignatureDialog({
   const padSizeRef = useRef<SignaturePadSize>({ width: 480, height: 144 });
   const pickedImageBytesRef = useRef<Uint8Array | null>(null);
   const pickedImageUrlRef = useRef<string | null>(null);
-  const [tab, setTab] = useState<TabId>('draw');
+  const [tab, setTab] = useState<TabId>(initialTab ?? 'draw');
+
+  useEffect(() => {
+    setTab(initialTab ?? 'draw');
+  }, [initialTab, mode]);
   const [pickedImagePreview, setPickedImagePreview] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   const [saveName, setSaveName] = useState('');

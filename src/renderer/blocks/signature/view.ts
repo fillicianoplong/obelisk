@@ -14,6 +14,7 @@ import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { syncBlockFocusRing } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
+import { requestShellCommand } from '../../editor/editor-command-event.js';
 import '../bubble/bubble.css';
 
 const MIME = 'image/png';
@@ -87,6 +88,20 @@ export class SignatureBlockView implements NodeView {
       },
       true,
     );
+    this.dom.addEventListener('dblclick', (event: MouseEvent) => {
+      if (event.button !== 0 || !(event.target instanceof HTMLElement)) {
+        return;
+      }
+      if (bubbleInteractionTarget(event.target)) {
+        return;
+      }
+      if (this.composer.root.contains(event.target) && !this.composer.root.hidden) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      requestShellCommand('signature-change', this.view.dom.ownerDocument.defaultView);
+    });
     void this.render(node);
   }
 

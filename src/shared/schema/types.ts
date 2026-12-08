@@ -136,18 +136,32 @@ export interface HeadingBlock {
   id: BlockId;
   level: number;
   align?: "left" | "center" | "right" | "justify";
+  lineSpacing?: LineSpacing;
+  lineSpacingAt?: LineSpacingAt;
+  spaceBefore?: 0 | 6 | 12 | 18 | 24;
+  spaceAfter?: 0 | 6 | 8 | 12 | 18 | 24;
   indents?: Indents;
   content: BodyInline[];
 }
 
 export interface PlainListItem {
   level: number;
+  align?: "left" | "center" | "right" | "justify";
+  lineSpacing?: LineSpacing;
+  lineSpacingAt?: LineSpacingAt;
+  spaceBefore?: 0 | 6 | 12 | 18 | 24;
+  spaceAfter?: 0 | 6 | 8 | 12 | 18 | 24;
   content: BodyInline[];
 }
 
 export interface CheckListItem {
   level: number;
   checked: boolean;
+  align?: "left" | "center" | "right" | "justify";
+  lineSpacing?: LineSpacing;
+  lineSpacingAt?: LineSpacingAt;
+  spaceBefore?: 0 | 6 | 12 | 18 | 24;
+  spaceAfter?: 0 | 6 | 8 | 12 | 18 | 24;
   content: BodyInline[];
 }
 
@@ -175,6 +189,11 @@ export interface ChecklistBlock {
 export interface QuoteBlock {
   type: "quote";
   id: BlockId;
+  align?: "left" | "center" | "right" | "justify";
+  lineSpacing?: LineSpacing;
+  lineSpacingAt?: LineSpacingAt;
+  spaceBefore?: 0 | 6 | 12 | 18 | 24;
+  spaceAfter?: 0 | 6 | 8 | 12 | 18 | 24;
   content: BodyInline[];
 }
 

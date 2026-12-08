@@ -119,17 +119,23 @@ export function syncPortaledBubbles(view: EditorView): void {
         continue;
       }
       const { active } = tableSelectionState(view.state);
+      const blockIndex = registration.blockIndex();
       const paintedCell = registration.host.querySelector(
         '.table-cell-in-range, .table-cell-range-anchor',
       );
+      const hostAtActive = active !== null && view.dom.children[active.blockIndex] === registration.host;
       const nodeSelected = registration.host.classList.contains('ProseMirror-selectednode');
       const selection = view.state.selection;
       const otherBlock = selection instanceof NodeSelection
         && selection.node.type.name === 'structured_block'
         && selection.node.attrs.blockType !== 'table';
+      const cellActive = active !== null
+        && (hostAtActive
+          || (blockIndex !== null && active.blockIndex === blockIndex)
+          || paintedCell !== null);
       show = !otherBlock
         && !tableBubbleSuppressedByOutsideClick(view)
-        && (nodeSelected || (active !== null && paintedCell !== null));
+        && (nodeSelected || cellActive);
       syncTableHostChrome(registration, view);
     }
     registration.toolbar.setPortaledVisible(show);
