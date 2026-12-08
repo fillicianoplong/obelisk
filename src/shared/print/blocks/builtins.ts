@@ -1,6 +1,12 @@
 import type { JsonObject } from '../../ipc/types.js';
 import type { Stroke, TableCell } from '../../schema/types.js';
 import { LIST_LEVEL_MAX } from '../../schema/limits.js';
+import {
+  isLineSpacingPreset,
+  isLineSpacingRule,
+  lineSpacingBlockCss,
+  lineSpacingRuleNeedsAt,
+} from '../../schema/line-spacing.js';
 import { drawingBlockToSvg } from '../../drawing/svg-export.js';
 import { DEFAULT_DRAWING_HEIGHT, DEFAULT_DRAWING_WIDTH } from '../../drawing/pad-size.js';
 import { escapeHtml } from '../escape.js';
@@ -25,6 +31,46 @@ function alignAttr(block: JsonObject): string {
   return ` data-align="${escapeHtml(align)}"`;
 }
 
+const PRESET_LINE_HEIGHT: Record<string, number> = {
+  single: 1,
+  '1.15': 1.15,
+  '1.25': 1.25,
+  '1.5': 1.5,
+  double: 2,
+};
+
+function paragraphLineSpacingStyle(block: JsonObject): string {
+  const rule = isLineSpacingRule(block.lineSpacing) ? block.lineSpacing : 'single';
+  if (isLineSpacingPreset(rule)) {
+    const height = PRESET_LINE_HEIGHT[rule] ?? 1.5;
+    return `line-height:${height}`;
+  }
+  if (lineSpacingRuleNeedsAt(rule) && typeof block.lineSpacingAt === 'number') {
+    const css = lineSpacingBlockCss(rule, block.lineSpacingAt);
+    return css ?? '';
+  }
+  return '';
+}
+
+function blockStyleAttr(block: JsonObject, extra = ''): string {
+  const parts: string[] = [];
+  const line = paragraphLineSpacingStyle(block);
+  if (line.length > 0) {
+    parts.push(line);
+  }
+  if (extra) {
+    parts.push(extra);
+  }
+  const indents = isRecord(block.indents) ? block.indents : null;
+  const left = typeof indents?.left === 'number' && Number.isFinite(indents.left)
+    ? Math.max(0, indents.left)
+    : 0;
+  if (left > 0) {
+    parts.push(`padding-inline-start:${left}in`);
+  }
+  return parts.length > 0 ? ` style="${parts.join(';')}"` : '';
+}
+
 function leftIndentStyle(block: JsonObject, extra = ''): string {
   const indents = isRecord(block.indents) ? block.indents : null;
   const left = typeof indents?.left === 'number' && Number.isFinite(indents.left)
@@ -41,14 +87,14 @@ function leftIndentStyle(block: JsonObject, extra = ''): string {
 }
 
 function renderParagraph(block: JsonObject): string {
-  return `<p class="print-block"${alignAttr(block)}${leftIndentStyle(block)}>${bodyRunsHtml(block.content)}</p>`;
+  return `<p class="print-block"${alignAttr(block)}${blockStyleAttr(block)}>${bodyRunsHtml(block.content)}</p>`;
 }
 
 function renderHeading(block: JsonObject): string {
   const level = typeof block.level === 'number'
     ? Math.min(6, Math.max(1, Math.floor(block.level)))
     : 1;
-  return `<h${level} class="print-block print-heading"${leftIndentStyle(block)}>${bodyRunsHtml(block.content)}</h${level}>`;
+  return `<h${level} class="print-block print-heading"${blockStyleAttr(block)}>${bodyRunsHtml(block.content)}</h${level}>`;
 }
 
 function renderList(block: JsonObject): string {
