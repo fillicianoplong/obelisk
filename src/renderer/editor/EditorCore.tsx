@@ -21,11 +21,7 @@ import {
   setChecklistItemChecked,
 } from './block-commands.js';
 import type { TextBlockKind } from './schema.js';
-import {
-  mountDiagramExportPreview,
-  PROBE_FLOWCHART_WITH_EDGE,
-  probeDiagramEdgeStroke,
-} from '../blocks/diagram/probe.js';
+import { PROBE_FLOWCHART_WITH_EDGE } from '../blocks/diagram/probe.js';
 import { diagramExportPng } from '../shell/export/diagram-png.js';
 import { sampleDiagramEdgeStroke } from '../../shared/diagram/mermaid-palette.js';
 import type { DiagramRenderTarget } from '../../shared/diagram/render-target.js';
@@ -127,6 +123,7 @@ import {
 } from '../blocks/signature/commands.js';
 import { parseSignaturePayload } from '../blocks/signature/document.js';
 import { structuredNodeViews } from '../blocks/image/view.js';
+import { codeBlockNodeView } from '../blocks/code/view.js';
 
 interface EditorCoreProps {
   tabId: string;
@@ -392,6 +389,7 @@ function installEditorCommands(
     async diagramProbeEdgeStroke(target: DiagramRenderTarget) {
       const source = view.dom.querySelector<HTMLTextAreaElement>('.diagram-source')?.value
         ?? PROBE_FLOWCHART_WITH_EDGE;
+      const { probeDiagramEdgeStroke } = await import('../blocks/diagram/probe.js');
       return probeDiagramEdgeStroke(source, target, `probe-${target}`);
     },
     async prepareDiagramExportPrintPreview() {
@@ -406,6 +404,7 @@ function installEditorCommands(
       mount.style.cssText = 'display:flex;justify-content:center;width:100%;';
       host.append(mount);
       document.body.append(host);
+      const { mountDiagramExportPreview } = await import('../blocks/diagram/probe.js');
       const stroke = await mountDiagramExportPreview(source, mount, 'export-print-page');
       return { stroke };
     },
@@ -908,7 +907,10 @@ export function EditorCore({
     let focusGuardToken = 0;
     const view = new EditorView(host, {
       state: viewState,
-      nodeViews: structuredNodeViews(),
+      nodeViews: {
+        ...structuredNodeViews(),
+        code_block: (node) => codeBlockNodeView(node),
+      },
       attributes: {
         'aria-label': DOCUMENT_LABEL,
         class: 'page-sheet',

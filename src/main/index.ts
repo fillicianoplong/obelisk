@@ -31,6 +31,11 @@ import { readSystemCaptionColors } from './window/caption.js';
 import { installThemeIpc } from './window/install-theme-ipc.js';
 import { applyMinimumWindowSize, defaultWindowSize, minimumWindowSize } from './window/minimum.js';
 import { activateThemeSource, frameForNativeTheme, watchThemeFrame } from './window/theme.js';
+import {
+  handleRendererProcessGone,
+  installMainProcessLifecycle,
+  markProcessQuitting,
+} from './process-lifecycle.js';
 
 function reportSecurity(line: string): void {
   if (process.env.OBELISK_SECURITY_REPORT === '1') {
@@ -178,9 +183,7 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
   });
 
   window.webContents.on('render-process-gone', (_event, details) => {
-    console.error(
-      `Renderer process gone: reason=${details.reason} exitCode=${details.exitCode}`,
-    );
+    handleRendererProcessGone(window, details);
   });
 
   window.webContents.on('unresponsive', () => {
@@ -209,6 +212,7 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
 }
 
 function startApp(): void {
+  installMainProcessLifecycle(() => mainWindow);
   const gotLock = app.requestSingleInstanceLock();
   if (!gotLock) {
     app.exit(0);
@@ -261,6 +265,9 @@ function startApp(): void {
     const window = mainWindow;
     if (window !== null) {
       window.webContents.once('did-finish-load', () => {
+        void removeStaleTempFiles(userData).catch((error: unknown) => {
+          console.error(error);
+        });
         beginColdLaunchDelivery();
       });
     }
@@ -270,6 +277,7 @@ function startApp(): void {
   });
 
   app.on('window-all-closed', () => {
+    markProcessQuitting();
     app.quit();
   });
 }
@@ -279,10 +287,6 @@ app.setName(APP_NAME);
 Menu.setApplicationMenu(null);
 
 const userData = configureWritablePaths();
-// Leftover temp files in app data. A document folder is cleaned on the next save there.
-void removeStaleTempFiles(userData).catch((error: unknown) => {
-  console.error(error);
-});
 if (process.env.OBELISK_PACKAGE_IO === '1') {
   const request = readPackageIoRequest(process.env);
   if (!request.ok) {

@@ -1,5 +1,4 @@
 import type { MermaidConfig } from 'mermaid';
-import mermaid from 'mermaid';
 import { mermaidPaletteForTarget } from '../../../shared/diagram/mermaid-palette.js';
 import { MERMAID_SECURE_KEYS } from '../../../shared/diagram/options.js';
 import type { DiagramRenderTarget } from '../../../shared/diagram/render-target.js';
@@ -15,10 +14,19 @@ import {
 } from '../../../shared/diagram/svg-postprocess.js';
 
 let activeTarget: DiagramRenderTarget | undefined;
+let mermaidModule: typeof import('mermaid') | null = null;
 
-function ensureMermaid(target: DiagramRenderTarget): void {
+async function mermaidApi(): Promise<typeof import('mermaid')['default']> {
+  if (mermaidModule === null) {
+    mermaidModule = await import('mermaid');
+  }
+  return mermaidModule.default;
+}
+
+async function ensureMermaid(target: DiagramRenderTarget): Promise<typeof import('mermaid')['default']> {
+  const mermaid = await mermaidApi();
   if (activeTarget === target) {
-    return;
+    return mermaid;
   }
   const palette = mermaidPaletteForTarget(target);
   const config: MermaidConfig = {
@@ -35,6 +43,7 @@ function ensureMermaid(target: DiagramRenderTarget): void {
   };
   mermaid.initialize(config);
   activeTarget = target;
+  return mermaid;
 }
 
 export interface DiagramRenderResult {
@@ -147,7 +156,7 @@ export async function renderDiagramSource(
   styleNonce: string,
   target: DiagramRenderTarget = 'screen-light',
 ): Promise<DiagramRenderResult> {
-  ensureMermaid(target);
+  const mermaid = await ensureMermaid(target);
   const trimmed = sanitizeDiagramSource(source).trim();
   if (trimmed.length === 0) {
     mount.replaceChildren();

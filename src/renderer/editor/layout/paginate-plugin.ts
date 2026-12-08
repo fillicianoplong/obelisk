@@ -87,6 +87,37 @@ export function paginationPluginKey(): PluginKey<PaginationState> {
 }
 const caches = new WeakMap<EditorView, MeasureCache>();
 const layoutRunning = new WeakMap<EditorView, boolean>();
+const typingLayoutTimers = new WeakMap<EditorView, ReturnType<typeof setTimeout>>();
+
+const TYPING_LAYOUT_DEBOUNCE_MS = 48;
+
+function attrsRecordEqual(left: Record<string, unknown>, right: Record<string, unknown>): boolean {
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  for (const key of keys) {
+    if (left[key] !== right[key]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** True when typing only changed text inside existing blocks (same block list and attrs). */
+function docStructureUnchanged(before: ProseNode, after: ProseNode): boolean {
+  if (before.childCount !== after.childCount) {
+    return false;
+  }
+  for (let index = 0; index < before.childCount; index += 1) {
+    const left = before.child(index);
+    const right = after.child(index);
+    if (left.type !== right.type) {
+      return false;
+    }
+    if (!attrsRecordEqual(left.attrs as Record<string, unknown>, right.attrs as Record<string, unknown>)) {
+      return false;
+    }
+  }
+  return true;
+}
 
 const EMPTY: PaginationState = {
   decorations: DecorationSet.empty,
@@ -211,23 +242,47 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
     view(editorView) {
       let frame = 0;
       let destroyed = false;
-      const schedule = () => {
-        if (destroyed || frame !== 0) {
+      const runLayout = () => {
+        if (!destroyed && !editorView.isDestroyed) {
+          layoutPagination(editorView, host);
+        }
+      };
+      const schedule = (debounceTyping: boolean) => {
+        if (destroyed) {
+          return;
+        }
+        if (debounceTyping) {
+          const existing = typingLayoutTimers.get(editorView);
+          if (existing !== undefined) {
+            clearTimeout(existing);
+          }
+          const timer = setTimeout(() => {
+            typingLayoutTimers.delete(editorView);
+            runLayout();
+          }, TYPING_LAYOUT_DEBOUNCE_MS);
+          typingLayoutTimers.set(editorView, timer);
+          return;
+        }
+        const pending = typingLayoutTimers.get(editorView);
+        if (pending !== undefined) {
+          clearTimeout(pending);
+          typingLayoutTimers.delete(editorView);
+        }
+        if (frame !== 0) {
           return;
         }
         const win = editorView.dom.ownerDocument.defaultView;
         if (win === null) {
+          runLayout();
           return;
         }
         frame = win.requestAnimationFrame(() => {
           frame = 0;
-          if (!destroyed && !editorView.isDestroyed) {
-            layoutPagination(editorView, host);
-          }
+          runLayout();
         });
       };
       const observer = new ResizeObserver(() => {
-        schedule();
+        schedule(false);
       });
       observer.observe(editorView.dom);
       return {
@@ -235,11 +290,18 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           if (view.state.doc.eq(previous.doc) && view.state.selection.eq(previous.selection)) {
             return;
           }
-          schedule();
+          const typing = view.state.doc.eq(previous.doc) === false
+            && docStructureUnchanged(previous.doc, view.state.doc);
+          schedule(typing);
         },
         destroy() {
           destroyed = true;
           observer.disconnect();
+          const pending = typingLayoutTimers.get(editorView);
+          if (pending !== undefined) {
+            clearTimeout(pending);
+            typingLayoutTimers.delete(editorView);
+          }
           const win = editorView.dom.ownerDocument.defaultView;
           if (frame !== 0 && win !== null) {
             win.cancelAnimationFrame(frame);
