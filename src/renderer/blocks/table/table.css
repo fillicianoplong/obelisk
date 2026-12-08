@@ -78,12 +78,24 @@
 
 .table-cell-input {
   box-sizing: border-box;
+  caret-color: var(--color-text-primary);
   display: block;
   min-height: 100%;
   padding: var(--space-2xs) var(--space-xs);
   outline: none;
+  user-select: text;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.page-sheet .table-block:focus-within .table-cell-input,
+.page-sheet .table-block.table-block--cell-active .table-cell-input {
+  caret-color: var(--color-text-primary);
+  user-select: text;
+}
+
+.page-sheet .table-block.block-is-selected:focus-within {
+  user-select: text;
 }
 
 .table-cell-input.table-cell-error-underline {
