@@ -53,6 +53,64 @@ async function pageTarget(port) {
   return pages.length === 1 ? pages[0].webSocketDebuggerUrl : null;
 }
 
+test('OBL-255: the start page fills the main window area instead of a tiny scroll box', { timeout: 60_000 }, async (t) => {
+  const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-start-fill-'));
+  const port = await freePort();
+  const session = { child: undefined, client: undefined, userDataDir };
+  const finish = bindLaunchedApp(t, session);
+  try {
+    session.child = await launchWithSandboxFallback({
+      binary: electronBinary(),
+      args: ['.', `--remote-debugging-port=${port}`, `--user-data-dir=${userDataDir}`, '--force-device-scale-factor=1'],
+      startPage: true,
+      ready(running) {
+        return waitFor(
+          running,
+          async () => {
+            const url = await pageTarget(port);
+            if (!url) return null;
+            session.client = openCdp(url);
+            return evaluate(session.client, READ_START);
+          },
+          20_000,
+        );
+      },
+    });
+    await evaluate(session.client, 'window.resizeTo(1280, 800)');
+    const layout = await evaluate(
+      session.client,
+      `(() => {
+        const startPage = document.querySelector('.start-page');
+        const shell = document.querySelector('.shell');
+        const status = document.querySelector('[data-region="status-bar"]');
+        const nested = startPage?.closest('.page-region');
+        if (!startPage || !shell || !status) return null;
+        const startRect = startPage.getBoundingClientRect();
+        const shellRect = shell.getBoundingClientRect();
+        const statusRect = status.getBoundingClientRect();
+        const region = document.querySelector('.page-region');
+        return {
+          directChild: startPage.parentElement === shell,
+          nestedInPageRegion: nested !== null,
+          startHeight: Math.round(startRect.height),
+          mainBand: Math.round(statusRect.top - startRect.top),
+          shellHeight: Math.round(shellRect.height),
+          regionClient: region ? Math.round(region.clientHeight) : 0,
+        };
+      })()`,
+    );
+    assert.ok(layout, 'start layout');
+    assert.equal(layout.directChild, true);
+    assert.equal(layout.nestedInPageRegion, false);
+    assert.ok(layout.startHeight > 400, JSON.stringify(layout));
+    assert.ok(layout.mainBand > 400, JSON.stringify(layout));
+    assert.ok(layout.startHeight >= layout.mainBand - 4, JSON.stringify(layout));
+    assert.ok(layout.mainBand / layout.shellHeight > 0.55, JSON.stringify(layout));
+  } finally {
+    await finish();
+  }
+});
+
 test('launch with no file shows the start page and an empty tab strip', { timeout: 60_000 }, async (t) => {
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-start-'));
   const port = await freePort();

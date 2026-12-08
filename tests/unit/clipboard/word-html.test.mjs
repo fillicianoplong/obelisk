@@ -112,6 +112,35 @@ test('OBL-304: clipboard HTML keeps bold, italic, and color on body paragraphs f
   assert.match(html, />Styled body</);
 });
 
+test('OBL-304: Word HTML embeds drawing ink and image bytes for paste', async () => {
+  const { blocksRichHtml } = await loadRenderer(copyUrl);
+  const sha = 'a'.repeat(64);
+  const html = blocksRichHtml([
+    {
+      type: 'drawing',
+      id: id(20),
+      width: 48,
+      height: 24,
+      strokes: [{ points: [{ x: 4, y: 12 }, { x: 44, y: 12 }], width: 3, color: '#112233' }],
+    },
+    {
+      type: 'image',
+      id: id(21),
+      sha256: sha,
+      width: 1,
+      rotation: 0,
+      flipHorizontal: false,
+      flipVertical: false,
+      alt: 'Red pixel',
+    },
+  ], {
+    imageDataUrl: (hash) => (hash === sha ? 'data:image/png;base64,AAAA' : null),
+  });
+  assert.match(html, /data:image\/svg\+xml/);
+  assert.match(html, /src="data:image\/png;base64,AAAA"/);
+  assert.match(html, /alt="Red pixel"/);
+});
+
 test('Word HTML includes every copied block type', async () => {
   const { blocksRichHtml } = await loadRenderer(copyUrl);
   const html = blocksRichHtml([
