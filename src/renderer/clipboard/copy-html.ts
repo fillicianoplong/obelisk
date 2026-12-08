@@ -11,6 +11,12 @@ import { highlightCode, type CodeTokenKind } from '../editor/code-highlight.js';
 import { allowedLinkAddress } from './link.js';
 import { INDENT_STEP_IN } from '../../shared/schema/limits.js';
 import { cellPlainText } from '../blocks/table/cell-text.js';
+import { drawingBlockToSvg } from '../../shared/drawing/svg-export.js';
+import type { Stroke } from '../../shared/schema/types.js';
+
+export interface BlocksRichHtmlContext {
+  imageDataUrl?: (sha256: string) => string | null;
+}
 
 const TEXT_COLOR = '#1F2630';
 const MUTED = '#5B6574';
@@ -229,10 +235,10 @@ function codeToHtml(text: string, language: string): string {
   return `<pre${pre}><code style="font-family: ${CODE_FONT}; color: ${TEXT_COLOR}">${html}</code></pre>`;
 }
 
-function columnsToHtml(block: ColumnsBlock): string {
+function columnsToHtml(block: ColumnsBlock, context?: BlocksRichHtmlContext): string {
   const cells = block.columns.map((column) => {
     const width = Math.round((column.share ?? (1 / block.columns.length)) * 100);
-    const inner = blocksRichHtml(column.blocks as Block[]);
+    const inner = blocksRichHtml(column.blocks as Block[], context);
     return `<td style="border: none; padding: 0 8px 0 0; vertical-align: top; width: ${width}%">${inner}</td>`;
   }).join('');
   return `<table style="border-collapse: collapse; border: none; width: 100%"><tr>${cells}</tr></table>`;
@@ -242,7 +248,19 @@ function placeholder(label: string, extra = ''): string {
   return `<p style="color: ${MUTED}; margin: 0">${escapeHtml(label)}${extra ? `: ${escapeHtml(extra)}` : ''}</p>`;
 }
 
-function blockToHtml(block: Block | JsonObject): string {
+function drawingToHtml(block: JsonObject): string {
+  const width = typeof block.width === 'number' ? block.width : 0;
+  const height = typeof block.height === 'number' ? block.height : 0;
+  const strokes = Array.isArray(block.strokes) ? block.strokes as unknown as Stroke[] : [];
+  if (width < 1 || height < 1 || strokes.length === 0) {
+    return placeholder('Drawing');
+  }
+  const svg = drawingBlockToSvg({ width, height, strokes });
+  const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  return `<p style="margin: 0"><img alt="Drawing" src="${escapeAttr(src)}" style="max-width: 100%"></p>`;
+}
+
+function blockToHtml(block: Block | JsonObject, context?: BlocksRichHtmlContext): string {
   const type = block.type;
   const align = 'align' in block && typeof block.align === 'string' ? block.align : undefined;
   const indents = 'indents' in block ? block.indents as Indents | undefined : undefined;
@@ -279,10 +297,15 @@ function blockToHtml(block: Block | JsonObject): string {
     return tableToHtml(block as TableBlock);
   }
   if (type === 'columns' && Array.isArray((block as ColumnsBlock).columns)) {
-    return columnsToHtml(block as ColumnsBlock);
+    return columnsToHtml(block as ColumnsBlock, context);
   }
   if (type === 'image') {
     const alt = typeof block.alt === 'string' && block.alt.length > 0 ? block.alt : 'Image';
+    const sha = typeof block.sha256 === 'string' ? block.sha256 : '';
+    const src = sha.length > 0 ? context?.imageDataUrl?.(sha) : null;
+    if (typeof src === 'string' && src.length > 0) {
+      return `<p style="margin: 0"><img alt="${escapeAttr(alt)}" src="${escapeAttr(src)}" style="max-width: 100%"></p>`;
+    }
     return `<p style="margin: 0"><img alt="${escapeAttr(alt)}" style="max-width: 100%"></p>`;
   }
   if (type === 'formula') {
@@ -290,7 +313,7 @@ function blockToHtml(block: Block | JsonObject): string {
     return placeholder('Formula', latex);
   }
   if (type === 'drawing') {
-    return placeholder('Drawing');
+    return drawingToHtml(block as JsonObject);
   }
   if (type === 'signature') {
     return placeholder('Signature');
@@ -345,8 +368,8 @@ function blockPlainText(block: Block | JsonObject): string {
   return '';
 }
 
-export function blocksRichHtml(blocks: readonly (Block | JsonObject)[]): string {
-  return blocks.map((block) => blockToHtml(block)).filter((html) => html.length > 0).join('');
+export function blocksRichHtml(blocks: readonly (Block | JsonObject)[], context?: BlocksRichHtmlContext): string {
+  return blocks.map((block) => blockToHtml(block, context)).filter((html) => html.length > 0).join('');
 }
 
 export function blocksPlainText(blocks: readonly (Block | JsonObject)[]): string {
