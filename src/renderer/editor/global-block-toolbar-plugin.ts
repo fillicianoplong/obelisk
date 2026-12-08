@@ -155,7 +155,23 @@ function syncBlockToolbarDock(view: EditorView): void {
   });
 }
 
+function parkDrawingToolbarsUnlessSelected(view: EditorView, doc: Document): void {
+  const selection = view.state.selection;
+  const drawingSelected = selection instanceof NodeSelection
+    && selection.node.type.name === 'structured_block'
+    && selection.node.attrs.blockType === 'drawing';
+  for (const toolbar of doc.querySelectorAll<HTMLElement>('.bubble[aria-label="Drawing tools"]')) {
+    if (drawingSelected) {
+      continue;
+    }
+    toolbar.classList.remove('bubble--shown', 'bubble--docked', 'bubble--portaled');
+    parkBubble(toolbar);
+  }
+}
+
 export function syncGlobalBlockToolbar(view: EditorView): void {
+  const doc = view.dom.ownerDocument;
+  parkDrawingToolbarsUnlessSelected(view, doc);
   syncBlockToolbarDock(view);
 }
 
