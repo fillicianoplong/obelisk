@@ -22,6 +22,18 @@ Open `full-test.obk` from this folder with **File > Open**. Work through the blo
 - [ ] Toolbar bold/italic/underline/colour/highlight toggles apply to a new selection.
 - [ ] Caret before, inside, and after each styled span moves predictably with arrow keys.
 
+## Quote
+
+- [ ] The quote block shows a left border or quote styling distinct from a normal paragraph.
+- [ ] Caret moves into the quote text; typing and backspace behave like a text block.
+- [ ] Exported PDF and Word render the quote with recognizable quote formatting.
+
+## Inline equation
+
+- [ ] The sentence contains rendered inline math for \(E = mc^2\) between the words, not a separate equation block.
+- [ ] Double-click or the inline equation menu edits LaTeX in the equation pop-up.
+- [ ] Export to PDF and Word includes the inline formula in the paragraph.
+
 ## Lists
 
 - [ ] Bulleted list: two items with bullets; Tab indents, Shift+Tab outdents if supported.
@@ -47,6 +59,12 @@ Open `full-test.obk` from this folder with **File > Open**. Work through the blo
 - [ ] Cat photo displays at configured width; alt text is available in image tools.
 - [ ] Caret passes above/below the block; block selection shows image toolbar (replace, alt, rotate, etc.).
 - [ ] Export includes the image in PDF and Word.
+
+## Animated GIF
+
+- [ ] The second image block plays animation in the editor (cat tail silhouette).
+- [ ] Block selection shows image tools; alt text is available.
+- [ ] PDF and Word export show the first frame only; animation does not play in those exports.
 
 ## Drawing
 

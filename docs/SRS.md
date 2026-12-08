@@ -32,6 +32,7 @@ Prepared by: Filliciano Plong · Date: October 27, 2026 · Version: 1.3
 | 1.1 | October 23, 2026 | Applied the design, data model, and security review fixes. Added decisions OD-13 to OD-21. |
 | 1.2 | October 26, 2026 | Added the Word export and .obk file libraries (docx, JSZip, yauzl, yazl) to the license reference and the software libraries table. |
 | 1.3 | October 27, 2026 | Recorded spikes S-01 to S-09 and owner decisions on decoding, elkjs, and diagram click links. Applied the approved menu wording and named the link handler owner. |
+| 1.4 | | Slash menu, block handle, and equation editing updates aligned with 0.1.92.0 behavior; full-test sample document additions. |
 
 ## 1. Introduction
 
@@ -58,7 +59,7 @@ Obelisk is an editor-only document processor. Each document is one .obk file in 
 | Document | One .obk file: blocks, images, page setup, header, footer, and view. |
 | Tab | One open document in the window. Settings and About also open as tabs. |
 | Block | One piece of the page, such as a paragraph, table, image, or equation. Listed in the [*Block types reference*](#block-types-reference). |
-| Block handle | The grip left of a block, used to select, drag, and open the block menu. |
+| Block handle | The grip left of a block. A left-click selects the block for dragging; a right-click opens the block menu. |
 | Inline item | Something inside a line of text: a link, an inline equation, or a date and time item. |
 | Pages view | Separate Letter pages with margins, headers, and footers. Always used for print and PDF. |
 | Pageless view | One long page with no page edges. Headers and footers are hidden on screen. |
@@ -66,7 +67,7 @@ Obelisk is an editor-only document processor. Each document is one .obk file in 
 | Recovery copy | A hidden copy of a never-saved tab, kept in app data in case of a crash. |
 | Session | The list of open files kept in app data while Restore tabs on launch is on. |
 | Manifest | The manifest.json entry of an .obk file: format name, version, and image list. |
-| Slash menu | The block menu that opens when / is typed in an empty line. |
+| Slash menu | The block menu that opens when / is typed on a text line, including mid-line. |
 | Typed shortcut | Markdown-style characters that turn into formatting or a block as they are typed. |
 | Equation block | A block of display math written in LaTeX and drawn by KaTeX. |
 | Inline equation | Math inside a line of text, typed between \$ signs. |
@@ -291,7 +292,7 @@ A document is a list of blocks. Each block has a handle on its left for selectin
 |---|---|---|---|
 | FR-32 | The system shall provide every block in the [*Block types reference*](#block-types-reference), any number of each. | Must | Test: insert two of each block, save, reopen. |
 | FR-33 | The system shall show a block handle beside the block under the pointer or the cursor. | Must | Demo: move the pointer and the cursor over blocks. |
-| FR-34 | The system shall open the slash menu on / in an empty line, listing [*Slash menu reference*](#slash-menu-reference) items in order. | Must | Test: type /tab and choose Table. |
+| FR-34 | The system shall open the slash menu when / is typed on a text line, including mid-line, listing [*Slash menu reference*](#slash-menu-reference) items in order. | Must | Test: type /link and open the link dialog; type /tab and choose Table on an empty line. |
 | FR-35 | The system shall always apply the typed shortcuts in the [*Keyboard reference*](#keyboard-reference), following its rules. | Must | Test: type each shortcut; Ctrl+Z restores the typed characters. |
 | FR-36 | The system shall paste from other apps only what the [*Paste reference*](#paste-reference) keeps. | Must | Test: paste a web page with a script, a style, and a remote image. |
 | FR-37 | The system shall undo and redo up to 100 steps per tab, kept through Save until the tab closes. | Must | Test: 101 edits, then 100 undos; Save keeps the history. |
@@ -302,7 +303,7 @@ Blocks can be moved and copied as whole units, within a document, between tabs, 
 
 | ID | Requirement | Priority | Verification |
 |---|---|---|---|
-| FR-38 | The system shall select a block by its handle or Esc, and a range by Shift+clicking another handle. | Must | Test: select three blocks with Shift+click. |
+| FR-38 | The system shall select a block when its grip is left-clicked, open the block menu when the grip is right-clicked, and select a range by Shift+clicking another grip. Esc clears block selection. | Must | Test: left-click a grip to select; right-click a grip for the menu; select three blocks with Shift+click. |
 | FR-39 | The system shall cut, copy, and paste selected blocks with Ctrl+X, Ctrl+C, and Ctrl+V, including between tabs. | Must | Test: copy a table from one tab to another. |
 | FR-40 | The system shall duplicate the selected blocks directly below them on Ctrl+D. | Must | Test: duplicate two blocks; order is kept. |
 | FR-41 | The system shall put copied blocks on the Windows clipboard as rich text, with plain text as a fallback, and keep the blocks intact when they are pasted into another Obelisk tab. | Must | Test: paste into Word (rich) and Notepad (plain); paste into a second tab and compare the blocks. |
@@ -350,7 +351,7 @@ The equation block is the standout feature: LaTeX math that renders as typed and
 | ID | Requirement | Priority | Verification |
 |---|---|---|---|
 | FR-53 | The system shall render LaTeX math with KaTeX in equation blocks and inline equations, per the [*Equation reference*](#equation-reference). | Must | Test: the sample equations in the reference render. |
-| FR-54 | The system shall show the rendered equation live below its LaTeX source while the equation is edited. | Must | Demo: type a fraction and watch it render. |
+| FR-54 | The system shall edit each equation block only in its equation pop-up, with a live preview there; clearing the field keeps the pop-up open until the user enters new LaTeX or chooses Cancel, and Cancel keeps the previous equation. | Must | Demo: edit a fraction in the pop-up; clear the field and cancel. |
 | FR-55 | The system shall show KaTeX's error message in place of an equation that does not parse, still allowing Save. | Must | Test: \\frac{1} shows an error and the file saves. |
 | FR-56 | The system shall export each equation to Word as an image when equation conversion is not built or fails. | Must | Test: with conversion off, equations appear as images in Word. |
 | FR-57 | The system shall export equations to Word as editable equations, converting KaTeX MathML to OMML with mathml2omml. | Should | Test: open the .docx in Word and edit an equation. |
@@ -374,6 +375,8 @@ A formula whose MathML contains `<` uses `mml2omml` with `disableDecode` set, so
 Alignment is still unchecked. The Equation reference has no alignment sample.
 
 FR-56 stays the image fallback when a conversion fails.
+
+A selected equation block is deleted with Backspace or Delete.
 
 ### 6.12 Find and Replace
 
@@ -1221,6 +1224,8 @@ A cell whose text starts with = holds a formula. Formulas are cell-reference ari
 | Syntax | The LaTeX math that KaTeX supports (katex.org/docs/supported.html) |
 | Block | \$\$ at a line start, or /equation; display math, centered |
 | Inline | Between single \$ signs inside text |
+| Editing | Only in the equation pop-up; clearing the field keeps it open until new LaTeX or Cancel; Cancel keeps the previous equation |
+| Deletion | Backspace or Delete removes a selected equation block |
 | Errors | KaTeX's message, in red, in place of the equation |
 | Not supported | \\href, \\url, \\includegraphics, and HTML extensions; macros carried from one equation to another; sizes over 50 em |
 | Limits | Up to 10,000 characters of LaTeX per equation |

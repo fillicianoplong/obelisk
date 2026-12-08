@@ -15,3 +15,23 @@ nspell depends on is-buffer, MIT License, copyright Feross Aboukhadijeh.
 ## English dictionary
 
 The bundled en-US Hunspell files (`assets/spell/en-US.aff` and `assets/spell/en-US.dic`) come from the `dictionary-en` package, version 4.0.0. That package is MIT for its packaging, copyright Titus Wormer, and MIT AND BSD for the dictionary data. The files are SCOWL en_US, version 2020.12.07, by Kevin Atkinson. The full dictionary license, including the permissive grant, Geoff Kuenning's BSD license for the affix file, and the public-domain and WordNet notices, is `assets/spell/LICENSE.txt`.
+
+## Bundled sample document cat photo
+
+Image: Cat (Pixabay id 2083492)
+
+Source: https://pixabay.com/photos/cat-kitten-pet-animal-cute-2083492/
+
+License: Pixabay Content License — https://pixabay.com/service/license/
+
+File in repository: assets/sample-document/cat-photo.jpg
+
+## Bundled sample document animated cat GIF
+
+Image: Cat tail ani
+
+Source: https://commons.wikimedia.org/wiki/File:Cat_tail_ani.gif
+
+License: Public domain (PD-self)
+
+File in repository: assets/sample-document/cat-animated.gif
