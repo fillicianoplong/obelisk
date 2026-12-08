@@ -16,7 +16,16 @@ interface CodeBlockHit {
   language: string;
 }
 
+function foreignStructuredBlockSelected(state: EditorState): boolean {
+  const { selection } = state;
+  return selection instanceof NodeSelection
+    && selection.node.type.name === 'structured_block';
+}
+
 function codeBlockHit(state: EditorState): CodeBlockHit | null {
+  if (foreignStructuredBlockSelected(state)) {
+    return null;
+  }
   const { selection } = state;
   if (selection instanceof NodeSelection && selection.node.type.spec.code === true) {
     const language = typeof selection.node.attrs.language === 'string' ? selection.node.attrs.language : '';

@@ -22,7 +22,6 @@ import '../drawing/drawing.css';
 import './image.css';
 import '../bubble/bubble.css';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
-import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
 import { runFormat } from '../bubble/run-format.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
@@ -431,13 +430,6 @@ export class ImageBlockView implements NodeView {
     const onTool = (node: HTMLElement) => {
       node.addEventListener('mousedown', (event) => event.preventDefault());
     };
-    registerSharedTextFormatTools(
-      bubble,
-      doc,
-      (menuId) => runFormat(this.view, menuId),
-      this.view,
-    );
-    bubble.divider('image-shared-div', true);
     for (const align of [
       { id: 'align-left', menu: 'format-align-left', icon: 'AlignLeft', title: 'Align left' },
       { id: 'align-center', menu: 'format-align-center', icon: 'AlignCenter', title: 'Align center' },
@@ -514,9 +506,9 @@ export class ImageBlockView implements NodeView {
     const frameWidthIn = rotated ? contentHeightIn : contentWidthIn;
     const frameHeightIn = rotated ? contentWidthIn : contentHeightIn;
     const fitted = `min(${zoomedInches(frameWidthIn)}, 100%)`;
-    this.dom.style.width = '100%';
-    this.dom.style.maxWidth = '100%';
     const placeholder = !isStoredSha256(image.sha256);
+    this.dom.style.width = placeholder ? '100%' : 'fit-content';
+    this.dom.style.maxWidth = '100%';
     if (placeholder) {
       this.frame.style.width = '100%';
       this.frame.style.maxWidth = '100%';

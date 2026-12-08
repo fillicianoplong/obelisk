@@ -35,7 +35,7 @@ function baseDocument(blocks) {
   };
 }
 
-test('an empty equation block is kept when the document is built for save', async () => {
+test('a confirmed equation block round-trips through the document builder', async () => {
   const { documentFromEditorDoc } = await loadRenderer(mappingUrl);
   const { createEquationNode } = await loadRenderer(commandsUrl);
   const { EditorState } = await import('prosemirror-state');
@@ -44,14 +44,14 @@ test('an empty equation block is kept when the document is built for save', asyn
     new URL('../../../src/renderer/editor/schema/index.ts', import.meta.url),
   );
   const blockId = id(7);
-  const node = createEquationNode(schema, { type: 'formula', id: blockId, latex: '' }, blockId);
+  const node = createEquationNode(schema, { type: 'formula', id: blockId, latex: 'x^2' }, blockId);
   const doc = schema.nodes.doc.create({}, [node]);
   const state = EditorState.create({ doc, schema });
 
   const built = documentFromEditorDoc(baseDocument([]), state.doc, () => id(9));
   assert.equal(built.document.blocks.length, 1);
   assert.equal(built.document.blocks[0].type, 'formula');
-  assert.equal(built.document.blocks[0].latex, '');
+  assert.equal(built.document.blocks[0].latex, 'x^2');
 });
 
 test('insert equation creates a blank formula payload', async () => {

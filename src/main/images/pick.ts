@@ -13,11 +13,26 @@ export interface ImagePickDeps {
   pickPath(): Promise<{ canceled: boolean; filePaths: string[] }>;
 }
 
+let forcedPickCall = 0;
+
 function forcedImagePickPath(): string | null {
+  const sequence = process.env.OBELISK_IMAGE_PICK_PATHS?.trim() ?? '';
+  if (sequence.length > 0) {
+    const paths = sequence
+      .split('|')
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0 && path.isAbsolute(entry));
+    if (paths.length > 0) {
+      const index = Math.min(forcedPickCall, paths.length - 1);
+      forcedPickCall += 1;
+      return paths[index];
+    }
+  }
   const value = process.env.OBELISK_IMAGE_PICK_PATH?.trim() ?? '';
   if (value.length === 0 || !path.isAbsolute(value)) {
     return null;
   }
+  forcedPickCall += 1;
   return value;
 }
 
