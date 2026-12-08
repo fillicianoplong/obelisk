@@ -160,6 +160,10 @@
   --color-surface-subtle: #F4F6F9;          /* formula, code, quiet panels */
   --color-surface-table-header: #EEF1F5;
   --color-surface-overlay: rgba(31, 38, 48, 0.40);   /* dialog scrim */
+  --color-surface-tabstrip: #E6EAF0;
+  --color-surface-tabstrip-hover: #D3D9E2;
+  --color-surface-tab-active: #D9DBE0;
+  --color-tab-active-accent: transparent;
 
   --color-text-primary: #1F2630;
   --color-text-secondary: #4A5361;
@@ -241,12 +245,16 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --color-surface-chrome: #232323;
-    --color-surface-chrome-hover: #2D2D2D;
+    --color-surface-chrome: #242424;
+    --color-surface-chrome-hover: #2E2E2E;
     --color-surface-chrome-pressed: #383838;
-    --color-surface-canvas: #1F1F1F;
-    --color-surface-page: #292929;
-    --color-surface-pageless: #292929;
+    --color-surface-canvas: #101010;
+    --color-surface-tabstrip: #1A1A1A;
+    --color-surface-tabstrip-hover: #242424;
+    --color-surface-tab-active: #2B2B2B;
+    --color-tab-active-accent: #C8C8C8;
+    --color-surface-page: #2B2B2B;
+    --color-surface-pageless: #2B2B2B;
     --color-surface-raised: #2D2D2D;
     --color-surface-raised-hover: #383838;
     --color-surface-raised-pressed: #424242;
@@ -325,12 +333,16 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-surface-chrome: #232323;
-  --color-surface-chrome-hover: #2D2D2D;
+  --color-surface-chrome: #242424;
+  --color-surface-chrome-hover: #2E2E2E;
   --color-surface-chrome-pressed: #383838;
-  --color-surface-canvas: #1F1F1F;
-  --color-surface-page: #292929;
-  --color-surface-pageless: #292929;
+  --color-surface-canvas: #101010;
+  --color-surface-tabstrip: #1A1A1A;
+  --color-surface-tabstrip-hover: #242424;
+  --color-surface-tab-active: #2B2B2B;
+  --color-tab-active-accent: #C8C8C8;
+  --color-surface-page: #2B2B2B;
+  --color-surface-pageless: #2B2B2B;
   --color-surface-raised: #2D2D2D;
   --color-surface-raised-hover: #383838;
   --color-surface-raised-pressed: #424242;
@@ -443,6 +455,10 @@
     --color-surface-subtle: Canvas;
     --color-surface-table-header: Canvas;
     --color-surface-overlay: transparent;
+    --color-surface-tabstrip: Canvas;
+    --color-surface-tabstrip-hover: Highlight;
+    --color-surface-tab-active: Canvas;
+    --color-tab-active-accent: Highlight;
     --color-text-primary: CanvasText;
     --color-text-secondary: CanvasText;
     --color-text-heading: CanvasText;

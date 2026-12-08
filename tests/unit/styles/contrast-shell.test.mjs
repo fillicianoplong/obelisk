@@ -65,5 +65,6 @@ test('contrast keeps the page edge, active tab, unsaved mark, and focus ring vis
   assert.ok(activeRule);
   assert.equal(activeRule[0].includes('border'), false);
   assert.match(activeRule[0], /font-weight:\s*var\(--font-weight-semibold\)/);
-  assert.match(activeRule[0], /background:\s*var\(--color-surface-canvas\)/);
+  assert.match(activeRule[0], /background:\s*var\(--color-surface-tab-active\)/);
+  assert.match(activeRule[0], /box-shadow:\s*inset 0 var\(--size-focus-ring\) 0 0 var\(--color-tab-active-accent\)/);
 });
