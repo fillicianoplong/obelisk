@@ -14,6 +14,7 @@ import {
   slashTypedQueryFromSelection,
 } from './slash-commands.js';
 import { SLASH_MENU_ENTRIES, type SlashMenuItem, type SlashMenuRow } from './reference.js';
+import { insertInlinePlaceholderLinkCommand } from '../link/commands.js';
 import { requestShellCommand } from '../editor-command-event.js';
 
 function itemDoesNothing(item: SlashMenuItem): boolean {
@@ -22,6 +23,11 @@ function itemDoesNothing(item: SlashMenuItem): boolean {
 
 /** After the /text is gone, a command item asks the shell to run it. */
 function runSlashItemCommand(item: SlashMenuItem, view: EditorView | undefined): void {
+  if (item.command === 'insert-link' && view !== undefined) {
+    insertInlinePlaceholderLinkCommand()(view.state, view.dispatch.bind(view));
+    view.focus();
+    return;
+  }
   if (item.command !== undefined) {
     requestShellCommand(item.command, view?.dom.ownerDocument.defaultView ?? null);
   }
@@ -74,54 +80,6 @@ function parentIsCodeBlock($pos: EditorState['selection']['$from']): boolean {
   return $pos.parent.type.spec.code === true;
 }
 
-/**
- * Text on the visual line before the caret. A hard break starts a new line, so
- * `/` after Enter following a date chip is an empty line. An inline atom on the
- * same line, such as the date itself, keeps the line from counting as empty.
- */
-function slashLineBeforeCaret(state: EditorState): string {
-  const { $from } = state.selection;
-  const parent = $from.parent;
-  let line = '';
-  parent.forEach((child, offset) => {
-    if (offset >= $from.parentOffset) {
-      return false;
-    }
-    const end = offset + child.nodeSize;
-    if (child.type.name === 'hard_break') {
-      if (end <= $from.parentOffset) {
-        line = '';
-      }
-      return;
-    }
-    if (child.isText) {
-      const text = child.text ?? '';
-      const take = end <= $from.parentOffset ? text.length : Math.max(0, $from.parentOffset - offset);
-      line += text.slice(0, take);
-      if (end > $from.parentOffset) {
-        return false;
-      }
-      return;
-    }
-    if (end <= $from.parentOffset) {
-      line += '\uFFFC';
-    }
-  });
-  return line;
-}
-
-function lineIsEmptyForSlash(state: EditorState): boolean {
-  const { $from } = state.selection;
-  if (!$from.parent.isTextblock) {
-    return false;
-  }
-  if ($from.parentOffset === 0 && $from.parent.content.size === 0) {
-    return true;
-  }
-  const before = slashLineBeforeCaret(state);
-  return before.length === 0 || /^\s*$/.test(before);
-}
-
 export function shouldOpenSlashMenu(state: EditorState): boolean {
   if (!(state.selection instanceof TextSelection) || !state.selection.empty) {
     return false;
@@ -132,7 +90,16 @@ export function shouldOpenSlashMenu(state: EditorState): boolean {
   if (parentIsCodeBlock(state.selection.$from)) {
     return false;
   }
-  return lineIsEmptyForSlash(state);
+  if (!state.selection.$from.parent.isTextblock) {
+    return false;
+  }
+  // Slash commands are inline: '/' can start after existing text (for example See /link).
+  return true;
+}
+
+/** Confirm a typed /query on Space or Enter when the slash menu is not open (mid-line /link). */
+export function exactSlashBoundaryCommand(eventKey: 'Enter' | ' '): Command {
+  return tryExactSlashOnBoundary(eventKey);
 }
 
 function openSlashMenuAt(tr: Transaction, slashPos: number): Transaction {
@@ -332,10 +299,19 @@ export function slashMenuKeymap(): Record<string, Command> {
     Escape: closeSlashMenuCommand(),
     ArrowDown: moveSlashMenu(1),
     ArrowUp: moveSlashMenu(-1),
-    Enter: confirmSlashMenuItem(),
+    Enter: chainSlashEnter(),
     Tab: confirmSlashMenuItem(),
     Backspace: backspaceOnSlashTrigger(),
     'Shift-Enter': tryExactSlashOnBoundary('Enter'),
+  };
+}
+
+function chainSlashEnter(): Command {
+  return (state, dispatch, view) => {
+    if (confirmSlashMenuItem()(state, dispatch, view)) {
+      return true;
+    }
+    return tryExactSlashOnBoundary('Enter')(state, dispatch, view);
   };
 }
 

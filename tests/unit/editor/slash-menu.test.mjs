@@ -146,7 +146,7 @@ test('typing / on an empty line opens the slash menu with reference items', asyn
   }
 });
 
-test('typing / mid-text inserts a slash and does not open the menu', async () => {
+test('typing / mid-text opens the slash menu for inline commands', async () => {
   const { slashMenuState } = await loadRenderer(slashUrl);
   const { view, restore } = await editorViewFromBlocks([
     paragraph([{ type: 'text', text: 'Hello' }]),
@@ -155,9 +155,9 @@ test('typing / mid-text inserts a slash and does not open the menu', async () =>
     const end = view.state.doc.child(0).nodeSize - 1;
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));
     dispatchEditorTextInput(view, '/');
-    assert.equal(slashMenuState(view.state).open, false);
+    assert.equal(slashMenuState(view.state).open, true);
     assert.equal(view.dom.textContent, 'Hello/');
-    assert.equal(view.dom.parentElement.querySelector('.slash-menu-host')?.dataset.open, 'false');
+    assert.equal(view.dom.parentElement.querySelector('.slash-menu-host')?.dataset.open, 'true');
   } finally {
     view.destroy();
     restore();
@@ -433,27 +433,39 @@ async function linkCommandRequests(view, run) {
   return seen;
 }
 
-test('choosing Link removes /link and opens the Link dialog', async () => {
+test('choosing Link removes /link and inserts an inline link', async () => {
   const { slashMenuState } = await loadRenderer(slashUrl);
-  const { view, restore } = await editorViewFromBlocks([paragraph()]);
+  const { view, restore } = await editorViewFromBlocks([paragraph([{ type: 'text', text: 'See ' }])]);
   try {
-    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, view.state.doc.content.size - 1)));
     dispatchEditorTextInput(view, '/');
-    view.dispatch(view.state.tr.insertText('link', 2));
+    for (const ch of 'link') {
+      dispatchEditorTextInput(view, ch);
+    }
     const seen = await linkCommandRequests(view, () => {
       dispatchEditorKeyDown(view, 'Enter');
     });
-    assert.deepEqual(seen, ['insert-link']);
+    assert.deepEqual(seen, []);
     assert.equal(slashMenuState(view.state).open, false);
-    assert.equal(view.state.doc.child(0).type.name, 'paragraph');
-    assert.equal(view.dom.textContent, '');
+    assert.match(view.dom.textContent, /See link/);
+    let linkAddress = null;
+    view.state.doc.child(0).forEach((node) => {
+      if (!node.isText) {
+        return;
+      }
+      const mark = node.marks.find((m) => m.type.name === 'link');
+      if (mark !== undefined) {
+        linkAddress = mark.attrs.address;
+      }
+    });
+    assert.equal(linkAddress, 'https://example.com');
   } finally {
     view.destroy();
     restore();
   }
 });
 
-test('clicking the Link item opens the Link dialog', async () => {
+test('clicking the Link item inserts an inline link', async () => {
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
   try {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
@@ -463,8 +475,8 @@ test('clicking the Link item opens the Link dialog', async () => {
     const seen = await linkCommandRequests(view, () => {
       option.dispatchEvent(syntheticMouseDown());
     });
-    assert.deepEqual(seen, ['insert-link']);
-    assert.equal(view.dom.textContent, '');
+    assert.deepEqual(seen, []);
+    assert.equal(view.dom.textContent, 'link');
   } finally {
     view.destroy();
     restore();

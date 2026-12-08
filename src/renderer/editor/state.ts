@@ -8,7 +8,7 @@ import { spellingViewPlugin } from './spell/view.js';
 import { editorSchema } from './schema.js';
 import { blockHandleKeymap, blockHandlePlugin } from './block-handle-plugin.js';
 import { editorColorStylesPlugin } from './color-styles-plugin.js';
-import { slashMenuKeymap, slashMenuPlugin } from './slash/slash-menu-plugin.js';
+import { exactSlashBoundaryCommand, slashMenuKeymap, slashMenuPlugin } from './slash/slash-menu-plugin.js';
 import { editorFormatKeymap } from './format-commands.js';
 import { paragraphFormatKeymap } from './paragraph-format-commands.js';
 import { codeBlockKeymap } from './keymap/code-tab.js';
@@ -75,6 +75,7 @@ export function createTabEditorState(doc?: Node): EditorState {
           enterFromBlockGapCaretCommand(),
           enterAfterDateChipCommand(),
           enterAfterSelectedBlockCommand(),
+          exactSlashBoundaryCommand('Enter'),
           listEnterCommand(),
           splitParagraphKeepingFormat(),
         ),

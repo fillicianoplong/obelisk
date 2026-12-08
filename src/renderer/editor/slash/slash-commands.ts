@@ -17,7 +17,6 @@ import { createColumnsNode } from '../../blocks/columns/commands.js';
 import { defaultColumnsBody } from '../../blocks/columns/document.js';
 import { caretInsideBlock, createTextBlockNode } from '../block-commands.js';
 import { withTrailingParagraphAfterStructured } from '../structured-block-trailing.js';
-import { focusFirstTableCellAfterInsert } from '../../blocks/table/commands.js';
 import { isComplexBlockGapCaret, setBlockGapCaretAfter } from '../block-gap-caret.js';
 import { newBlockId } from '../block-id.js';
 import type { TextBlockKind } from '../schema/index.js';
@@ -310,7 +309,7 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
   const inserted = replaced.doc.child(blockIndex);
   if (isComplexBlockGapCaret(inserted)) {
     if (inserted.type.name === 'structured_block' && inserted.attrs.blockType === 'table') {
-      return focusFirstTableCellAfterInsert(replaced, blockIndex);
+      return withTrailingParagraphAfterStructured(replaced, blockIndex, newBlockId);
     }
     return setBlockGapCaretAfter(replaced, blockIndex).scrollIntoView();
   }
