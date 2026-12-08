@@ -159,9 +159,18 @@ function wordPointExpression(rootSelector) {
         const range = document.createRange();
         range.setStart(node, at);
         range.setEnd(node, at + ${JSON.stringify(WORD)}.length);
-        const rect = range.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
-          return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+        node.parentElement?.scrollIntoView({ block: 'center', inline: 'nearest' });
+        const rects = [...range.getClientRects()];
+        for (const rect of rects) {
+          if (rect.width < 1 || rect.height < 1) continue;
+          const x = Math.round(rect.left + Math.min(rect.width / 2, 6));
+          const y = Math.round(rect.top + rect.height / 2);
+          const caret = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
+          const hit = document.elementFromPoint(x, y);
+          const onGlyph = caret !== null && (caret.startContainer === node || node.contains(caret.startContainer));
+          if (onGlyph && hit && root.contains(hit)) {
+            return { x, y };
+          }
         }
       }
       node = walker.nextNode();
@@ -191,55 +200,47 @@ async function doubleClickWord(port, session, child, rootSelector) {
   assert.ok(point, `${WORD} is not visible in ${rootSelector}`);
   const client = session.client;
   await focusPage(client);
-  await client.send('Input.dispatchMouseEvent', {
-    type: 'mouseMoved',
-    x: point.x,
-    y: point.y,
-    button: 'none',
-    buttons: 0,
-    clickCount: 0,
-  });
-  await client.send('Input.dispatchMouseEvent', {
-    type: 'mousePressed',
-    x: point.x,
-    y: point.y,
-    button: 'left',
-    buttons: 1,
-    clickCount: 1,
-  });
-  await client.send('Input.dispatchMouseEvent', {
-    type: 'mouseReleased',
-    x: point.x,
-    y: point.y,
-    button: 'left',
-    buttons: 0,
-    clickCount: 1,
-  });
-  await client.send('Input.dispatchMouseEvent', {
-    type: 'mousePressed',
-    x: point.x,
-    y: point.y,
-    button: 'left',
-    buttons: 1,
-    clickCount: 2,
-  });
-  await client.send('Input.dispatchMouseEvent', {
-    type: 'mouseReleased',
-    x: point.x,
-    y: point.y,
-    button: 'left',
-    buttons: 0,
-    clickCount: 2,
-  });
-  await sleep(120);
-  return waitFor(
-    child,
-    async () => {
-      const selected = await selectionText(session.client);
-      return selected === WORD ? selected : null;
-    },
-    12_000,
+  // CDP round trips can land the second press after the browser's double-click
+  // interval, so it arrives as a single click. Fire both presses in the page.
+  await evaluate(client, `(() => {
+    const hit = document.elementFromPoint(${point.x}, ${point.y});
+    if (!hit) return false;
+    const fire = (type, detail, buttons) => {
+      hit.dispatchEvent(new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        view: window,
+        clientX: ${point.x},
+        clientY: ${point.y},
+        button: 0,
+        buttons,
+        detail,
+      }));
+    };
+    fire('mousedown', 1, 1);
+    fire('mouseup', 1, 0);
+    fire('mousedown', 2, 1);
+    fire('mouseup', 2, 0);
+    return true;
+  })()`);
+  await sleep(200);
+  const selected = await selectionText(session.client);
+  const detail = selected === WORD ? null : await evaluate(
+    session.client,
+    `(() => {
+      const hit = document.elementFromPoint(${point.x}, ${point.y});
+      const sel = document.getSelection();
+      const sheet = document.querySelector('[data-region="page-editor"]');
+      return {
+        hit: hit ? (hit.getAttribute('class') || hit.tagName) : null,
+        dom: sel ? sel.toString() : '',
+        pm: sheet && sheet.editorCommands ? sheet.editorCommands.selection() : null,
+        view: document.querySelector('.page-canvas')?.getAttribute('data-page-view') ?? '',
+      };
+    })()`,
   );
+  assert.equal(selected, WORD, `selected ${JSON.stringify(selected)} at ${JSON.stringify(point)} ${JSON.stringify(detail)}`);
+  return selected;
 }
 
 async function bodyHit(client, theme) {
