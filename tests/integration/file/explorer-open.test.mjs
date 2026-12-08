@@ -115,7 +115,7 @@ async function readShell(port, session, child, predicate = () => true) {
   );
 }
 
-test('a cold start with an .obk path opens the file in one tab', { timeout: 90_000 }, async (t) => {
+test('OBL-78: a cold start with an .obk path opens the file in one tab', { timeout: 90_000 }, async (t) => {
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-explorer-cold-'));
   const session = { child: undefined, client: undefined, userDataDir };
   const finish = bindLaunchedApp(t, session);

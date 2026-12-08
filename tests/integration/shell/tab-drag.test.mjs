@@ -38,7 +38,7 @@ async function pageTarget(port) {
   return pages.length === 1 ? pages[0].webSocketDebuggerUrl : null;
 }
 
-test('dragging a tab shows a drop marker while reordering', { timeout: 90_000 }, async (t) => {
+test('OBL-105: dragging a tab shows a drop marker while reordering', { timeout: 90_000 }, async (t) => {
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-tab-drag-'));
   const port = await freePort();
   const session = { child: undefined, client: undefined, userDataDir };

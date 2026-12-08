@@ -115,7 +115,7 @@ test('launch with no file shows the start page and an empty tab strip', { timeou
   }
 });
 
-test('closing the last tab returns to the start page', { timeout: 60_000 }, async (t) => {
+test('OBL-112: closing the last tab returns to the start page', { timeout: 60_000 }, async (t) => {
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-start-close-'));
   const port = await freePort();
   const session = { child: undefined, client: undefined, userDataDir };

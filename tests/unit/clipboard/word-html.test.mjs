@@ -91,6 +91,27 @@ test('OBL-304: clipboard HTML wraps headings with color and highlight for Word',
   assert.match(html, /<h1[^>]*>.*Colored title.*<\/h1>/);
 });
 
+test('OBL-304: clipboard HTML keeps bold, italic, and color on body paragraphs for Word', async () => {
+  const { wordClipboardHtml } = await loadRenderer(wordClipboardUrl);
+  const { blocksRichHtml } = await loadRenderer(copyUrl);
+  const fragment = blocksRichHtml([
+    {
+      type: 'paragraph',
+      id: id(11),
+      align: 'left',
+      content: [{
+        type: 'text',
+        text: 'Styled body',
+        marks: { bold: true, italic: true, color: '#1565c0' },
+      }],
+    },
+  ]);
+  const html = wordClipboardHtml(fragment);
+  assert.match(html, /<b><i>/);
+  assert.match(html, /color: #1565c0/);
+  assert.match(html, />Styled body</);
+});
+
 test('Word HTML includes every copied block type', async () => {
   const { blocksRichHtml } = await loadRenderer(copyUrl);
   const html = blocksRichHtml([

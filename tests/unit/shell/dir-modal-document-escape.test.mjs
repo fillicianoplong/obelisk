@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
-test('DirModal listens on the document so Escape works after focus leaves the panel', async () => {
+test('OBL-236: DirModal listens on the document so Escape works after focus leaves the panel', async () => {
   const source = await readFile(
     path.join(root, 'src/renderer/shell/dialog/DirModal.tsx'),
     'utf8',
