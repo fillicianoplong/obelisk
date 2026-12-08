@@ -14,9 +14,10 @@ function strokePaint(stroke: Stroke, options: StrokeRenderOptions): { color: str
     ? strokeExportColor(stroke.color)
     : strokeDisplayColor(stroke.color, options.darkTheme === true);
   const highlighter = isHighlighterStroke(stroke);
+  const dark = options.darkTheme === true;
   return {
     color: base,
-    opacity: highlighter ? 0.4 : 1,
+    opacity: highlighter ? (dark ? 0.55 : 0.4) : 1,
   };
 }
 
@@ -34,7 +35,9 @@ export function strokeSvgAttributes(stroke: Stroke, options: StrokeRenderOptions
     points: strokePointsLiteral(stroke.points),
   };
   if (highlighter) {
-    attrs.style = 'mix-blend-mode: multiply';
+    attrs.style = options.darkTheme === true
+      ? 'mix-blend-mode: screen'
+      : 'mix-blend-mode: multiply';
   }
   return attrs;
 }
