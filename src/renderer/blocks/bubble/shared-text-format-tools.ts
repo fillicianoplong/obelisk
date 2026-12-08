@@ -121,7 +121,13 @@ const SPACE_TOOL_OPTIONS = [
   { menu: 'format-space-after-12', label: 'After 12 pt', group: 'after', value: 12 },
 ] as const;
 
-function currentParagraphAttrs(state: EditorState): {
+function defaultLineSpacingFromRoot(root: HTMLElement): string {
+  const sheet = root.closest('.page-sheet, .page-region');
+  const value = sheet?.getAttribute('data-default-line-spacing');
+  return typeof value === 'string' && value.length > 0 ? value : 'single';
+}
+
+function currentParagraphAttrs(state: EditorState, root: HTMLElement): {
   lineSpacing: string;
   spaceBefore: number;
   spaceAfter: number;
@@ -132,7 +138,7 @@ function currentParagraphAttrs(state: EditorState): {
     if (node.type.name === 'paragraph' || node.type.name === 'heading') {
       const lineSpacing = typeof node.attrs.lineSpacing === 'string' && isLineSpacingRule(node.attrs.lineSpacing)
         ? node.attrs.lineSpacing
-        : 'single';
+        : defaultLineSpacingFromRoot(root);
       return {
         lineSpacing,
         spaceBefore: Number(node.attrs.spaceBefore ?? 0),
@@ -191,7 +197,7 @@ export function syncSharedTextFormatTools(root: HTMLElement, state: EditorState)
   if (sizeSelect !== null && [...sizeSelect.options].some((option) => option.value === sizeValue)) {
     setSelectValue(sizeSelect, sizeValue);
   }
-  const paragraph = currentParagraphAttrs(state);
+  const paragraph = currentParagraphAttrs(state, root);
   const lineSelect = root.querySelector<HTMLSelectElement>('[data-tool-id="line-spacing"] select, select[aria-label="Line spacing"]');
   if (lineSelect !== null && paragraph !== null) {
     setSelectValue(lineSelect, lineSpacingMenuValue(paragraph.lineSpacing));
