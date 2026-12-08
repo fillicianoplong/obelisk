@@ -150,12 +150,16 @@ test('drawing colour popover lists saturated primaries', { timeout: 60_000 }, as
   const client = await launchEditor(t);
   await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('insert-drawing')`);
   await sleep(250);
-  const colorBtn = await centerOf(client, '.drawing-block button[aria-label="Colour"]');
-  assert.ok(colorBtn);
+  const stage = await centerOf(client, '.canvas-block .canvas-objects-stage');
+  assert.ok(stage, 'graphics canvas missing');
+  await click(client, stage);
+  await sleep(200);
+  const colorBtn = await centerOf(client, '.bubble[aria-label="Graphics"] button[aria-label="Pen"]');
+  assert.ok(colorBtn, 'pen colour control missing from the graphics toolbar');
   await click(client, colorBtn);
   await sleep(80);
   const swatches = await evaluate(client, `(() => {
-    const nodes = [...document.querySelectorAll('.drawing-block .drawing-popover-swatch')];
+    const nodes = [...document.querySelectorAll('.bubble[aria-label="Graphics"] .bubble-color-swatch, .drawing-popover .bubble-color-swatch')];
     return nodes.map((node) => ({
       label: node.getAttribute('aria-label'),
       bg: node.style.backgroundColor,
