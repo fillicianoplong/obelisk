@@ -64,6 +64,17 @@ async function key(client, name, code, vk, modifiers = 0) {
   await sleep(80);
 }
 
+async function centerOf(client, selector) {
+  return evaluate(client, `(() => {
+    const node = document.querySelector(${JSON.stringify(selector)});
+    if (!node) return null;
+    const r = node.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  })()`);
+}
+
+const LINK_TARGET = 'https://example.com/test-link';
+
 async function menuLabels(client) {
   return evaluate(client, `(() => {
     const root = document.querySelector('[data-region="context-menu"]');
@@ -180,7 +191,7 @@ test('OBL-256: arrow keys move the code caret after using the language field', {
   assert.equal(snap.offset, 1, 'arrow keys should move the caret inside the code block without clicking back in');
 });
 
-test('OBL-271: /link inserts an inline link without opening a dialog', { timeout: 90_000 }, async (t) => {
+test('OBL-271: /link opens the insert-link dialog and OK inserts at the caret', { timeout: 90_000 }, async (t) => {
   const client = await launchEditor(t);
   await focusEditorSurface(client);
   await typeText(client, '/');
@@ -188,18 +199,98 @@ test('OBL-271: /link inserts an inline link without opening a dialog', { timeout
   await typeText(client, 'link');
   await sleep(150);
   await pressEnter(client);
-  await sleep(150);
-  const snap = await evaluate(client, `(() => {
-    const editor = document.querySelector('[data-region="page-editor"]');
+  await sleep(200);
+  const opened = await evaluate(client, `(() => {
+    const dialog = document.querySelector('.link-dialog');
     return {
-      dialog: document.querySelector('.link-dialog') !== null,
-      text: editor.textContent,
-      href: editor.querySelector('a[data-href]')?.getAttribute('data-href') ?? null,
+      open: dialog !== null && dialog.isConnected && !dialog.hidden,
+      mode: dialog?.getAttribute('data-link-dialog') ?? null,
+      text: document.querySelector('[data-region="page-editor"]')?.textContent ?? '',
     };
   })()`);
-  assert.equal(snap.dialog, false);
-  assert.equal(snap.text, 'link');
-  assert.equal(snap.href, 'https://example.com');
+  assert.equal(opened.open, true);
+  assert.equal(opened.mode, 'insert');
+  assert.equal(opened.text, '');
+  await evaluate(client, `(() => {
+    const field = document.querySelector('.link-dialog [data-link-address]');
+    field.focus();
+    field.select();
+    return true;
+  })()`);
+  await typeText(client, LINK_TARGET);
+  await sleep(80);
+  const ok = await centerOf(client, '.link-dialog [data-link-ok]');
+  assert.ok(ok);
+  await click(client, ok);
+  await sleep(200);
+  const inserted = await evaluate(client, `(() => {
+    const editor = document.querySelector('[data-region="page-editor"]');
+    const view = editor.editorView;
+    const anchor = editor.querySelector('a[data-href]');
+    return {
+      dialogOpen: document.querySelector('.link-dialog') !== null,
+      href: anchor?.getAttribute('data-href') ?? null,
+      label: anchor?.textContent ?? '',
+      caret: view.state.selection.from,
+      linkFrom: anchor ? view.dom.compareDocumentPosition(anchor) : -1,
+    };
+  })()`);
+  assert.equal(inserted.dialogOpen, false);
+  assert.equal(inserted.href, LINK_TARGET);
+  assert.equal(inserted.label, LINK_TARGET);
+});
+
+test('OBL-251: left-click grip selects the block, allows drag, and does not open a menu', { timeout: 90_000 }, async (t) => {
+  const client = await launchEditor(t);
+  await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.replaceText('First line\\nSecond line')`);
+  await sleep(120);
+  const line = await evaluate(client, `(() => {
+    const p = document.querySelectorAll('[data-region="page-editor"] > p')[1];
+    const r = p.getBoundingClientRect();
+    return { x: Math.round(r.left + 40), y: Math.round(r.top + r.height / 2) };
+  })()`);
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: line.x, y: line.y });
+  await sleep(150);
+  const grip = await centerOf(client, '.block-gutter-grip');
+  assert.ok(grip);
+  await click(client, grip, 'left');
+  await sleep(120);
+  const selected = await evaluate(client, `(() => {
+    const editor = document.querySelector('[data-region="page-editor"]');
+    const view = editor.editorView;
+    const sel = view.state.selection;
+    return {
+      blockNode: sel.node != null,
+      blockIndex: sel.$anchor.index(0),
+      chrome: editor.querySelector('[data-block-selected="true"], .block-is-selected') !== null,
+      legacyMenu: document.querySelector('.block-menu') !== null && !document.querySelector('.block-menu').hidden,
+      contextMenu: document.querySelector('[data-region="context-menu"]') !== null,
+    };
+  })()`);
+  assert.equal(selected.blockNode, true);
+  assert.equal(selected.chrome, true);
+  assert.equal(selected.blockIndex, 1);
+  assert.equal(selected.legacyMenu, false);
+  assert.equal(selected.contextMenu, false);
+
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed', x: grip.x, y: grip.y, button: 'left', clickCount: 1,
+  });
+  const above = { x: grip.x, y: grip.y - 80 };
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: above.x, y: above.y });
+  await sleep(100);
+  const dragging = await evaluate(client, `(() => ({
+    drag: document.querySelector('[data-region="page-editor"]').hasAttribute('data-block-drag'),
+    drop: document.querySelector('.block-drop-indicator') !== null,
+  }))()`);
+  assert.equal(dragging.drag, true);
+  assert.equal(dragging.drop, true);
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased', x: above.x, y: above.y, button: 'left', clickCount: 1,
+  });
+  await sleep(150);
+  const order = await evaluate(client, `(() => [...document.querySelectorAll('[data-region="page-editor"] > p')].map((p) => p.textContent))()`);
+  assert.deepEqual(order, ['Second line', 'First line']);
 });
 
 test('OBL-253: grip context menu matches the block right-click menu', { timeout: 90_000 }, async (t) => {

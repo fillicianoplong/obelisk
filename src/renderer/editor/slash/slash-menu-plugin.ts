@@ -14,7 +14,6 @@ import {
   slashTypedQueryFromSelection,
 } from './slash-commands.js';
 import { SLASH_MENU_ENTRIES, type SlashMenuItem, type SlashMenuRow } from './reference.js';
-import { insertInlinePlaceholderLinkCommand } from '../link/commands.js';
 import { requestShellCommand } from '../editor-command-event.js';
 
 function itemDoesNothing(item: SlashMenuItem): boolean {
@@ -23,11 +22,6 @@ function itemDoesNothing(item: SlashMenuItem): boolean {
 
 /** After the /text is gone, a command item asks the shell to run it. */
 function runSlashItemCommand(item: SlashMenuItem, view: EditorView | undefined): void {
-  if (item.command === 'insert-link' && view !== undefined) {
-    insertInlinePlaceholderLinkCommand()(view.state, view.dispatch.bind(view));
-    view.focus();
-    return;
-  }
   if (item.command !== undefined) {
     requestShellCommand(item.command, view?.dom.ownerDocument.defaultView ?? null);
   }

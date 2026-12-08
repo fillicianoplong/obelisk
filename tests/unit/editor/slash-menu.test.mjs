@@ -433,7 +433,7 @@ async function linkCommandRequests(view, run) {
   return seen;
 }
 
-test('choosing Link removes /link and inserts an inline link', async () => {
+test('choosing Link removes /link and requests the insert-link dialog', async () => {
   const { slashMenuState } = await loadRenderer(slashUrl);
   const { view, restore } = await editorViewFromBlocks([paragraph([{ type: 'text', text: 'See ' }])]);
   try {
@@ -445,27 +445,16 @@ test('choosing Link removes /link and inserts an inline link', async () => {
     const seen = await linkCommandRequests(view, () => {
       dispatchEditorKeyDown(view, 'Enter');
     });
-    assert.deepEqual(seen, []);
+    assert.deepEqual(seen, ['insert-link']);
     assert.equal(slashMenuState(view.state).open, false);
-    assert.match(view.dom.textContent, /See link/);
-    let linkAddress = null;
-    view.state.doc.child(0).forEach((node) => {
-      if (!node.isText) {
-        return;
-      }
-      const mark = node.marks.find((m) => m.type.name === 'link');
-      if (mark !== undefined) {
-        linkAddress = mark.attrs.address;
-      }
-    });
-    assert.equal(linkAddress, 'https://example.com');
+    assert.equal(view.state.doc.textContent, 'See ');
   } finally {
     view.destroy();
     restore();
   }
 });
 
-test('clicking the Link item inserts an inline link', async () => {
+test('clicking the Link item requests the insert-link dialog', async () => {
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
   try {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
@@ -475,8 +464,8 @@ test('clicking the Link item inserts an inline link', async () => {
     const seen = await linkCommandRequests(view, () => {
       option.dispatchEvent(syntheticMouseDown());
     });
-    assert.deepEqual(seen, []);
-    assert.equal(view.dom.textContent, 'link');
+    assert.deepEqual(seen, ['insert-link']);
+    assert.equal(view.state.doc.textContent, '');
   } finally {
     view.destroy();
     restore();

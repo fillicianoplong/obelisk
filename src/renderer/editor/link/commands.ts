@@ -150,20 +150,6 @@ export function removeLinkCommand(): Command {
   };
 }
 
-/** Slash /link: placeholder link at the caret without opening a modal dialog. */
-export function insertInlinePlaceholderLinkCommand(): Command {
-  return (state, dispatch) => {
-    const target = linkTarget(state);
-    if (target === null) {
-      return false;
-    }
-    const display = state.doc.textBetween(target.from, target.to);
-    const text = display.length > 0 ? display : 'link';
-    const address = 'https://example.com';
-    return applyLinkCommand(text, address)(state, dispatch);
-  };
-}
-
 export function linkMenuCommand(menuId: string): Command | null {
   if (menuId === 'insert-link') {
     return (state) => linkDraftFromState(state) !== null;

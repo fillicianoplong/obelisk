@@ -1555,24 +1555,11 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       if (control === grip) {
-        const restoreAnchor = view.state.selection.anchor;
-        const restoreHead = view.state.selection.head;
         const tr = selectBlockByIndex(view.state, blockIndex, false);
         if (tr !== null) {
           view.dispatch(tr);
         }
-        const rect = grip.getBoundingClientRect();
-        keyboardReturnCaret = restoreAnchor;
-        const detail: OpenGripContextMenuDetail = {
-          blockIndex,
-          clientX: rect.left + rect.width / 2,
-          clientY: rect.top + rect.height / 2,
-          keyboard: true,
-          selectionAnchor: restoreAnchor,
-          selectionHead: restoreHead,
-        };
-        view.dom.dispatchEvent(new CustomEvent(OPEN_GRIP_CONTEXT_MENU, { detail, bubbles: true }));
-        grip.blur();
+        view.focus();
       } else {
         openAddBelowFromKeyboard(blockIndex);
       }

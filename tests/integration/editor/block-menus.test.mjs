@@ -318,7 +318,7 @@ test('the controls stay on the block while its right-click menu is open', { time
   await waitState(client, (state) => state.gutterBlock === 4, 'hover follows the pointer again');
 });
 
-test('the slash menu Link item inserts an inline link without a modal dialog', { timeout: 60_000 }, async (t) => {
+test('the slash menu Link item opens the insert-link dialog', { timeout: 60_000 }, async (t) => {
   const { client } = await launchApp(t);
   await evaluate(client, `(() => {
     const editor = document.querySelector('[data-region="page-editor"]');
@@ -334,16 +334,15 @@ test('the slash menu Link item inserts an inline link without a modal dialog', {
   const snap = await evaluate(client, `(() => {
     const editor = document.querySelector('[data-region="page-editor"]');
     const dialog = document.querySelector('.link-dialog');
-    const anchor = editor?.querySelector('a[data-href]');
     return {
       dialogOpen: dialog !== null && dialog.isConnected && !dialog.hidden,
       text: editor?.textContent ?? '',
-      href: anchor?.getAttribute('data-href') ?? null,
+      mode: dialog?.getAttribute('data-link-dialog') ?? null,
     };
   })()`);
-  assert.equal(snap.dialogOpen, false);
-  assert.match(snap.text, /See link/);
-  assert.equal(snap.href, 'https://example.com');
+  assert.equal(snap.dialogOpen, true);
+  assert.equal(snap.text, 'See ');
+  assert.equal(snap.mode, 'insert');
 });
 
 const SLASH = `(() => {
