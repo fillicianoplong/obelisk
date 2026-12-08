@@ -256,6 +256,14 @@ export class TableBlockView implements NodeView {
       clearTableBubbleOutsideSuppression(this.view);
       syncBlockFocusRing(this.dom, { selected: false });
       this.dom.classList.remove('ProseMirror-selectednode');
+      const address = { blockIndex, row, col };
+      this.view.dispatch(
+        setTableSelection(this.view.state.tr, {
+          active: address,
+          anchor: address,
+          head: address,
+        }).setMeta('tablePointer', true),
+      );
     });
     this.render(node);
   }
