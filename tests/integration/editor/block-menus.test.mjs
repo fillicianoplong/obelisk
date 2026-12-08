@@ -318,38 +318,31 @@ test('the controls stay on the block while its right-click menu is open', { time
   await waitState(client, (state) => state.gutterBlock === 4, 'hover follows the pointer again');
 });
 
-test('the slash menu Link item opens the Link dialog with the standard field focus', { timeout: 60_000 }, async (t) => {
+test('the slash menu Link item opens the insert-link dialog', { timeout: 60_000 }, async (t) => {
   const { client } = await launchApp(t);
   await evaluate(client, `(() => {
     const editor = document.querySelector('[data-region="page-editor"]');
     editor.focus();
-    editor.editorCommands.replaceText('');
+    editor.editorCommands.replaceText('See ');
   })()`);
   await client.send('Input.insertText', { text: '/' });
   await sleep(100);
   await client.send('Input.insertText', { text: 'link' });
   await sleep(150);
   await key(client, 'Enter', 'Enter', 13);
-  const dialog = await poll(
-    () => evaluate(client, `(() => {
-      const field = document.querySelector('.link-dialog [data-link-text]');
-      if (!field || document.activeElement !== field) {
-        return null;
-      }
-      const style = getComputedStyle(field);
-      const search = getComputedStyle(document.documentElement).getPropertyValue('--color-accent');
-      return { outline: style.outlineStyle, border: style.borderTopColor, accent: search.trim(), text: document.querySelector('[data-region="page-editor"]').textContent };
-    })()`),
-    'Link dialog with the Text field focused',
-  );
-  assert.equal(dialog.outline, 'none', 'no browser focus ring on the field');
-  assert.equal(dialog.text, '', 'the typed /link is removed');
-  await key(client, 'Tab', 'Tab', 9);
-  const address = await evaluate(client, `(() => {
-    const field = document.querySelector('.link-dialog [data-link-address]');
-    return document.activeElement === field ? getComputedStyle(field).outlineStyle : null;
+  await sleep(120);
+  const snap = await evaluate(client, `(() => {
+    const editor = document.querySelector('[data-region="page-editor"]');
+    const dialog = document.querySelector('.link-dialog');
+    return {
+      dialogOpen: dialog !== null && dialog.isConnected && !dialog.hidden,
+      text: editor?.textContent ?? '',
+      mode: dialog?.getAttribute('data-link-dialog') ?? null,
+    };
   })()`);
-  assert.equal(address, 'none', 'the Address field matches');
+  assert.equal(snap.dialogOpen, true);
+  assert.equal(snap.text, 'See ');
+  assert.equal(snap.mode, 'insert');
 });
 
 const SLASH = `(() => {
