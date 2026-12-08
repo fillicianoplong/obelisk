@@ -91,13 +91,6 @@ export class TableBubble {
   }
 
   private build(): { fontSelect: HTMLSelectElement; sizeSelect: HTMLSelectElement } {
-    const { fontSelect, sizeSelect } = registerSharedTextFormatTools(
-      this.toolbar,
-      this.doc,
-      (menuId) => runFormat(this.host.view, menuId),
-      this.host.view,
-    );
-
     this.toolbar.divider('div-structure', true);
 
     const rowsDropdown = new BubbleDropdown({
@@ -125,6 +118,15 @@ export class TableBubble {
       ],
     });
     this.toolbar.register({ id: 'cols-menu', node: colsDropdown.root, pinned: true });
+
+    this.toolbar.divider('div-format', true);
+
+    const { fontSelect, sizeSelect } = registerSharedTextFormatTools(
+      this.toolbar,
+      this.doc,
+      (menuId) => runFormat(this.host.view, menuId),
+      this.host.view,
+    );
 
     this.toolbar.divider('div-extra');
 
