@@ -1,3 +1,8 @@
+import {
+  paintSignatureStrokes,
+  signatureStrokeForTool,
+  type SignatureInkTool,
+} from './signature-paint.js';
 import { pngFromStrokes, pngFromTypedText, type SignatureStroke, type SignatureStrokePoint } from './raster.js';
 
 type ComposerMode = 'draw' | 'type' | 'image';
@@ -25,6 +30,8 @@ export class SignatureComposer {
 
   private activeStroke: SignatureStroke | null = null;
 
+  private drawInkTool: SignatureInkTool = 'pen';
+
   constructor(doc: Document, onBytes: (bytes: Uint8Array) => void) {
     this.onBytes = onBytes;
     this.root = doc.createElement('div');
@@ -39,6 +46,26 @@ export class SignatureComposer {
 
     const drawPanel = doc.createElement('div');
     drawPanel.className = 'signature-composer-panel';
+    const drawTools = doc.createElement('div');
+    drawTools.className = 'signature-composer-draw-tools';
+    drawTools.setAttribute('role', 'toolbar');
+    drawTools.setAttribute('aria-label', 'Signature drawing tools');
+    for (const tool of ['pen', 'highlighter'] as const) {
+      const inkButton = doc.createElement('button');
+      inkButton.type = 'button';
+      inkButton.className = 'signature-composer-draw-tool';
+      inkButton.textContent = tool === 'pen' ? 'Pen' : 'Highlighter';
+      inkButton.setAttribute('aria-pressed', tool === this.drawInkTool ? 'true' : 'false');
+      inkButton.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.drawInkTool = tool;
+        for (const node of drawTools.querySelectorAll<HTMLButtonElement>('.signature-composer-draw-tool')) {
+          node.setAttribute('aria-pressed', node === inkButton ? 'true' : 'false');
+        }
+      });
+      drawTools.append(inkButton);
+    }
     this.canvas = doc.createElement('canvas');
     this.canvas.className = 'signature-composer-pad';
     this.canvas.setAttribute('aria-label', 'Draw a signature');
@@ -46,7 +73,7 @@ export class SignatureComposer {
     useDraw.addEventListener('click', () => {
       void this.commitDrawing();
     });
-    drawPanel.append(this.canvas, useDraw);
+    drawPanel.append(drawTools, this.canvas, useDraw);
 
     const typePanel = doc.createElement('div');
     typePanel.className = 'signature-composer-panel';
@@ -228,7 +255,7 @@ export class SignatureComposer {
       event.preventDefault();
       event.stopPropagation();
       this.canvas.setPointerCapture(event.pointerId);
-      this.activeStroke = { points: [point(event)], width: 2.5 };
+      this.activeStroke = signatureStrokeForTool(this.drawInkTool, point(event));
       this.paint();
     });
     this.canvas.addEventListener('pointermove', (event) => {
@@ -271,30 +298,8 @@ export class SignatureComposer {
       this.canvas.height = pixelHeight;
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#000000';
     const list = this.activeStroke === null ? this.strokes : [...this.strokes, this.activeStroke];
-    for (const stroke of list) {
-      if (stroke.points.length < 2) {
-        continue;
-      }
-      ctx.lineWidth = stroke.width;
-      ctx.beginPath();
-      const first = stroke.points[0];
-      if (first === undefined) {
-        continue;
-      }
-      ctx.moveTo(first.x, first.y);
-      for (let index = 1; index < stroke.points.length; index += 1) {
-        const next = stroke.points[index];
-        if (next !== undefined) {
-          ctx.lineTo(next.x, next.y);
-        }
-      }
-      ctx.stroke();
-    }
+    paintSignatureStrokes(ctx, list, width, height);
   }
 }
 

@@ -196,6 +196,12 @@ export class ShapeDiagramSession {
       if (this.bubble.toolbar.root.contains(target)) {
         return;
       }
+      if (this.textTarget !== null) {
+        return;
+      }
+      if (target === this.textEditor || this.textEditor.contains(target)) {
+        return;
+      }
       this.view.focus();
       this.activate();
     };
