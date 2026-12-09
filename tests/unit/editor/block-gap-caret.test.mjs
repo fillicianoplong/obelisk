@@ -49,16 +49,17 @@ function documentWithBlocks(blocks) {
   };
 }
 
-test('insert table command lands gap caret on the table block', async () => {
+test('insert table command selects the table block without a trailing paragraph', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { insertTableCommand } = await loadRenderer(tableCommandsUrl);
-  const { blockGapCaretState } = await loadRenderer(gapUrl);
+  const { blockPosAtIndex } = await loadRenderer(new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url));
+  const { assertComplexBlockSelected } = await import('./assert-complex-selection.mjs');
   let state = createTabEditorState();
   assert.ok(insertTableCommand()(state, (tr) => { state = state.apply(tr); }));
   const tableIndex = [...Array(state.doc.childCount)].findIndex((_, i) => state.doc.child(i).attrs.blockType === 'table');
   assert.ok(tableIndex >= 0);
   assert.equal(state.doc.childCount, tableIndex + 1);
-  assert.deepEqual(blockGapCaretState(state), { blockIndex: tableIndex, side: 'after' });
+  assertComplexBlockSelected(state, blockPosAtIndex, tableIndex);
 });
 
 test('Enter from the gap caret inserts a paragraph below', async () => {

@@ -172,7 +172,13 @@ export function signatureBlockIndex(state: EditorState): number | null {
 
 export function signatureMenuCommand(menuId: string): Command | null {
   if (menuId === 'insert-signature') {
-    return insertSignaturePlaceholderCommand();
+    return (state, dispatch, view) => {
+      const applied = insertSignaturePlaceholderCommand()(state, dispatch, view);
+      if (applied && view) {
+        requestShellCommand('insert-signature', view.dom.ownerDocument.defaultView);
+      }
+      return applied;
+    };
   }
   if (menuId === 'signature-change') {
     return (_state, _dispatch, view) => {

@@ -533,6 +533,20 @@
   z-index: calc(var(--z-index-block-menu) + 2);
 }
 
+.bubble-dropdown-section-label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: var(--space-xs) var(--space-m) var(--space-2xs);
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.bubble-dropdown-item.diagram-arrow-choice.is-on {
+  background: var(--color-surface-raised-hover);
+}
+
 .bubble-dropdown-item {
   align-items: center;
   background: transparent;

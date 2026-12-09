@@ -4,9 +4,7 @@ import { zoomedInches } from '../image/layout.js';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import { bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
-import { activeImageStore, assetFromRawBytes } from '../image/assets.js';
-import { replaceSignatureImage } from './commands.js';
-import { SignatureComposer } from './composer.js';
+import { activeImageStore } from '../image/assets.js';
 import { parseSignaturePayload } from './document.js';
 import { SignatureBubble } from './signature-bubble.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
@@ -30,6 +28,8 @@ export class SignatureBlockView implements NodeView {
 
   private img: HTMLImageElement;
 
+  private placeholder: HTMLButtonElement;
+
   private line: HTMLElement;
 
   private labels: HTMLElement;
@@ -39,8 +39,6 @@ export class SignatureBlockView implements NodeView {
   private readonly view: EditorView;
 
   private readonly getPos: () => number | undefined;
-
-  private readonly composer: SignatureComposer;
 
   private readonly bubble: SignatureBubble;
 
@@ -54,11 +52,17 @@ export class SignatureBlockView implements NodeView {
     this.dom.className = 'signature-block block-bubble-host';
     this.dom.dataset.blockType = 'signature';
     this.bubble = new SignatureBubble(view);
-    this.composer = new SignatureComposer(view.dom.ownerDocument, (bytes) => {
-      void this.commitBytes(bytes);
-    });
     this.wrap = document.createElement('div');
     this.wrap.className = 'signature-block-wrap';
+    this.placeholder = document.createElement('button');
+    this.placeholder.type = 'button';
+    this.placeholder.className = 'signature-block-placeholder';
+    this.placeholder.textContent = 'Add signature…';
+    this.placeholder.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.openSignatureDialog('insert');
+    });
     this.figure = document.createElement('figure');
     this.figure.className = 'signature-block-figure';
     this.img = document.createElement('img');
@@ -70,7 +74,7 @@ export class SignatureBlockView implements NodeView {
     this.line.setAttribute('aria-hidden', 'true');
     this.labels = document.createElement('div');
     this.labels.className = 'signature-block-labels';
-    this.wrap.append(this.composer.root, this.figure, this.line, this.labels);
+    this.wrap.append(this.placeholder, this.figure, this.line, this.labels);
     this.dom.append(this.bubble.toolbar.root, this.wrap);
     this.dom.addEventListener(
       'mousedown',
@@ -81,7 +85,7 @@ export class SignatureBlockView implements NodeView {
         if (bubbleInteractionTarget(event.target)) {
           return;
         }
-        if (this.composer.root.contains(event.target) && !this.composer.root.hidden) {
+        if (event.target === this.placeholder) {
           return;
         }
         event.preventDefault();
@@ -97,14 +101,18 @@ export class SignatureBlockView implements NodeView {
       if (bubbleInteractionTarget(event.target)) {
         return;
       }
-      if (this.composer.root.contains(event.target) && !this.composer.root.hidden) {
+      if (event.target === this.placeholder) {
         return;
       }
       event.preventDefault();
       event.stopPropagation();
-      requestShellCommand('signature-change', this.view.dom.ownerDocument.defaultView);
+      this.openSignatureDialog('change');
     });
     void this.render(node);
+  }
+
+  private openSignatureDialog(mode: 'insert' | 'change'): void {
+    requestShellCommand(mode === 'insert' ? 'insert-signature' : 'signature-change', this.view.dom.ownerDocument.defaultView);
   }
 
   private selectSignatureBlock(): void {
@@ -145,8 +153,8 @@ export class SignatureBlockView implements NodeView {
     this.wrap.style.width = zoomedInches(signature.width);
     const pending = !isStoredSha256(signature.sha256);
     this.dom.classList.toggle('signature-block--pending', pending);
-    this.composer.root.hidden = !pending;
-    this.line.hidden = !signature.line;
+    this.placeholder.hidden = !pending;
+    this.line.hidden = !signature.line || pending;
     this.labels.replaceChildren();
     for (const text of signature.labels) {
       const line = document.createElement('div');
@@ -154,7 +162,7 @@ export class SignatureBlockView implements NodeView {
       line.textContent = text;
       this.labels.append(line);
     }
-    this.labels.hidden = signature.labels.length === 0;
+    this.labels.hidden = pending || signature.labels.length === 0;
     this.figure.hidden = signature.blank || pending;
     if (signature.blank || pending) {
       this.img.removeAttribute('src');
@@ -213,28 +221,8 @@ export class SignatureBlockView implements NodeView {
     return this.view.state.doc.resolve(pos).index(0);
   }
 
-  private async commitBytes(bytes: Uint8Array): Promise<void> {
-    const asset = await assetFromRawBytes(bytes);
-    if (asset === null) {
-      this.composer.setError('That file is not a supported image (PNG, JPEG, GIF, or WebP).');
-      return;
-    }
-    const index = this.blockIndex();
-    if (index === null) {
-      return;
-    }
-    activeImageStore().put(asset);
-    const tr = replaceSignatureImage(this.view.state, index, asset);
-    if (tr === null) {
-      this.composer.setError('The signature could not be added.');
-      return;
-    }
-    this.view.dispatch(tr);
-  }
-
-  stopEvent(event: Event): boolean {
-    const target = event.target;
-    return target instanceof Node && this.composer.root.contains(target);
+  stopEvent(): boolean {
+    return false;
   }
 
   ignoreMutation(): boolean {

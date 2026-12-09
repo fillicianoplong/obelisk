@@ -24,6 +24,10 @@ function itemDoesNothing(item: SlashMenuItem): boolean {
 function runSlashItemCommand(item: SlashMenuItem, view: EditorView | undefined): void {
   if (item.command !== undefined) {
     requestShellCommand(item.command, view?.dom.ownerDocument.defaultView ?? null);
+    return;
+  }
+  if (item.id === 'signature') {
+    requestShellCommand('insert-signature', view?.dom.ownerDocument.defaultView ?? null);
   }
 }
 

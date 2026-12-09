@@ -317,10 +317,13 @@ function enterAfterSelectedBlock(): Command {
     }
     const index = state.selection.$anchor.index(0);
     const node = state.doc.child(index);
-    if (node.type.name === 'structured_block' && node.attrs.blockType === 'columns') {
-      return landCaretBesideExitBlockCommand(index, 'after')(state, dispatch);
+    if (isCaretExitBlock(node)) {
+      if (dispatch) {
+        dispatch(insertParagraphAfterExit(state, index));
+      }
+      return true;
     }
-    if (isGapCaretBlock(node) || isCaretExitBlock(node)) {
+    if (isGapCaretBlock(node)) {
       return landCaretBesideExitBlockCommand(index, 'after')(state, dispatch);
     }
     return false;

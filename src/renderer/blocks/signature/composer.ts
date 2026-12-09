@@ -255,7 +255,7 @@ export class SignatureComposer {
       event.preventDefault();
       event.stopPropagation();
       this.canvas.setPointerCapture(event.pointerId);
-      this.activeStroke = signatureStrokeForTool(this.drawInkTool, point(event));
+      this.activeStroke = signatureStrokeForTool({ tool: this.drawInkTool, color: '', widthKey: 'medium' }, point(event));
       this.paint();
     });
     this.canvas.addEventListener('pointermove', (event) => {

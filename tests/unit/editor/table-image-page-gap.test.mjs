@@ -95,8 +95,9 @@ test('a caret between a table and an image does not keep a line box or a top mar
 test('a table insert does not leave a caret-only spacer paragraph', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { insertTableCommand } = await loadRenderer(commandsUrl);
-  const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
   const { syncParagraphSpacingDom } = await loadRenderer(spacingUrl);
+  const { blockPosAtIndex } = await loadRenderer(new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url));
+  const { assertComplexBlockSelected } = await import('./assert-complex-selection.mjs');
   const { document, window } = parseHTML('<!DOCTYPE html><html><head></head><body></body></html>');
   const restore = prepareEditorDom(document, window);
   const host = document.createElement('div');
@@ -115,7 +116,7 @@ test('a table insert does not leave a caret-only spacer paragraph', async () => 
   });
   assert.ok(tableIndex >= 0);
   assert.equal(inserted.doc.childCount, tableIndex + 1);
-  assert.deepEqual(blockGapCaretState(inserted), { blockIndex: tableIndex, side: 'after' });
+  assertComplexBlockSelected(inserted, blockPosAtIndex, tableIndex);
   const view = new EditorView(host, { state: inserted });
   try {
     syncParagraphSpacingDom(view, {

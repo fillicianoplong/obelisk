@@ -42,6 +42,25 @@ html[data-theme='dark'] .signature-block-img {
   min-width: 3.25in;
 }
 
+.signature-block-placeholder {
+  background: var(--color-surface-raised);
+  border: calc(var(--space-2xs) / 2) dashed var(--color-border-control);
+  border-radius: var(--radius-control);
+  color: var(--color-text-link);
+  cursor: pointer;
+  display: block;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body-small);
+  margin-bottom: var(--space-xs);
+  padding: var(--space-m);
+  text-align: center;
+  width: 100%;
+}
+
+.signature-block-placeholder:hover {
+  border-color: var(--color-accent);
+}
+
 .signature-composer {
   display: flex;
   flex-direction: column;

@@ -64,8 +64,9 @@ test('the image block and empty placeholder span the row', async () => {
     assert.equal(view.state.doc.childCount, 1);
     const imageIndex = [...view.state.doc.content.content].findIndex((child) => child.attrs.blockType === 'image');
     assert.ok(imageIndex >= 0);
-    const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
-    assert.equal(blockGapCaretState(view.state)?.blockIndex, 0);
+    const { blockPosAtIndex } = await loadRenderer(new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url));
+    const { assertComplexBlockSelected } = await import('../editor/assert-complex-selection.mjs');
+    assertComplexBlockSelected(view.state, blockPosAtIndex, imageIndex);
     dispatchEditorKeyDown(view, 'Enter');
     assert.equal(view.state.doc.child(1).type.name, 'paragraph');
     assert.equal(view.state.selection.$from.parent.type.name, 'paragraph');

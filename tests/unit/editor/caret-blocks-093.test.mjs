@@ -19,17 +19,17 @@ const handleUrl = new URL('../../../src/renderer/editor/block-handle-plugin.ts',
 const scrollUrl = new URL('../../../src/renderer/editor/selection-scroll.ts', import.meta.url);
 const pageScrollUrl = new URL('../../../src/renderer/editor/layout/page-scroll.ts', import.meta.url);
 
-test('insert table selects the block with gap caret, without a trailing paragraph', async () => {
+test('insert table selects the block without a trailing paragraph', async () => {
   const { insertTableCommand } = await loadRenderer(tableCommandsUrl);
-  const { blockGapCaretState } = await loadRenderer(gapUrl);
+  const { blockPosAtIndex } = await loadRenderer(handleUrl);
+  const { assertComplexBlockSelected } = await import('./assert-complex-selection.mjs');
   const { createTabEditorState } = await loadRenderer(stateUrl);
   let state = createTabEditorState();
   assert.ok(insertTableCommand()(state, (tr) => { state = state.apply(tr); }));
   const tableIndex = [...Array(state.doc.childCount)].findIndex((_, i) => state.doc.child(i).attrs.blockType === 'table');
   assert.ok(tableIndex >= 0);
   assert.equal(state.doc.childCount, tableIndex + 1);
-  assert.deepEqual(blockGapCaretState(state), { blockIndex: tableIndex, side: 'after' });
-  assert.ok(state.selection instanceof NodeSelection);
+  assertComplexBlockSelected(state, blockPosAtIndex, tableIndex);
 });
 
 test('delete selected blocks clears grip state and removes every index', async () => {

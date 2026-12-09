@@ -48,8 +48,9 @@ test('Turn into lists every block type and converts a paragraph', async () => {
   }), true);
   assert.equal(next.doc.child(0).attrs.blockType, 'image');
   assert.equal(next.doc.childCount, 1);
-  const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
-  assert.equal(blockGapCaretState(next)?.blockIndex, 0);
+  const { blockPosAtIndex } = await loadRenderer(new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url));
+  const { assertComplexBlockSelected } = await import('./assert-complex-selection.mjs');
+  assertComplexBlockSelected(next, blockPosAtIndex, 0);
 });
 
 test('Insert block adds the chosen type above or below the nearest block', async () => {
