@@ -183,6 +183,20 @@ test('multiline code blocks export as fenced Markdown', () => {
   assert.match(built.markdown, /```javascript[\s\S]*function one\(\) \{[\s\S]*return 1;[\s\S]*```/);
 });
 
+test('OBL-69 Markdown export embeds drawing blocks as images', () => {
+  const document = pagelessDoc([
+    { type: 'drawing', id: id(10), width: 3, height: 2, strokes: [] },
+  ]);
+  const assets = {
+    mathml: [],
+    formulaPngs: [],
+    firstFramePngs: [PNG_1X1.toString('base64')],
+    images: [],
+  };
+  const built = buildMarkdownExport(document, assets, '/tmp/drawing.md');
+  assert.match(built.markdown, /!\[Drawing\]\(drawing_images\/image-001\.png\)/);
+});
+
 test('OBL-69 code fence includes the block language id', () => {
   const document = pagelessDoc([
     { type: 'code', id: id(9), language: 'js', text: 'console.log(1)\n' },
