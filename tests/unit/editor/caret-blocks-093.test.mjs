@@ -21,8 +21,7 @@ const pageScrollUrl = new URL('../../../src/renderer/editor/layout/page-scroll.t
 
 test('insert table selects the block without gap caret or a trailing paragraph', async () => {
   const { insertTableCommand } = await loadRenderer(tableCommandsUrl);
-  const { blockPosAtIndex } = await loadRenderer(handleUrl);
-  const { assertComplexBlockSelected } = await import('./assert-complex-selection.mjs');
+  const { blockGapCaretState } = await loadRenderer(gapUrl);
   const { createTabEditorState } = await loadRenderer(stateUrl);
   let state = createTabEditorState();
   assert.ok(insertTableCommand()(state, (tr) => { state = state.apply(tr); }));
