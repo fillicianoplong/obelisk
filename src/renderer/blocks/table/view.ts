@@ -625,6 +625,12 @@ export class TableBlockView implements NodeView {
   }
 
   private focusedCellAddress(): { row: number; col: number } | null {
+    if (this.editing !== null) {
+      return this.editing;
+    }
+    if (this.tabTarget !== null) {
+      return this.tabTarget;
+    }
     const active = this.table.ownerDocument.activeElement;
     if (!(active instanceof HTMLElement) || !this.table.contains(active)) {
       return null;
