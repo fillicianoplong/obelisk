@@ -5,7 +5,12 @@ import { imageDrawModeBlockId } from '../blocks/image/draw-mode.js';
 import { tableBubbleSuppressedByOutsideClick, tableSelectionState } from '../blocks/table/selection.js';
 import { syncPortaledBubbles } from '../blocks/bubble/bubble-portal.js';
 import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
+import { blockGapCaretAfterBlock } from './block-gap-caret-key.js';
 import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
+
+function isNodeSelection(selection: unknown): selection is NodeSelection {
+  return typeof NodeSelection === 'function' && selection instanceof NodeSelection;
+}
 
 const TOOLBAR_PRIORITY = [
   'Table',
@@ -23,7 +28,7 @@ const TOOLBAR_PRIORITY = [
 
 function preferredToolbarLabel(view: EditorView): string | null {
   const selection = view.state.selection;
-  if (selection instanceof NodeSelection && selection.node.type.name === 'structured_block') {
+  if (isNodeSelection(selection) && selection.node.type.name === 'structured_block') {
     const blockType = selection.node.attrs.blockType;
     if (blockType === 'drawing') {
       return 'Drawing tools';
@@ -48,7 +53,7 @@ function preferredToolbarLabel(view: EditorView): string | null {
       return 'Equation';
     }
   }
-  if (selection instanceof NodeSelection) {
+  if (isNodeSelection(selection)) {
     if (selection.node.type.name === 'horizontal_rule' || selection.node.type.name === 'page_break') {
       return 'Block';
     }
@@ -155,11 +160,40 @@ function syncBlockToolbarDock(view: EditorView): void {
   });
 }
 
-function parkDrawingToolbarsUnlessSelected(view: EditorView, doc: Document): void {
-  const selection = view.state.selection;
-  const drawingSelected = selection instanceof NodeSelection
+function drawingBlockSelected(view: EditorView): boolean {
+  if (structuredBlockSelected(view, 'drawing')) {
+    return true;
+  }
+  const active = view.dom.ownerDocument.activeElement;
+  if (active instanceof Node) {
+    const block = active instanceof HTMLElement
+      ? active.closest('.drawing-block')
+      : active.parentElement?.closest('.drawing-block');
+    if (block instanceof HTMLElement) {
+      if (block.contains(active) && active.closest('.drawing-surface, .drawing-resize-handle') !== null) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function structuredBlockSelected(view: EditorView, blockType: string): boolean {
+  const { selection } = view.state;
+  if (isNodeSelection(selection)
     && selection.node.type.name === 'structured_block'
-    && selection.node.attrs.blockType === 'drawing';
+    && selection.node.attrs.blockType === blockType) {
+    const blockIndex = selection.$from.index(0);
+    if (blockGapCaretAfterBlock(view.state, blockIndex)) {
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+function parkDrawingToolbarsUnlessSelected(view: EditorView, doc: Document): void {
+  const drawingSelected = drawingBlockSelected(view);
   if (!drawingSelected) {
     for (const block of doc.querySelectorAll<HTMLElement>('.drawing-block')) {
       block.classList.remove('ProseMirror-selectednode');
@@ -167,6 +201,19 @@ function parkDrawingToolbarsUnlessSelected(view: EditorView, doc: Document): voi
   }
   for (const toolbar of doc.querySelectorAll<HTMLElement>('.bubble[aria-label="Drawing tools"]')) {
     if (drawingSelected) {
+      continue;
+    }
+    toolbar.classList.remove('bubble--shown', 'bubble--docked', 'bubble--portaled');
+    parkBubble(toolbar);
+  }
+  const diagramSelected = structuredBlockSelected(view, 'diagram');
+  if (!diagramSelected) {
+    for (const block of doc.querySelectorAll<HTMLElement>('.diagram-block')) {
+      block.classList.remove('ProseMirror-selectednode');
+    }
+  }
+  for (const toolbar of doc.querySelectorAll<HTMLElement>('.bubble[aria-label="Diagram"]')) {
+    if (diagramSelected) {
       continue;
     }
     toolbar.classList.remove('bubble--shown', 'bubble--docked', 'bubble--portaled');
@@ -189,7 +236,7 @@ export function globalBlockToolbarPlugin(): Plugin {
       // refresh it again before choosing which bubble to dock.
       const run = () => {
         syncPortaledBubbles(view);
-        syncBlockToolbarDock(view);
+        syncGlobalBlockToolbar(view);
       };
       const afterInteraction = (event?: Event) => {
         if (event !== undefined && bubbleInteractionTarget(event.target)) {
