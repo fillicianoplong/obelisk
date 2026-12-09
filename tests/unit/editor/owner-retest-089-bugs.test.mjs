@@ -54,7 +54,7 @@ test('bug 6: table cell context menus list table actions before block actions', 
   assert.ok(tableAt >= 0 && turnAt > tableAt);
 });
 
-test('bug 8: inserting a table selects the grid with gap caret', async () => {
+test('bug 8: inserting a table selects the grid without gap caret', async () => {
   const { insertTableCommand } = await loadRenderer(tableCmdUrl);
   const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
   const { createTabEditorState } = await loadRenderer(stateUrl);
@@ -64,7 +64,7 @@ test('bug 8: inserting a table selects the grid with gap caret', async () => {
   const tableIndex = [...Array(next.doc.childCount)].findIndex((_, i) => next.doc.child(i).attrs.blockType === 'table');
   assert.ok(tableIndex >= 0);
   assert.equal(next.doc.child(tableIndex).attrs.blockType, 'table');
-  assert.deepEqual(blockGapCaretState(next), { blockIndex: tableIndex, side: 'after' });
+  assert.equal(blockGapCaretState(next), null);
   assert.equal(next.doc.childCount, tableIndex + 1);
 });
 

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { TextSelection } from 'prosemirror-state';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { parseHTML } from 'linkedom';
 import { loadRenderer } from '../editor/load-renderer.mjs';
@@ -65,7 +65,8 @@ test('the image block and empty placeholder span the row', async () => {
     const imageIndex = [...view.state.doc.content.content].findIndex((child) => child.attrs.blockType === 'image');
     assert.ok(imageIndex >= 0);
     const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
-    assert.equal(blockGapCaretState(view.state)?.blockIndex, 0);
+    assert.equal(blockGapCaretState(view.state), null);
+    assert.ok(view.state.selection instanceof NodeSelection);
     dispatchEditorKeyDown(view, 'Enter');
     assert.equal(view.state.doc.child(1).type.name, 'paragraph');
     assert.equal(view.state.selection.$from.parent.type.name, 'paragraph');

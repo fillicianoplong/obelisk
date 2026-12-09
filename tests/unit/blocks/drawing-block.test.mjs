@@ -57,8 +57,10 @@ test('insert-drawing command adds a structured drawing block', async () => {
   const block = state.doc.child(1);
   assert.equal(block.type.name, 'structured_block');
   assert.equal(block.attrs.blockType, 'drawing');
-  assert.equal(blockGapCaretState(state)?.blockIndex, 1);
-  assert.equal(blockGapCaretState(state)?.side, 'after');
+  assert.equal(blockGapCaretState(state), null);
+  const { NodeSelection } = await import('prosemirror-state');
+  assert.ok(state.selection instanceof NodeSelection);
+  assert.equal(state.selection.$from.index(0), 1);
 });
 
 test('slash drawing replaces the slash line with a drawing block', () => {
