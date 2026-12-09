@@ -428,6 +428,14 @@ export class DrawingBlockView implements NodeView {
     if (node.type !== this.node.type || node.attrs.blockType !== 'drawing') {
       return false;
     }
+    const selection = this.view.state.selection;
+    const nodeSelected = selection instanceof NodeSelection
+      && selection.from === (this.getPos() ?? -1);
+    if (nodeSelected) {
+      this.selectNode();
+    } else {
+      this.deselectNode();
+    }
     this.render(node);
     return true;
   }

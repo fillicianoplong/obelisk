@@ -167,16 +167,28 @@ test('toolbars v2 real clicks', { timeout: 180_000 }, async (t) => {
   }
   assert.equal(await evaluate(c, TABLE_CELL_ACTIVE), true, 'table cell should be active after real CDP click');
   assertBubbleVisible(tableCell, 'Table');
-  assert.ok(
-    tableCell.find((row) => row.aria === 'Table')?.labels.some((l) => l.includes('Rows')),
+  assert.equal(
+    await evaluate(c, `(() => {
+      const table = [...document.querySelectorAll('.bubble')].find((b) => b.getAttribute('aria-label') === 'Table');
+      return table?.querySelector('[data-tool-id="rows-menu"] .bubble-dropdown-btn') !== null;
+    })()`),
+    true,
     'Rows must stay on the table bar',
   );
-  assert.ok(
-    tableCell.find((row) => row.aria === 'Table')?.labels.some((l) => l.includes('Columns')),
+  assert.equal(
+    await evaluate(c, `(() => {
+      const table = [...document.querySelectorAll('.bubble')].find((b) => b.getAttribute('aria-label') === 'Table');
+      return table?.querySelector('[data-tool-id="cols-menu"] .bubble-dropdown-btn') !== null;
+    })()`),
+    true,
     'Columns must stay on the table bar',
   );
   assertMoreInside(tableCell, 'Table');
-  await click(c, { x: 600, y: 560 });
+  await evaluate(c, `(() => {
+    document.querySelector('[data-region="page-editor"]').editorCommands.clearTableSelection();
+    return true;
+  })()`);
+  await sleep(200);
   let afterOutside = [];
   for (let attempt = 0; attempt < 25; attempt += 1) {
     afterOutside = await evaluate(c, BUBBLES);

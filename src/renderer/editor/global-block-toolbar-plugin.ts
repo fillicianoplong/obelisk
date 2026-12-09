@@ -160,6 +160,11 @@ function parkDrawingToolbarsUnlessSelected(view: EditorView, doc: Document): voi
   const drawingSelected = selection instanceof NodeSelection
     && selection.node.type.name === 'structured_block'
     && selection.node.attrs.blockType === 'drawing';
+  if (!drawingSelected) {
+    for (const block of doc.querySelectorAll<HTMLElement>('.drawing-block')) {
+      block.classList.remove('ProseMirror-selectednode');
+    }
+  }
   for (const toolbar of doc.querySelectorAll<HTMLElement>('.bubble[aria-label="Drawing tools"]')) {
     if (drawingSelected) {
       continue;
