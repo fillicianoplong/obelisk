@@ -22,6 +22,7 @@ import { BLOCK_KIND_CHOICES, type SlashMenuBlockRef } from './slash/reference.js
 import { isComplexBlockGapCaret } from './block-gap-caret.js';
 import { selectInsertedComplexBlock } from './structured-block-trailing.js';
 import { createLucideIcon } from '../blocks/bubble/lucide.js';
+import { requestShellCommand } from './editor-command-event.js';
 import { listKindForBlock, turnListItemsIntoParagraphs } from './list-toggle.js';
 
 export const ADD_BLOCK_LABEL = 'Add block below';
@@ -344,6 +345,9 @@ export function applyBlockMenuAction(
     }
     if (dispatch !== undefined) {
       dispatch(tr);
+      if (turn.ref.kind === 'signature' && view !== undefined) {
+        requestShellCommand('insert-signature', view.dom.ownerDocument.defaultView);
+      }
     }
     return true;
   }

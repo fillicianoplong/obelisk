@@ -67,7 +67,8 @@ test('OBL-280: Enter inserts a newline inside a code block', async () => {
 
 test('OBL-281: insert table selects the whole block without gap caret', async () => {
   const { insertTableCommand } = await loadRenderer(new URL('../../../src/renderer/blocks/table/commands.ts', import.meta.url));
-  const { blockGapCaretState } = await loadRenderer(gapUrl);
+  const { blockPosAtIndex } = await loadRenderer(new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url));
+  const { assertComplexBlockSelected } = await import('./assert-complex-selection.mjs');
   const { createTabEditorState } = await loadRenderer(stateUrl);
   let state = createTabEditorState();
   let next = state;

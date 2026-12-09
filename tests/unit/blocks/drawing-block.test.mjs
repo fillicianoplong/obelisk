@@ -49,7 +49,8 @@ test('default drawing pad has vector stroke storage', () => {
 });
 
 test('insert-drawing command adds a structured drawing block', async () => {
-  const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
+  const { blockPosAtIndex } = await loadRenderer(new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url));
+  const { assertComplexBlockSelected } = await import('../editor/assert-complex-selection.mjs');
   let state = createTabEditorState();
   const cmd = commands.insertDrawingCommand();
   assert.ok(cmd(state, (transaction) => { state = state.apply(transaction); }));

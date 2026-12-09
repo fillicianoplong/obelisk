@@ -145,11 +145,18 @@ test('insert signature command replaces an empty paragraph with a pending block'
   assert.ok(tr);
 });
 
-test('signature draw UI exposes pen and highlighter tools', async () => {
+test('signature draw UI uses the shared drawing toolbar for ink tools', async () => {
   const dialog = await readFile(new URL('../../../src/renderer/blocks/signature/SignatureDialog.tsx', import.meta.url), 'utf8');
-  const composer = await readFile(new URL('../../../src/renderer/blocks/signature/composer.ts', import.meta.url), 'utf8');
-  assert.match(dialog, /Highlighter/);
-  assert.match(composer, /Highlighter/);
+  assert.match(dialog, /SignatureInkToolbar/);
+  const inkToolbar = await readFile(new URL('../../../src/renderer/blocks/signature/SignatureInkToolbar.tsx', import.meta.url), 'utf8');
+  assert.match(inkToolbar, /inkOnly:\s*true/);
+});
+
+test('signature block view opens shell dialog instead of inline composer', async () => {
+  const viewSource = await readFile(new URL('../../../src/renderer/blocks/signature/view.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(viewSource, /SignatureComposer/);
+  assert.match(viewSource, /signature-block-placeholder/);
+  assert.match(viewSource, /insert-signature/);
 });
 
 test('AC-26 Markdown export embeds a signature as an image link', async () => {
