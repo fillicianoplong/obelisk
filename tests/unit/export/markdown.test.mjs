@@ -180,5 +180,13 @@ test('multiline code blocks export as fenced Markdown', () => {
     { type: 'code', id: id(8), language: 'javascript', text: 'function one() {\n  return 1;\n}\n' },
   ]);
   const built = buildMarkdownExport(document, { mathml: [], formulaPngs: [], firstFramePngs: [], images: [] }, '/tmp/code.md');
-  assert.match(built.markdown, /```[\s\S]*function one\(\) \{[\s\S]*return 1;[\s\S]*```/);
+  assert.match(built.markdown, /```javascript[\s\S]*function one\(\) \{[\s\S]*return 1;[\s\S]*```/);
+});
+
+test('OBL-69 code fence includes the block language id', () => {
+  const document = pagelessDoc([
+    { type: 'code', id: id(9), language: 'js', text: 'console.log(1)\n' },
+  ]);
+  const built = buildMarkdownExport(document, { mathml: [], formulaPngs: [], firstFramePngs: [], images: [] }, '/tmp/js.md');
+  assert.match(built.markdown, /```js\nconsole\.log\(1\)\n```/);
 });

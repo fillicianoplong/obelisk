@@ -501,10 +501,17 @@ test('clicking outside closes a pointer-open menu, and hover does not open with 
     'File reopens',
   );
   await hoverSelector(client, '[data-menu="edit"]');
+  const stillFile = await waitForMenu(
+    client,
+    (state) => state.panels.some((panel) => panel.id === 'menu-panel-file'),
+    'hovering Edit leaves File open until Edit is clicked',
+  );
+  assert.equal(stillFile.panels.length, 1);
+  await evaluate(client, `document.querySelector('[data-menu="edit"]').click()`);
   const switched = await waitForMenu(
     client,
     (state) => state.panels.some((panel) => panel.id === 'menu-panel-edit'),
-    'hovering Edit switches while File was open',
+    'clicking Edit switches the open menu',
   );
   assert.equal(switched.panels.length, 1);
 

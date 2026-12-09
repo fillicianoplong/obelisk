@@ -14,7 +14,7 @@ const syncUrl = new URL('../../../src/renderer/autosave/sync.ts', import.meta.ur
 
 async function autosaveModules() {
   const [
-    { AUTOSAVE_DELAY_MS },
+    { AUTOSAVE_DELAY_MS, RECOVERY_DELAY_MS },
     { createFakeAutosaveClock },
     { autosaveEligible, recoveryEligible },
     { pauseAutosave },
@@ -30,6 +30,7 @@ async function autosaveModules() {
   ]);
   return {
     AUTOSAVE_DELAY_MS,
+    RECOVERY_DELAY_MS,
     createFakeAutosaveClock,
     autosaveEligible,
     recoveryEligible,
@@ -42,6 +43,7 @@ async function autosaveModules() {
 test('a never-saved tab is not autosave-eligible but schedules recovery after edits', async () => {
   const {
     AUTOSAVE_DELAY_MS,
+    RECOVERY_DELAY_MS,
     autosaveEligible,
     recoveryEligible,
     createAutosaveScheduler,
@@ -61,15 +63,16 @@ test('a never-saved tab is not autosave-eligible but schedules recovery after ed
 
   const clock = createFakeAutosaveClock();
   const fires = [];
-  const scheduler = createAutosaveScheduler({
+  const autosave = createAutosaveScheduler({ clock, delayMs: AUTOSAVE_DELAY_MS, onFire: () => {} });
+  const recovery = createAutosaveScheduler({
     clock,
-    delayMs: AUTOSAVE_DELAY_MS,
+    delayMs: RECOVERY_DELAY_MS,
     onFire: (tabId) => {
       fires.push(tabId);
     },
   });
-  syncTabAutosave(scheduler, edited);
-  clock.advance(AUTOSAVE_DELAY_MS);
+  syncTabAutosave(autosave, recovery, edited);
+  clock.advance(RECOVERY_DELAY_MS);
   assert.deepEqual(fires, ['untitled-1']);
 });
 

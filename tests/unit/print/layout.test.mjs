@@ -24,6 +24,13 @@ function buildPrintHtmlForTest(document, assets) {
   return buildPrintHtmlDocument(document, assets, extraCss);
 }
 
+test('KaTeX print CSS inlines fonts as data URLs (no file://)', () => {
+  const css = katexPrintCss();
+  assert.ok(css.length > 0);
+  assert.doesNotMatch(css, /file:\/\//);
+  assert.match(css, /data:font\/woff2;base64,/);
+});
+
 test('print layout spans multiple pages for the demo document', () => {
   const document = buildPrintDemoDocument();
   const built = buildPrintHtmlDocument(document, demoExportAssets());

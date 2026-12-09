@@ -300,6 +300,22 @@ export interface ClipboardWriteRequest {
 
 export type ClipboardWriteResult = { status: 'ok' } | IpcErrorResult;
 
+export interface MenuPopupTemplateItem {
+  type?: 'separator';
+  label?: string;
+  enabled?: boolean;
+  command?: string;
+  submenu?: MenuPopupTemplateItem[];
+}
+
+export interface MenuPopupRequest {
+  x: number;
+  y: number;
+  items: MenuPopupTemplateItem[];
+}
+
+export type MenuPopupResult = { status: 'ok'; command: string | null } | IpcErrorResult;
+
 export type LaunchWaitResult = { status: 'ok' } | IpcErrorResult;
 
 export interface RecentsListEntry {
@@ -342,6 +358,7 @@ export interface RequestMap {
   'spell:suggest': SpellSuggestRequest;
   'clipboard:read': void;
   'clipboard:write': ClipboardWriteRequest;
+  'menu:popup': MenuPopupRequest;
   'file:launchWait': void;
   'image:pick': void;
   'recents:list': void;
@@ -372,6 +389,7 @@ export interface ResultMap {
   'spell:suggest': SpellSuggestResult;
   'clipboard:read': ClipboardReadResult;
   'clipboard:write': ClipboardWriteResult;
+  'menu:popup': MenuPopupResult;
   'file:launchWait': LaunchWaitResult;
   'image:pick': ImagePickResult;
   'recents:list': RecentsListResult;

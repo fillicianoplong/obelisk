@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { liveMenuEntries, type LiveMenuContext } from '../menus/apply.js';
-import { noteLiveSelection, withLiveEditor } from '../menus/live-editor.js';
+import type { LiveMenuContext } from '../menus/apply.js';
+import { noteLiveSelection } from '../menus/live-editor.js';
 import { clampedMenuPoint, menuPointOrReflip, readMenuViewport, type MenuPoint } from '../menus/place-menu.js';
 import { watchWindowDisposition } from '../outside-press.js';
 import {
@@ -21,9 +21,9 @@ import {
   dispatchContextMenuRestoreFocus,
   type ContextMenuRequestDetail,
 } from './events.js';
-import { activeTableCellIsEmpty } from '../../blocks/table/selection.js';
-import { composeContextMenu, withSpellingSuggestions } from './model.js';
 import { rememberSpellingTarget } from '../spellcheck/context.js';
+import { contextMenuEntries } from './entries.js';
+import { nativeMenuTemplate } from './native-template.js';
 
 export const CONTEXT_MENU_ID = 'context';
 export const CONTEXT_MENU_LABEL = 'Context menu';
@@ -85,6 +85,8 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
   const [open, setOpen] = useState<OpenState | null>(null);
   const openRef = useRef(open);
   openRef.current = open;
+  const menuContextRef = useRef(menuContext);
+  menuContextRef.current = menuContext;
   const hostRef = useRef<HTMLDivElement>(null);
   const placedPoint = useRef<MenuPoint | null>(null);
   const flyoutLayerRef = useRef<HTMLDivElement | null>(null);
@@ -92,37 +94,17 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
   const onCommandRef = useRef(onCommand);
   onCommandRef.current = onCommand;
 
-  const targetKind = open?.target.kind ?? 'text';
-  const shownContext = useMemo(() => {
-    if (open === null) {
-      return menuContext;
-    }
-    const live = withLiveEditor(menuContext);
-    if (open.target.blockIndex === null) {
-      return live;
-    }
-    return { ...live, contextBlockIndex: open.target.blockIndex };
-  }, [menuContext, open]);
   const entries = useMemo(() => {
+    if (open === null) {
+      return [];
+    }
     try {
-      const spelling = open?.target.spelling ?? null;
-      const selectionEmpty = shownContext.selectionEmpty;
-      const tableCellEmpty = targetKind === 'table-cell' && shownContext.editorState !== null && shownContext.editorState !== undefined
-        ? activeTableCellIsEmpty(shownContext.editorState)
-        : false;
-      return liveMenuEntries(
-        withSpellingSuggestions(composeContextMenu(targetKind, {
-          insertSide: open?.target.insertSide ?? 'below',
-          selectionEmpty,
-          tableCellEmpty,
-        }), spelling),
-        shownContext,
-      );
+      return contextMenuEntries(menuContext, open.target);
     } catch (error) {
       console.error('[obelisk:context-menu] failed to compose menu entries', error);
       return [];
     }
-  }, [open?.target.insertSide, open?.target.spelling, shownContext, targetKind]);
+  }, [menuContext, open]);
 
   const menus: readonly AppMenu[] = useMemo(() => {
     if (entries.length === 0) {
@@ -190,9 +172,45 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
       }
       noteLiveSelection();
       rememberSpellingTarget(detail.spelling ?? null);
-      const opened = detail.keyboard
-        ? keyboardOpenContextMenu(CONTEXT_MENU_ID)
-        : pointerOpenContextMenu(CONTEXT_MENU_ID);
+      if (!detail.keyboard) {
+        void (async () => {
+          const useDomMenu = window.obeliskE2e?.domContextMenu === true;
+          if (useDomMenu) {
+            const opened = pointerOpenContextMenu(CONTEXT_MENU_ID);
+            setOpen({ target: detail, session: opened.session });
+            return;
+          }
+          let items;
+          try {
+            items = nativeMenuTemplate(contextMenuEntries(menuContextRef.current, detail));
+          } catch {
+            return;
+          }
+          if (items.length === 0) {
+            return;
+          }
+          const popup = window.obelisk?.['menu:popup'];
+          if (typeof popup !== 'function') {
+            const opened = pointerOpenContextMenu(CONTEXT_MENU_ID);
+            setOpen({ target: detail, session: opened.session });
+            return;
+          }
+          const result = await popup({ x: detail.clientX, y: detail.clientY, items });
+          if (result.status !== 'ok') {
+            return;
+          }
+          if (result.command !== null) {
+            onCommandRef.current(result.command);
+            restoreEditorFocus(tabId, detail, keepsEditedSelection(result.command));
+            finishContextMenuClose();
+            return;
+          }
+          restoreEditorFocus(tabId, detail, false);
+          finishContextMenuClose();
+        })();
+        return;
+      }
+      const opened = keyboardOpenContextMenu(CONTEXT_MENU_ID);
       const payload = { target: detail, session: opened.session };
       queueMicrotask(() => {
         setOpen(payload);

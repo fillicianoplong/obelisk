@@ -285,6 +285,7 @@ Spike S-05 also tried an existing `.obk` name with a Word `.docx` filter. Window
 | `spell:context` | M to R | Misspelled word and its suggestions from the context-menu event. The text menu waits for this event before it opens | None |
 | `clipboard:read` | R to M | None | ok with the clipboard text, HTML, and an optional inspected image. Menu Paste runs that through the same sanitizer as Ctrl+V |
 | `clipboard:write` | R to M | text, html, optional Obelisk blocks JSON | ok after menu Copy writes the same payload the OS clipboard expects for a later menu Paste |
+| `menu:popup` | R to M | Screen position and menu item tree | ok with the chosen command, or null when dismissed |
 | `file:launchWait` | R to M | None | ok once argv launch paths and any queued second-instance opens have finished activating |
 | `image:pick` | R to M | None | ok with image bytes and metadata; cancelled; refused with reason and message |
 | `recents:list` | R to M | None | ok with up to ten recent entries (name and opened time) |

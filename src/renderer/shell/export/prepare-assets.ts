@@ -51,12 +51,8 @@ async function firstFrameFromBlob(blob: Blob): Promise<string | null> {
   }
 }
 
-async function pngFromEditor(blockId: string): Promise<string | null> {
-  const selector = `[data-block-id="${CSS.escape(blockId)}"]`;
-  const candidates = document.querySelectorAll(selector);
-  for (const node of candidates) {
-    const img = node.querySelector('img');
-    if (img instanceof HTMLImageElement && img.naturalWidth > 0 && img.naturalHeight > 0) {
+async function pngFromImageElement(img: HTMLImageElement): Promise<string | null> {
+  if (img.naturalWidth > 0 && img.naturalHeight > 0) {
       const canvas = document.createElement('canvas');
       canvas.width = img.naturalWidth;
       canvas.height = img.naturalHeight;
@@ -70,13 +66,55 @@ async function pngFromEditor(blockId: string): Promise<string | null> {
           return bytesToBase64(new Uint8Array(await out.arrayBuffer()));
         }
       }
+  }
+  if (img.currentSrc.startsWith('blob:')) {
+    const response = await fetch(img.currentSrc);
+    const blob = await response.blob();
+    return firstFrameFromBlob(blob);
+  }
+  return null;
+}
+
+async function pngFromEditor(blockId: string): Promise<string | null> {
+  const selector = `[data-block-id="${CSS.escape(blockId)}"]`;
+  const candidates = document.querySelectorAll(selector);
+  for (const node of candidates) {
+    const padCanvas = node.querySelector('.drawing-pad-frame canvas');
+    if (padCanvas instanceof HTMLCanvasElement) {
+      const out = await new Promise<Blob | null>((resolve) => {
+        padCanvas.toBlob((value) => resolve(value), 'image/png');
+      });
+      if (out !== null) {
+        return bytesToBase64(new Uint8Array(await out.arrayBuffer()));
+      }
     }
-    if (img instanceof HTMLImageElement && img.currentSrc.startsWith('blob:')) {
-      const response = await fetch(img.currentSrc);
-      const blob = await response.blob();
-      return firstFrameFromBlob(blob);
+    const signatureImg = node.querySelector('img.signature-block-img');
+    if (signatureImg instanceof HTMLImageElement) {
+      const raster = await pngFromImageElement(signatureImg);
+      if (raster !== null) {
+        return raster;
+      }
     }
-    const canvas = node.querySelector('canvas');
+    const previewSvg = node.querySelector('.diagram-preview svg, .diagram-canvas-host svg');
+    if (
+      typeof previewSvg === 'object'
+      && previewSvg !== null
+      && 'tagName' in previewSvg
+      && String((previewSvg as { tagName: string }).tagName).toLowerCase() === 'svg'
+    ) {
+      const png = await pngFromSvg(previewSvg as unknown as SVGSVGElement);
+      if (png !== null && png.length > 0) {
+        return png;
+      }
+    }
+    const blockImg = node.querySelector('.image-block-view img, .image-frame img');
+    if (blockImg instanceof HTMLImageElement) {
+      const raster = await pngFromImageElement(blockImg);
+      if (raster !== null) {
+        return raster;
+      }
+    }
+    const canvas = node.querySelector('canvas:not(.drawing-toolbar *)');
     if (canvas instanceof HTMLCanvasElement) {
       const out = await new Promise<Blob | null>((resolve) => {
         canvas.toBlob((value) => resolve(value), 'image/png');
@@ -86,15 +124,15 @@ async function pngFromEditor(blockId: string): Promise<string | null> {
         return bytesToBase64(bytes);
       }
     }
-    const svg = node.querySelector('svg');
-    if (svg instanceof SVGSVGElement) {
-      const png = await pngFromSvg(svg);
-      if (png !== null && png.length > 0) {
-        return png;
-      }
-    }
   }
   return null;
+}
+
+function imageNeedsRaster(image: ImageBlock): boolean {
+  return image.rotation !== 0
+    || image.flipHorizontal
+    || image.flipVertical
+    || image.drawing !== undefined;
 }
 
 async function formulaMathml(latex: string): Promise<string | null> {
@@ -187,14 +225,21 @@ export async function prepareExportAssets(document: DocumentMessage): Promise<Ex
     if (IMAGE_TYPES.has(block.type)) {
       const drawn = block.type === 'image' ? await flattenedImagePng(block) : null;
       let png = drawn ?? (typeof block.id === 'string' ? await pngFromEditor(block.id) : null);
-      if ((png === null || png.length === 0) && block.type === 'image' && typeof block.sha256 === 'string') {
+      let packaged = png ?? '';
+      if (block.type === 'image' && typeof block.sha256 === 'string') {
         const stored = activeImageStore().get(block.sha256);
         if (stored !== undefined) {
-          png = await rasterizeStoredImageBlock(block as unknown as ImageBlock, stored);
+          const image = block as unknown as ImageBlock;
+          if (drawn === null && !imageNeedsRaster(image) && stored.type === 'gif') {
+            packaged = bytesToBase64(stored.bytes);
+          }
+          if ((png === null || png.length === 0) && drawn === null) {
+            png = await rasterizeStoredImageBlock(image, stored);
+          }
         }
       }
       firstFramePngs.push(png ?? '');
-      images.push(drawn ?? png ?? '');
+      images.push(drawn ?? packaged);
     }
   }
   return { mathml, formulaPngs, firstFramePngs, images };

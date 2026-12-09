@@ -38,7 +38,7 @@ test('signature export uses first-frame PNG directly instead of image export slo
   assert.doesNotMatch(fn, /mapImageBlock\(/);
 });
 
-test('stroke raster paints ink on a white pad', () => {
+test('stroke raster paints ink on a transparent pad', () => {
   const { width, height, rgba } = rasterizeStrokesRgba({
     width: 48,
     height: 24,
@@ -50,7 +50,7 @@ test('stroke raster paints ink on a white pad', () => {
     const index = (y * width + x) * 4;
     return [rgba[index], rgba[index + 1], rgba[index + 2]];
   };
-  assert.deepEqual(pixel(2, 2), [255, 255, 255]);
+  assert.deepEqual(pixel(2, 2), [0, 0, 0]);
   const ink = pixel(24, 12);
   assert.ok(ink[0] < 40 && ink[1] < 60 && ink[2] < 80, ink.join(','));
 });

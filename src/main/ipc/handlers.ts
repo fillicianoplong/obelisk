@@ -48,6 +48,7 @@ export function createStubHandlers(): IpcHandlerMap {
     'image:pick': () => notReady('image:pick'),
     'recents:list': () => notReady('recents:list'),
     'recents:open': (_request) => notReady('recents:open'),
+    'menu:popup': (_request) => notReady('menu:popup'),
   };
 }
 
