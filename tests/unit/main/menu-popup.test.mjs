@@ -14,3 +14,10 @@ test('OBL-259 context menus use the native menu popup IPC path', async () => {
   assert.match(source, /menu:popup/);
   assert.match(source, /popupNativeMenu/);
 });
+
+test('OBL-354 native menu popup uses screen coordinates from the renderer', async () => {
+  const source = await readFile(installSource, 'utf8');
+  const block = source.slice(source.indexOf("'menu:popup'"), source.indexOf("'clipboard:write'"));
+  assert.doesNotMatch(block, /bounds\.x \+ request\.x/);
+  assert.match(block, /request\.x/);
+});

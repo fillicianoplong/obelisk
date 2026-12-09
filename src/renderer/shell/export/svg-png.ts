@@ -63,8 +63,7 @@ export async function pngFromSvg(svg: SVGSVGElement): Promise<string | null> {
   if (ctx === null) {
     return null;
   }
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, width, height);
+  ctx.clearRect(0, 0, width, height);
   ctx.drawImage(image, 0, 0, width, height);
   const blob = await new Promise<Blob | null>((resolve) => {
     canvas.toBlob((value) => resolve(value), 'image/png');

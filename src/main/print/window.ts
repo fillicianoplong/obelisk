@@ -51,3 +51,10 @@ export function ensurePrintWindow(preloadPath: string): BrowserWindow {
 export function printPreloadPath(distMainDir: string): string {
   return path.join(distMainDir, '../preload/print.js');
 }
+
+export function closePrintWindow(): void {
+  if (hiddenWindow !== null && !hiddenWindow.isDestroyed()) {
+    hiddenWindow.destroy();
+    hiddenWindow = null;
+  }
+}

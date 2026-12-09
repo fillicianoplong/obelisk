@@ -27,6 +27,8 @@ export interface ContextMenuTarget {
   blockIndex: number | null;
   clientX: number;
   clientY: number;
+  screenX?: number;
+  screenY?: number;
   keyboard: boolean;
   selectionAnchor: number;
   selectionHead: number;

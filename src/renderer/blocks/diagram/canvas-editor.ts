@@ -272,6 +272,13 @@ export class ShapeDiagramSession {
     return true;
   }
 
+  /** Used by diagram unit tests to pick a tool without driving the dropdown DOM. */
+  setToolForTest(tool: DiagramTool): void {
+    this.tool = tool;
+    this.bubble.syncTool(tool);
+    this.render();
+  }
+
   private canvas(): DiagramCanvas {
     return this.preview ?? this.readCanvas();
   }
@@ -654,8 +661,12 @@ export class ShapeDiagramSession {
     const width = connector.strokeWidth ?? 2;
     const selected = this.selection.kind === 'connector' && this.selection.id === connector.id;
     line.setAttribute('stroke-width', String(selected ? width + 1 : width));
-    if ((connector.arrow ?? 'end') === 'end') {
+    const arrow = connector.arrow ?? 'end';
+    if (arrow === 'end' || arrow === 'both') {
       line.setAttribute('marker-end', `url(#${this.markerId})`);
+    }
+    if (arrow === 'start' || arrow === 'both') {
+      line.setAttribute('marker-start', `url(#${this.markerId})`);
     }
     group.append(line);
     if (connector.label.length > 0) {

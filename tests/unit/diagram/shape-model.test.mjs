@@ -251,7 +251,7 @@ test('dragging on the canvas places a shape and delete removes it', async () => 
     event.pointerId = 1;
     svg.dispatchEvent(event);
   };
-  session.dom.querySelector('[aria-label="Rectangle"]').click();
+  session.setToolForTest('rectangle');
   point('pointerdown', 40, 50);
   point('pointermove', 180, 140);
   point('pointerup', 180, 140);
@@ -262,7 +262,7 @@ test('dragging on the canvas places a shape and delete removes it', async () => 
   assert.equal(placed.shapes[0].y, 50);
   assert.ok(placed.shapes[0].width >= 100);
 
-  session.dom.querySelector('[aria-label="Select"]').click();
+  session.setToolForTest('select');
   const edit = new window.Event('dblclick', { bubbles: true, cancelable: true });
   edit.clientX = placed.shapes[0].x + 8;
   edit.clientY = placed.shapes[0].y + 8;
@@ -295,11 +295,11 @@ test('dragging on the canvas places a shape and delete removes it', async () => 
   assert.equal(moved.shapes[0].x, resized.shapes[0].x + 30);
   assert.equal(moved.shapes[0].y, resized.shapes[0].y + 20);
 
-  session.dom.querySelector('[aria-label="Ellipse"]').click();
+  session.setToolForTest('ellipse');
   point('pointerdown', 300, 60);
   point('pointermove', 400, 150);
   point('pointerup', 400, 150);
-  session.dom.querySelector('[aria-label="Connector"]').click();
+  session.setToolForTest('connector');
   const shapes = JSON.parse(view.state.doc.child(0).attrs.payload).canvas.shapes;
   point('pointerdown', shapes[0].x + 10, shapes[0].y + 10);
   point('pointermove', shapes[1].x + 20, shapes[1].y + 20);
@@ -309,7 +309,7 @@ test('dragging on the canvas places a shape and delete removes it', async () => 
   assert.equal(linked.connectors[0].from, shapes[0].id);
   assert.equal(linked.connectors[0].to, shapes[1].id);
 
-  session.dom.querySelector('[aria-label="Select"]').click();
+  session.setToolForTest('select');
   point('pointerdown', shapes[0].x + 10, shapes[0].y + 10);
   point('pointerup', shapes[0].x + 10, shapes[0].y + 10);
   session.dom.querySelector('[aria-label="Delete shape"]').click();

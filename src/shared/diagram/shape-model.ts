@@ -66,7 +66,7 @@ export interface DiagramShape {
   textColor: string;
 }
 
-export type DiagramConnectorArrow = 'end' | 'none';
+export type DiagramConnectorArrow = 'end' | 'start' | 'both' | 'none';
 
 export interface DiagramConnector {
   id: string;
@@ -743,7 +743,10 @@ function parseConnector(value: unknown, shapeIds: ReadonlySet<string>): DiagramC
   const strokeWidth = typeof value.strokeWidth === 'number' && value.strokeWidth >= 1 && value.strokeWidth <= 6
     ? value.strokeWidth
     : 2;
-  const arrow = value.arrow === 'none' ? 'none' as const : 'end' as const;
+  const arrowRaw = value.arrow;
+  const arrow: DiagramConnectorArrow = arrowRaw === 'none' || arrowRaw === 'start' || arrowRaw === 'both'
+    ? arrowRaw
+    : 'end';
   return { id: value.id, from: value.from, to: value.to, label: value.label, stroke, strokeWidth, arrow };
 }
 

@@ -20,6 +20,7 @@ import { configureWritablePaths } from './security/writable-paths.js';
 import { readPackageIoRequest, runPackagedIoCheck } from './file/packageIo.js';
 import { removeStaleTempFiles } from './file/writeAtomic.js';
 import { readInUtilityProcess } from './codec/utility-host.js';
+import { closePrintWindow } from './print/window.js';
 import { installIpc } from './ipc/install.js';
 import { preferencesStore } from './preferences/store.js';
 import { applyThemeToApp } from './theme-apply.js';
@@ -35,6 +36,7 @@ import {
   handleRendererProcessGone,
   installMainProcessLifecycle,
   markProcessQuitting,
+  setCrashRelaunchUserData,
 } from './process-lifecycle.js';
 
 function reportSecurity(line: string): void {
@@ -212,6 +214,7 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
 }
 
 function startApp(): void {
+  setCrashRelaunchUserData(userData);
   installMainProcessLifecycle(() => mainWindow);
   const gotLock = app.requestSingleInstanceLock();
   if (!gotLock) {
@@ -277,6 +280,10 @@ function startApp(): void {
   app.on('window-all-closed', () => {
     markProcessQuitting();
     app.quit();
+  });
+
+  app.on('will-quit', () => {
+    closePrintWindow();
   });
 }
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -48,6 +49,26 @@ const KEYSTROKE_MS = `(() => {
   editor.editorCommands.layoutPages();
   return performance.now() - start;
 })()`;
+
+function countDescendantProcesses(rootPid) {
+  if (!Number.isFinite(rootPid) || rootPid <= 0) {
+    return 0;
+  }
+  let total = 1;
+  let childText = '';
+  try {
+    childText = execSync(`ps -o pid= --ppid ${rootPid}`, { encoding: 'utf8' });
+  } catch {
+    return total;
+  }
+  for (const line of childText.split('\n')) {
+    const pid = Number.parseInt(line.trim(), 10);
+    if (Number.isFinite(pid)) {
+      total += countDescendantProcesses(pid);
+    }
+  }
+  return total;
+}
 
 async function launchFullTest(t) {
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-session-leak-'));
@@ -115,6 +136,7 @@ test('OBL-350: a stressed editor session does not leak DOM nodes or spacers', { 
     );
   }
   const baseline = await evaluate(client, METRICS);
+  const processBaseline = session.child?.pid ? countDescendantProcesses(session.child.pid) : null;
   const keystrokeStart = await evaluate(client, KEYSTROKE_MS);
   assert.ok(baseline, 'baseline metrics');
   assert.ok(keystrokeStart !== null, 'keystroke timing');
@@ -179,6 +201,7 @@ test('OBL-350: a stressed editor session does not leak DOM nodes or spacers', { 
   }
 
   const after = await evaluate(client, METRICS);
+  const processAfter = session.child?.pid ? countDescendantProcesses(session.child.pid) : null;
   const keystrokeEnd = await evaluate(client, KEYSTROKE_MS);
   assert.ok(after, 'after metrics');
   assert.ok(keystrokeEnd !== null, 'keystroke timing after');
@@ -190,6 +213,10 @@ test('OBL-350: a stressed editor session does not leak DOM nodes or spacers', { 
     ? after.heap - baseline.heap
     : null;
 
+  const processGrowth = processBaseline !== null && processAfter !== null
+    ? processAfter - processBaseline
+    : null;
+
   t.diagnostic(JSON.stringify({
     baseline,
     after,
@@ -197,6 +224,9 @@ test('OBL-350: a stressed editor session does not leak DOM nodes or spacers', { 
     spacerGrowth,
     handleGrowth,
     heapGrowth,
+    processBaseline,
+    processAfter,
+    processGrowth,
     keystrokeStart,
     keystrokeEnd,
   }));
@@ -211,4 +241,7 @@ test('OBL-350: a stressed editor session does not leak DOM nodes or spacers', { 
     keystrokeEnd <= keystrokeStart * 2.5 + 12,
     `keystroke slowed from ${keystrokeStart}ms to ${keystrokeEnd}ms`,
   );
+  if (processGrowth !== null) {
+    assert.ok(processGrowth <= 1, `process tree grew by ${processGrowth} (${processBaseline} -> ${processAfter})`);
+  }
 });
