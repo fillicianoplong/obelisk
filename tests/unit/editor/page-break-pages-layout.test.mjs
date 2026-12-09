@@ -21,6 +21,6 @@ test('OBL-348: Pages view keeps page breaks at a fixed height and gaps in flow s
   );
   assert.match(
     source,
-    /spacer\.where === 'break'[\s\S]*Decoration\.widget[\s\S]*page-break-gap/,
+    /spacer\.where === 'break'[\s\S]*Decoration\.widget[\s\S]*page-gap/,
   );
 });

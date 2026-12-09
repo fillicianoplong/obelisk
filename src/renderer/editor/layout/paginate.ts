@@ -169,11 +169,8 @@ function gapAfterUsed(used: number, box: PageBox): number {
   return remain + box.marginBottom + box.gap + box.marginTop;
 }
 
-/** DOM spacer height for a layout gap (manual breaks omit the duplicated next-page top margin). */
-export function spacerRenderHeight(spacer: LayoutSpacer, box: PageBox): number {
-  if (spacer.where === 'break') {
-    return Math.max(0, spacer.height - box.marginTop);
-  }
+/** DOM spacer height for a layout gap (same rule for overflow widgets and manual breaks). */
+export function spacerRenderHeight(spacer: LayoutSpacer, _box: PageBox): number {
   return spacer.height;
 }
 
@@ -199,17 +196,36 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
   const unitPage: number[] = [];
   let page = 0;
   let used = 0;
+  let pendingBreakGap: number | null = null;
+  let pendingBreakWidgetPos: number | null = null;
 
-  const advance = (pos: number, where: LayoutSpacer['where']) => {
-    spacers.push({ pos, height: gapAfterUsed(used, box), where });
+  const advance = (pos: number) => {
+    spacers.push({ pos, height: gapAfterUsed(used, box), where: 'widget' });
     page += 1;
     used = 0;
   };
 
+  const flushPendingBreakGap = (widgetPos: number, where: LayoutSpacer['where'] = 'widget') => {
+    if (pendingBreakGap === null || pendingBreakGap < 1) {
+      pendingBreakGap = null;
+      pendingBreakWidgetPos = null;
+      return;
+    }
+    spacers.push({ pos: widgetPos, height: pendingBreakGap, where });
+    pendingBreakGap = null;
+    pendingBreakWidgetPos = null;
+  };
+
   for (const unit of units) {
     if (unit.kind === 'page-break') {
+      if (pendingBreakGap !== null && pendingBreakWidgetPos !== null) {
+        flushPendingBreakGap(unit.pos);
+      }
       used += unit.leadingMargin ?? 0;
-      advance(unit.pos, 'break');
+      pendingBreakGap = gapAfterUsed(used, box);
+      pendingBreakWidgetPos = unit.pos;
+      page += 1;
+      used = 0;
       unitPage.push(page);
       continue;
     }
@@ -217,6 +233,9 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
     if (height <= TEXT_SLACK_PX) {
       unitPage.push(page);
       continue;
+    }
+    if (pendingBreakGap !== null) {
+      flushPendingBreakGap(breakPosForUnit(unit));
     }
     if (unit.columnsInternal === true) {
       if (unitOverflowsPage(used, height, limit)) {
@@ -231,17 +250,21 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
       if (unit.startsBlock
         && unit.blockHeight !== undefined
         && unitOverflowsPage(used, unit.blockHeight, limit)) {
-        advance(breakPosForUnit(unit), 'widget');
+        advance(breakPosForUnit(unit));
       }
       unitPage.push(page);
       used += height;
       continue;
     }
     if (unitOverflowsPage(used, height, limit)) {
-      advance(breakPosForUnit(unit), 'widget');
+      advance(breakPosForUnit(unit));
     }
     unitPage.push(page);
     used += height;
+  }
+
+  if (pendingBreakGap !== null && pendingBreakWidgetPos !== null) {
+    flushPendingBreakGap(pendingBreakWidgetPos, 'break');
   }
 
   return {
