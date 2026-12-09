@@ -1,6 +1,7 @@
 import { splitBlockAs } from 'prosemirror-commands';
 import type { Node as ProseNode } from 'prosemirror-model';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
+import { NodeSelection } from 'prosemirror-state';
 import { DEFAULT_SPACE_AFTER_PT, INDENT_FIRST_MAX_IN } from '../../shared/schema/limits.js';
 import {
   effectiveLineSpacingAt,
@@ -29,6 +30,10 @@ import {
 import { newBlockId } from './block-id.js';
 import { markCloseHistoryGroup } from './history/groups.js';
 import { parseImagePayload, imagePayloadFromBlock } from '../blocks/image/document.js';
+import { imageLayoutMenuCommand } from '../blocks/image/commands.js';
+import { drawingLayoutMenuCommand } from '../blocks/drawing/commands.js';
+import { diagramLayoutMenuCommand } from '../blocks/diagram/commands.js';
+import { signatureMenuCommand } from '../blocks/signature/commands.js';
 import { stringifyPayload } from '../blocks/structured/payload.js';
 import { blockPosAtIndex, selectedBlockIndices, selectedBlockRange } from './block-handle-plugin.js';
 import { codeBlockKeymap } from './keymap/code-tab.js';
@@ -353,11 +358,40 @@ function indentCommand(deltaSteps: number): Command {
   return indentSelectionCommand(deltaSteps);
 }
 
+function structuredBlockIndentCommand(menuId: string, blockType: string): Command | null {
+  if (blockType === 'image') {
+    return imageLayoutMenuCommand(menuId);
+  }
+  if (blockType === 'drawing') {
+    return drawingLayoutMenuCommand(menuId);
+  }
+  if (blockType === 'diagram') {
+    return diagramLayoutMenuCommand(menuId);
+  }
+  if (blockType === 'signature') {
+    return signatureMenuCommand(menuId);
+  }
+  return null;
+}
+
 function indentSelectionCommand(deltaSteps: number): Command {
   const code = codeBlockKeymap()[deltaSteps > 0 ? 'Tab' : 'Shift-Tab'];
   return (state, dispatch) => {
     if (code?.(state, undefined) === true) {
       return (code ?? (() => false))(state, dispatch);
+    }
+    const { selection } = state;
+    if (selection instanceof NodeSelection && selection.$from.depth === 0) {
+      const node = selection.node;
+      if (node.type.name === 'structured_block') {
+        const menuId = deltaSteps > 0 ? 'format-indent-increase' : 'format-indent-decrease';
+        const blockType = String(node.attrs.blockType ?? '');
+        const layout = structuredBlockIndentCommand(menuId, blockType);
+        if (layout !== null) {
+          layout(state, dispatch);
+          return true;
+        }
+      }
     }
     const { $from, $to } = state.selection;
     const tr = state.tr;
