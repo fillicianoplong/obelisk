@@ -9,6 +9,7 @@ import { CODE_LANGUAGE_OPTIONS } from './code-highlight.js';
 import { formatMenuCommand } from './format-commands.js';
 import { codeArrowMove } from './keymap/code-tab.js';
 import { isNodeSelection, isTextSelection } from './selection-kind.js';
+import { preferredToolbarLabel } from './global-block-toolbar-plugin.js';
 
 const CODE_BUBBLE_LABEL = 'Code';
 
@@ -195,7 +196,9 @@ export function codeBlockToolbarPlugin(): Plugin {
           return;
         }
         const hit = codeBlockHit(view.state);
+        const owner = preferredToolbarLabel(view);
         const show = hit !== null
+          && owner === 'Code'
           && documentFocused(doc, view, toolbar.root)
           && !focusLeftCodeBlock(doc, view, toolbar.root);
         toolbar.setPortaledVisible(show);
