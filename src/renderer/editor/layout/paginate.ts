@@ -230,6 +230,8 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
         && unit.blockHeight !== undefined
         && unitOverflowsPage(used, unit.blockHeight, limit)) {
         advance(breakPosForUnit(unit));
+      } else if (unitOverflowsPage(used, height, limit)) {
+        advance(breakPosForUnit(unit));
       }
       unitPage.push(page);
       used += height;

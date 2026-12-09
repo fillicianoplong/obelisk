@@ -1,5 +1,6 @@
 import type { EditorView } from 'prosemirror-view';
 import { blockContentElement } from './block-handle-plugin.js';
+import { clientBand, type ClientBand } from './client-band.js';
 
 function pagesViewActive(view: EditorView): boolean {
   return view.dom.closest('.page-canvas')?.getAttribute('data-page-view') === 'pages';
@@ -23,7 +24,7 @@ function pageZoomFactor(element: HTMLElement): number {
 }
 
 /** Pointer hit band for a top-level block, including the page-break gap in Pages view. */
-export function blockPointerBandRect(view: EditorView, blockIndex: number): DOMRect | null {
+export function blockPointerBandRect(view: EditorView, blockIndex: number): ClientBand | null {
   const blockEl = blockContentElement(view, blockIndex);
   if (blockEl === null) {
     return null;
@@ -50,8 +51,7 @@ export function blockPointerBandRect(view: EditorView, blockIndex: number): DOMR
       bottom = Math.min(bottom, sibling.getBoundingClientRect().top - 2);
     }
   }
-  const height = Math.max(0, bottom - top);
-  return new DOMRect(rect.left, top, rect.width, height);
+  return clientBand(rect.left, top, rect.width, bottom - top);
 }
 
 export function pointerOverBlockPointerBand(

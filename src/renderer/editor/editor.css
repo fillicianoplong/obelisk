@@ -369,7 +369,7 @@
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-block-hover-fill);
   content: "";
-  height: 1.25rem;
+  height: var(--page-break-chrome-height, 1.25rem);
   left: 0;
   pointer-events: none;
   position: absolute;
