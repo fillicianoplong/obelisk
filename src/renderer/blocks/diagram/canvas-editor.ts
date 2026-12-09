@@ -222,7 +222,7 @@ export class ShapeDiagramSession {
       && pos !== null
       && selection.from === pos
       && !gapAfter;
-    if (nodeSelected || gapAfter) {
+    if (nodeSelected) {
       this.selectNode();
     } else {
       this.deselectNode();
@@ -254,6 +254,10 @@ export class ShapeDiagramSession {
   }
 
   selectNode(): void {
+    const blockIndex = this.blockIndex();
+    if (blockIndex !== null && blockGapCaretAfterBlock(this.view.state, blockIndex)) {
+      return;
+    }
     if (blockGripSelectionActive(this.view.state)) {
       syncBlockFocusRing(this.dom, { selected: true });
     }

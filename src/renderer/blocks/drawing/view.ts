@@ -514,6 +514,10 @@ export class DrawingBlockView implements NodeView {
   }
 
   selectNode(): void {
+    const index = this.blockIndex();
+    if (index !== null && blockGapCaretAfterBlock(this.view.state, index)) {
+      return;
+    }
     if (blockGripSelectionActive(this.view.state)) {
       syncBlockFocusRing(this.dom, { selected: true });
     }
