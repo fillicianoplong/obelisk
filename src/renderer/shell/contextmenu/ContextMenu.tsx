@@ -56,7 +56,9 @@ function pageEditor(): HTMLElement | null {
 }
 
 function keepsEditedSelection(id: string): boolean {
-  return id === 'edit-cut' || id.startsWith('spell-replace:');
+  return id === 'edit-cut'
+    || id === 'block-delete'
+    || id.startsWith('spell-replace:');
 }
 
 function restoreEditorFocus(tabId: string, target: ContextMenuRequestDetail, keepSelection: boolean): void {
@@ -308,9 +310,15 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
       const fitted = (panel instanceof HTMLElement ? panel : host).getBoundingClientRect();
       const width = fitted.width > 0 ? fitted.width : box.width;
       const height = fitted.height > 0 ? fitted.height : box.height;
+      const pointerClientX = typeof current.target.screenX === 'number'
+        ? current.target.screenX - window.screenX
+        : current.target.clientX;
+      const pointerClientY = typeof current.target.screenY === 'number'
+        ? current.target.screenY - window.screenY
+        : current.target.clientY;
       const next = clampedMenuPoint(
-        current.target.clientX,
-        current.target.clientY,
+        pointerClientX,
+        pointerClientY,
         width,
         height,
         viewport.width,

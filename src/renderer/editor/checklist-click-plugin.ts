@@ -24,8 +24,14 @@ function checklistToggleFromEvent(view: EditorView, event: MouseEvent): boolean 
   if (!clickTargetsChecklistMarker(item, event.clientX)) {
     return false;
   }
-  const pos = view.posAtDOM(item, 0);
-  if (pos < 0) {
+  let pos: number;
+  try {
+    const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
+    if (coords === null) {
+      return false;
+    }
+    pos = coords.pos;
+  } catch {
     return false;
   }
   const $pos = view.state.doc.resolve(pos);
