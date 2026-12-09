@@ -1484,6 +1484,17 @@ export const documentSchema: JsonSchema = {
         },
         "stroke": {
           "$ref": "#/$defs/color"
+        },
+        "strokeWidth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "arrow": {
+          "enum": [
+            "none",
+            "end"
+          ]
         }
       }
     },

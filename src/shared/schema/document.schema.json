@@ -649,7 +649,9 @@
         "from": { "type": "string", "minLength": 1, "maxLength": 40 },
         "to": { "type": "string", "minLength": 1, "maxLength": 40 },
         "label": { "type": "string", "maxLength": 200 },
-        "stroke": { "$ref": "#/$defs/color" }
+        "stroke": { "$ref": "#/$defs/color" },
+        "strokeWidth": { "type": "integer", "minimum": 1, "maximum": 6 },
+        "arrow": { "enum": ["none", "end"] }
       }
     },
     "diagramCanvas": {
