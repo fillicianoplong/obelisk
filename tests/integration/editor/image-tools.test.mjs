@@ -177,7 +177,10 @@ test('FR-50: dragging a corner resizes width within the column', { timeout: 60_0
     assert.equal(resized.ok, true, resized.reason);
     assert.ok(afterPayload.width > startWidth - 0.01);
     assert.equal(resized.imgHeightAuto, true);
-    assert.ok(resized.orientWidth?.endsWith('in'));
+    assert.ok(
+      resized.orientWidth?.endsWith('in') || resized.orientWidth === '100%',
+      resized.orientWidth,
+    );
   } finally {
     await finish();
     await rm(work, { recursive: true, force: true });

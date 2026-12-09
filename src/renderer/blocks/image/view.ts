@@ -515,7 +515,7 @@ export class ImageBlockView implements NodeView {
     const frameHeightIn = rotated ? contentWidthIn : contentHeightIn;
     const fitted = `min(${zoomedInches(frameWidthIn)}, 100%)`;
     const placeholder = !isStoredSha256(image.sha256);
-    this.dom.style.width = placeholder ? '100%' : 'fit-content';
+    this.dom.style.width = '100%';
     this.dom.style.maxWidth = '100%';
     if (placeholder) {
       this.frame.style.width = '100%';
@@ -537,7 +537,7 @@ export class ImageBlockView implements NodeView {
     this.dom.style.boxSizing = 'border-box';
     this.dom.style.paddingInlineStart = indentLeft > 0 ? `min(${zoomedInches(indentLeft)}, 70%)` : '';
     const orientShare = frameWidthIn > 0 ? (contentWidthIn / frameWidthIn) * 100 : 100;
-    this.orient.style.width = rotated ? `${orientShare}%` : `${contentWidthIn}in`;
+    this.orient.style.width = rotated ? `${orientShare}%` : '100%';
     this.orient.style.maxWidth = '100%';
     this.orient.style.transform = orientationTransform(image);
     this.figure.style.width = '100%';
@@ -717,17 +717,10 @@ export class ImageBlockView implements NodeView {
     const column = this.view.dom.closest('.page-sheet') ?? this.view.dom;
     if (globalToolbarEnabled(this.view.dom.ownerDocument)) {
       this.imageBubble.setPortaledVisible(true);
-      if (drawMode) {
-        this.drawingToolbar.root.hidden = false;
-        this.drawingToolbar.bubble.setPortaledVisible(true);
-        dockBubbleRoot(this.imageBubble.root, this.drawingToolbar.root);
-        dockBubbleRoot(this.drawingToolbar.root, this.imageBubble.root);
-      } else {
-        this.drawingToolbar.bubble.setPortaledVisible(false);
-        parkBubble(this.drawingToolbar.root);
-        this.drawingToolbar.root.hidden = true;
-        dockBubbleRoot(this.imageBubble.root);
-      }
+      this.drawingToolbar.root.hidden = false;
+      this.drawingToolbar.bubble.setPortaledVisible(true);
+      dockBubbleRoot(this.imageBubble.root, this.drawingToolbar.root);
+      dockBubbleRoot(this.drawingToolbar.root, this.imageBubble.root);
     } else if (drawMode) {
       this.imageBubble.setPortaledVisible(false);
       this.drawingToolbar.root.hidden = false;
@@ -936,14 +929,9 @@ export class ImageBlockView implements NodeView {
       syncBlockFocusRing(this.dom, { selected: true });
     }
     this.dom.classList.add('ProseMirror-selectednode');
-    const drawMode = this.dom.classList.contains('image-block--draw-mode');
-    if (drawMode) {
+    if (!this.isPlaceholder()) {
       this.drawingToolbar.root.hidden = false;
       this.drawingToolbar.bubble.setPortaledVisible(true);
-    } else {
-      parkBubble(this.drawingToolbar.root);
-      this.drawingToolbar.root.hidden = true;
-      this.drawingToolbar.bubble.setPortaledVisible(false);
     }
     this.imageBubble.setPortaledVisible(true);
     this.syncToolbarPlacement();
