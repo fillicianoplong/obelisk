@@ -50,6 +50,9 @@ export class EquationBlockView implements NodeView {
       event.preventDefault();
       event.stopPropagation();
       this.selectEquationBlock();
+      if (this.currentLatex().trim().length > 0) {
+        this.openDialog();
+      }
     });
     this.dom.addEventListener('dblclick', (event) => {
       event.preventDefault();
