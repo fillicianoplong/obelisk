@@ -88,6 +88,21 @@ test('OBL-275/276: font and size dropdowns sync after applying to a selection', 
   }
 });
 
+test('OBL-238: docked toolbar align center uses paragraph alignment on a text caret', async () => {
+  const { view, restore } = await paragraphEditor('Center me');
+  try {
+    const { editorMenuCommand } = await loadRenderer(menuCmdUrl);
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 6)));
+    const command = editorMenuCommand('format-align-center');
+    assert.ok(command);
+    assert.equal(command(view.state, view.dispatch.bind(view), view), true);
+    assert.equal(view.state.doc.firstChild?.attrs.align, 'center');
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
 test('font and size changes keep the saved text selection (supplement to OBL-275/276 e2e)', async () => {
   const { view, toolbar, document, restore } = await paragraphEditor('Word');
   try {
