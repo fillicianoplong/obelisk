@@ -8,6 +8,8 @@ import { EditorView } from 'prosemirror-view';
 import { loadRenderer } from './load-renderer.mjs';
 import { prepareEditorDom } from './dom-test-helpers.mjs';
 
+const highlightDisplayUrl = new URL('../../../src/shared/text/highlight-display.ts', import.meta.url);
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const mappingUrl = new URL('../../../src/renderer/editor/schema/mapping.ts', import.meta.url);
 const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.url);
@@ -43,6 +45,7 @@ function ruleText(document) {
 }
 
 test('highlight fills use the mark color without forced ink overrides', async () => {
+  const { highlightDisplayColorDark } = await loadRenderer(highlightDisplayUrl);
   const { DEFAULT_HIGHLIGHT_COLOR } = await loadRenderer(referenceUrl);
   const { editorDocFromDocument } = await loadRenderer(mappingUrl);
   const { createTabEditorState } = await loadRenderer(stateUrl);
@@ -70,6 +73,12 @@ test('highlight fills use the mark color without forced ink overrides', async ()
     const yellowBase = rules.match(new RegExp(`\\[data-highlight="${yellow}"\\][^{]*\\{([^}]*)\\}`));
     assert.ok(yellowBase);
     assert.equal(/(^|;)\s*color\s*:/.test(yellowBase[1]), false);
+    const darkFill = highlightDisplayColorDark(yellow);
+    assert.ok(
+      rules.includes(
+        `:root[data-theme="dark"] .page-sheet span[data-highlight="${yellow}"] { background-color: ${darkFill}; }`,
+      ),
+    );
     const darkRule = rules.match(/\[data-highlight="#1b2838"\][^{]*\{([^}]*)\}/);
     assert.ok(darkRule);
     assert.match(darkRule[1], /background-color:\s*#1b2838/);
