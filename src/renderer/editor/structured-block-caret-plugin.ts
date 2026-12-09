@@ -1,7 +1,7 @@
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { applyGapCaretPointerClick, placeListItemCaret } from './layout/page-pointer.js';
-import { blockIndexAtPos } from './block-handle-plugin.js';
+import { blockIndexAtPos, selectBlockByIndex } from './block-handle-plugin.js';
 import { clearBlockGapCaret, isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
 import { setTableSelection } from '../blocks/table/selection.js';
 import { isCaretExitBlock, resolveExitBlockClick } from './structured-block-caret.js';
@@ -18,6 +18,15 @@ export function structuredBlockCaretPlugin(): Plugin {
         }
         const index = blockIndexAtPos(view.state.doc, pos);
         const node = view.state.doc.child(index);
+        if (node.type.name === 'page_break') {
+          const tr = selectBlockByIndex(view.state, index, false);
+          if (tr === null) {
+            return false;
+          }
+          view.dispatch(tr.setMeta('pointer', true));
+          view.focus();
+          return true;
+        }
         if (node.isTextblock) {
           return false;
         }

@@ -1190,7 +1190,8 @@ export function EditorCore({
     view.dom.addEventListener('blur', syncKeyboardFocus);
     applyKeyboardFocus();
     syncParagraphSpacingDom(view, paragraphSpacingDocument());
-    layoutPagination(view, layoutHost);
+    const initialLayout = layoutPagination(view, layoutHost);
+    layoutHost.onLayout(initialLayout);
     const region = view.dom.closest('.page-region');
     const savedScroll = initialViewScrollRef.current;
     if (region instanceof HTMLElement && savedScroll !== undefined) {

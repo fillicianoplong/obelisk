@@ -16,7 +16,7 @@ import { defaultTableBody } from '../../blocks/table/document.js';
 import { createColumnsNode } from '../../blocks/columns/commands.js';
 import { defaultColumnsBody } from '../../blocks/columns/document.js';
 import { caretInsideBlock, createTextBlockNode } from '../block-commands.js';
-import { withTrailingParagraphAfterStructured } from '../structured-block-trailing.js';
+import { pageBreakNeedsTrailingParagraph, withTrailingParagraphAfterStructured } from '../structured-block-trailing.js';
 import { isComplexBlockGapCaret, setBlockGapCaretAfter } from '../block-gap-caret.js';
 import { newBlockId } from '../block-id.js';
 import type { TextBlockKind } from '../schema/index.js';
@@ -304,6 +304,9 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
   const node = nodeForSlashRef(tr.doc.type.schema, ref, priorBlockId);
   const replaced = tr.replaceWith(pos, pos + old.nodeSize, node);
   if (slashBlockNeedsTrailingParagraph(ref.kind)) {
+    if (ref.kind === 'page-break' && !pageBreakNeedsTrailingParagraph(replaced.doc, blockIndex)) {
+      return replaced.scrollIntoView();
+    }
     return withTrailingParagraphAfterStructured(replaced, blockIndex, newBlockId);
   }
   const inserted = replaced.doc.child(blockIndex);
