@@ -434,9 +434,11 @@
 .image-block.block-focus,
 .drawing-block.block-focus,
 .diagram-block.block-focus,
+.signature-block.block-focus,
 .image-block.ProseMirror-selectednode,
 .drawing-block.ProseMirror-selectednode,
-.diagram-block.ProseMirror-selectednode {
+.diagram-block.ProseMirror-selectednode,
+.signature-block.ProseMirror-selectednode {
   border-radius: var(--radius-control);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 45%, var(--color-border-subtle));
   outline: none;
@@ -499,7 +501,8 @@
 .drawing-block.ProseMirror-selectednode > .bubble,
 .drawing-block:focus-within > .bubble.drawing-toolbar,
 .drawing-block:focus-within > .bubble,
-.diagram-block.ProseMirror-selectednode > .bubble {
+.diagram-block.ProseMirror-selectednode > .bubble,
+.signature-block.ProseMirror-selectednode > .bubble {
   display: flex;
 }
 

@@ -54,10 +54,10 @@ test('bug 11: empty table cells prune text formatting menu entries', async () =>
   assert.ok(!trimmed.includes('Clear formatting'));
 });
 
-test('bug 14: turn into signature opens the signature dialog command', async () => {
+test('bug 14: turn into signature converts the block through turnBlockIntoRef', async () => {
   const source = await readSrc('src/renderer/editor/block-gutter.ts');
-  assert.match(source, /turn\.ref\.kind === 'signature'/);
-  assert.match(source, /insert-signature/);
+  assert.match(source, /turnBlockIntoRef\(state, blockIndex, turn\.ref\)/);
+  assert.doesNotMatch(source, /turn\.ref\.kind === 'signature'/);
 });
 
 test('bug 15: date chip double-click and bubble toolbar are wired', async () => {

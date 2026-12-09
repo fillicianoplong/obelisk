@@ -74,6 +74,27 @@
   overflow: hidden;
 }
 
+.signature-draw-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+
+.signature-draw-tool {
+  padding: var(--space-2xs) var(--space-s);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-control, 4px);
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.signature-draw-tool[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-surface-raised-hover);
+}
+
 .signature-draw-canvas {
   display: block;
   box-sizing: border-box;

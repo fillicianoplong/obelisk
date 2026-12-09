@@ -128,25 +128,20 @@ test('font and size changes keep the saved text selection (supplement to OBL-275
   }
 });
 
-test('Turn into Signature opens the dialog without replacing the paragraph (OBL-343 turn-into path)', async () => {
-  const { createTabEditorState, insertText } = await loadRenderer(stateUrl);
+test('Turn into Signature replaces the paragraph with a pending signature block', async () => {
+  const { createTabEditorState } = await loadRenderer(stateUrl);
   const { applyBlockMenuAction } = await loadRenderer(gutterUrl);
-  const { EDITOR_SHELL_COMMAND } = await loadRenderer(shellCmdUrl);
   const { document, window } = parseHTML('<!DOCTYPE html><html><body></body></html>');
   const restore = prepareEditorDom(document, window);
   const host = document.createElement('div');
   document.body.append(host);
-  const state = insertText(createTabEditorState(), 'Keep me');
+  const state = createTabEditorState();
   const view = new EditorView(host, { state });
-  const commands = [];
-  window.addEventListener(EDITOR_SHELL_COMMAND, (event) => {
-    commands.push(event.detail?.command);
-  });
   try {
-    const before = view.state.doc.toJSON();
-    assert.equal(applyBlockMenuAction(view.state, 0, 'block-turn-into-signature', undefined, view), true);
-    assert.deepEqual(view.state.doc.toJSON(), before);
-    assert.deepEqual(commands, ['insert-signature']);
+    assert.equal(applyBlockMenuAction(view.state, 0, 'block-turn-into-signature', view.dispatch.bind(view), view), true);
+    const block = view.state.doc.child(0);
+    assert.equal(block.attrs.blockType, 'signature');
+    assert.equal(JSON.parse(block.attrs.payload).sha256, '');
   } finally {
     view.destroy();
     restore();
