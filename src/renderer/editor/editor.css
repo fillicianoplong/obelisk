@@ -423,6 +423,26 @@
   margin-inline-start: calc(var(--indent-step) * 5 - 1.5em);
 }
 
+.page-sheet li[data-checklist-item][data-level='1'] {
+  margin-inline-start: calc(var(--indent-step) * 1 - 1.75em);
+}
+
+.page-sheet li[data-checklist-item][data-level='2'] {
+  margin-inline-start: calc(var(--indent-step) * 2 - 1.75em);
+}
+
+.page-sheet li[data-checklist-item][data-level='3'] {
+  margin-inline-start: calc(var(--indent-step) * 3 - 1.75em);
+}
+
+.page-sheet li[data-checklist-item][data-level='4'] {
+  margin-inline-start: calc(var(--indent-step) * 4 - 1.75em);
+}
+
+.page-sheet li[data-checklist-item][data-level='5'] {
+  margin-inline-start: calc(var(--indent-step) * 5 - 1.75em);
+}
+
 .page-sheet ul[data-list-style] + ul[data-list-style],
 .page-sheet ul[data-list-style] + ol[data-list-style],
 .page-sheet ol[data-list-style] + ul[data-list-style],
