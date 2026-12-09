@@ -523,6 +523,7 @@ export class ImageBlockView implements NodeView {
       this.frame.style.height = 'auto';
       this.frame.style.aspectRatio = 'auto';
       this.frame.style.minHeight = zoomedInches(1.75);
+      this.frame.style.marginInlineStart = '';
       return;
     }
     this.frame.style.width = fitted;
@@ -535,15 +536,31 @@ export class ImageBlockView implements NodeView {
     this.dom.style.justifyContent = image.align === 'center' ? 'center' : image.align === 'right' ? 'flex-end' : 'flex-start';
     const indentLeft = Number(image.indents?.left ?? 0);
     this.dom.style.boxSizing = 'border-box';
-    this.dom.style.paddingInlineStart = indentLeft > 0 ? `min(${zoomedInches(indentLeft)}, 70%)` : '';
+    this.dom.style.paddingInlineStart = '';
+    this.frame.style.marginInlineStart = indentLeft > 0 ? `min(${zoomedInches(indentLeft)}, 70%)` : '';
+    this.frame.style.alignItems = rotated ? 'stretch' : 'center';
     const orientShare = frameWidthIn > 0 ? (contentWidthIn / frameWidthIn) * 100 : 100;
-    this.orient.style.width = rotated ? `${orientShare}%` : '100%';
+    if (rotated) {
+      this.orient.style.width = '100%';
+      this.orient.style.height = '100%';
+      this.orient.style.display = 'flex';
+      this.orient.style.alignItems = 'center';
+      this.orient.style.justifyContent = 'center';
+      this.img.style.width = `${orientShare}%`;
+      this.img.style.maxWidth = `${orientShare}%`;
+    } else {
+      this.orient.style.width = '100%';
+      this.orient.style.height = '';
+      this.orient.style.display = '';
+      this.orient.style.alignItems = '';
+      this.orient.style.justifyContent = '';
+      this.img.style.width = '100%';
+      this.img.style.maxWidth = '100%';
+    }
     this.orient.style.maxWidth = '100%';
     this.orient.style.transform = orientationTransform(image);
     this.figure.style.width = '100%';
     this.figure.style.maxWidth = '100%';
-    this.img.style.width = '100%';
-    this.img.style.maxWidth = '100%';
     this.img.style.height = 'auto';
     this.img.style.transform = '';
   }

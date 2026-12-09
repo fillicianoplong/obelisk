@@ -49,7 +49,7 @@ function documentWithBlocks(blocks) {
   };
 }
 
-test('insert table command lands gap caret on the table block', async () => {
+test('insert table command selects the table block without a gap caret', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { insertTableCommand } = await loadRenderer(tableCommandsUrl);
   const { blockGapCaretState } = await loadRenderer(gapUrl);
@@ -58,7 +58,24 @@ test('insert table command lands gap caret on the table block', async () => {
   const tableIndex = [...Array(state.doc.childCount)].findIndex((_, i) => state.doc.child(i).attrs.blockType === 'table');
   assert.ok(tableIndex >= 0);
   assert.equal(state.doc.childCount, tableIndex + 1);
-  assert.deepEqual(blockGapCaretState(state), { blockIndex: tableIndex, side: 'after' });
+  assert.equal(blockGapCaretState(state), null);
+  assert.ok(state.selection instanceof NodeSelection);
+  assert.equal(state.selection.$from.index(0), tableIndex);
+});
+
+test('Enter with the table block selected inserts a paragraph below', async () => {
+  const { createTabEditorState } = await loadRenderer(stateUrl);
+  const { insertTableCommand } = await loadRenderer(tableCommandsUrl);
+  let state = createTabEditorState();
+  assert.ok(insertTableCommand()(state, (tr) => { state = state.apply(tr); }));
+  const tableIndex = [...Array(state.doc.childCount)].findIndex((_, i) => state.doc.child(i).attrs.blockType === 'table');
+  const { enterAfterSelectedBlockCommand } = await loadRenderer(
+    new URL('../../../src/renderer/editor/structured-block-caret.ts', import.meta.url),
+  );
+  assert.ok(enterAfterSelectedBlockCommand()(state, (tr) => { state = state.apply(tr); }));
+  assert.equal(state.doc.childCount, tableIndex + 2);
+  assert.ok(state.selection instanceof TextSelection);
+  assert.equal(state.selection.$head.index(0), tableIndex + 1);
 });
 
 test('Enter from the gap caret inserts a paragraph below', async () => {
