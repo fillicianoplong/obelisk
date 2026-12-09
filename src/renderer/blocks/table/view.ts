@@ -663,7 +663,7 @@ export class TableBlockView implements NodeView {
     for (const row of after.rows) {
       expectedCells += row.cells.length;
     }
-  return this.table.querySelectorAll('[data-table-cell]').length === expectedCells;
+    return this.table.querySelectorAll('[data-table-cell]').length === expectedCells;
   }
 
   private wireCellInput(
@@ -862,6 +862,7 @@ export class TableBlockView implements NodeView {
       && this.tableGeometryUnchanged(previousTable, table)
       && this.table.querySelector('[data-table-cell]') !== null
     ) {
+      let patched = true;
       for (let row = 0; row < grid.length; row += 1) {
         const rowCells = grid[row] ?? [];
         for (let col = 0; col < rowCells.length; col += 1) {
@@ -870,6 +871,7 @@ export class TableBlockView implements NodeView {
           );
           const input = td?.querySelector<HTMLElement>('.table-cell-input');
           if (td === undefined || td === null || input === undefined || input === null) {
+            patched = false;
             break;
           }
           td.style.width = columnWidthPercent(table.columnWidths, col);
@@ -882,9 +884,14 @@ export class TableBlockView implements NodeView {
             { preserveFocusedTyping: true },
           );
         }
+        if (!patched) {
+          break;
+        }
       }
-      paintTableSelectionInDom(this.view.dom, this.view.state);
-      return;
+      if (patched) {
+        paintTableSelectionInDom(this.view.dom, this.view.state);
+        return;
+      }
     }
     this.table.replaceChildren();
     for (let row = 0; row < grid.length; row += 1) {

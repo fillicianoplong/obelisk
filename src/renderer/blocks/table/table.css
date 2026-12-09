@@ -46,7 +46,11 @@
 .obelisk-table td.table-cell-in-range,
 .obelisk-table th.table-cell-in-range,
 .obelisk-table td.table-cell-in-range .table-cell-input,
-.obelisk-table th.table-cell-in-range .table-cell-input {
+.obelisk-table th.table-cell-in-range .table-cell-input,
+.table-block.block-is-hovered .obelisk-table td.table-cell-in-range,
+.table-block.block-is-hovered .obelisk-table th.table-cell-in-range,
+.table-block.block-is-hovered .obelisk-table td.table-cell-in-range .table-cell-input,
+.table-block.block-is-hovered .obelisk-table th.table-cell-in-range .table-cell-input {
   background-color: var(--color-table-cell-range);
 }
 
