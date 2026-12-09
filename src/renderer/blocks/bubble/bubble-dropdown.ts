@@ -11,6 +11,8 @@ export interface BubbleDropdownItem {
 export interface BubbleDropdownOptions {
   label: string;
   ariaLabel?: string;
+  /** When set, the trigger is icon-only; label becomes the tooltip. */
+  triggerIcon?: string;
   items: BubbleDropdownItem[];
   ownerDocument?: Document;
   pinned?: boolean;
@@ -45,11 +47,17 @@ export class BubbleDropdown {
     this.button = this.doc.createElement('button');
     this.button.type = 'button';
     this.button.className = 'bubble-btn bubble-dropdown-btn';
-    this.button.textContent = options.label;
+    if (options.triggerIcon !== undefined) {
+      this.button.classList.add('bubble-dropdown-btn--icon-only');
+      this.button.title = options.label;
+      this.button.append(createLucideIcon(options.triggerIcon, this.doc));
+    } else {
+      this.button.textContent = options.label;
+      this.button.append(createLucideIcon('ChevronDown', this.doc));
+    }
     this.button.setAttribute('aria-haspopup', 'menu');
     this.button.setAttribute('aria-expanded', 'false');
     this.button.setAttribute('aria-label', options.ariaLabel ?? options.label);
-    this.button.append(createLucideIcon('ChevronDown', this.doc));
     this.menu = this.doc.createElement('div');
     this.menu.className = 'bubble-dropdown-menu';
     this.menu.setAttribute('aria-label', options.ariaLabel ?? options.label);

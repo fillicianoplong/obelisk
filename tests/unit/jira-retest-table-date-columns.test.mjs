@@ -49,8 +49,8 @@ function documentWith(content) {
 test('OBL-282: the table bubble toolbar places a divider before row and column actions', async () => {
   const source = await readFile(path.join(root, 'src/renderer/blocks/table/table-bubble.ts'), 'utf8');
   assert.match(source, /divider\('div-structure', true\)/);
-  assert.match(source, /label: 'Rows'/);
-  assert.match(source, /label: 'Columns'/);
+  assert.match(source, /triggerIcon:\s*'Rows3'/);
+  assert.match(source, /triggerIcon:\s*'Columns3'/);
   const css = await readFile(path.join(root, 'src/renderer/blocks/bubble/bubble.css'), 'utf8');
   assert.match(css, /\.bubble-divider/);
 });
