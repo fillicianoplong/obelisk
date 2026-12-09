@@ -2,7 +2,9 @@ import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { applyGapCaretPointerClick, placeListItemCaret } from './layout/page-pointer.js';
 import { blockIndexAtPos } from './block-handle-plugin.js';
-import { resolveExitBlockClick } from './structured-block-caret.js';
+import { clearBlockGapCaret, isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
+import { setTableSelection } from '../blocks/table/selection.js';
+import { isCaretExitBlock, resolveExitBlockClick } from './structured-block-caret.js';
 
 export function structuredBlockCaretPlugin(): Plugin {
   return new Plugin({
@@ -20,6 +22,20 @@ export function structuredBlockCaretPlugin(): Plugin {
           return false;
         }
         if (applyGapCaretPointerClick(view, event.clientX, event.clientY)) {
+          return true;
+        }
+        if (isComplexBlockGapCaret(node) || isCaretExitBlock(node)) {
+          const target = event.target;
+          if (target instanceof HTMLElement && target.closest('[data-table-cell], [data-nested-editable]') !== null) {
+            return false;
+          }
+          let tr = clearBlockGapCaret(view.state.tr);
+          if (node.type.name === 'structured_block' && node.attrs.blockType === 'table') {
+            tr = setTableSelection(tr, null);
+          }
+          tr = setBlockGapCaretAfter(tr, index).setMeta('pointer', true);
+          view.dispatch(tr);
+          view.focus();
           return true;
         }
         return resolveExitBlockClick(view.state, pos, event.clientY, view);

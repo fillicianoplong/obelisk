@@ -34,6 +34,9 @@
 .image-block-frame {
   align-items: center;
   box-sizing: border-box;
+  min-height: 2.5rem;
+  width: 100%;
+  box-sizing: border-box;
   display: inline-flex;
   justify-content: center;
   line-height: 0;

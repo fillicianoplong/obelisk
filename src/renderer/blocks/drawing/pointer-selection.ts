@@ -1,5 +1,5 @@
-import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { setBlockGapCaretAfter } from '../../editor/block-gap-caret.js';
 import { blockPosAtIndex } from '../../editor/block-handle-plugin.js';
 
 function drawingBlockStartPos(view: EditorView, block: HTMLElement): number | null {
@@ -40,16 +40,11 @@ export function selectDrawingBlockAtClientPoint(
   if (pos === null) {
     return false;
   }
-  const node = view.state.doc.nodeAt(pos);
-  if (node === null || node.type.name !== 'structured_block' || node.attrs.blockType !== 'drawing') {
+  const blockIndex = view.state.doc.resolve(pos).index(0);
+  const node = view.state.doc.child(blockIndex);
+  if (node.type.name !== 'structured_block' || node.attrs.blockType !== 'drawing') {
     return false;
   }
-  const current = view.state.selection;
-  if (current instanceof NodeSelection && current.from === pos) {
-    return true;
-  }
-  view.dispatch(
-    view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)).setMeta('pointer', true),
-  );
+  view.dispatch(setBlockGapCaretAfter(view.state.tr, blockIndex).setMeta('pointer', true));
   return true;
 }

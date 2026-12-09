@@ -663,11 +663,11 @@ function measureBlockAt(
     }
   });
   const raw = collectRawForNode(view, box, node, blockPos, blockIndex);
-  const { units, cursorAfter } = rawToUnits(view, raw, startCursor);
+  const { units, cursorAfter } = flowUnitsFromRaw(view, raw, startCursor);
   return { blockIndex, blockPos, units, cursorAfter };
 }
 
-function rawToUnits(view: EditorView, raw: RawUnit[], startCursor: number): { units: FlowUnit[]; cursorAfter: number } {
+export function flowUnitsFromRaw(view: EditorView, raw: RawUnit[], startCursor: number): { units: FlowUnit[]; cursorAfter: number } {
   let cursor = startCursor;
   const units: FlowUnit[] = [];
   for (const item of raw) {
@@ -685,7 +685,12 @@ function rawToUnits(view: EditorView, raw: RawUnit[], startCursor: number): { un
       continue;
     }
     const bottom = item.bottom;
-    const height = bottom <= cursor ? 0 : bottom - cursor;
+    const bandHeight = Math.max(0, item.bottom - item.top);
+    const height = item.atomic === true && item.startsBlock === true
+      ? bandHeight
+      : bottom <= cursor
+        ? 0
+        : bottom - cursor;
     units.push({
       kind: 'line',
       pos: item.pos,
@@ -782,7 +787,15 @@ function measureBlock(
     return;
   }
   if (structuredType !== null && isAtomicStructuredType(structuredType)) {
-    raw.push(measureElementBand(dom, pos, pos, true, true));
+    const rect = dom.getBoundingClientRect();
+    const limit = textAreaHeight(box);
+    const blockHeight = rect.height;
+    const fitsOnePage = blockHeight > 0 && blockHeight <= limit + 1;
+    raw.push({
+      ...measureElementBand(dom, pos, pos, true, true),
+      blockFitsOnePage: fitsOnePage,
+      blockHeight: fitsOnePage ? blockHeight : undefined,
+    });
     return;
   }
   if (node.type.name === 'code_block') {

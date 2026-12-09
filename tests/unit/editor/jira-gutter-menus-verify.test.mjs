@@ -65,18 +65,17 @@ test('OBL-280: Enter inserts a newline inside a code block', async () => {
   }
 });
 
-test('OBL-281: insert table adds an empty paragraph below with the caret there', async () => {
+test('OBL-281: insert table selects the whole block with gap caret', async () => {
   const { insertTableCommand } = await loadRenderer(new URL('../../../src/renderer/blocks/table/commands.ts', import.meta.url));
-  const { tableSelectionState } = await loadRenderer(new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url));
+  const { blockGapCaretState } = await loadRenderer(gapUrl);
   const { createTabEditorState } = await loadRenderer(stateUrl);
   let state = createTabEditorState();
   let next = state;
   assert.ok(insertTableCommand()(state, (tr) => { next = state.apply(tr); }));
   const tableIndex = [...Array(next.doc.childCount)].findIndex((_, i) => next.doc.child(i).attrs.blockType === 'table');
   assert.ok(tableIndex >= 0);
-  assert.equal(next.doc.child(tableIndex + 1).type.name, 'paragraph');
-  assert.equal(next.selection.$from.index(0), tableIndex + 1);
-  assert.equal(tableSelectionState(next).active, null);
+  assert.equal(next.doc.childCount, tableIndex + 1);
+  assert.deepEqual(blockGapCaretState(next), { blockIndex: tableIndex, side: 'after' });
 });
 
 test('OBL-325: structured blocks use gap caret after the block', async () => {
@@ -107,8 +106,10 @@ test('OBL-329: turn-into code block keeps valid highlight ranges', async () => {
 
 test('OBL-338: top-level list markers indent from the text edge', async () => {
   const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
-  assert.match(css, /li\[data-list-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*1\.5em/);
-  assert.match(css, /li\[data-list-item\]\[data-level='0'\][\s\S]*text-indent:\s*-1\.5em/);
+  assert.match(css, /\.page-sheet ul\[data-list-style\][\s\S]*padding-inline-start:\s*1\.5em/);
+  assert.match(css, /\.page-sheet ol\[data-list-style\][\s\S]*padding-inline-start:\s*1\.5em/);
+  assert.match(css, /li\[data-list-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*0/);
+  assert.match(css, /li\[data-checklist-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*1\.75em/);
 });
 
 test('OBL-339: checklist marker toggles checked state on click', async () => {
@@ -157,21 +158,20 @@ test('OBL-285: Turn into lists every block type on the context menu', async () =
   }
 });
 
-test('OBL-289: unified block context includes Insert above and below', async () => {
+test('OBL-289: unified block context exposes Insert below', async () => {
   const { composeContextMenu, menuEntryLabels } = await loadRenderer(ctxUrl);
   const labels = menuEntryLabels(composeContextMenu('block'));
-  assert.ok(labels.includes('Insert'));
-  assert.ok(labels.includes('Above'));
-  assert.ok(labels.includes('Below'));
+  assert.ok(labels.includes('Insert below'));
+  assert.equal(labels.includes('Insert above'), false);
 });
 
-test('OBL-321: block handle menu exposes Insert as a first-level submenu', async () => {
+test('OBL-321: block handle menu exposes Insert below as a first-level submenu', async () => {
   const { blockHandleEntries, menuEntryLabels } = await loadRenderer(ctxUrl);
   const labels = menuEntryLabels(blockHandleEntries());
-  const insertAt = labels.indexOf('Insert');
+  const insertAt = labels.indexOf('Insert below');
   const turnAt = labels.indexOf('Turn into');
   assert.ok(insertAt >= 0 && turnAt >= 0);
-  assert.ok(insertAt > labels.indexOf('Delete'));
+  assert.ok(insertAt > labels.indexOf('Paste'));
 });
 
 test('OBL-326: block drag hides block chrome when a drop line is shown', async () => {
@@ -184,24 +184,13 @@ test('OBL-327: grip tooltips stay hidden while a context menu is opening', async
   assert.match(source, /context-menu/);
 });
 
-test('OBL-328: Insert above and below open slash menus on different indices', async () => {
-  const { editorMenuCommand } = await loadRenderer(menuUrl);
+test('OBL-328: Insert below opens a slash menu on the new block', async () => {
   const { slashMenuOpenWithoutSlash, insertEmptyBlockWithSlashMenu } = await loadRenderer(gutterUrl);
   const { createTabEditorState, insertText } = await loadRenderer(stateUrl);
-  let state = insertText(createTabEditorState(), 'Top');
-  const { insertTextBlock } = await loadRenderer(new URL('../../../src/renderer/editor/block-commands.ts', import.meta.url));
-  const { newBlockId } = await loadRenderer(new URL('../../../src/renderer/editor/block-id.ts', import.meta.url));
-  state = state.apply(insertTextBlock(state.tr, 'paragraph', newBlockId, { after: 0 }));
-  state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, state.doc.child(1).nodeSize)));
-  let tr = insertEmptyBlockWithSlashMenu(state, 1, 'above');
+  let state = insertText(createTabEditorState(), 'One');
+  const tr = insertEmptyBlockWithSlashMenu(state, 0, 'below');
   assert.ok(tr);
-  let next = state.apply(tr);
-  assert.equal(slashMenuOpenWithoutSlash(next), true);
-  assert.equal(next.selection.$from.index(0), 1);
-  assert.equal(next.doc.childCount, 3);
-  state = insertText(createTabEditorState(), 'One');
-  tr = insertEmptyBlockWithSlashMenu(state, 0, 'below');
-  next = state.apply(tr);
+  const next = state.apply(tr);
   assert.equal(slashMenuOpenWithoutSlash(next), true);
   assert.equal(next.selection.$from.index(0), 1);
   assert.equal(next.doc.childCount, 2);
@@ -222,11 +211,12 @@ test('OBL-252: drawing passes hover events to the block handle layer', async () 
   assert.equal(drawingPassesHoverEvent('mousemove'), true);
 });
 
-test('OBL-231: block context menu lists Block below types after core actions', async () => {
+test('OBL-231: block context menu lists block types under Insert below', async () => {
   const { composeContextMenu, menuEntryLabels } = await loadRenderer(ctxUrl);
   const labels = menuEntryLabels(composeContextMenu('block'));
-  const insertAt = labels.indexOf('Insert');
-  const blockBelowAt = labels.indexOf('Block below');
-  const blockAboveAt = labels.indexOf('Block above');
-  assert.ok(insertAt >= 0 && blockBelowAt > insertAt && blockAboveAt > insertAt);
+  const insertAt = labels.indexOf('Insert below');
+  const emptyAt = labels.indexOf('Empty block');
+  assert.ok(insertAt >= 0 && emptyAt > insertAt);
+  const source = await readFile(path.join(root, 'src/renderer/shell/contextmenu/model.ts'), 'utf8');
+  assert.match(source, /insertBlockItems\('below'\)/);
 });

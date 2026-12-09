@@ -105,10 +105,6 @@
   position: relative;
 }
 
-.page-sheet > p.block-empty-hint::after {
-  padding-inline-start: calc(var(--size-block-gutter, 52px) * var(--page-zoom, 1));
-}
-
 .block-empty-hint::after {
   box-sizing: border-box;
   color: var(--color-text-disabled);

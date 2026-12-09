@@ -779,7 +779,13 @@ export function gapCenterY(view: EditorView, dropIndex: number): number | null {
   return (aboveRect.bottom + belowRect.top) / 2;
 }
 
-export function dropIndexFromClientY(view: EditorView, clientY: number): number {
+const DROP_INDEX_HYSTERESIS_PX = 8;
+
+export function dropIndexFromClientY(
+  view: EditorView,
+  clientY: number,
+  stickyIndex: number | null = null,
+): number {
   const { doc } = view.state;
   let bestIndex = 0;
   let bestDistance = Number.POSITIVE_INFINITY;
@@ -792,6 +798,26 @@ export function dropIndexFromClientY(view: EditorView, clientY: number): number 
     if (distance < bestDistance) {
       bestDistance = distance;
       bestIndex = index;
+    }
+  }
+  if (
+    stickyIndex !== null
+    && stickyIndex >= 0
+    && stickyIndex <= doc.childCount
+    && stickyIndex !== bestIndex
+  ) {
+    const low = Math.min(stickyIndex, bestIndex);
+    const high = Math.max(stickyIndex, bestIndex);
+  const lowerCenter = gapCenterY(view, low);
+    const upperCenter = gapCenterY(view, high);
+    if (lowerCenter !== null && upperCenter !== null) {
+      const boundary = (lowerCenter + upperCenter) / 2;
+      if (bestIndex > stickyIndex && clientY < boundary + DROP_INDEX_HYSTERESIS_PX) {
+        return stickyIndex;
+      }
+      if (bestIndex < stickyIndex && clientY > boundary - DROP_INDEX_HYSTERESIS_PX) {
+        return stickyIndex;
+      }
     }
   }
   return bestIndex;
@@ -860,7 +886,7 @@ function startBlockDragListeners(
       dragState = { sourceFrom, sourceTo, sourceIndices: sorted, dropIndex: null };
       dispatchHover(view, null, false);
     }
-    const dropIndex = dropIndexFromClientY(view, pointerY);
+    const dropIndex = dropIndexFromClientY(view, pointerY, dragState?.dropIndex ?? null);
     dragState = { sourceFrom, sourceTo, sourceIndices: sorted, dropIndex };
     setBlockDragState(view, dragState);
   }
@@ -1643,6 +1669,9 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       gutter.dataset.input = 'pointer';
     });
   }
+  grip.addEventListener('mousedown', () => {
+    hideTooltip();
+  });
   grip.addEventListener('mouseenter', () => {
     showTooltip(false);
   });
@@ -1914,11 +1943,8 @@ export function blockHandlePlugin(): Plugin {
         }
         if (tr.selectionSet && !tr.getMeta('blockHandleKeep') && !value.retainForParagraphDialog) {
           return {
-            ...value,
-            anchor: null,
-            from: null,
-            to: null,
-            drag: null,
+            ...emptyBlockHandleState(),
+            drag: value.drag,
           };
         }
         return value;
