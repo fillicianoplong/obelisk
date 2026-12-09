@@ -14,6 +14,7 @@ import { createImagePlaceholderUi, imageBytesFromTransfer, transferHasImage, typ
 import { defaultImageDrawingLayer, parseImagePayload } from './document.js';
 import { clampImageWidthInches, pageZoomFactor, pixelsPerInch, zoomedInches } from './layout.js';
 import { tableNodeViews } from '../table/view.js';
+import { blockStartPos } from '../table/position.js';
 import { cloneToolIcon } from '../drawing/icons.js';
 import { DrawingToolbar, type DrawingToolbarToolState } from '../drawing/toolbar.js';
 import { bindStrokeSurface, paintStrokeLayer } from '../drawing/stroke-surface.js';
@@ -325,11 +326,29 @@ export class ImageBlockView implements NodeView {
   }
 
   private blockIndex(): number | null {
-    const resolved = this.getPos() ?? this.view.posAtDOM(this.dom, 0);
-    if (resolved < 0) {
-      return null;
+    const fromGetPos = this.getPos();
+    const resolved = typeof fromGetPos === 'number'
+      ? fromGetPos
+      : this.view.posAtDOM(this.dom, 0);
+    if (typeof resolved !== 'number' || resolved < 0) {
+      return this.blockIndexFromDom();
     }
     return this.view.state.doc.resolve(resolved).index(0);
+  }
+
+  private blockIndexFromDom(): number | null {
+    const doc = this.view.state.doc;
+    for (let index = 0; index < doc.childCount; index += 1) {
+      const pos = blockStartPos(doc, index);
+      const nodeDom = this.view.nodeDOM(pos);
+      if (nodeDom === this.dom) {
+        return index;
+      }
+      if (nodeDom instanceof Node && nodeDom.contains(this.dom)) {
+        return index;
+      }
+    }
+    return null;
   }
 
   private runImageCommand(commandId: string): void {
@@ -514,7 +533,7 @@ export class ImageBlockView implements NodeView {
     this.dom.style.boxSizing = 'border-box';
     this.dom.style.paddingInlineStart = indentLeft > 0 ? `min(${zoomedInches(indentLeft)}, 70%)` : '';
     const orientShare = frameWidthIn > 0 ? (contentWidthIn / frameWidthIn) * 100 : 100;
-    this.orient.style.width = rotated ? `${orientShare}%` : zoomedInches(contentWidthIn);
+    this.orient.style.width = rotated ? `${orientShare}%` : `${contentWidthIn}in`;
     this.orient.style.maxWidth = '100%';
     this.orient.style.transform = orientationTransform(image);
     this.figure.style.width = '100%';

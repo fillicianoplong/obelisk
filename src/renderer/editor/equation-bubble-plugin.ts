@@ -1,16 +1,17 @@
-import { NodeSelection, Plugin } from 'prosemirror-state';
+import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { BubbleToolbar, bubbleButton } from '../blocks/bubble/bubble-toolbar.js';
 import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { deleteSelectedBlocksCommand } from './block-move-commands.js';
 import { beginEquationEditCommand } from '../blocks/equation/commands.js';
+import { isNodeSelection } from './selection-kind.js';
 
 const EQUATION_BUBBLE_LABEL = 'Equation';
 
 function equationNodeSelected(state: import('prosemirror-state').EditorState): boolean {
   const { selection } = state;
-  return selection instanceof NodeSelection
+  return isNodeSelection(selection)
     && selection.node.type.name === 'structured_block'
     && selection.node.attrs.blockType === 'formula';
 }
@@ -45,7 +46,11 @@ export function equationBubblePlugin(): Plugin {
       toolbar.register({ id: 'delete', node: del, overflowFirst: true });
       doc.body.append(toolbar.root);
 
+      let syncGeneration = 0;
       const sync = () => {
+        if (!view.dom.isConnected) {
+          return;
+        }
         const show = equationNodeSelected(view.state) && documentFocused(doc, view, toolbar.root);
         toolbar.setPortaledVisible(show);
         if (!show) {
@@ -68,11 +73,20 @@ export function equationBubblePlugin(): Plugin {
         toolbar.layout();
       };
 
+      const scheduleSync = () => {
+        const generation = ++syncGeneration;
+        queueMicrotask(() => {
+          if (generation !== syncGeneration || !view.dom.isConnected) {
+            return;
+          }
+          sync();
+        });
+      };
       const afterInteraction = (event?: Event) => {
         if (event !== undefined && bubbleInteractionTarget(event.target)) {
           return;
         }
-        queueMicrotask(sync);
+        scheduleSync();
       };
       doc.addEventListener('focusin', afterInteraction);
       doc.addEventListener('pointerup', afterInteraction, true);
@@ -83,6 +97,7 @@ export function equationBubblePlugin(): Plugin {
           sync();
         },
         destroy() {
+          syncGeneration += 1;
           doc.removeEventListener('focusin', afterInteraction);
           doc.removeEventListener('pointerup', afterInteraction, true);
           toolbar.destroy();

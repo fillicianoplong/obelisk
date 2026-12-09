@@ -1,16 +1,15 @@
-import { NodeSelection, Plugin } from 'prosemirror-state';
+import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { imageDrawModeBlockId } from '../blocks/image/draw-mode.js';
 import { tableBubbleSuppressedByOutsideClick, tableSelectionState } from '../blocks/table/selection.js';
 import { syncPortaledBubbles } from '../blocks/bubble/bubble-portal.js';
 import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
+import { createViewFrameScheduler } from '../blocks/bubble/view-frame-scheduler.js';
 import { blockGapCaretAfterBlock } from './block-gap-caret-key.js';
+import { editorViewLive } from './editor-view-live.js';
+import { isNodeSelection, isTextSelection } from './selection-kind.js';
 import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
-
-function isNodeSelection(selection: unknown): selection is NodeSelection {
-  return typeof NodeSelection === 'function' && selection instanceof NodeSelection;
-}
 
 const TOOLBAR_PRIORITY = [
   'Table',
@@ -28,6 +27,14 @@ const TOOLBAR_PRIORITY = [
 
 function preferredToolbarLabel(view: EditorView): string | null {
   const selection = view.state.selection;
+  if (isTextSelection(selection)) {
+    for (let depth = selection.$from.depth; depth > 0; depth -= 1) {
+      const name = selection.$from.node(depth).type.name;
+      if (name === 'paragraph' || name === 'heading' || name === 'blockquote') {
+        return 'Document formatting';
+      }
+    }
+  }
   if (isNodeSelection(selection) && selection.node.type.name === 'structured_block') {
     const blockType = selection.node.attrs.blockType;
     if (blockType === 'drawing') {
@@ -116,6 +123,9 @@ function pickActiveBubble(view: EditorView, doc: Document): HTMLElement | null {
 }
 
 function syncBlockToolbarDock(view: EditorView): void {
+  if (!editorViewLive(view)) {
+    return;
+  }
   const doc = view.dom.ownerDocument;
   if (!globalToolbarEnabled(doc)) {
     return;
@@ -160,6 +170,22 @@ function syncBlockToolbarDock(view: EditorView): void {
   });
 }
 
+function diagramBlockSelected(view: EditorView): boolean {
+  if (structuredBlockSelected(view, 'diagram')) {
+    return true;
+  }
+  const active = view.dom.ownerDocument.activeElement;
+  if (active instanceof Node) {
+    const block = active instanceof HTMLElement
+      ? active.closest('.diagram-block')
+      : active.parentElement?.closest('.diagram-block');
+    if (block instanceof HTMLElement && block.contains(active)) {
+      return active.closest('.diagram-surface, .diagram-block-host, .diagram-block') !== null;
+    }
+  }
+  return false;
+}
+
 function drawingBlockSelected(view: EditorView): boolean {
   if (structuredBlockSelected(view, 'drawing')) {
     return true;
@@ -194,11 +220,6 @@ function structuredBlockSelected(view: EditorView, blockType: string): boolean {
 
 function parkDrawingToolbarsUnlessSelected(view: EditorView, doc: Document): void {
   const drawingSelected = drawingBlockSelected(view);
-  if (!drawingSelected) {
-    for (const block of doc.querySelectorAll<HTMLElement>('.drawing-block')) {
-      block.classList.remove('ProseMirror-selectednode');
-    }
-  }
   for (const toolbar of doc.querySelectorAll<HTMLElement>('.bubble[aria-label="Drawing tools"]')) {
     if (drawingSelected) {
       continue;
@@ -206,12 +227,7 @@ function parkDrawingToolbarsUnlessSelected(view: EditorView, doc: Document): voi
     toolbar.classList.remove('bubble--shown', 'bubble--docked', 'bubble--portaled');
     parkBubble(toolbar);
   }
-  const diagramSelected = structuredBlockSelected(view, 'diagram');
-  if (!diagramSelected) {
-    for (const block of doc.querySelectorAll<HTMLElement>('.diagram-block')) {
-      block.classList.remove('ProseMirror-selectednode');
-    }
-  }
+  const diagramSelected = diagramBlockSelected(view);
   for (const toolbar of doc.querySelectorAll<HTMLElement>('.bubble[aria-label="Diagram"]')) {
     if (diagramSelected) {
       continue;
@@ -222,6 +238,9 @@ function parkDrawingToolbarsUnlessSelected(view: EditorView, doc: Document): voi
 }
 
 export function syncGlobalBlockToolbar(view: EditorView): void {
+  if (!editorViewLive(view)) {
+    return;
+  }
   const doc = view.dom.ownerDocument;
   parkDrawingToolbarsUnlessSelected(view, doc);
   syncBlockToolbarDock(view);
@@ -229,31 +248,54 @@ export function syncGlobalBlockToolbar(view: EditorView): void {
 
 export function globalBlockToolbarPlugin(): Plugin {
   return new Plugin({
-    view(view) {
-      const doc = view.dom.ownerDocument;
+    view(editorView) {
+      const doc = editorView.dom.ownerDocument;
+      const frameScheduler = createViewFrameScheduler(doc);
+      let runGeneration = 0;
       // The first click or focus into a block must switch the tools. Bubble
       // visibility is computed after the click's own selection update, so
       // refresh it again before choosing which bubble to dock.
       const run = () => {
-        syncPortaledBubbles(view);
-        syncGlobalBlockToolbar(view);
+        if (!editorViewLive(editorView)) {
+          return;
+        }
+        syncPortaledBubbles(editorView);
+        syncGlobalBlockToolbar(editorView);
+      };
+      const scheduleRun = () => {
+        if (!editorViewLive(editorView)) {
+          return;
+        }
+        const generation = ++runGeneration;
+        queueMicrotask(() => {
+          if (generation !== runGeneration || !editorViewLive(editorView)) {
+            return;
+          }
+          run();
+        });
+        frameScheduler.schedule(() => {
+          if (generation !== runGeneration || !editorViewLive(editorView)) {
+            return;
+          }
+          run();
+        });
       };
       const afterInteraction = (event?: Event) => {
         if (event !== undefined && bubbleInteractionTarget(event.target)) {
           return;
         }
-        queueMicrotask(run);
-        scheduleFrame(doc, run);
+        scheduleRun();
       };
       doc.addEventListener('focusin', afterInteraction);
       doc.addEventListener('pointerup', afterInteraction, true);
-      queueMicrotask(run);
+      scheduleRun();
       return {
         update() {
-          queueMicrotask(run);
-          scheduleFrame(doc, run);
+          scheduleRun();
         },
         destroy() {
+          runGeneration += 1;
+          frameScheduler.cancelAll();
           doc.removeEventListener('focusin', afterInteraction);
           doc.removeEventListener('pointerup', afterInteraction, true);
           const row = doc.querySelector('[data-global-toolbar-row]');

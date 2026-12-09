@@ -1,5 +1,6 @@
-import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { blockGapCaretAfterBlock } from '../../editor/block-gap-caret-key.js';
+import { isNodeSelection } from '../../editor/selection-kind.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { dockBubbleRoot, globalToolbarEnabled } from './global-toolbar-dock.js';
 import { syncBlockFocusRing } from './block-focus.js';
@@ -110,6 +111,9 @@ function syncTableHostChrome(registration: PortaledBubbleRegistration, view: Edi
 }
 
 export function syncPortaledBubbles(view: EditorView): void {
+  if (!view.dom.isConnected) {
+    return;
+  }
   for (const registration of registrations) {
     ensurePortaledMount(registration);
     let show = false;
@@ -126,9 +130,10 @@ export function syncPortaledBubbles(view: EditorView): void {
       const hostAtActive = active !== null && view.dom.children[active.blockIndex] === registration.host;
       const nodeSelected = registration.host.classList.contains('ProseMirror-selectednode');
       const selection = view.state.selection;
-      const otherBlock = selection instanceof NodeSelection
+      const otherBlock = isNodeSelection(selection)
         && selection.node.type.name === 'structured_block'
-        && selection.node.attrs.blockType !== 'table';
+        && selection.node.attrs.blockType !== 'table'
+        && !blockGapCaretAfterBlock(view.state, selection.$from.index(0));
       const cellActive = active !== null
         && (hostAtActive
           || (blockIndex !== null && active.blockIndex === blockIndex)

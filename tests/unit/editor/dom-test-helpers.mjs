@@ -67,21 +67,36 @@ function stubAnimationFrame(window) {
   window.__obeliskTestRaf = true;
   let scheduled = false;
   const queue = [];
+  const pending = new Map();
+  let nextRafId = 1;
   window.requestAnimationFrame = (callback) => {
-    queue.push(callback);
+    const id = nextRafId;
+    nextRafId += 1;
+    pending.set(id, callback);
+    queue.push(id);
     if (!scheduled) {
       scheduled = true;
       setTimeout(() => {
         scheduled = false;
         const batch = queue.splice(0);
-        for (const fn of batch) {
-          fn(0);
+        for (const frameId of batch) {
+          const fn = pending.get(frameId);
+          pending.delete(frameId);
+          if (typeof fn === 'function') {
+            fn(0);
+          }
         }
       }, 0);
     }
-    return queue.length;
+    return id;
   };
-  window.cancelAnimationFrame = () => {};
+  window.cancelAnimationFrame = (id) => {
+    pending.delete(id);
+    const index = queue.indexOf(id);
+    if (index >= 0) {
+      queue.splice(index, 1);
+    }
+  };
 }
 
 function stubEditorViewport(window) {

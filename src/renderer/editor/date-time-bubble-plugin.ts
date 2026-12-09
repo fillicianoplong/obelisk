@@ -35,10 +35,10 @@ export function dateTimeBubblePlugin(): Plugin {
         view.focus();
       };
       for (const entry of [
-        { id: 'date-time-edit', label: 'Edit date', icon: 'Calendar' },
-        { id: 'date-time-format', label: 'Date format', icon: 'Settings2' },
+        { id: 'date-time-edit', label: 'Edit', icon: 'Calendar' },
+        { id: 'date-time-format', label: 'Format', icon: 'Settings2' },
         { id: 'date-time-convert', label: 'Convert to text', icon: 'CaseSensitive' },
-        { id: 'date-time-remove', label: 'Remove date', icon: 'Trash2' },
+        { id: 'date-time-remove', label: 'Remove', icon: 'Trash2' },
       ] as const) {
         const button = bubbleButton(doc, { label: entry.label, icon: entry.icon, title: entry.label });
         button.addEventListener('mousedown', (event) => event.preventDefault());

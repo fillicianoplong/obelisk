@@ -161,6 +161,12 @@ export class ShapeDiagramSession {
     this.onPointerMove = (event) => this.pointerMove(event);
     this.onPointerUp = (event) => this.pointerUp(event);
     this.svg.addEventListener('pointerdown', this.onPointerDown);
+    this.svg.addEventListener('mousedown', (event) => {
+      if (event.button !== 0) {
+        return;
+      }
+      this.activate();
+    });
     this.svg.addEventListener('pointermove', this.onPointerMove);
     this.svg.addEventListener('pointerup', this.onPointerUp);
     this.svg.addEventListener('pointercancel', this.onPointerUp);
@@ -179,7 +185,7 @@ export class ShapeDiagramSession {
       }
       this.activate();
     });
-    this.dom.addEventListener('mousedown', (event) => {
+    const onBlockMouse = (event: MouseEvent) => {
       if (event.button !== 0) {
         return;
       }
@@ -192,7 +198,9 @@ export class ShapeDiagramSession {
       }
       this.view.focus();
       this.activate();
-    }, true);
+    };
+    this.dom.addEventListener('mousedown', onBlockMouse, true);
+    this.dom.addEventListener('mouseup', onBlockMouse, true);
     view.dom.addEventListener('keydown', this.onKeyDown, true);
     this.render();
   }
@@ -207,10 +215,10 @@ export class ShapeDiagramSession {
     }
     this.node = node;
     const selection = this.view.state.selection;
-    const pos = this.getPos();
+    const pos = this.selectionPos();
     const blockIndex = this.blockIndex();
     const nodeSelected = selection instanceof NodeSelection
-      && typeof pos === 'number'
+      && pos !== null
       && selection.from === pos
       && (blockIndex === null || !blockGapCaretAfterBlock(this.view.state, blockIndex));
     if (nodeSelected) {
@@ -871,7 +879,7 @@ export class ShapeDiagramSession {
     if (selection instanceof NodeSelection && selection.from === pos) {
       if (blockIndex !== null && blockGapCaretAfterBlock(this.view.state, blockIndex)) {
         this.view.dispatch(clearBlockGapCaret(this.view.state.tr).setMeta('pointer', true));
-        queueMicrotask(() => this.selectNode());
+        this.selectNode();
         return;
       }
       this.dock();
@@ -899,11 +907,29 @@ export class ShapeDiagramSession {
   }
 
   private blockIndex(): number | null {
-    const resolved = this.getPos() ?? this.view.posAtDOM(this.dom, 0);
-    if (resolved < 0) {
-      return null;
+    const fromGetPos = this.getPos();
+    const resolved = typeof fromGetPos === 'number'
+      ? fromGetPos
+      : this.view.posAtDOM(this.dom, 0);
+    if (typeof resolved !== 'number' || resolved < 0) {
+      return this.blockIndexFromDom();
     }
     return this.view.state.doc.resolve(resolved).index(0);
+  }
+
+  private blockIndexFromDom(): number | null {
+    const doc = this.view.state.doc;
+    for (let index = 0; index < doc.childCount; index += 1) {
+      const pos = blockStartPos(doc, index);
+      const nodeDom = this.view.nodeDOM(pos);
+      if (nodeDom === this.dom) {
+        return index;
+      }
+      if (nodeDom instanceof Node && nodeDom.contains(this.dom)) {
+        return index;
+      }
+    }
+    return null;
   }
 
   private dock(): void {

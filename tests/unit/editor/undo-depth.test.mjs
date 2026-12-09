@@ -70,6 +70,7 @@ test('101 undo groups keep the first edit after 100 Ctrl+Z undos (FR-37)', async
     editorUndo(view);
     assert.equal(view.state.doc.textContent, '');
   } finally {
+    view.destroy();
     restore();
   }
 });
@@ -98,6 +99,7 @@ test('Save keeps undo history and Ctrl+Z undoes the last edit (FR-37)', async ()
     editorUndo(view);
     assert.equal(view.state.doc.textContent, 'H');
   } finally {
+    view.destroy();
     restore();
   }
 });
@@ -128,6 +130,7 @@ test('a reopened tab has no undo history (FR-37)', async () => {
     assert.equal(reopenView.state.doc.textContent, textBefore);
     reopenView.destroy();
   } finally {
+    view.destroy();
     restore();
   }
 });

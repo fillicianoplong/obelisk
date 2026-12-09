@@ -1,4 +1,4 @@
-import { NodeSelection, Plugin, TextSelection } from 'prosemirror-state';
+import { Plugin } from 'prosemirror-state';
 import { colorPickerOpen } from '../blocks/bubble/color-swatch-menu.js';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -8,15 +8,17 @@ import { registerSharedTextFormatTools, syncSharedTextFormatTools } from '../blo
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { caretBlockIndex } from './block-handle-plugin.js';
 import { editorMenuCommand } from './menu-commands.js';
+import { runWithSynchronousEditorUpdate } from './flush.js';
+import { isNodeSelection, isTextSelection } from './selection-kind.js';
 
 const FORMAT_BUBBLE_LABEL = 'Document formatting';
 
 function caretInCodeBlock(state: EditorState): boolean {
   const { selection } = state;
-  if (selection instanceof NodeSelection) {
+  if (isNodeSelection(selection)) {
     return selection.node.type.spec.code === true;
   }
-  return selection instanceof TextSelection && selection.$from.parent.type.spec.code === true;
+  return isTextSelection(selection) && selection.$from.parent.type.spec.code === true;
 }
 
 function caretInSharedFormatContext(state: EditorState): boolean {
@@ -24,13 +26,13 @@ function caretInSharedFormatContext(state: EditorState): boolean {
   if (tableSelectionState(state).active !== null || caretInCodeBlock(state)) {
     return false;
   }
-  if (selection instanceof NodeSelection) {
+  if (isNodeSelection(selection)) {
     if (selection.node.type.name === 'structured_block') {
       return false;
     }
     return selection.node.isTextblock;
   }
-  if (!(selection instanceof TextSelection)) {
+  if (!isTextSelection(selection)) {
     return false;
   }
   return selection.$from.parent.isTextblock;
@@ -66,6 +68,7 @@ export function textFormatBubblePlugin(): Plugin {
       const toolbar = new BubbleToolbar({ ariaLabel: FORMAT_BUBBLE_LABEL, ownerDocument: doc });
       toolbar.root.classList.add('text-format-bubble');
       const run = (menuId: string) => {
+        view.focus();
         if (menuId.startsWith('block-turn-into-')) {
           const index = caretBlockIndex(view.state);
           const node = index >= 0 && index < view.state.doc.childCount ? view.state.doc.child(index) : null;
@@ -81,13 +84,44 @@ export function textFormatBubblePlugin(): Plugin {
             return;
           }
         }
-        editorMenuCommand(menuId)?.(view.state, view.dispatch.bind(view), view);
+        runWithSynchronousEditorUpdate(() => {
+          editorMenuCommand(menuId)?.(view.state, view.dispatch.bind(view), view);
+        });
         view.focus();
       };
       registerSharedTextFormatTools(toolbar, doc, run, view);
       doc.body.append(toolbar.root);
+      const onToolbarMouseUp = (event: MouseEvent) => {
+        if (event.button !== 0) {
+          return;
+        }
+        const target = event.target;
+        if (target === null || typeof target !== 'object' || !('closest' in target)) {
+          return;
+        }
+        const row = doc.querySelector('[data-global-toolbar-row]');
+        if (!(row instanceof HTMLElement)) {
+          return;
+        }
+        const element = target as { closest: (selector: string) => HTMLElement | null };
+        if (typeof element.closest !== 'function') {
+          return;
+        }
+        if (!row.contains(target as unknown as Node)) {
+          return;
+        }
+        const control = element.closest('[data-obelisk-menu]');
+        const menuId = control?.dataset.obeliskMenu;
+        if (menuId !== undefined && menuId.length > 0) {
+          run(menuId);
+        }
+      };
+      doc.addEventListener('mouseup', onToolbarMouseUp, true);
 
       const sync = () => {
+        if (!view.dom.isConnected) {
+          return;
+        }
         const show = caretInSharedFormatContext(view.state) && documentFocused(doc, view);
         toolbar.setPortaledVisible(show);
         if (!show) {
@@ -123,6 +157,7 @@ export function textFormatBubblePlugin(): Plugin {
           sync();
         },
         destroy() {
+          doc.removeEventListener('mouseup', onToolbarMouseUp, true);
           doc.removeEventListener('focusin', onFocusIn);
           toolbar.destroy();
           toolbar.root.remove();
