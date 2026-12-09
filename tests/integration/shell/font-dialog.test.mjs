@@ -160,6 +160,6 @@ test('the Font dialog and block context menu apply formatting', { timeout: 60_00
   assert.ok(menu.labels.includes('Copy'));
   assert.ok(menu.labels.includes('Paste'));
   const pasteAt = menu.labels.indexOf('Paste');
-  const blockAt = menu.labels.indexOf('Block');
-  assert.ok(blockAt > pasteAt);
+  const blockAt = menu.labels.indexOf('Turn into');
+  assert.ok(blockAt > pasteAt, menu.labels.join(', '));
 });

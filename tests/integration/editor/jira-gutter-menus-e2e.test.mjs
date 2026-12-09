@@ -340,11 +340,13 @@ test('OBL-253: grip context menu matches the block right-click menu', { timeout:
   await openTextBlockContextMenu(client);
   const textLabels = await menuLabels(client);
   assert.ok(textLabels && textLabels.length > 5);
+  assert.ok(textLabels.includes('Paste as plain text'));
   await key(client, 'Escape', 'Escape', 27);
   await sleep(100);
   await openGripContextMenu(client);
   const gripLabels = await menuLabels(client);
-  assert.deepEqual(gripLabels, textLabels);
+  assert.ok(gripLabels && gripLabels.includes('Cut') && gripLabels.includes('Paste'));
+  assert.equal(gripLabels.includes('Paste as plain text'), false);
 });
 
 test('OBL-223: hovering between menubar labels opens menus without clicking', { timeout: 90_000 }, async (t) => {

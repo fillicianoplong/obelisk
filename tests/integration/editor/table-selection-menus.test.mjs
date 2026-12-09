@@ -381,7 +381,7 @@ test('paragraph grip context menu enables Turn into targets', { timeout: 90_000 
   const turnIntoIdx = menu.labels.indexOf('Turn into');
   const paraMenuIdx = menu.labels.indexOf('Paragraph');
   assert.ok(turnIntoIdx >= 0 && paraMenuIdx > turnIntoIdx, `block actions precede paragraph items (${JSON.stringify(menu.labels)})`);
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < 8; i += 1) {
     await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
     await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
     await sleep(40);
