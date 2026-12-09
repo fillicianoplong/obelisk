@@ -55,6 +55,12 @@ export function checklistClickPlugin(): Plugin {
           }
           return checklistToggleFromEvent(view, event);
         },
+        click(view, event) {
+          if (!(event instanceof MouseEvent) || event.button !== 0) {
+            return false;
+          }
+          return checklistToggleFromEvent(view, event);
+        },
       },
     },
   });
