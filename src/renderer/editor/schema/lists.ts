@@ -1,5 +1,6 @@
 import type { NodeSpec } from 'prosemirror-model';
 import { checklistItemAttrs, listAttrs, listItemAttrs } from './attrs.js';
+import { parseSpacingLayoutFromDom, spacingLayoutDomAttrs } from './layout-dom.js';
 
 const listItemSpec: NodeSpec = {
   content: 'inline*',
@@ -9,10 +10,17 @@ const listItemSpec: NodeSpec = {
     if (!(dom instanceof HTMLElement)) {
       return false;
     }
-    return { level: Number(dom.dataset.level ?? 0) };
+    return {
+      level: Number(dom.dataset.level ?? 0),
+      ...parseSpacingLayoutFromDom(dom),
+    };
   } }],
   toDOM(node) {
-    return ['li', { 'data-list-item': 'true', 'data-level': node.attrs.level }, 0];
+    return ['li', {
+      'data-list-item': 'true',
+      'data-level': node.attrs.level,
+      ...spacingLayoutDomAttrs(node.attrs),
+    }, 0];
   },
 };
 
@@ -27,6 +35,7 @@ const checklistItemSpec: NodeSpec = {
     return {
       level: Number(dom.dataset.level ?? 0),
       checked: dom.dataset.checked === 'true',
+      ...parseSpacingLayoutFromDom(dom),
     };
   } }],
   toDOM(node) {
@@ -34,6 +43,7 @@ const checklistItemSpec: NodeSpec = {
       'data-checklist-item': 'true',
       'data-level': node.attrs.level,
       'data-checked': node.attrs.checked ? 'true' : 'false',
+      ...spacingLayoutDomAttrs(node.attrs),
     }, 0];
   },
 };

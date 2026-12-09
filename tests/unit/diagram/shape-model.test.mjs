@@ -273,7 +273,7 @@ test('dragging on the canvas places a shape and delete removes it', async () => 
   inline.dispatchEvent(new window.Event('blur'));
   const typed = JSON.parse(view.state.doc.child(0).attrs.payload).canvas;
   assert.equal(typed.shapes[0].text, 'Hello');
-  session.dom.querySelector('[aria-label="Fill colour"]').click();
+  session.dom.querySelector('[aria-label="Fill"]').click();
   document.querySelector('[aria-label="#DBEAFE"]').click();
   const filled = JSON.parse(view.state.doc.child(0).attrs.payload).canvas;
   assert.equal(filled.shapes[0].fill, '#DBEAFE');

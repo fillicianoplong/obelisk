@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseHTML } from 'linkedom';
 import { EditorView } from 'prosemirror-view';
 import { loadRenderer } from '../editor/load-renderer.mjs';
-import { prepareEditorDom } from '../editor/dom-test-helpers.mjs';
+import { prepareEditorDom, runEditorKeyDown } from '../editor/dom-test-helpers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.url);
@@ -388,7 +388,7 @@ test('Escape in the document closes find and leaves the cursor, unless a menu is
     menu.remove();
 
     await mounted.act(async () => {
-      dispatchKey(mounted.view.dom, 'Escape');
+      runEditorKeyDown(mounted.view, 'Escape');
     });
     assert.equal(mounted.findCommands.snapshot(mounted.view.state).open, false);
     assert.equal(mounted.document.querySelector('.find-match'), null);

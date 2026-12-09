@@ -121,7 +121,7 @@ test('AC-10: Equation reference samples render live and a broken fraction shows 
         if (!block) {
           return 'no block';
         }
-        block.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+        block.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0 }));
         const field = document.querySelector('[data-equation-dialog] textarea');
         if (!field) {
           return 'no dialog';

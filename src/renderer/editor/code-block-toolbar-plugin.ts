@@ -1,4 +1,4 @@
-import { NodeSelection, Plugin, TextSelection } from 'prosemirror-state';
+import { Plugin, TextSelection } from 'prosemirror-state';
 import { colorPickerOpen } from '../blocks/bubble/color-swatch-menu.js';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -8,6 +8,7 @@ import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubb
 import { CODE_LANGUAGE_OPTIONS } from './code-highlight.js';
 import { formatMenuCommand } from './format-commands.js';
 import { codeArrowMove } from './keymap/code-tab.js';
+import { isNodeSelection, isTextSelection } from './selection-kind.js';
 
 const CODE_BUBBLE_LABEL = 'Code';
 
@@ -18,7 +19,7 @@ interface CodeBlockHit {
 
 function foreignStructuredBlockSelected(state: EditorState): boolean {
   const { selection } = state;
-  return selection instanceof NodeSelection
+  return isNodeSelection(selection)
     && selection.node.type.name === 'structured_block';
 }
 
@@ -27,11 +28,11 @@ function codeBlockHit(state: EditorState): CodeBlockHit | null {
     return null;
   }
   const { selection } = state;
-  if (selection instanceof NodeSelection && selection.node.type.spec.code === true) {
+  if (isNodeSelection(selection) && selection.node.type.spec.code === true) {
     const language = typeof selection.node.attrs.language === 'string' ? selection.node.attrs.language : '';
     return { pos: selection.from, language };
   }
-  if (!(selection instanceof TextSelection) || selection.$from.parent.type.spec.code !== true) {
+  if (!isTextSelection(selection) || selection.$from.parent.type.spec.code !== true) {
     return null;
   }
   const language = typeof selection.$from.parent.attrs.language === 'string'
@@ -188,7 +189,11 @@ export function codeBlockToolbarPlugin(): Plugin {
       toolbar.register({ id: 'code-language', node: wrap, pinned: true });
       doc.body.append(toolbar.root);
 
+      let syncGeneration = 0;
       const sync = () => {
+        if (!view.dom.isConnected) {
+          return;
+        }
         const hit = codeBlockHit(view.state);
         const show = hit !== null
           && documentFocused(doc, view, toolbar.root)
@@ -219,14 +224,24 @@ export function codeBlockToolbarPlugin(): Plugin {
         syncSharedTextFormatTools(toolbar.root, view.state);
       };
 
-      doc.addEventListener('focusin', sync);
+      const onFocusIn = () => {
+        const generation = ++syncGeneration;
+        queueMicrotask(() => {
+          if (generation !== syncGeneration || !view.dom.isConnected) {
+            return;
+          }
+          sync();
+        });
+      };
+      doc.addEventListener('focusin', onFocusIn);
       sync();
       return {
         update() {
           sync();
         },
         destroy() {
-          doc.removeEventListener('focusin', sync);
+          syncGeneration += 1;
+          doc.removeEventListener('focusin', onFocusIn);
           select.removeEventListener('keydown', forwardArrowToCode);
           doc.removeEventListener('keydown', forwardArrowToCode, true);
           win?.removeEventListener('keydown', forwardArrowToCode, true);

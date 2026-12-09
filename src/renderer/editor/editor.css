@@ -223,6 +223,12 @@
   color: var(--color-code-attribute);
 }
 
+.page-sheet pre[data-code-block] ::selection,
+.page-sheet pre[data-code-block] *::selection {
+  background: var(--color-selection);
+  color: currentColor;
+}
+
 .page-sheet pre[data-code-block].block-is-hovered {
   background: var(--color-surface-subtle);
   border-color: var(--color-border-subtle);

@@ -60,7 +60,47 @@ function wireDocumentSelection(document, window) {
   window.getSelection = getSelection;
 }
 
+function stubAnimationFrame(window) {
+  if (window.__obeliskTestRaf === true) {
+    return;
+  }
+  window.__obeliskTestRaf = true;
+  let scheduled = false;
+  const queue = [];
+  const pending = new Map();
+  let nextRafId = 1;
+  window.requestAnimationFrame = (callback) => {
+    const id = nextRafId;
+    nextRafId += 1;
+    pending.set(id, callback);
+    queue.push(id);
+    if (!scheduled) {
+      scheduled = true;
+      setTimeout(() => {
+        scheduled = false;
+        const batch = queue.splice(0);
+        for (const frameId of batch) {
+          const fn = pending.get(frameId);
+          pending.delete(frameId);
+          if (typeof fn === 'function') {
+            fn(0);
+          }
+        }
+      }, 0);
+    }
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => {
+    pending.delete(id);
+    const index = queue.indexOf(id);
+    if (index >= 0) {
+      queue.splice(index, 1);
+    }
+  };
+}
+
 function stubEditorViewport(window) {
+  stubAnimationFrame(window);
   if (typeof window.innerHeight !== 'number') {
     window.innerHeight = 768;
   }

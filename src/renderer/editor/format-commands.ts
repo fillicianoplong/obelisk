@@ -2,6 +2,7 @@ import { chainCommands, toggleMark } from 'prosemirror-commands';
 import type { MarkType } from 'prosemirror-model';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import {
+  DEFAULT_FONT_FAMILY,
   DEFAULT_FONT_SIZE,
   DEFAULT_HIGHLIGHT_COLOR,
   DEFAULT_TEXT_COLOR,
@@ -11,9 +12,13 @@ import {
   pickedColor,
 } from './format/reference.js';
 import { paragraphMenuCommand } from './paragraph-format-commands.js';
+import { diagramLayoutMenuCommand } from '../blocks/diagram/commands.js';
+import { drawingLayoutMenuCommand } from '../blocks/drawing/commands.js';
 import { imageLayoutMenuCommand } from '../blocks/image/commands.js';
+import { signatureMenuCommand } from '../blocks/signature/commands.js';
 import { tableFormatMenuCommand } from '../blocks/table/format-commands.js';
 import { tableSelectionRange } from '../blocks/table/selection.js';
+import { isTextSelection } from './selection-kind.js';
 
 const CHARACTER_MARK_TYPES = [
   'bold',
@@ -73,6 +78,55 @@ function setMark(name: CharacterMarkName, attrs: Record<string, unknown>): Comma
     }
     if (dispatch) {
       dispatch(state.tr.addMark(from, to, type.create(attrs)));
+    }
+    return true;
+  };
+}
+
+/** Replace a single character mark on the selection or stored marks (font dialog style). */
+function setCharacterMark(name: 'fontFamily' | 'fontSize', attrs: Record<string, unknown>): Command {
+  return (state, dispatch) => {
+    const type = schemaMark(state, name);
+    if (type === null) {
+      return false;
+    }
+    const { empty, from, to } = state.selection;
+    const tr = state.tr;
+    const add = (): void => {
+      if (name === 'fontFamily') {
+        const family = attrs.family;
+        if (typeof family === 'string' && family !== DEFAULT_FONT_FAMILY) {
+          tr.addMark(from, to, type.create({ family }));
+        }
+        return;
+      }
+      const pt = Number(attrs.pt);
+      if (Number.isFinite(pt) && pt > 0 && pt !== DEFAULT_FONT_SIZE) {
+        tr.addMark(from, to, type.create({ pt }));
+      }
+    };
+    const addStored = (): void => {
+      if (name === 'fontFamily') {
+        const family = attrs.family;
+        if (typeof family === 'string' && family !== DEFAULT_FONT_FAMILY) {
+          tr.addStoredMark(type.create({ family }));
+        }
+        return;
+      }
+      const pt = Number(attrs.pt);
+      if (Number.isFinite(pt) && pt > 0 && pt !== DEFAULT_FONT_SIZE) {
+        tr.addStoredMark(type.create({ pt }));
+      }
+    };
+    if (!empty && from < to) {
+      tr.removeMark(from, to, type);
+      add();
+    } else {
+      tr.removeStoredMark(type);
+      addStored();
+    }
+    if (dispatch) {
+      dispatch(tr);
     }
     return true;
   };
@@ -147,14 +201,48 @@ export function stepFontSize(state: EditorState, larger: boolean): EditorState |
   return applyCommand(state, stepFontSizeCommand(larger));
 }
 
-export function formatMenuCommand(menuId: string): Command | null {
-  const imageLayout = imageLayoutMenuCommand(menuId);
-  const paragraph = paragraphMenuCommand(menuId);
-  if (imageLayout !== null && paragraph !== null) {
-    return chainCommands(imageLayout, paragraph);
+function signatureLayoutMenuCommand(menuId: string): Command | null {
+  if (
+    menuId !== 'format-align-left'
+    && menuId !== 'format-align-center'
+    && menuId !== 'format-align-right'
+    && menuId !== 'format-indent-increase'
+    && menuId !== 'format-indent-decrease'
+  ) {
+    return null;
   }
-  if (imageLayout !== null) {
-    return imageLayout;
+  return signatureMenuCommand(menuId);
+}
+
+function structuredLayoutMenuCommand(menuId: string): Command | null {
+  const candidates = [
+    drawingLayoutMenuCommand(menuId),
+    diagramLayoutMenuCommand(menuId),
+    imageLayoutMenuCommand(menuId),
+    signatureLayoutMenuCommand(menuId),
+  ].filter((command): command is Command => command !== null);
+  if (candidates.length === 0) {
+    return null;
+  }
+  if (candidates.length === 1) {
+    return candidates[0];
+  }
+  return chainCommands(...candidates);
+}
+
+export function formatMenuCommand(menuId: string): Command | null {
+  const blockLayout = structuredLayoutMenuCommand(menuId);
+  const paragraph = paragraphMenuCommand(menuId);
+  if (blockLayout !== null && paragraph !== null) {
+    return (state, dispatch, view) => {
+      if (isTextSelection(state.selection)) {
+        return paragraph(state, dispatch, view);
+      }
+      return blockLayout(state, dispatch, view);
+    };
+  }
+  if (blockLayout !== null) {
+    return blockLayout;
   }
   if (paragraph !== null) {
     return paragraph;
@@ -168,11 +256,11 @@ export function formatMenuCommand(menuId: string): Command | null {
   }
   const font = fontFamilyFromMenuId(menuId);
   if (font !== null) {
-    return setMark('fontFamily', { family: font });
+    return setCharacterMark('fontFamily', { family: font });
   }
   const size = fontSizeFromMenuId(menuId);
   if (size !== null) {
-    return setMark('fontSize', { pt: size });
+    return setCharacterMark('fontSize', { pt: size });
   }
   const toggles: Record<string, CharacterMarkName> = {
     'format-bold': 'bold',

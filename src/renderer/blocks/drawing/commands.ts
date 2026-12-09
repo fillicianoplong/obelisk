@@ -7,8 +7,14 @@ import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
 import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
+import { INDENT_LEFT_MAX_IN, INDENT_LEFT_MIN_IN, stepIndentInches } from '../../editor/format/reference.js';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
 import { blockStartPos } from '../table/position.js';
+import {
+  layoutFieldsToJson,
+  structuredAlignFromRecord,
+  structuredIndentsFromRecord,
+} from '../structured/block-layout-payload.js';
 import {
   defaultDrawingBody,
   drawingBlockFromPayload,
@@ -208,19 +214,98 @@ export function drawingCommandEnabled(state: EditorState, menuId: string): boole
   return false;
 }
 
+export function applyDrawingAlignCommand(align: 'left' | 'center' | 'right'): Command {
+  return (state, dispatch) => {
+    const index = selectedDrawingIndex(state);
+    if (index === null) {
+      return false;
+    }
+    const tr = withDrawingAt(state, index, (drawing) => ({
+      ...drawing,
+      align: align === 'left' ? undefined : align,
+    }));
+    if (tr === null) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(tr);
+    }
+    return true;
+  };
+}
+
+export function stepDrawingIndentCommand(deltaSteps: number): Command {
+  return (state, dispatch) => {
+    const index = selectedDrawingIndex(state);
+    if (index === null) {
+      return false;
+    }
+    const tr = withDrawingAt(state, index, (drawing) => {
+      const current = Number(drawing.indents?.left ?? 0);
+      const next = stepIndentInches(current, deltaSteps, INDENT_LEFT_MIN_IN, INDENT_LEFT_MAX_IN);
+      if (next === current) {
+        return null;
+      }
+      const right = Number(drawing.indents?.right ?? 0);
+      const first = Number(drawing.indents?.first ?? 0);
+      const hanging = Number(drawing.indents?.hanging ?? 0);
+      const indents = next === 0 && right === 0 && first === 0 && hanging === 0
+        ? undefined
+        : {
+            left: next,
+            first,
+            hanging,
+            ...(right !== 0 ? { right } : {}),
+          };
+      return { ...drawing, indents };
+    });
+    if (tr === null) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(tr);
+    }
+    return true;
+  };
+}
+
+export function drawingLayoutMenuCommand(menuId: string): Command | null {
+  if (menuId === 'format-align-left') {
+    return applyDrawingAlignCommand('left');
+  }
+  if (menuId === 'format-align-center') {
+    return applyDrawingAlignCommand('center');
+  }
+  if (menuId === 'format-align-right') {
+    return applyDrawingAlignCommand('right');
+  }
+  if (menuId === 'format-indent-increase') {
+    return stepDrawingIndentCommand(1);
+  }
+  if (menuId === 'format-indent-decrease') {
+    return stepDrawingIndentCommand(-1);
+  }
+  return null;
+}
+
 export function drawingBlockJsonFromAttrs(
   blockId: string,
   attrs: Record<string, unknown>,
 ): JsonObject {
   const payload = parsePayload(attrs.payload);
   const merged = payload ?? {};
-  return {
+  const json: JsonObject = {
     type: 'drawing',
     id: blockId,
     width: typeof merged.width === 'number' ? Math.round(merged.width) : DEFAULT_DRAWING_WIDTH,
     height: typeof merged.height === 'number' ? Math.round(merged.height) : DEFAULT_DRAWING_HEIGHT,
     strokes: Array.isArray(merged.strokes) ? merged.strokes : [],
   };
+  Object.assign(json, layoutFieldsToJson(
+    structuredAlignFromRecord(merged),
+    structuredIndentsFromRecord(merged),
+  ));
+  return json;
 }
 
 export function createDrawingNode(

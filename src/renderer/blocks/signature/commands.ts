@@ -152,6 +152,27 @@ export function signatureMenuCommand(menuId: string): Command | null {
       return true;
     };
   }
+  if (menuId === 'format-align-left' || menuId === 'format-align-center' || menuId === 'format-align-right') {
+    const align = menuId === 'format-align-center'
+      ? 'center'
+      : menuId === 'format-align-right'
+        ? 'right'
+        : 'left';
+    return (state, dispatch) => {
+      const blockIndex = signatureBlockIndex(state);
+      if (blockIndex === null) {
+        return false;
+      }
+      const tr = withSignatureAt(state, blockIndex, (block) => ({ ...block, align }));
+      if (tr === null) {
+        return false;
+      }
+      if (dispatch) {
+        dispatch(tr);
+      }
+      return true;
+    };
+  }
   if (menuId === 'signature-reset-size') {
     return (state, dispatch) => {
       const blockIndex = signatureBlockIndex(state);
@@ -184,6 +205,9 @@ export function signatureCommandEnabled(state: EditorState, menuId: string): boo
     || menuId === 'signature-edit-labels'
     || menuId === 'signature-blank-mode'
     || menuId === 'signature-reset-size'
+    || menuId === 'format-align-left'
+    || menuId === 'format-align-center'
+    || menuId === 'format-align-right'
   ) {
     return signatureBlockIndex(state) !== null;
   }

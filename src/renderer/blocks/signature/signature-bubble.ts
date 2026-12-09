@@ -1,5 +1,6 @@
 import type { EditorView } from 'prosemirror-view';
 import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
+import { registerSharedBlockLayoutTools } from '../bubble/shared-block-layout-tools.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 
 export class SignatureBubble {
@@ -29,9 +30,11 @@ export class SignatureBubble {
     });
     onTool(saved);
     saved.addEventListener('click', () => {
-      requestShellCommand('signature-change', doc.defaultView);
+      requestShellCommand('signature-saved', doc.defaultView);
     });
     this.toolbar.register({ id: 'saved', node: saved });
+
+    registerSharedBlockLayoutTools(this.toolbar, doc, view, { dividerId: 'div-signature-layout' });
   }
 
   destroy(): void {

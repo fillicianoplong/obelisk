@@ -166,6 +166,27 @@ test('arrowing from a paragraph into a list below does not mount two handles', a
   }
 });
 
+test('OBL-254: pointer leaving the block keeps hover while the caret stays inside', async () => {
+  const { view, restore, document } = await editorViewFromBlocks([
+    paragraph('Caret', id(16)),
+    paragraph('Away', id(17)),
+  ]);
+  try {
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
+    blockHandleModule.setBlockHandleHover(view, 0);
+    assert.equal(blockHandleModule.blockHoverIndex(view.state), 0);
+    const Ctor = globalThis.MouseEvent ?? Event;
+    const event = new Ctor('mouseleave', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'relatedTarget', { value: document.body });
+    view.someProp('handleDOMEvents', (handlers) => handlers.mouseleave?.(view, event));
+    assert.equal(blockHandleModule.blockHoverIndex(view.state), 0);
+    assert.ok(view.dom.querySelector('[data-block-hovered="true"]'));
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
 test('a hovered block gets a highlight decoration without inline style', async () => {
   const { view, restore } = await editorViewFromBlocks([paragraph('Hover me', id(14))]);
   try {
@@ -646,7 +667,7 @@ test('block hover stays on the content box, not sheet margins', async () => {
       clientX: Math.round(layoutRect.left - 80),
       clientY: Math.round(layoutRect.top + layoutRect.height / 2),
     });
-    assert.equal(blockHandleState(view.state).hoverBlock, null);
+    assert.equal(blockHandleState(view.state).hoverBlock, 0, 'caret in the block keeps hover off the content box');
 
     dispatchEditorMouseMove(view, {
       target: view.dom,

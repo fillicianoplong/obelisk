@@ -28,9 +28,12 @@ export function bubbleInteractionTarget(target: EventTarget | null): boolean {
   }
   return (
     target.closest('.bubble') !== null
+    || target.closest('[data-global-toolbar-row]') !== null
+    || target.closest('[data-region="menu-bar"]') !== null
     || target.closest('.overflow-menu') !== null
     || target.closest('.bubble-dropdown-menu') !== null
     || target.closest('.color-popover') !== null
     || target.closest('.drawing-popover') !== null
+    || target.closest('.diagram-color-popover') !== null
   );
 }

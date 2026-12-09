@@ -11,6 +11,7 @@ const mappingUrl = new URL('../../src/renderer/editor/schema/mapping.ts', import
 const toolsUrl = new URL('../../src/renderer/blocks/bubble/shared-text-format-tools.ts', import.meta.url);
 const toolbarUrl = new URL('../../src/renderer/blocks/bubble/bubble-toolbar.ts', import.meta.url);
 const formatUrl = new URL('../../src/renderer/editor/format-commands.ts', import.meta.url);
+const menuCmdUrl = new URL('../../src/renderer/editor/menu-commands.ts', import.meta.url);
 const gutterUrl = new URL('../../src/renderer/editor/block-gutter.ts', import.meta.url);
 const shellCmdUrl = new URL('../../src/renderer/editor/editor-command-event.ts', import.meta.url);
 
@@ -53,6 +54,39 @@ async function paragraphEditor(text = 'Hello') {
   }, view);
   return { view, toolbar, document, restore };
 }
+
+test('OBL-275/276: font and size dropdowns sync after applying to a selection', async () => {
+  const { view, toolbar, document, restore } = await paragraphEditor('Alpha');
+  try {
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 4)));
+    const { formatMenuCommand } = await loadRenderer(formatUrl);
+    const { syncSharedTextFormatTools } = await loadRenderer(toolsUrl);
+    const { BUNDLED_FONT_FAMILIES } = await loadRenderer(new URL('../../src/shared/fonts/manifest.ts', import.meta.url));
+    const altFont = BUNDLED_FONT_FAMILIES[1];
+    formatMenuCommand(altFont.menuId)?.(view.state, view.dispatch.bind(view));
+    syncSharedTextFormatTools(toolbar.root, view.state);
+    const fontSelect = toolbar.root.querySelector('select[aria-label="Font"]');
+    const sizeSelect = toolbar.root.querySelector('select[aria-label="Size"]');
+    const selectedOptionValue = (select) => {
+      for (let index = 0; index < select.options.length; index += 1) {
+        const option = select.options[index];
+        if (option.selected) {
+          return option.value;
+        }
+      }
+      return undefined;
+    };
+    assert.equal(selectedOptionValue(fontSelect), altFont.menuId);
+    formatMenuCommand('format-size-18')?.(view.state, view.dispatch.bind(view));
+    syncSharedTextFormatTools(toolbar.root, view.state);
+    assert.equal(selectedOptionValue(sizeSelect), 'format-size-18');
+    assert.ok(view.state.doc.rangeHasMark(1, 4, view.state.schema.marks.fontFamily));
+    assert.ok(view.state.doc.rangeHasMark(1, 4, view.state.schema.marks.fontSize));
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
 
 test('font and size changes keep the saved text selection (supplement to OBL-275/276 e2e)', async () => {
   const { view, toolbar, document, restore } = await paragraphEditor('Word');

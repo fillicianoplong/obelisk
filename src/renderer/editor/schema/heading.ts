@@ -1,5 +1,6 @@
 import type { NodeSpec } from 'prosemirror-model';
 import { headingAttrs } from './attrs.js';
+import { parseSpacingLayoutFromDom, spacingLayoutDomAttrs } from './layout-dom.js';
 
 export const headingSpec: NodeSpec = {
   content: 'inline*',
@@ -16,7 +17,7 @@ export const headingSpec: NodeSpec = {
       return {
         blockId: dom.dataset.blockId ?? '',
         level,
-        align: dom.dataset.align ?? 'left',
+        ...parseSpacingLayoutFromDom(dom),
         indentLeft: Number(dom.dataset.indentLeft ?? 0),
         indentRight: Number(dom.dataset.indentRight ?? 0),
         indentFirst: Number(dom.dataset.indentFirst ?? 0),
@@ -26,11 +27,10 @@ export const headingSpec: NodeSpec = {
   })),
   toDOM(node) {
     const level = Math.max(1, Math.min(6, Number(node.attrs.level) || 1));
-    const align = typeof node.attrs.align === 'string' ? node.attrs.align : 'left';
     return [`h${level}`, {
       'data-block-id': node.attrs.blockId,
       'data-level': level,
-      'data-align': align,
+      ...spacingLayoutDomAttrs(node.attrs),
       'data-indent-left': node.attrs.indentLeft,
       'data-indent-right': node.attrs.indentRight,
       'data-indent-first': node.attrs.indentFirst,

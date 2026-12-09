@@ -22,6 +22,7 @@ import { BLOCK_KIND_CHOICES, type SlashMenuBlockRef } from './slash/reference.js
 import { isComplexBlockGapCaret, setBlockGapCaretAfter } from './block-gap-caret.js';
 import { createLucideIcon } from '../blocks/bubble/lucide.js';
 import { requestShellCommand } from './editor-command-event.js';
+import { listKindForBlock, turnListItemsIntoParagraphs } from './list-toggle.js';
 
 export const ADD_BLOCK_LABEL = 'Add block below';
 export const GRIP_LABEL = 'Block menu';
@@ -290,19 +291,6 @@ export function insertBlockMenuCommand(menuId: string): Command | null {
   };
 }
 
-function listKindForNode(node: ProseNode): TextBlockKind | null {
-  switch (node.type.name) {
-    case 'bullet_list':
-      return 'bulleted-list';
-    case 'ordered_list':
-      return 'numbered-list';
-    case 'checklist':
-      return 'checklist';
-    default:
-      return null;
-  }
-}
-
 function turnBlockIntoRef(
   state: EditorState,
   blockIndex: number,
@@ -311,8 +299,12 @@ function turnBlockIntoRef(
   const text = textTurnKind(ref);
   if (text !== null) {
     const current = state.doc.child(blockIndex);
-    const activeList = listKindForNode(current);
+    const activeList = listKindForBlock(current);
     if (activeList !== null && activeList === text.kind) {
+      const split = turnListItemsIntoParagraphs(state, blockIndex);
+      if (split !== null) {
+        return split;
+      }
       return turnBlockInto(state, blockIndex, 'paragraph');
     }
     return turnBlockInto(state, blockIndex, text.kind, text.level);

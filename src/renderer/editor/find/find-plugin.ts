@@ -219,9 +219,28 @@ export function closeFindOnEscape(
   return true;
 }
 
+function overlayBlocksFindEscape(el: Element): boolean {
+  if (!(el instanceof HTMLElement)) {
+    return false;
+  }
+  if (el.hidden) {
+    return false;
+  }
+  const view = el.ownerDocument.defaultView;
+  if (view !== null && typeof view.getComputedStyle === 'function') {
+    const style = view.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function escapeWouldCloseSomethingElse(doc: Document): boolean {
-  if (doc.querySelector('[role="menu"], [role="dialog"], [role="alertdialog"], [data-region="context-menu"]') !== null) {
-    return true;
+  for (const el of doc.querySelectorAll('[role="menu"], [role="dialog"], [role="alertdialog"], [data-region="context-menu"]')) {
+    if (overlayBlocksFindEscape(el)) {
+      return true;
+    }
   }
   const slash = doc.querySelector('.slash-menu-host');
   return slash instanceof HTMLElement && slash.dataset.open === 'true';
