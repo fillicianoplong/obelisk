@@ -91,6 +91,16 @@ test('a line taller than the text area is not split', async () => {
   assert.equal(layout.spacers.length, 0);
 });
 
+test('manual page break spacers omit the duplicated top margin in the DOM', async () => {
+  const { paginateFlow, spacerRenderHeight } = await loadRenderer(paginateUrl);
+  const page = box();
+  const units = [line(1, 200, true), pageBreak(30), line(32, 40, true)];
+  const layout = paginateFlow(units, page);
+  const spacer = layout.spacers[0];
+  assert.equal(spacer.where, 'break');
+  assert.equal(spacerRenderHeight(spacer, page), spacer.height - 96);
+});
+
 test('a page break starts the following text on the next page', async () => {
   const { paginateFlow, pageCountLabel, pageIndexAt } = await loadRenderer(paginateUrl);
   const units = [line(1, 200, true), pageBreak(30), line(32, 40, true)];

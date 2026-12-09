@@ -2090,7 +2090,15 @@ export function blockHandlePlugin(): Plugin {
       doc.addEventListener('keydown', onModifierKey, true);
       doc.addEventListener('keyup', onModifierKey, true);
       return {
-        update(view) {
+        update(view, prevState) {
+          const handleSame = blockHandleState(view.state).hoverBlock === blockHandleState(prevState).hoverBlock
+            && blockHandleState(view.state).hoverPinned === blockHandleState(prevState).hoverPinned
+            && blockHandleState(view.state).drag === blockHandleState(prevState).drag;
+          if (view.state.doc.eq(prevState.doc)
+            && view.state.selection.eq(prevState.selection)
+            && handleSame) {
+            return;
+          }
           overlay?.sync(view);
         },
         destroy() {
