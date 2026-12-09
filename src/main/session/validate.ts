@@ -51,7 +51,43 @@ export function normalizeSession(source: Record<string, unknown> | null): Sessio
       activePath = source.activePath;
     }
   }
-  return { version, paths, activePath };
+  const order = normalizeOrder(source.order, paths);
+  let activeDraftId: string | null = null;
+  if (typeof source.activeDraftId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(source.activeDraftId)) {
+    const found = order.some((entry) => entry.kind === 'draft' && entry.recoveryId === source.activeDraftId);
+    if (found) {
+      activeDraftId = source.activeDraftId;
+    }
+  }
+  return { version, paths, activePath, order, activeDraftId };
+}
+
+function normalizeOrder(order: unknown, fallbackPaths: readonly string[]): import('./defaults.js').SessionOrderEntry[] {
+  if (!Array.isArray(order)) {
+    return fallbackPaths.map((entry) => ({ kind: 'path', path: entry }));
+  }
+  const entries: import('./defaults.js').SessionOrderEntry[] = [];
+  for (const item of order) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+      continue;
+    }
+    const record = item as Record<string, unknown>;
+    if (record.kind === 'path' && typeof record.path === 'string' && isObkPath(record.path)) {
+      entries.push({ kind: 'path', path: record.path });
+      continue;
+    }
+    if (record.kind === 'draft'
+      && typeof record.recoveryId === 'string'
+      && /^[A-Za-z0-9_-]{1,128}$/.test(record.recoveryId)
+      && typeof record.title === 'string'
+      && record.title.length > 0) {
+      entries.push({ kind: 'draft', recoveryId: record.recoveryId, title: record.title.slice(0, 256) });
+    }
+  }
+  if (entries.length === 0) {
+    return fallbackPaths.map((entry) => ({ kind: 'path', path: entry }));
+  }
+  return entries;
 }
 
 export function parseSessionText(text: string): SessionRecord | null {

@@ -91,7 +91,7 @@ import {
   noteEditorChange,
   saveAsRequest,
   saveRequest,
-  sessionHandles,
+  sessionSetRequest,
   tabSaveState,
 } from './tabs/save.js';
 import { createSessionSync } from './tabs/session-sync.js';
@@ -180,6 +180,7 @@ export function Shell() {
   const [recoveryEntries, setRecoveryEntries] = useState<RecoveryEntryState[] | null>(null);
   const recoveryEntriesRef = useRef(recoveryEntries);
   recoveryEntriesRef.current = recoveryEntries;
+  const sessionRestoredDraftsRef = useRef(new Set<string>());
   const [conflict, setConflict] = useState<{ tabId: string; stat: FileStat } | null>(null);
   const [findBarOpen, setFindBarOpen] = useState(false);
   const [linkDialog, setLinkDialog] = useState<LinkDraft | null>(null);
@@ -448,7 +449,7 @@ export function Shell() {
           }
           syncTabAutosave(autosaveScheduler.current, recoveryScheduler.current, cleared);
           if (cleared.handle !== savingTab.handle) {
-            const session = sessionHandles(tabsRef.current, activeIdRef.current);
+            const session = sessionSetRequest(tabsRef.current, activeIdRef.current);
             try {
               const response = await window.obelisk['session:set'](session);
               if (response.status !== 'ok') {
@@ -507,7 +508,7 @@ export function Shell() {
 
   const finishQuit = useCallback(() => {
     void (async () => {
-      await sessionSync.current.push(sessionHandles(tabsRef.current, activeIdRef.current), true);
+      await sessionSync.current.push(sessionSetRequest(tabsRef.current, activeIdRef.current), true);
       quittingRef.current = false;
       allowUnloadRef.current = true;
       window.close();
@@ -677,13 +678,43 @@ export function Shell() {
     if (cancelled) {
       return;
     }
-    const startup = startupTabsAfterLaunch(launchResults);
-    tabsRef.current = startup.tabs;
-    activeIdRef.current = startup.activeId;
-    nextNumber.current = startup.nextUntitledNumber;
-    setTabs(startup.tabs);
-    setActiveId(startup.activeId);
-    setOpenMessage(startup.message);
+    const startupMeta = startupTabsAfterLaunch(launchResults);
+    let tabs = startupMeta.tabs;
+    let activeId = startupMeta.activeId;
+    let message = startupMeta.message;
+  try {
+      const plan = await window.obelisk['session:launchPlan']();
+      if (plan.status === 'ok' && plan.drafts.length > 0) {
+        const restored = new Set<string>();
+        for (const draft of plan.drafts) {
+          const restoredResult = await window.obelisk['recovery:restore']({ recoveryId: draft.recoveryId });
+          if (restoredResult.status === 'ok') {
+            const applied = applyRecoveredOpen(tabs, activeId, restoredResult);
+            tabs = applied.tabs;
+            activeId = applied.activeId;
+            if (applied.message !== null) {
+              message = applied.message;
+            }
+            restored.add(draft.recoveryId);
+          }
+        }
+        sessionRestoredDraftsRef.current = restored;
+        if (plan.activeDraftId !== null) {
+          const activeTab = tabs.find((tab) => tab.recoveryId === plan.activeDraftId);
+          if (activeTab !== undefined) {
+            activeId = activeTab.id;
+          }
+        }
+      }
+    } catch {
+      // Launch still continues with saved tabs only.
+    }
+    tabsRef.current = tabs;
+    activeIdRef.current = activeId;
+    nextNumber.current = startupMeta.nextUntitledNumber;
+    setTabs(tabs);
+    setActiveId(activeId);
+    setOpenMessage(message);
     launchFinished = true;
     setShellReady(true);
     document.documentElement.dataset.shellCommands = 'ready';
@@ -704,7 +735,9 @@ export function Shell() {
       try {
         const result = await window.obelisk['recovery:list']();
         if (result.status === 'ok' && result.entries.length > 0) {
-          setRecoveryEntries(result.entries);
+          const restored = sessionRestoredDraftsRef.current;
+          const entries = result.entries.filter((entry) => !restored.has(entry.id));
+          setRecoveryEntries(entries.length > 0 ? entries : null);
         }
       } catch {
         // Recovery copies stay on disk and can be offered on a later launch.
@@ -1445,12 +1478,12 @@ export function Shell() {
     if (!shellReady) {
       return;
     }
-    void sessionSync.current.push(sessionHandles(tabs, activeId));
+    void sessionSync.current.push(sessionSetRequest(tabs, activeId));
   }, [tabs, activeId, shellReady]);
 
   useEffect(() => {
     function flushSession() {
-      void sessionSync.current.push(sessionHandles(tabsRef.current, activeIdRef.current), true);
+      void sessionSync.current.push(sessionSetRequest(tabsRef.current, activeIdRef.current), true);
     }
     function onPageHide() {
       flushSession();

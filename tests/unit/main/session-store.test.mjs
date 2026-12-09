@@ -45,7 +45,7 @@ test('session paths persist with atomic write when restore is active', async () 
   const saved = JSON.parse(await readFile(path.join(directory, SESSION_FILE), 'utf8'));
   assert.deepEqual(saved.paths, ['C:\\Notes\\a.obk', 'C:\\Notes\\b.obk']);
   assert.equal(saved.activePath, 'C:\\Notes\\b.obk');
-  assert.equal(saved.version, 1);
+  assert.equal(saved.version, 2);
 });
 
 test('sessionActivationOrder opens the saved active path last', async () => {

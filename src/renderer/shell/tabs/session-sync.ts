@@ -1,13 +1,11 @@
-import type { SessionHandles } from './save.js';
-import { sessionHandles } from './save.js';
+import type { SessionSetRequest } from '../../../shared/ipc/types.js';
+import { sessionSetRequest } from './save.js';
 import type { PageTab } from './model.js';
 
 const SESSION_SYNC_MS = 300;
 
-type PageHandleTab = Pick<PageTab, 'id' | 'handle'>;
-
-export function buildSessionHandles(tabs: readonly PageHandleTab[], activeId: string): SessionHandles {
-  return sessionHandles(tabs, activeId);
+export function buildSessionHandles(tabs: readonly PageTab[], activeId: string): SessionSetRequest {
+  return sessionSetRequest(tabs, activeId);
 }
 
 export function createSessionSync() {
@@ -21,8 +19,8 @@ export function createSessionSync() {
     }
   }
 
-  async function push(handles: SessionHandles, immediate = false): Promise<void> {
-    const key = JSON.stringify(handles);
+  async function push(request: SessionSetRequest, immediate = false): Promise<void> {
+    const key = JSON.stringify(request);
     if (!immediate && key === lastKey) {
       return;
     }
@@ -31,8 +29,7 @@ export function createSessionSync() {
     const send = async () => {
       try {
         await window.obelisk['session:set']({
-          handles: handles.handles,
-          activeHandle: handles.activeHandle,
+          ...request,
           ...(immediate ? { flush: true } : {}),
         });
       } catch {

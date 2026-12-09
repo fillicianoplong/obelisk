@@ -152,14 +152,14 @@ export function installIpc(
     },
   });
   const userData = () => app.getPath('userData');
-  const sessionOptions = { userData, files };
-  const registry = createIpcRegistry(createAppHandlers(files, exports, sessionOptions, recents, printing));
   const recovery = createRecoveryService({
     userData,
     writer: app.getVersion(),
     readObk: (filePath) => readInUtilityProcess(filePath),
     privateAppData: [userData()],
   });
+  const sessionOptions = { userData, files, recovery };
+  const registry = createIpcRegistry(createAppHandlers(files, exports, sessionOptions, recents, printing));
   const spell = new SpellHost(userData, () => app.getAppPath());
   registry.setHandler('spell:add', async (request) => {
     try {
