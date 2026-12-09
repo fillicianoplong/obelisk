@@ -23,7 +23,7 @@ import { sanitizeWordText } from '../text.js';
 import { rasterizeDrawingBlock } from '../../rasterize-drawing.js';
 import { DEFAULT_DRAWING_WIDTH } from '../../../../shared/drawing/pad-size.js';
 import { CSS_PX_PER_INCH } from '../../../../shared/print/pagination.js';
-import { takeFirstFramePng, takeImagePng } from '../context.js';
+import { rasterBytesForImageBlock } from '../context.js';
 import { headingBlockFields } from '../heading.js';
 import { mapFormulaBlock } from './formula.js';
 import { mapImageBlock, mapRasterParagraph } from './image.js';
@@ -267,21 +267,7 @@ export function mapColumnsBlock(block: JsonObject, context: WordExportContext): 
 }
 
 function rasterPngFromAssets(context: WordExportContext, block: JsonObject): Buffer | null {
-  if (block.type === 'drawing') {
-    const drawn = rasterizeDrawingBlock(block);
-    if (drawn !== null && drawn.length > 0) {
-      return drawn;
-    }
-  }
-  const frame = takeFirstFramePng(context);
-  if (frame !== null && frame.length > 0) {
-    return frame;
-  }
-  const image = takeImagePng(context);
-  if (image !== null && image.length > 0) {
-    return image;
-  }
-  return block.type === 'drawing' ? rasterizeDrawingBlock(block) : null;
+  return rasterBytesForImageBlock(context, block);
 }
 
 export function mapDrawingBlock(block: JsonObject, context: WordExportContext): FileChild[] {
@@ -300,7 +286,7 @@ export function mapSignatureBlock(block: JsonObject, context: WordExportContext)
     ? block.labels[0]
   : 'Signature sample';
   const description = sanitizeWordText(alt);
-  const data = takeFirstFramePng(context);
+  const data = rasterBytesForImageBlock(context, block);
   if (data === null || data.length === 0) {
     return [new Paragraph({ children: [new TextRun({ text: description || 'Signature' })] })];
   }
@@ -310,10 +296,7 @@ export function mapSignatureBlock(block: JsonObject, context: WordExportContext)
 
 export function mapDiagramBlock(block: JsonObject, context: WordExportContext): FileChild[] {
   const description = 'Diagram';
-  let data = takeFirstFramePng(context);
-  if (data === null || data.length === 0) {
-    data = takeImagePng(context);
-  }
+  let data = rasterBytesForImageBlock(context, block);
   if (data === null || data.length === 0) {
     data = rasterizeDrawingBlock(block);
   }
