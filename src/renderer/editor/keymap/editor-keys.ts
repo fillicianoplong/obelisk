@@ -1,12 +1,10 @@
 import { closeHistory } from 'prosemirror-history';
 import { Fragment } from 'prosemirror-model';
 import type { Node as ProseNode } from 'prosemirror-model';
-import { TextSelection } from 'prosemirror-state';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { Command, Transaction } from 'prosemirror-state';
 import { blockPosAtIndex } from '../block-handle-plugin.js';
-import { setBlockGapCaretAfter } from '../block-gap-caret.js';
 import { newBlockId } from '../block-id.js';
-import { isGapCaretBlock } from '../structured-block-caret.js';
 import { pageBreakNeedsTrailingParagraph } from '../structured-block-trailing.js';
 import { markPageBreakCaretScroll } from '../layout/paginate-plugin.js';
 
@@ -111,14 +109,14 @@ export function insertPageBreakCommand(): Command {
       const blockIndex = $from.index(0);
       if (!pageBreakNeedsTrailingParagraph(tr.doc, blockIndex)) {
         tr = tr.insert(topTo, pageBreak);
-        const nextIndex = blockIndex + 1;
+        const breakIndex = blockIndex + 1;
+        const nextIndex = breakIndex + 1;
         const next = tr.doc.child(nextIndex);
-        if (isGapCaretBlock(next)) {
-          tr = setBlockGapCaretAfter(tr, nextIndex);
-        } else if (next.isTextblock) {
+        if (next.isTextblock) {
           tr = placeCaret(tr, blockPosAtIndex(tr.doc, nextIndex) + textStart(next));
         } else {
-          tr = placeCaret(tr, topTo + pageBreak.nodeSize);
+          const breakPos = blockPosAtIndex(tr.doc, breakIndex);
+          tr = tr.setSelection(NodeSelection.create(tr.doc, breakPos));
         }
         if (dispatch) {
           if (view !== undefined) {

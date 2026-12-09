@@ -7,7 +7,7 @@ import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { effectiveLineSpacing, isLineSpacing } from '../../shared/schema/line-spacing.js';
 import { blockMoveKeymap, deleteSelectedBlocksCommand, moveBlockIndicesToDropCommand } from './block-move-commands.js';
 import { pagesViewActive, posAtCoordsForEditor } from './layout/page-pointer.js';
-import { pointerOverBlockPointerBand } from './page-break-pointer.js';
+import { blockPointerBandRect, pointerOverBlockPointerBand } from './page-break-pointer.js';
 import { markPreventEditorScrollToSelection } from './selection-scroll.js';
 import {
   BLOCK_HANDLE_FOCUS_BINDING,
@@ -1138,8 +1138,13 @@ export function blockHandleLayoutForBlock(
   const layerRect = layer.getBoundingClientRect();
   let blockHeight = blockRect.height;
   if (view.state.doc.child(blockIndex).type.name === 'page_break' && pagesViewActive(view)) {
-    const zoom = pageZoomFactor(layer);
-    blockHeight = Math.max(blockHeight, 20 * zoom);
+    const band = blockPointerBandRect(view, blockIndex);
+    if (band !== null && band.height > 0) {
+      blockHeight = band.height;
+    } else {
+      const zoom = pageZoomFactor(layer);
+      blockHeight = Math.max(blockHeight, 20 * zoom);
+    }
   }
   if (blockEl.classList.contains('table-block')) {
     const table = blockEl.querySelector('.obelisk-table');
@@ -1983,6 +1988,15 @@ export function blockHandlePlugin(): Plugin {
           return false;
         }
         let indices = selectedBlockIndices(view.state);
+        if (isNodeSelection(view.state.selection)) {
+          const node = view.state.selection.node;
+          if (node.type.name === 'page_break' || node.type.name === 'horizontal_rule') {
+            const index = view.state.selection.$from.index(0);
+            if (index >= 0 && index < view.state.doc.childCount) {
+              indices = [index];
+            }
+          }
+        }
         if (indices.length === 0 && isNodeSelection(view.state.selection)) {
           const node = view.state.selection.node;
           if (node.type.name === 'structured_block'
@@ -2098,6 +2112,18 @@ export function blockHandlePlugin(): Plugin {
             && view.state.selection.eq(prevState.selection)
             && handleSame) {
             return;
+          }
+          if (pagesViewActive(view)) {
+            for (let index = 0; index < view.state.doc.childCount; index += 1) {
+              if (view.state.doc.child(index).type.name !== 'page_break') {
+                continue;
+              }
+              const el = blockContentElement(view, index);
+              const band = blockPointerBandRect(view, index);
+              if (el !== null && band !== null && band.height > 0) {
+                el.style.setProperty('--page-break-chrome-height', `${band.height}px`);
+              }
+            }
           }
           overlay?.sync(view);
         },
