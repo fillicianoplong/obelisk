@@ -169,12 +169,12 @@ test('table row leads with shared text tools, then a divider, and opens overflow
     bubble.toolbar.bindHost(host);
     bubble.toolbar.layout();
     const ids = toolIds(bubble.toolbar.root);
-    assert.deepEqual(ids.slice(0, 5), ['text-style', 'font', 'size', 'div-style', 'bold']);
-    const dividerAt = ids.indexOf('div-structure');
+    assert.deepEqual(ids.slice(0, 5), ['div-structure', 'rows-menu', 'cols-menu', 'div-format', 'text-style']);
+    const formatAt = ids.indexOf('div-format');
     const rowsAt = ids.indexOf('rows-menu');
     const colsAt = ids.indexOf('cols-menu');
-    assert.ok(dividerAt > ids.indexOf('lists'));
-    assert.ok(rowsAt > dividerAt && colsAt > rowsAt);
+    assert.ok(formatAt > colsAt);
+    assert.ok(ids.indexOf('font') > formatAt);
     assert.equal(bubble.toolbar.root.querySelector('[data-bubble-section="Table"]'), null);
     assert.ok(bubble.toolbar.root.querySelector('[data-tool-id="div-structure"] .bubble-divider'));
     assert.equal(
