@@ -357,6 +357,11 @@ function blockToHtml(block: Block | JsonObject, context?: BlocksRichHtmlContext)
     if (typeof raster === 'string' && raster.length > 0) {
       return mediaImgHtml('Signature', raster);
     }
+    const sha = typeof block.sha256 === 'string' ? block.sha256 : '';
+    const stored = sha.length > 0 ? context?.imageDataUrl?.(sha) : null;
+    if (typeof stored === 'string' && stored.length > 0) {
+      return mediaImgHtml('Signature', stored);
+    }
     return placeholder('Signature');
   }
   if (type === 'diagram') {
