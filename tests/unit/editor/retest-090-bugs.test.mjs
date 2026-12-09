@@ -13,7 +13,9 @@ async function readSrc(relative) {
 
 test('bug 7: top-level lists indent markers from the sheet edge', async () => {
   const css = await readSrc('src/renderer/editor/editor.css');
-  assert.match(css, /li\[data-list-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*1\.5em/);
+  assert.match(css, /\.page-sheet ul\[data-list-style\][\s\S]*padding-inline-start:\s*1\.5em/);
+  assert.match(css, /\.page-sheet ol\[data-list-style\][\s\S]*padding-inline-start:\s*1\.5em/);
+  assert.match(css, /li\[data-list-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*0/);
   assert.match(css, /li\[data-list-item\]\[data-level='0'\][\s\S]*text-indent:\s*-1\.5em/);
 });
 

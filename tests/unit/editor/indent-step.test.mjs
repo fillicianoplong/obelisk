@@ -44,7 +44,7 @@ test('the editor uses one indent-step token for list nesting', async () => {
     assert.match(
       editor,
       new RegExp(
-        String.raw`li\[data-level='${level}'\]\s*\{\s*margin-inline-start:\s*calc\(var\(--indent-step\)\s*\*\s*${level}\)`,
+        String.raw`li\[data-level='${level}'\]\s*\{\s*margin-inline-start:\s*calc\(var\(--indent-step\)\s*\*\s*${level}\s*-\s*1\.5em\)`,
       ),
     );
   }
