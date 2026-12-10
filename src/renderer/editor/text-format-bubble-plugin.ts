@@ -125,9 +125,12 @@ export function textFormatBubblePlugin(): Plugin {
           return;
         }
         const owner = preferredToolbarLabel(view);
-        const show = caretInSharedFormatContext(view.state)
-          && documentFocused(doc, view)
-          && owner === 'Document formatting';
+        const focused = documentFocused(doc, view);
+        const showBlockToolbar = owner !== null && owner !== FORMAT_BUBBLE_LABEL;
+        const show = focused && (
+          (caretInSharedFormatContext(view.state) && owner === FORMAT_BUBBLE_LABEL)
+          || (!showBlockToolbar)
+        );
         toolbar.setPortaledVisible(show);
         if (!show) {
           if (toolbar.root.classList.contains('bubble--docked')) {

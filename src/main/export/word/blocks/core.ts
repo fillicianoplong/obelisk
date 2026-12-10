@@ -15,7 +15,7 @@ import { LIST_LEVEL_MAX } from '../../../../shared/schema/limits.js';
 import type { TableCell as SchemaTableCell } from '../../../../shared/schema/types.js';
 import { evaluateTable } from '../../../../shared/table/math/index.js';
 import type { WordExportContext } from '../context.js';
-import { BODY_SIZE_HALF_PT, INDENT_STEP_TWIPS, SYMBOL_FONT, TABLE_BORDER } from '../constants.js';
+import { BODY_SIZE_HALF_PT, INDENT_STEP_TWIPS, SYMBOL_FONT, TABLE_BORDER, TWIPS_PER_INCH } from '../constants.js';
 import { bodyInlineChildren } from '../inline.js';
 import { columnWidthsTwips, paragraphOptions } from '../paragraph-style.js';
 import { spaceAfterOnly, textLineSpacing } from '../spacing.js';
@@ -281,23 +281,36 @@ export function mapDrawingBlock(block: JsonObject, context: WordExportContext): 
   return mapRasterParagraph(data, widthIn, description, paragraphOptions(block));
 }
 
+function signatureWidthInches(block: JsonObject): number {
+  if (typeof block.width === 'number' && block.width > 0) {
+    return block.width;
+  }
+  return 2;
+}
+
 export function mapSignatureBlock(block: JsonObject, context: WordExportContext): FileChild[] {
   const opts = paragraphOptions(block);
   const blank = block.blank === true;
-  const out: FileChild[] = [];
+  const widthIn = signatureWidthInches(block);
+  const widthTwips = Math.round(widthIn * TWIPS_PER_INCH);
+  const stack: Paragraph[] = [];
   if (!blank) {
     const data = rasterBytesForImageBlock(context, block);
     if (data !== null && data.length > 0) {
       const alt = Array.isArray(block.labels) && typeof block.labels[0] === 'string'
         ? block.labels[0]
         : 'Signature';
-      out.push(...mapRasterParagraph(data, typeof block.width === 'number' && block.width > 0 ? block.width : 2, sanitizeWordText(alt), opts));
+      for (const paragraph of mapRasterParagraph(data, widthIn, sanitizeWordText(alt), opts)) {
+        if (paragraph instanceof Paragraph) {
+          stack.push(paragraph);
+        }
+      }
     }
   }
   if (!blank && block.line !== false) {
-    out.push(new Paragraph({
-      ...opts,
-      spacing: { after: 80, before: 80 },
+    stack.push(new Paragraph({
+      alignment: opts.alignment,
+      spacing: textLineSpacing(40, 0),
       border: {
         bottom: {
           style: BorderStyle.SINGLE,
@@ -318,16 +331,31 @@ export function mapSignatureBlock(block: JsonObject, context: WordExportContext)
     if (text.length < 1) {
       continue;
     }
-    out.push(new Paragraph({
-      ...opts,
-      spacing: textLineSpacing(0, 80),
-      children: [new TextRun({ text })],
+    stack.push(new Paragraph({
+      alignment: opts.alignment,
+      spacing: textLineSpacing(0, 40),
+      children: [new TextRun({ text, size: BODY_SIZE_HALF_PT })],
     }));
   }
-  if (out.length === 0) {
+  if (stack.length === 0) {
     return [new Paragraph({ children: [new TextRun({ text: 'Signature' })] })];
   }
-  return out;
+  return [new Table({
+    width: { size: widthTwips, type: WidthType.DXA },
+    alignment: opts.alignment,
+    borders: NO_BORDERS,
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: widthTwips, type: WidthType.DXA },
+            borders: NO_BORDERS,
+            children: stack,
+          }),
+        ],
+      }),
+    ],
+  })];
 }
 
 export function mapDiagramBlock(block: JsonObject, context: WordExportContext): FileChild[] {
