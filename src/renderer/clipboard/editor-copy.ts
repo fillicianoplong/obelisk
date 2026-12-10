@@ -1,4 +1,4 @@
-import { Plugin, TextSelection } from 'prosemirror-state';
+import { AllSelection, Plugin, TextSelection } from 'prosemirror-state';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
@@ -220,7 +220,20 @@ export function editorCopyPlugin(): Plugin {
             return true;
           }
           const data = event.clipboardData;
-          if (data === null || view.state.selection.empty) {
+          if (data === null) {
+            return false;
+          }
+          if (view.state.selection instanceof AllSelection) {
+            const payload = allDocumentCopyPayload(view);
+            if (payload === null) {
+              return false;
+            }
+            applyClipboardPayload(data, payload);
+            event.preventDefault();
+            void writeOsClipboard(view, payload);
+            return true;
+          }
+          if (view.state.selection.empty) {
             return false;
           }
           if (!writeSelectionClipboard(data, view)) {
@@ -252,7 +265,24 @@ export function editorCopyPlugin(): Plugin {
   });
 }
 
+function allDocumentCopyPayload(view: EditorView): { text: string; html: string; blocks?: string } | null {
+  const { doc } = view.state;
+  const indices = Array.from({ length: doc.childCount }, (_, index) => index);
+  const blocks = blocksJsonFromIndices(doc, indices);
+  if (blocks.length === 0) {
+    return null;
+  }
+  return {
+    text: blocksPlainText(blocks),
+    html: wordClipboardHtml(blocksRichHtml(blocks, clipboardHtmlContext(view))),
+    blocks: serializeObeliskClipboard(blocks),
+  };
+}
+
 function menuCopyPayload(view: EditorView): { text: string; html: string; blocks?: string } | null {
+  if (view.state.selection instanceof AllSelection) {
+    return allDocumentCopyPayload(view);
+  }
   if (blockSelectionIsActive(view.state)) {
     const indices = activeBlockIndices(view.state);
     if (indices.some((index) => index < 0 || index >= view.state.doc.childCount)) {

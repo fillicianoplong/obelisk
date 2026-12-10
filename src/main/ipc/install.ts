@@ -27,6 +27,8 @@ import { imageOpenDialogOptions, pickImageFile } from '../images/pick.js';
 import { createIpcRegistry } from './registry.js';
 import { recentsStore } from '../recents/store.js';
 import { preferencesStore } from '../preferences/store.js';
+import { flushAllSessionStores } from '../session/store.js';
+import { markProcessQuitting } from '../process-lifecycle.js';
 
 function dialogOwner(): { window: BrowserWindow } | null {
   return pickOpenDialogOwner(
@@ -282,6 +284,18 @@ export function installIpc(
   };
   registry.setHandler('prefs:get', (request) => handlePrefsGet(request, prefs));
   registry.setHandler('prefs:set', (request) => handlePrefsSet(request, prefs));
+  let sessionFlushedForQuit = false;
+  app.on('before-quit', (event) => {
+    if (sessionFlushedForQuit) {
+      return;
+    }
+    event.preventDefault();
+    void flushAllSessionStores().finally(() => {
+      sessionFlushedForQuit = true;
+      markProcessQuitting();
+      app.quit();
+    });
+  });
   app.on('will-quit', () => {
     spell.shutdown();
   });

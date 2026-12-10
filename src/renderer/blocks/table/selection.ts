@@ -222,13 +222,14 @@ function cellInRange(range: TableCellRange, row: number, col: number): boolean {
 
 export function paintTableSelectionInDom(root: ParentNode, state: EditorState): void {
   const range = tableSelectionRange(state);
+  const paintRange = range !== null && tableRangeIsMultiCell(state);
   for (const block of root.querySelectorAll<HTMLElement>('.table-block')) {
     for (const cell of block.querySelectorAll<HTMLElement>('[data-table-cell]')) {
       cell.classList.remove('table-cell-in-range');
       cell.classList.remove('table-cell-range-anchor');
       const row = Number(cell.dataset.row);
       const col = Number(cell.dataset.col);
-      if (!Number.isInteger(row) || !Number.isInteger(col) || range === null) {
+      if (!Number.isInteger(row) || !Number.isInteger(col) || !paintRange || range === null) {
         continue;
       }
       if (cellInRange(range, row, col)) {

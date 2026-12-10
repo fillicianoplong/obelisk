@@ -6,5 +6,6 @@ export {
   sessionStore,
   sessionFilePath,
   clearSessionStoreCache,
+  flushAllSessionStores,
 } from './store.js';
 export { normalizeSession, parseSessionText } from './validate.js';

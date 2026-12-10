@@ -61,6 +61,7 @@ import {
   blockHandlePluginKey,
   emptyBlockHandleState,
   selectBlockByIndex,
+  selectAllBlocksCommand,
   selectedBlockCount,
   selectedBlockIndices,
   selectedBlockRange,
@@ -106,7 +107,7 @@ import {
   lineSpacingRuleNeedsAt,
 } from '../../shared/schema/line-spacing.js';
 import type { DocumentMessage } from '../../shared/ipc/types.js';
-import { AllSelection, NodeSelection } from 'prosemirror-state';
+import { NodeSelection } from 'prosemirror-state';
 import { contextMenuEditorPlugin } from '../shell/contextmenu/editor-plugin.js';
 import { findCommands } from './find/find-plugin.js';
 import { markCloseHistoryGroup } from './history/groups.js';
@@ -454,7 +455,7 @@ function installEditorCommands(
     },
     selectAllDocument() {
       runWithSynchronousEditorUpdate(() => {
-        view.dispatch(view.state.tr.setSelection(new AllSelection(view.state.doc)));
+        selectAllBlocksCommand()(view.state, view.dispatch.bind(view));
       });
     },
     focusBlock(blockIndex: number, offset = 0) {

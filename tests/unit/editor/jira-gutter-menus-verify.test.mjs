@@ -36,7 +36,7 @@ test('OBL-223: hovering a menubar label does not open or switch menus', async ()
   assert.equal(switched.session.menuId, 'file');
 });
 
-test('OBL-280: Enter inserts a newline inside a code block', async () => {
+test('OBL-280: Ctrl+Enter inserts a newline inside a code block; Enter exits below', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { editorDocFromDocument } = await loadRenderer(mappingUrl);
   const { codeBlockKeymap } = await loadRenderer(new URL('../../../src/renderer/editor/keymap/code-tab.ts', import.meta.url));
@@ -56,9 +56,15 @@ test('OBL-280: Enter inserts a newline inside a code block', async () => {
   const view = new EditorView(host, { state: createTabEditorState(editorDocFromDocument(doc)) });
   try {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5, 5)));
-    const handler = codeBlockKeymap().Enter;
-    assert.ok(handler(view.state, view.dispatch.bind(view)));
+    const newline = codeBlockKeymap()['Mod-Enter'];
+    assert.ok(newline(view.state, view.dispatch.bind(view)));
     assert.match(view.state.doc.child(0).textContent, /line\n/);
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5, 5)));
+    const exit = codeBlockKeymap().Enter;
+    assert.ok(exit(view.state, view.dispatch.bind(view)));
+    assert.equal(view.state.doc.childCount, 2);
+    assert.match(view.state.doc.child(0).textContent, /^line\n?$/);
+    assert.equal(view.state.doc.child(1).type.name, 'paragraph');
   } finally {
     view.destroy();
     restore();
@@ -110,8 +116,8 @@ test('OBL-329: turn-into code block keeps valid highlight ranges', async () => {
 
 test('OBL-338: top-level list markers indent from the text edge', async () => {
   const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
-  assert.match(css, /\.page-sheet ul\[data-list-style\][\s\S]*padding-inline-start:\s*2em/);
-  assert.match(css, /\.page-sheet ol\[data-list-style\][\s\S]*padding-inline-start:\s*2em/);
+  assert.match(css, /\.page-sheet ul\[data-list-style\][\s\S]*padding-inline-start:\s*2\.25em/);
+  assert.match(css, /\.page-sheet ol\[data-list-style\][\s\S]*padding-inline-start:\s*2\.25em/);
   assert.match(css, /li\[data-list-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*0/);
   assert.match(css, /li\[data-checklist-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*1\.75em/);
 });

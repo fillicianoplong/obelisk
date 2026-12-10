@@ -169,3 +169,8 @@ export function clearSessionStoreCache(): void {
   }
   stores.clear();
 }
+
+/** Flush every open session store (app quit). */
+export async function flushAllSessionStores(): Promise<void> {
+  await Promise.all([...stores.values()].map((store) => store.flush()));
+}
