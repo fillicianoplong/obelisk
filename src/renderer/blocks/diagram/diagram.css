@@ -109,9 +109,11 @@
 }
 
 .diagram-surface {
+  aspect-ratio: 12 / 7;
   display: block;
   width: 100%;
   height: auto;
+  max-width: 100%;
   background: var(--color-surface-page, #ffffff);
   border: calc(var(--space-2xs) / 2) solid var(--color-border-control);
   border-radius: var(--radius-control);
