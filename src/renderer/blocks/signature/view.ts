@@ -216,7 +216,15 @@ export class SignatureBlockView implements NodeView {
     this.img.style.objectFit = 'fill';
     const pending = !isStoredSha256(signature.sha256);
     this.dom.classList.toggle('signature-block--pending', pending);
-    this.placeholder.hidden = !pending;
+    if (pending) {
+      if (!this.placeholder.isConnected) {
+        this.wrap.prepend(this.placeholder);
+      }
+      this.placeholder.hidden = false;
+    } else {
+      this.placeholder.hidden = true;
+      this.placeholder.remove();
+    }
     this.line.hidden = !signature.line || pending;
     this.labels.replaceChildren();
     for (const text of signature.labels) {

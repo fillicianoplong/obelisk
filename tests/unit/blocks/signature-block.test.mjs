@@ -153,7 +153,7 @@ test('signature draw UI uses the shared drawing toolbar for ink tools', async ()
   const bubble = await readFile(new URL('../../../src/renderer/blocks/signature/signature-bubble.ts', import.meta.url), 'utf8');
   assert.match(bubble, /registerSharedTextFormatTools/);
   assert.match(bubble, /hostToolbar:\s*this\.toolbar/);
-  assert.match(bubble, /inkOnly:\s*true/);
+  assert.doesNotMatch(bubble, /inkOnly:\s*true/);
 });
 
 test('signature block view opens shell dialog instead of inline composer', async () => {

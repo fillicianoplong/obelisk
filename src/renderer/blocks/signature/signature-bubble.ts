@@ -62,7 +62,6 @@ export class SignatureBubble {
     this.toolbar.divider('div-signature-ink', true);
     this.drawingToolbar = new DrawingToolbar({
       hostToolbar: this.toolbar,
-      inkOnly: true,
       ownerDocument: doc,
       getState: () => this.toolState,
       setState: (patch) => {

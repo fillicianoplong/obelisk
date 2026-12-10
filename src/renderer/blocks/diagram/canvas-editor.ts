@@ -35,6 +35,7 @@ import {
   type ShapeKind,
 } from '../../../shared/diagram/shape-model.js';
 import { blockGapCaretAfterBlock, clearBlockGapCaret } from '../../editor/block-gap-caret.js';
+import { enterAfterSelectedBlockCommand } from '../../editor/structured-block-caret.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
 import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
 import { diagramFrameHeightPx, diagramFrameWidthPx } from './document.js';
@@ -659,10 +660,14 @@ export class ShapeDiagramSession {
       this.deleteSelection();
       return;
     }
-    if (event.key === 'Enter' && this.selection.kind === 'shape') {
+    if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       event.stopPropagation();
-      this.beginTextEdit({ kind: 'shape', id: this.selection.id });
+      enterAfterSelectedBlockCommand()(
+        this.view.state,
+        this.view.dispatch.bind(this.view),
+        this.view,
+      );
     }
   }
 
