@@ -1,9 +1,10 @@
 .drawing-block {
-  border: calc(var(--space-2xs) / 2) solid var(--color-border-subtle);
-  border-radius: var(--radius-control);
+  border: none;
+  border-radius: 0;
   box-sizing: border-box;
   margin: var(--space-s) 0;
   overflow: visible;
+  width: 100%;
 }
 
 .page-sheet .drawing-block.block-bubble-host,
@@ -23,12 +24,20 @@
 .drawing-pad-frame {
   border-collapse: collapse;
   border-spacing: 0;
+  box-sizing: border-box;
+  max-width: 100%;
   position: relative;
   width: 100%;
 }
 
+.drawing-block.ProseMirror-selectednode .drawing-pad-frame {
+  outline: var(--size-focus-ring) solid var(--color-accent);
+  outline-offset: 1px;
+}
+
 .drawing-pad-cell {
   font-weight: inherit;
+  overflow: hidden;
   padding: 0;
   position: relative;
   text-align: left;
@@ -36,9 +45,7 @@
 }
 
 .drawing-block.ProseMirror-selectednode {
-  border-color: var(--color-accent);
-  outline: var(--size-focus-ring) solid var(--color-accent);
-  outline-offset: 1px;
+  outline: none;
 }
 
 /* bubble.css sets .bubble { display: flex }; keep the pad toolbar hidden until selected. */
@@ -234,10 +241,13 @@
 
 .drawing-surface {
   background: var(--color-surface-page);
+  box-sizing: border-box;
   cursor: crosshair;
+  overflow: hidden;
   position: relative;
   touch-action: none;
   user-select: none;
+  width: 100%;
 }
 
 .drawing-surface[data-tool='eraser'] {

@@ -10,6 +10,7 @@ import {
 } from './block-gap-caret.js';
 import type { BlockGapCaretState } from './block-gap-caret.js';
 import { isNodeSelection } from './selection-kind.js';
+import { resetPageFocusToPointer } from '../shell/page-focus.js';
 
 function selectionMatchesGapBlock(
   tr: import('prosemirror-state').Transaction,
@@ -57,6 +58,9 @@ export function blockGapCaretPlugin(): Plugin {
         const start = tr.selection.from;
         const withText = tr.insertText(text, start, start);
         view.dispatch(withText.scrollIntoView());
+        if (view.dom instanceof HTMLElement) {
+          resetPageFocusToPointer(view.dom);
+        }
         return true;
       },
       handleKeyDown(view, event) {
@@ -70,6 +74,9 @@ export function blockGapCaretPlugin(): Plugin {
         if (event.key === 'Enter' && !event.shiftKey) {
           event.preventDefault();
           view.dispatch(insertParagraphAfterGapBlock(view.state, gap.blockIndex));
+          if (view.dom instanceof HTMLElement) {
+            resetPageFocusToPointer(view.dom);
+          }
           return true;
         }
         if (event.key === 'Backspace') {

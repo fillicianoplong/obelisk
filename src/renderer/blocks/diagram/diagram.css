@@ -1,8 +1,23 @@
 .diagram-block {
-  display: flex;
-  flex-direction: column;
+  box-sizing: border-box;
   gap: var(--space-s);
   margin: 0.75em 0;
+  width: 100%;
+}
+
+.diagram-content-frame,
+.diagram-canvas-host-wrap {
+  box-sizing: border-box;
+}
+
+.diagram-canvas-host {
+  width: 100%;
+}
+
+.diagram-shape-block .diagram-surface {
+  display: block;
+  height: auto;
+  width: 100%;
 }
 
 .diagram-source {
