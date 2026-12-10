@@ -114,7 +114,7 @@ test('OBL-329: slash code insert leaves a text caret inside the block', async ()
   assert.equal(state.selection.$from.parent.type.spec.code, true);
 });
 
-test('OBL-181: Enter after an indented line starts unindented', async () => {
+test('OBL-181: Enter after an indented line keeps the purposeful left indent', async () => {
   const { splitParagraphKeepingFormat } = await loadRenderer(paragraphFmtUrl);
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { EditorView } = await import('prosemirror-view');
@@ -145,7 +145,7 @@ test('OBL-181: Enter after an indented line starts unindented', async () => {
     const cmd = splitParagraphKeepingFormat();
     assert.ok(cmd(view.state, view.dispatch.bind(view), view));
     const next = view.state.doc.child(1);
-    assert.equal(Number(next.attrs.indentLeft ?? 0), 0);
+    assert.equal(Number(next.attrs.indentLeft ?? 0), 0.5);
     assert.equal(Number(next.attrs.indentFirst ?? 0), 0);
   } finally {
     view.destroy();

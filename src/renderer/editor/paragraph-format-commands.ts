@@ -325,9 +325,6 @@ function paragraphAttrsAfterEnter(node: ProseNode): Record<string, unknown> {
   return {
     ...node.attrs,
     blockId: newBlockId(),
-    indentLeft: 0,
-    indentFirst: 0,
-    indentHanging: 0,
   };
 }
 

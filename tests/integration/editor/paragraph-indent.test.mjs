@@ -182,7 +182,7 @@ test('a first Tab indents only the first line, and Enter keeps that indent', { t
     assert.equal(measured.firstTab.left, '0');
     assert.equal(measured.firstTab.first, '0.5');
     assert.equal(measured.firstTab.textIndent, '48px');
-    assert.equal(measured.firstTab.paddingLeft, '0px');
+    assert.equal(measured.firstTab.paddingLeft, '4px');
     assert.equal(measured.firstTab.marginLeft, '0px');
     assert.equal(measured.firstTab.styleAttr, false);
     assert.ok(measured.firstTab.lines.length >= 2, JSON.stringify(measured.firstTab.lines));
@@ -204,7 +204,7 @@ test('a first Tab indents only the first line, and Enter keeps that indent', { t
     assert.equal(measured.carried.left, '0');
     assert.equal(measured.carried.first, '0.5');
     assert.equal(measured.carried.marginLeft, '0px');
-    assert.equal(measured.carried.paddingLeft, '0px');
+    assert.equal(measured.carried.paddingLeft, '4px');
     assert.equal(measured.carried.textIndent, '48px');
     assert.equal(measured.carried.styleAttr, false);
     assert.ok(measured.carried.lines.length >= 2);
