@@ -36,9 +36,9 @@ import {
 } from '../../../shared/diagram/shape-model.js';
 import { blockGapCaretAfterBlock, clearBlockGapCaret } from '../../editor/block-gap-caret.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
-import { attachFrameCornerResize } from '../structured/frame-resize-handles.js';
-import { diagramFrameWidthPx } from './document.js';
-import { updateDiagramFrameWidthCommand } from './commands.js';
+import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
+import { diagramFrameHeightPx, diagramFrameWidthPx } from './document.js';
+import { updateDiagramFrameSizeCommand } from './commands.js';
 import {
   DIAGRAM_CANVAS_MAX,
   DIAGRAM_CANVAS_MIN,
@@ -171,20 +171,33 @@ export class ShapeDiagramSession {
     this.contentFrame.append(host);
     this.dom.append(this.bubble.toolbar.root, this.contentFrame);
     this.bubble.bindHost(this.dom);
-    this.detachFrameResize = attachFrameCornerResize({
+    this.detachFrameResize = attachStructuredFrameResize({
       host: this.contentFrame,
       minWidth: DIAGRAM_CANVAS_MIN,
       maxWidth: DIAGRAM_CANVAS_MAX,
-      readWidth: () => {
+      minHeight: DIAGRAM_CANVAS_MIN,
+      maxHeight: DIAGRAM_CANVAS_MAX,
+      readSize: () => {
         const payload = parseDiagramPayload(this.node.attrs);
-        return payload !== null ? diagramFrameWidthPx(payload) : DIAGRAM_CANVAS_MIN;
+        if (payload === null) {
+          return { width: DIAGRAM_CANVAS_MIN, height: DIAGRAM_CANVAS_MIN };
+        }
+        return {
+          width: diagramFrameWidthPx(payload),
+          height: diagramFrameHeightPx(payload),
+        };
       },
-      onPreview: (widthPx) => {
-        this.contentFrame.style.width = `min(${widthPx}px, 100%)`;
+      onPreview: (size) => {
+        this.contentFrame.style.width = `min(${size.width}px, 100%)`;
+        this.contentFrame.style.height = `${size.height}px`;
       },
-      onCommit: (widthPx) => {
-        updateDiagramFrameWidthCommand(widthPx)(this.view.state, this.view.dispatch.bind(this.view));
+      onCommit: (size) => {
+        updateDiagramFrameSizeCommand(size.width, size.height)(
+          this.view.state,
+          this.view.dispatch.bind(this.view),
+        );
       },
+      cornerLocksAspect: false,
     });
 
     this.onPointerDown = (event) => this.pointerDown(event);
@@ -647,7 +660,9 @@ export class ShapeDiagramSession {
     applyStructuredBlockLayoutStyles(this.dom, { align: payload?.align, indents: payload?.indents });
     if (payload !== null) {
       const frameWidth = diagramFrameWidthPx(payload);
+      const frameHeight = diagramFrameHeightPx(payload);
       this.contentFrame.style.width = `min(${frameWidth}px, 100%)`;
+      this.contentFrame.style.height = `${frameHeight}px`;
     }
     const canvas = this.canvas();
     this.svg.setAttribute('viewBox', `0 0 ${canvas.width} ${canvas.height}`);

@@ -130,16 +130,31 @@ function clampSignatureWidthInches(width: number): number {
   return Math.min(SIGNATURE_WIDTH_MAX_IN, Math.max(SIGNATURE_WIDTH_MIN_IN, width));
 }
 
+function clampSignatureHeightInches(height: number): number {
+  if (!Number.isFinite(height)) {
+    return 0.5;
+  }
+  return Math.min(SIGNATURE_WIDTH_MAX_IN, Math.max(0.25, height));
+}
+
 export function updateSignatureWidthCommand(widthIn: number): Command {
+  return updateSignatureSizeCommand(widthIn, undefined);
+}
+
+export function updateSignatureSizeCommand(widthIn: number, heightIn: number | undefined): Command {
   return (state, dispatch) => {
     const blockIndex = signatureBlockIndex(state);
     if (blockIndex === null) {
       return false;
     }
-    const next = clampSignatureWidthInches(widthIn);
-    const tr = withSignatureAt(state, blockIndex, (block) => (
-      block.width === next ? null : { ...block, width: next }
-    ));
+    const nextW = clampSignatureWidthInches(widthIn);
+    const tr = withSignatureAt(state, blockIndex, (block) => {
+      const nextH = heightIn === undefined ? block.height : clampSignatureHeightInches(heightIn);
+      if (block.width === nextW && block.height === nextH) {
+        return null;
+      }
+      return { ...block, width: nextW, height: nextH };
+    });
     if (tr === null) {
       return false;
     }

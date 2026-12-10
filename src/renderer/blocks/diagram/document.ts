@@ -23,6 +23,8 @@ export interface DiagramBlockPayload {
   canvas: DiagramCanvas | null;
   /** Display width of the diagram frame in pixels (for align and resize). */
   frameWidth?: number;
+  /** Display height of the diagram frame in pixels (mermaid and canvas). */
+  frameHeight?: number;
   align?: 'left' | 'center' | 'right';
   indents?: Indents;
 }
@@ -36,6 +38,17 @@ export function diagramFrameWidthPx(payload: DiagramBlockPayload): number {
     return payload.canvas.width;
   }
   return DIAGRAM_CANVAS_WIDTH;
+}
+
+export function diagramFrameHeightPx(payload: DiagramBlockPayload): number {
+  const raw = payload.frameHeight;
+  if (typeof raw === 'number' && raw > 0) {
+    return raw;
+  }
+  if (payload.canvas !== null) {
+    return payload.canvas.height;
+  }
+  return Math.round(diagramFrameWidthPx(payload) * 0.55);
 }
 
 export function defaultDiagramSource(): string {
@@ -52,11 +65,15 @@ export function diagramPayloadFromBlock(block: JsonObject): DiagramBlockPayload 
   const align = structuredAlignFromRecord(block);
   const indents = structuredIndentsFromRecord(block);
   const frameWidth = typeof block.frameWidth === 'number' ? block.frameWidth : undefined;
+  const frameHeight = typeof block.frameHeight === 'number' ? block.frameHeight : undefined;
   const base: DiagramBlockPayload = canvas !== null
     ? { source: raw.length > 0 ? raw : SHAPE_DIAGRAM_SOURCE, canvas }
     : { source: raw.length > 0 ? raw : defaultDiagramSource(), canvas: null };
   if (frameWidth !== undefined && frameWidth > 0) {
     base.frameWidth = frameWidth;
+  }
+  if (frameHeight !== undefined && frameHeight > 0) {
+    base.frameHeight = frameHeight;
   }
   if (align !== undefined) {
     base.align = align;
@@ -82,6 +99,9 @@ export function diagramPayloadJson(payload: DiagramBlockPayload): JsonObject {
   }
   if (payload.frameWidth !== undefined && payload.frameWidth > 0) {
     json.frameWidth = payload.frameWidth;
+  }
+  if (payload.frameHeight !== undefined && payload.frameHeight > 0) {
+    json.frameHeight = payload.frameHeight;
   }
   mergeStructuredAlign(json, payload.align);
   mergeStructuredIndents(json, payload.indents);

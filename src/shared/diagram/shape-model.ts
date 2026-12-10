@@ -129,6 +129,32 @@ export function emptyDiagramCanvas(): DiagramCanvas {
 }
 
 /** Uniform scale of a shape canvas when the block frame is resized. */
+export function scaleDiagramCanvasBox(
+  canvas: DiagramCanvas,
+  nextWidth: number,
+  nextHeight: number,
+): DiagramCanvas {
+  const width = clamp(Math.round(nextWidth), DIAGRAM_CANVAS_MIN, DIAGRAM_CANVAS_MAX);
+  const height = clamp(Math.round(nextHeight), DIAGRAM_CANVAS_MIN, DIAGRAM_CANVAS_MAX);
+  if (width === canvas.width && height === canvas.height) {
+    return canvas;
+  }
+  const sx = width / canvas.width;
+  const sy = height / canvas.height;
+  return {
+    width,
+    height,
+    shapes: canvas.shapes.map((shape) => ({
+      ...shape,
+      x: Math.round(shape.x * sx),
+      y: Math.round(shape.y * sy),
+      width: Math.max(MIN_SHAPE_SIZE, Math.round(shape.width * sx)),
+      height: Math.max(MIN_SHAPE_SIZE, Math.round(shape.height * sy)),
+    })),
+    connectors: canvas.connectors.map((connector) => ({ ...connector })),
+  };
+}
+
 export function scaleDiagramCanvas(canvas: DiagramCanvas, nextWidth: number): DiagramCanvas {
   const width = clamp(Math.round(nextWidth), DIAGRAM_CANVAS_MIN, DIAGRAM_CANVAS_MAX);
   if (width === canvas.width) {

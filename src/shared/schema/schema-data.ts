@@ -1097,6 +1097,11 @@ export const documentSchema: JsonSchema = {
           "exclusiveMinimum": 0,
           "maximum": 11
         },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 44
+        },
         "rotation": {
           "enum": [
             0,
@@ -1359,6 +1364,11 @@ export const documentSchema: JsonSchema = {
         "width": {
           "type": "number",
           "minimum": 1.5,
+          "maximum": 4
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
           "maximum": 4
         },
         "labels": {

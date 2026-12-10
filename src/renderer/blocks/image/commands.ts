@@ -24,7 +24,7 @@ import {
 } from './document.js';
 import { setImageDrawMode } from './draw-mode.js';
 import { INDENT_LEFT_MAX_IN, INDENT_LEFT_MIN_IN, stepIndentInches } from '../../editor/format/reference.js';
-import { clampImageWidthInches, naturalWidthInches } from './layout.js';
+import { clampImageHeightInches, clampImageWidthInches, naturalWidthInches } from './layout.js';
 import { runImagePick, runImageReplace } from './pick.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { selectedImageBlock, selectedImageBlockIndex } from './selection.js';
@@ -87,6 +87,7 @@ export function updateImageAt(
     ...image,
     ...patch,
     width: patch.width !== undefined ? clampImageWidthInches(patch.width) : image.width,
+    height: patch.height !== undefined ? clampImageHeightInches(patch.height) : image.height,
     alt: patch.alt !== undefined ? cleanAlt(patch.alt) : image.alt,
   };
   return replaceImagePayload(state.tr, blockIndex, next);
