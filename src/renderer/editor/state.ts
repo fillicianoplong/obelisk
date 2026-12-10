@@ -27,6 +27,7 @@ import { linkBubbleKeymap, linkBubblePlugin } from './link/link-bubble-plugin.js
 import { imageSelectionCaretPlugin } from '../blocks/image/selection-caret-plugin.js';
 import { parseTablePayload, tableCountableText } from '../blocks/table/document.js';
 import { tableFormatKeymap } from '../blocks/table/format-commands.js';
+import { enterBelowActiveTableCommand } from '../blocks/table/commands.js';
 import { tableProgrammaticFocusPlugin, tableSelectionKeymap, tableSelectionPlugin } from '../blocks/table/selection.js';
 import { columnsEdgeDropPlugin } from '../blocks/columns/edge-drop-plugin.js';
 import { enterAfterDateChipCommand } from './date-time/commands.js';
@@ -94,6 +95,7 @@ export function createTabEditorState(doc?: Node): EditorState {
           enterFromBlockGapCaretCommand(),
           enterAfterDateChipCommand(),
           enterAfterSelectedBlockCommand(),
+          enterBelowActiveTableCommand(),
           exactSlashBoundaryCommand('Enter'),
           listEnterCommand(),
           splitParagraphKeepingFormat(),
