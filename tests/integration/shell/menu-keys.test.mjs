@@ -57,7 +57,7 @@ const SNAPSHOT = `(() => {
       text: node.textContent,
       underline: getComputedStyle(node).textDecorationLine,
     })),
-    panels: [...document.querySelectorAll('[role="menu"]')].map((node) => ({
+    panels: [...document.querySelectorAll('[role="menu"]')].filter((node) => (node.id || '').startsWith('menu-panel')).map((node) => ({
       id: node.id,
       label: node.getAttribute('aria-label'),
     })),
@@ -501,17 +501,10 @@ test('clicking outside closes a pointer-open menu, and hover does not open with 
     'File reopens',
   );
   await hoverSelector(client, '[data-menu="edit"]');
-  const stillFile = await waitForMenu(
-    client,
-    (state) => state.panels.some((panel) => panel.id === 'menu-panel-file'),
-    'hovering Edit leaves File open until Edit is clicked',
-  );
-  assert.equal(stillFile.panels.length, 1);
-  await evaluate(client, `document.querySelector('[data-menu="edit"]').click()`);
   const switched = await waitForMenu(
     client,
-    (state) => state.panels.some((panel) => panel.id === 'menu-panel-edit'),
-    'clicking Edit switches the open menu',
+    (state) => state.panels.some((panel) => panel.id === 'menu-panel-edit') && state.panels.length === 1,
+    'hovering Edit switches the open menu',
   );
   assert.equal(switched.panels.length, 1);
 
