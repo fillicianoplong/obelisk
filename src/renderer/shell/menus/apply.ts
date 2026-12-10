@@ -1,5 +1,6 @@
 import type { EditorState } from 'prosemirror-state';
 import type { PagelessWidth } from '../../../shared/pageless-width.js';
+import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { blockMenuActionEnabled } from '../../editor/block-gutter.js';
 import { editorMenuCommandEnabled } from '../../editor/menu-commands.js';
 import { DEFAULT_ZOOM, zoomFromSaved, zoomInDisabled, zoomOutDisabled } from '../../../shared/zoom.js';
@@ -122,6 +123,7 @@ function leafEnabled(item: MenuItem, context: LiveMenuContext): boolean {
   if (
     (item.id.startsWith('format-font-') || item.id.startsWith('format-size-'))
     && context.selectionEmpty
+    && (context.editorState === null || !blockGripSelectionActive(context.editorState))
   ) {
     return false;
   }

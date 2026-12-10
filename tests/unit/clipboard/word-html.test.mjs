@@ -54,7 +54,7 @@ test('Word HTML keeps syntax colors, quotes, checklists, and columns', async () 
   assert.match(html, /background-color: #F4F6F9/);
   assert.match(html, /font-family: Consolas, 'Courier New', monospace/);
   assert.match(html, /<br>/);
-  assert.match(html, /<table[^>]*><tr><td[^>]*background-color: #F4F6F9/);
+  assert.match(html, /<pre[^>]*background-color: #F4F6F9/);
   assert.match(html, /<blockquote[^>]*border-left: 3px solid/);
   assert.match(html, /<input type="checkbox" checked disabled[^>]*style="/);
   assert.match(html, /<input type="checkbox" disabled[^>]*style="/);
@@ -105,8 +105,8 @@ test('OBL-304: clipboard HTML keeps code syntax colours with inline font and lin
   assert.match(html, /<span style="color: #8F1FB0; font-family: Consolas/);
   assert.match(html, /<span style="[^"]*font-family: Consolas, 'Courier New', monospace[^"]*">return/);
   assert.match(html, /<br>/);
-  assert.match(html, /<td[^>]*style="[^"]*background-color: #F4F6F9/);
-  assert.doesNotMatch(html, /<pre[^>]*>/);
+  assert.match(html, /<pre[^>]*style="[^"]*background-color: #F4F6F9/);
+  assert.match(html, /white-space:\s*pre-wrap/);
 });
 
 test('OBL-304: clipboard HTML wraps headings with color and highlight for Word', async () => {

@@ -305,10 +305,18 @@ export function pointerOverBlockContentBox(
     return false;
   }
   const rect = blockEl.getBoundingClientRect();
-  return clientX >= rect.left
-    && clientX <= rect.right
-    && clientY >= rect.top
-    && clientY <= rect.bottom;
+  const slack = blockEl.classList.contains('table-block') ? 0 : 8;
+  let bottom = rect.bottom;
+  if (blockEl.classList.contains('table-block')) {
+    const table = blockEl.querySelector('.obelisk-table');
+    if (table instanceof HTMLElement) {
+      bottom = Math.max(bottom, table.getBoundingClientRect().bottom);
+    }
+  }
+  return clientX >= rect.left - slack
+    && clientX <= rect.right + slack
+    && clientY >= rect.top - slack
+    && clientY <= bottom + slack;
 }
 
 export function blockIndexForGapClick(view: EditorView, clientY: number, clickPage: number | null): number {

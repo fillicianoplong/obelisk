@@ -18,4 +18,5 @@ export type ObeliskApi = {
 } & {
   'file:activated': FileActivatedApi;
   'spell:context': SpellContextApi;
+  'session:setSync'?: (request: RequestMap['session:set']) => ResultMap['session:set'];
 };

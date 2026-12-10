@@ -52,9 +52,8 @@ export function paragraphDialogApplyOptions(value: ParagraphDialogValue): Paragr
     : null;
   return {
     scope: value.scope,
-    lineSpacing: value.scope === 'selection' ? value.lineSpacing : undefined,
-    lineSpacingAt: value.scope === 'selection' ? at : undefined,
-    clearLineSpacingOverride: value.scope === 'document',
+    lineSpacing: value.lineSpacing,
+    lineSpacingAt: at,
     spaceBefore: value.spaceBefore,
     spaceAfter: value.spaceAfter,
     align: value.align,
@@ -77,10 +76,6 @@ export function ParagraphDialog({
   const formRef = useRef<HTMLFormElement>(null);
   const [value, setValue] = useState<ParagraphDialogValue>(initial);
 
-  useEffect(() => {
-    setValue(initial);
-  }, [initial]);
-
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
   }
@@ -89,7 +84,7 @@ export function ParagraphDialog({
     formRef.current?.querySelector<HTMLElement>(':focus')?.blur();
     onApply({
       ...value,
-      scope: showScopeChoice ? value.scope : 'document',
+      scope: showScopeChoice ? value.scope : value.scope,
     });
   }
 
