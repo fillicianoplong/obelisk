@@ -2,7 +2,7 @@ import type { Node as ProseNode, ResolvedPos } from 'prosemirror-model';
 import type { Command, EditorState, Selection, Transaction } from 'prosemirror-state';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { commitPageKeyboardFocus } from '../shell/page-focus.js';
+import { resetPageFocusToPointer } from '../shell/page-focus.js';
 import { caretInsideBlock, insertTextBlock } from './block-commands.js';
 import { blockIndexAtPos, blockPosAtIndex } from './block-handle-plugin.js';
 import { newBlockId } from './block-id.js';
@@ -322,7 +322,8 @@ function enterAfterSelectedBlock(): Command {
       if (dispatch) {
         dispatch(insertParagraphAfterGapBlock(state, index));
         if (view !== undefined) {
-          commitPageKeyboardFocus(view.dom);
+          resetPageFocusToPointer(view.dom);
+          view.focus();
         }
       }
       return true;
@@ -331,7 +332,8 @@ function enterAfterSelectedBlock(): Command {
       if (dispatch) {
         dispatch(insertParagraphAfterGapBlock(state, index));
         if (view !== undefined) {
-          commitPageKeyboardFocus(view.dom);
+          resetPageFocusToPointer(view.dom);
+          view.focus();
         }
       }
       return true;
@@ -343,7 +345,8 @@ function enterAfterSelectedBlock(): Command {
     if (dispatch) {
       dispatch(insertParagraphAfterExit(state, index));
       if (view !== undefined) {
-        commitPageKeyboardFocus(view.dom);
+        resetPageFocusToPointer(view.dom);
+        view.focus();
       }
     }
     return true;

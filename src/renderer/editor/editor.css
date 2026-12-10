@@ -129,24 +129,24 @@
 }
 
 .page-sheet h1 {
-  font-size: 1.5rem;
+  font-size: 1.5em;
   line-height: 1.2;
 }
 
 .page-sheet h2 {
-  font-size: 1.25rem;
+  font-size: 1.25em;
   line-height: 1.25;
 }
 
 .page-sheet h3 {
-  font-size: 1.1rem;
+  font-size: 1.1em;
   line-height: 1.3;
 }
 
 .page-sheet h4,
 .page-sheet h5,
 .page-sheet h6 {
-  font-size: 1rem;
+  font-size: 1em;
   line-height: 1.35;
 }
 
