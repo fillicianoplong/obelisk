@@ -67,6 +67,7 @@ function restoreEditorFocus(tabId: string, target: ContextMenuRequestDetail, kee
     selectionAnchor: target.selectionAnchor,
     selectionHead: target.selectionHead,
     keepSelection,
+    gripBlockIndices: target.gripBlockIndices,
   });
 }
 
@@ -137,7 +138,8 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
         ) {
           active.blur();
         }
-        const keepSelection = result.command !== null && keepsEditedSelection(result.command);
+        const keepSelection = (result.command !== null && keepsEditedSelection(result.command))
+          || (current.target.gripBlockIndices?.length ?? 0) > 1;
         restoreEditorFocus(tabId, current.target, keepSelection);
         finishContextMenuClose();
       }
@@ -310,14 +312,8 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
       const fitted = (panel instanceof HTMLElement ? panel : host).getBoundingClientRect();
       const width = fitted.width > 0 ? fitted.width : box.width;
       const height = fitted.height > 0 ? fitted.height : box.height;
-      const viewportLeft = window.visualViewport?.offsetLeft ?? 0;
-      const viewportTop = window.visualViewport?.offsetTop ?? 0;
-      const pointerClientX = typeof current.target.screenX === 'number'
-        ? current.target.screenX - window.screenX - viewportLeft
-        : current.target.clientX;
-      const pointerClientY = typeof current.target.screenY === 'number'
-        ? current.target.screenY - window.screenY - viewportTop
-        : current.target.clientY;
+      const pointerClientX = current.target.clientX;
+      const pointerClientY = current.target.clientY;
       const next = clampedMenuPoint(
         pointerClientX,
         pointerClientY,

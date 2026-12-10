@@ -477,7 +477,7 @@ function clampBlockIndices(doc: ProseNode, indices: readonly number[]): number[]
   return sortedUniqueBlockIndices(indices).filter((index) => index >= 0 && index <= last);
 }
 
-function applyGripBlockSelection(
+export function applyGripBlockSelection(
   tr: Transaction,
   selected: readonly number[],
   anchor: number | null,
@@ -1696,6 +1696,8 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
       blockIndex,
       clientX: event.clientX,
       clientY: event.clientY,
+      screenX: event.screenX,
+      screenY: event.screenY,
       keyboard: false,
       selectionAnchor: view.state.selection.anchor,
       selectionHead: view.state.selection.head,
@@ -2102,16 +2104,16 @@ export function blockHandlePlugin(): Plugin {
           if (event.target.closest('.block-handle') !== null) {
             return true;
           }
-          if (
-            event.button === 0
-            && (event.ctrlKey || event.metaKey)
-            && !event.shiftKey
-            && !event.altKey
-          ) {
+          if (event.button === 0 && !event.altKey) {
             const chromeIndex = blockIndexAtClientPoint(view, event.clientX, event.clientY);
-            if (chromeIndex !== null) {
-              blockHandleMouseDown(view, event, chromeIndex, null);
-              return true;
+            if (chromeIndex !== null && event.target instanceof HTMLElement) {
+              const inText = event.target.closest(
+                'p, h1, h2, h3, h4, h5, h6, blockquote, pre, li, .table-cell-input, [data-nested-editable]',
+              ) !== null;
+              if (!inText) {
+                blockHandleMouseDown(view, event, chromeIndex, null);
+                return true;
+              }
             }
           }
           if (pageBreakIndexAtClientPoint(view, event.clientX, event.clientY) !== null) {

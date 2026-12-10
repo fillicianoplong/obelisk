@@ -131,7 +131,12 @@ function caretParagraphAttrs(editorState: EditorState | null): Record<string, un
   }
   for (let depth = $from.depth; depth > 0; depth -= 1) {
     const node = $from.node(depth);
-    if (node.type.name === 'paragraph') {
+    if (
+      node.type.name === 'paragraph'
+      || node.type.name === 'heading'
+      || node.type.name === 'list_item'
+      || node.type.name === 'checklist_item'
+    ) {
       return { ...node.attrs };
     }
   }
@@ -188,8 +193,7 @@ export function paragraphDialogInitial(
     blockFormat.indents.first,
     blockFormat.indents.hanging,
   );
-  const multiBlock = editorState !== null && selectedBlockCount(editorState) > 1;
-  const scope: ParagraphApplyScope = multiBlock ? 'selection' : 'document';
+  const scope: ParagraphApplyScope = 'selection';
   return {
     align: blockFormat.align,
     indentLeft: snapIndentInches(blockFormat.indents.left, INDENT_LEFT_MAX_IN),

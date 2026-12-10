@@ -33,7 +33,8 @@ import { enterAfterDateChipCommand } from './date-time/commands.js';
 import { enterFromBlockGapCaretCommand } from './block-gap-caret.js';
 import { blockGapCaretPlugin } from './block-gap-caret-plugin.js';
 import { checklistClickPlugin } from './checklist-click-plugin.js';
-import { selectAllBlocksCommand } from './block-handle-plugin.js';
+import { blockGripSelectionActive, selectAllBlocksCommand, selectedBlockIndices } from './block-handle-plugin.js';
+import { deleteSelectedBlocksCommand } from './block-move-commands.js';
 import { enterAfterSelectedBlockCommand, structuredBlockCaretKeymap } from './structured-block-caret.js';
 import { structuredBlockCaretPlugin } from './structured-block-caret-plugin.js';
 import { textFormatBubblePlugin } from './text-format-bubble-plugin.js';
@@ -47,6 +48,19 @@ import { textPointerDragPlugin } from './text-pointer-drag-plugin.js';
 import { columnsPlainTextFromNode } from '../blocks/columns/text.js';
 import { formatDateTime } from '../../shared/date-time/format.js';
 import type { DateChipFormat } from '../../shared/date-time/format.js';
+
+function deleteMultiGripBlocksCommand(): Command {
+  return (state, dispatch) => {
+    const indices = selectedBlockIndices(state);
+    if (indices.length <= 1 && !blockGripSelectionActive(state)) {
+      return false;
+    }
+    if (indices.length === 0) {
+      return false;
+    }
+    return deleteSelectedBlocksCommand()(state, dispatch);
+  };
+}
 
 function applyCommand(state: EditorState, command: Command): EditorState | null {
   let next: EditorState | null = null;
@@ -84,7 +98,13 @@ export function createTabEditorState(doc?: Node): EditorState {
           listEnterCommand(),
           splitParagraphKeepingFormat(),
         ),
-        Backspace: chainCommands(backspacePageBreak(), backspaceUnindentAtStartCommand(), listBackspaceAtStartCommand()),
+        Backspace: chainCommands(
+          deleteMultiGripBlocksCommand(),
+          backspacePageBreak(),
+          backspaceUnindentAtStartCommand(),
+          listBackspaceAtStartCommand(),
+        ),
+        Delete: deleteMultiGripBlocksCommand(),
         ...tableFormatKeymap(),
         ...editorFormatKeymap(),
         ...paragraphFormatKeymap(),

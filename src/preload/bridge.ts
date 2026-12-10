@@ -37,6 +37,7 @@ export const OBELISK_BRIDGE_KEY = 'obelisk';
 
 export interface PreloadIpc {
   invoke(channel: string, ...args: unknown[]): Promise<unknown>;
+  sendSync(channel: string, ...args: unknown[]): unknown;
   on(channel: string, listener: (event: unknown, payload: unknown) => void): void;
   removeListener(channel: string, listener: (event: unknown, payload: unknown) => void): void;
 }
@@ -111,6 +112,7 @@ export function createObeliskApi(ipc: PreloadIpc): ObeliskApi {
     'file:saveAs': (request) => ipc.invoke('file:saveAs', request) as Promise<FileSaveAsResult>,
     'file:image': (request) => ipc.invoke('file:image', request) as Promise<FileImageResult>,
     'session:set': (request) => ipc.invoke('session:set', request) as Promise<SessionSetResult>,
+    'session:setSync': (request) => ipc.sendSync('session:set-sync', request) as SessionSetResult,
     'session:launchPlan': () => ipc.invoke('session:launchPlan') as Promise<SessionLaunchPlanResult>,
     'export:run': (request) => ipc.invoke('export:run', request) as Promise<ExportRunResult>,
     'print:run': (request) => ipc.invoke('print:run', request) as Promise<PrintRunResult>,

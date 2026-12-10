@@ -7,6 +7,7 @@ import {
   blockHandleState,
   emptyBlockHandleState,
   lockBlockMenuGutter,
+  applyGripBlockSelection,
   selectBlockByIndex,
   selectedBlockIndices,
   selectedBlockRange,
@@ -196,6 +197,16 @@ function collapsedCaretInBlock(view: EditorView, blockIndex: number): TextSelect
 }
 
 function restoreEditorAfterContextMenu(view: EditorView, detail: ContextMenuRestoreDetail): void {
+  const grip = detail.gripBlockIndices;
+  if (grip !== undefined && grip.length > 1) {
+    const prior = blockHandleState(view.state);
+    const anchor = grip[grip.length - 1] ?? grip[0];
+    const tr = applyGripBlockSelection(view.state.tr, grip, anchor ?? null, prior);
+    view.dispatch(tr.setMeta('addToHistory', false));
+    paintTableSelectionInDom(view.dom, view.state);
+    view.dom.focus({ preventScroll: true });
+    return;
+  }
   if (!detail.keepSelection) {
     const { doc } = view.state;
     const anchor = Math.max(0, Math.min(detail.selectionAnchor, doc.content.size));
@@ -356,11 +367,13 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
       target = { ...target, ...gripRestore };
     }
     lockGutterForBlockMenu(view, target, grip !== null);
+    const gripBlockIndices = selectedBlockIndices(view.state);
     void publishContextMenu(view, {
       tabId,
       ...target,
       screenX: event.screenX,
       screenY: event.screenY,
+      ...(gripBlockIndices.length > 0 ? { gripBlockIndices } : {}),
     });
   } catch {
     // Ignore bad hit targets so the renderer does not crash.
@@ -426,6 +439,7 @@ export function contextMenuEditorPlugin(tabId: string) {
           }
         }
         lockBlockMenuGutter(view, detail.blockIndex, 'context', 'grip');
+        const gripBlockIndices = selectedBlockIndices(view.state);
         dispatchContextMenuRequest({
           tabId,
           kind,
@@ -433,10 +447,13 @@ export function contextMenuEditorPlugin(tabId: string) {
           blockIndex: detail.blockIndex,
           clientX: detail.clientX,
           clientY: detail.clientY,
+          ...(typeof detail.screenX === 'number' ? { screenX: detail.screenX } : {}),
+          ...(typeof detail.screenY === 'number' ? { screenY: detail.screenY } : {}),
           keyboard: detail.keyboard,
           insertSide: insertSideForBlock(view, detail.blockIndex, detail.clientY),
           selectionAnchor: restoreBeforeBlock.selectionAnchor,
           selectionHead: restoreBeforeBlock.selectionHead,
+          ...(gripBlockIndices.length > 0 ? { gripBlockIndices } : {}),
           spelling: null,
         });
       }
@@ -471,7 +488,6 @@ export function contextMenuEditorPlugin(tabId: string) {
             && target.blockIndex !== null
             && !inTextContent
             && !multiBlockSelectionIncludes(view.state, target.blockIndex)
-            && selectedBlockIndices(view.state).length <= 1
           ) {
             const tr = selectBlockByIndex(view.state, target.blockIndex, false);
             if (tr !== null) {
@@ -480,11 +496,13 @@ export function contextMenuEditorPlugin(tabId: string) {
             }
           }
           lockGutterForBlockMenu(view, target, false);
+          const gripBlockIndices = selectedBlockIndices(view.state);
           void publishContextMenu(view, {
             tabId,
             ...target,
             ...(typeof screenX === 'number' ? { screenX } : {}),
             ...(typeof screenY === 'number' ? { screenY } : {}),
+            ...(gripBlockIndices.length > 0 ? { gripBlockIndices } : {}),
           });
         } catch {
           // Keep the editor alive if targeting fails for an odd hit target.
@@ -508,7 +526,10 @@ export function contextMenuEditorPlugin(tabId: string) {
         }
         event.preventDefault();
         event.stopPropagation();
-        if (selectedBlockRange(view.state) === null && selectedBlockIndices(view.state).length <= 1) {
+        if (
+          selectedBlockRange(view.state) === null
+          && selectedBlockIndices(view.state).length <= 1
+        ) {
           try {
             view.dispatch(textSelectionForEditorPointer(view, event));
           } catch {

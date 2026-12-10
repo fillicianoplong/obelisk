@@ -20,7 +20,7 @@ import { tableFormatMenuCommand } from '../blocks/table/format-commands.js';
 import { tableSelectionRange } from '../blocks/table/selection.js';
 import { blockPosAtIndex, caretBlockIndex, selectedBlockIndices } from './block-handle-plugin.js';
 import { AllSelection } from 'prosemirror-state';
-import { isTextSelection } from './selection-kind.js';
+import { isNodeSelection, isTextSelection } from './selection-kind.js';
 
 const CHARACTER_MARK_TYPES = [
   'bold',
@@ -122,8 +122,10 @@ function setCharacterMark(name: 'fontFamily' | 'fontSize', attrs: Record<string,
     }
     const blockIndices = selectedBlockIndices(state);
     const { empty, from, to } = state.selection;
-    if (state.selection instanceof AllSelection || (empty && blockIndices.length > 0)) {
-      const indices = empty && blockIndices.length > 0
+    const gripBlocks = blockIndices.length > 0
+      && (empty || isNodeSelection(state.selection));
+    if (state.selection instanceof AllSelection || gripBlocks || (empty && blockIndices.length > 0)) {
+      const indices = blockIndices.length > 0
         ? blockIndices
         : Array.from({ length: state.doc.childCount }, (_, index) => index);
       let tr = state.tr;

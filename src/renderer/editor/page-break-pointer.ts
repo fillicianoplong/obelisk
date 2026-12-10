@@ -88,13 +88,16 @@ export function pointerOverBlockPointerBand(
   blockIndex: number,
   clientX: number,
   clientY: number,
+  withSlack = false,
 ): boolean {
   const band = blockPointerBandRect(view, blockIndex);
   if (band === null || band.height <= 0 && view.state.doc.child(blockIndex).type.name !== 'page_break') {
     return false;
   }
-  return clientX >= band.left
-    && clientX <= band.right
-    && clientY >= band.top
-    && clientY <= band.bottom;
+  const blockEl = blockContentElement(view, blockIndex);
+  const slack = withSlack && blockEl !== null && !blockEl.classList.contains('table-block') ? 8 : 0;
+  return clientX >= band.left - slack
+    && clientX <= band.right + slack
+    && clientY >= band.top - slack
+    && clientY <= band.bottom + slack;
 }

@@ -29,7 +29,7 @@ import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../bubble/global-toolbar-dock.js';
 import { scheduleFrame } from '../bubble/schedule-frame.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
-import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
+import { blockGripSelectionActive, selectBlockByIndex } from '../../editor/block-handle-plugin.js';
 import { blockGapCaretAfterBlock } from '../../editor/block-gap-caret.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { SignatureBlockView } from '../signature/view.js';
@@ -703,10 +703,11 @@ export class ImageBlockView implements NodeView {
       this.selectNode();
       return;
     }
-    const tr = this.view.state.tr
-      .setSelection(NodeSelection.create(this.view.state.doc, pos))
-      .setMeta('pointer', true);
-    this.view.dispatch(tr);
+    const tr = selectBlockByIndex(this.view.state, index, false);
+    if (tr === null) {
+      return;
+    }
+    this.view.dispatch(tr.setMeta('pointer', true));
     this.selectNode();
   }
 
