@@ -538,30 +538,38 @@ export class ImageBlockView implements NodeView {
     this.dom.style.boxSizing = 'border-box';
     this.dom.style.paddingInlineStart = '';
     this.frame.style.marginInlineStart = indentLeft > 0 ? `min(${zoomedInches(indentLeft)}, 70%)` : '';
-    this.frame.style.alignItems = rotated ? 'stretch' : 'center';
-    const orientShare = frameWidthIn > 0 ? (contentWidthIn / frameWidthIn) * 100 : 100;
     if (rotated) {
-      this.orient.style.width = '100%';
-      this.orient.style.height = '100%';
-      this.orient.style.display = 'flex';
-      this.orient.style.alignItems = 'center';
-      this.orient.style.justifyContent = 'center';
-      this.img.style.width = `${orientShare}%`;
-      this.img.style.maxWidth = `${orientShare}%`;
-    } else {
-      this.orient.style.width = '100%';
-      this.orient.style.height = '';
+      this.frame.style.aspectRatio = '';
+      this.frame.style.height = zoomedInches(frameHeightIn);
+      this.frame.style.display = 'flex';
+      this.frame.style.alignItems = 'center';
+      this.frame.style.justifyContent = 'center';
+      this.orient.style.width = zoomedInches(contentWidthIn);
+      this.orient.style.height = zoomedInches(contentHeightIn);
       this.orient.style.display = '';
       this.orient.style.alignItems = '';
       this.orient.style.justifyContent = '';
       this.img.style.width = '100%';
       this.img.style.maxWidth = '100%';
+      this.img.style.height = '100%';
+    } else {
+      this.frame.style.height = 'auto';
+      this.frame.style.display = 'inline-flex';
+      this.frame.style.alignItems = 'center';
+      this.orient.style.width = '100%';
+      this.orient.style.height = '';
+      this.orient.style.display = '';
+      this.img.style.width = '100%';
+      this.img.style.maxWidth = '100%';
+      this.img.style.height = 'auto';
     }
     this.orient.style.maxWidth = '100%';
     this.orient.style.transform = orientationTransform(image);
     this.figure.style.width = '100%';
     this.figure.style.maxWidth = '100%';
-    this.img.style.height = 'auto';
+    if (!rotated) {
+      this.img.style.height = 'auto';
+    }
     this.img.style.transform = '';
   }
 

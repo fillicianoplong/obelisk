@@ -11,9 +11,15 @@ import { layoutFieldsToJson } from '../structured/block-layout-payload.js';
 import { stringifyPayload } from '../structured/payload.js';
 import { blockStartPos } from '../table/position.js';
 import {
+  scaleDiagramCanvas,
+  DIAGRAM_CANVAS_MAX,
+  DIAGRAM_CANVAS_MIN,
+} from '../../../shared/diagram/shape-model.js';
+import {
   diagramPayloadEqual,
   diagramPayloadFromBlock,
   diagramPayloadJson,
+  diagramFrameWidthPx,
   type DiagramBlockPayload,
   newShapeDiagramPayload,
   parseDiagramPayload,
@@ -149,6 +155,33 @@ export function stepDiagramIndentCommand(deltaSteps: number): Command {
   };
 }
 
+export function updateDiagramFrameWidthCommand(widthPx: number): Command {
+  return (state, dispatch) => {
+    const index = selectedDiagramIndex(state);
+    if (index === null) {
+      return false;
+    }
+    const clamped = Math.min(DIAGRAM_CANVAS_MAX, Math.max(DIAGRAM_CANVAS_MIN, Math.round(widthPx)));
+    const tr = withDiagramAt(state, index, (payload) => {
+      if (diagramFrameWidthPx(payload) === clamped) {
+        return null;
+      }
+      if (payload.canvas !== null) {
+        const canvas = scaleDiagramCanvas(payload.canvas, clamped);
+        return { ...payload, canvas, frameWidth: canvas.width };
+      }
+      return { ...payload, frameWidth: clamped };
+    });
+    if (tr === null) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(markCloseHistoryGroup(tr));
+    }
+    return true;
+  };
+}
+
 export function diagramLayoutMenuCommand(menuId: string): Command | null {
   if (menuId === 'format-align-left') {
     return applyDiagramAlignCommand('left');
@@ -208,6 +241,9 @@ export function diagramBlockJsonFromAttrs(
   };
   if (payload.canvas !== null) {
     json.canvas = diagramCanvasToJson(payload.canvas);
+  }
+  if (payload.frameWidth !== undefined && payload.frameWidth > 0) {
+    json.frameWidth = payload.frameWidth;
   }
   Object.assign(json, layoutFieldsToJson(payload.align, payload.indents));
   return json;
