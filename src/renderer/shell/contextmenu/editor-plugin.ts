@@ -414,7 +414,11 @@ export function contextMenuEditorPlugin(tabId: string) {
         if (blockType === 'table') {
           kind = 'table-cell';
         }
-        if (kind === 'block') {
+        if (
+          kind === 'block'
+          && blockType !== 'image'
+          && !multiBlockSelectionIncludes(view.state, detail.blockIndex)
+        ) {
           const tr = selectBlockByIndex(view.state, detail.blockIndex, false);
           if (tr !== null) {
             view.dispatch(markPreventEditorScrollToSelection(tr.setMeta('pointer', true)).setMeta('uiEvent', 'contextmenu'));

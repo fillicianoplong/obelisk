@@ -1,5 +1,7 @@
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
+import { caretInsideBlock, insertTextBlock } from '../block-commands.js';
+import { newBlockId } from '../block-id.js';
 
 const TAB = '\t';
 const TAB_SPACES = 4;
@@ -170,6 +172,22 @@ export function codeArrowMove(direction: 'left' | 'right' | 'up' | 'down'): Comm
   };
 }
 
+function exitCodeBlockBelowCommand(): Command {
+  return (state, dispatch) => {
+    if (codeBlock(state) === null) {
+      return false;
+    }
+    const index = state.selection.$from.index(0);
+    if (dispatch) {
+      let tr = insertTextBlock(state.tr, 'paragraph', newBlockId, { after: index });
+      const nextIndex = index + 1;
+      tr = tr.setSelection(caretInsideBlock(tr.doc, nextIndex, 0)).scrollIntoView();
+      dispatch(tr);
+    }
+    return true;
+  };
+}
+
 export function codeBlockKeymap(): Record<string, Command> {
   return {
     ArrowLeft: codeArrowMove('left'),
@@ -178,7 +196,8 @@ export function codeBlockKeymap(): Record<string, Command> {
     ArrowDown: codeArrowMove('down'),
     Tab: codeTabCommand(false),
     'Shift-Tab': codeTabCommand(true),
-    Enter: insertCodeNewline,
+    Enter: exitCodeBlockBelowCommand(),
+    'Mod-Enter': insertCodeNewline,
     'Shift-Enter': insertCodeNewline,
   };
 }
