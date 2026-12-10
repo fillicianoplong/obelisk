@@ -57,7 +57,7 @@ import {
   watchSelectionDrag,
 } from './select-word.js';
 import {
-  blockGripSelectionActive,
+  blockSelectionIsActive,
   blockHandlePluginKey,
   emptyBlockHandleState,
   selectBlockByIndex,
@@ -938,9 +938,10 @@ export function EditorCore({
         // that selection would drop the blocks before Ctrl+C or Ctrl+X.
         if (
           !placing
-          && blockGripSelectionActive(view.state)
+          && blockSelectionIsActive(view.state)
           && transaction.selectionSet
           && !transaction.docChanged
+          && !(transaction.selection instanceof NodeSelection && transaction.selection.$anchor.depth === 0)
           && !transaction.getMeta('pointer')
           && transaction.getMeta('uiEvent') == null
           && transaction.getMeta('composition') == null
@@ -1048,7 +1049,7 @@ export function EditorCore({
         focus() {
           // Chromium can park the caret at an edge when the page is focused again.
           // Put the stored caret back for a keyboard move and for Open or Save.
-          if (!pageFocusRestoresCaret()) {
+          if (!pageFocusRestoresCaret() || blockSelectionIsActive(view.state)) {
             return false;
           }
           const restore = () => {

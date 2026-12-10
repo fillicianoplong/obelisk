@@ -13,7 +13,7 @@ import { blockIndexAtPos, selectBlockByIndex } from '../block-handle-plugin.js';
 import { selectDrawingBlockAtClientPoint } from '../../blocks/drawing/pointer-selection.js';
 import { pointerPosInListItem } from '../structured-block-caret.js';
 import { caretLineVisible } from '../../../shared/zoom.js';
-import type { FlowUnit, PageBox, PageLayout } from './paginate.js';
+import type { FlowUnit, LayoutSpacer, PageBox, PageLayout } from './paginate.js';
 import { applyColumnPageFlow, clearColumnPageFlow } from '../../blocks/columns/column-paging.js';
 import {
   type BlockSegment,
@@ -30,7 +30,9 @@ import {
   letterPageBox,
   pageCountLabel,
   pageIndexAt,
+  pageBoxAtZoom100,
   paginateFlow,
+  scaleFlowUnitsToLayout,
   sheetStackHeight,
   spacerRenderHeight,
   textAreaHeight,
@@ -243,9 +245,10 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           }
           const breakIndex = pageBreakIndexAtClientPoint(view, event.clientX, event.clientY);
           if (breakIndex !== null) {
+            event.preventDefault();
             const tr = selectBlockByIndex(view.state, breakIndex, false);
             if (tr !== null) {
-              view.dispatch(tr.setMeta('pointer', true));
+              view.dispatch(tr.setMeta('pointer', true).setMeta('blockHandleKeep', true));
               view.focus();
             }
             return true;
@@ -379,7 +382,8 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
     return currentReport(view);
   }
   const zoomFactor = pageZoomFactorForView(view);
-  const boxKey = `${box.pageWidth}:${box.pageHeight}:${box.marginTop}:${box.marginRight}:${box.marginBottom}:${box.marginLeft}:${box.gap}:${zoomFactor}`;
+  const layoutBox = pageBoxAtZoom100(box, zoomFactor);
+  const boxKey = `${layoutBox.pageWidth}:${layoutBox.pageHeight}:${layoutBox.marginTop}:${layoutBox.marginRight}:${layoutBox.marginBottom}:${layoutBox.marginLeft}:${layoutBox.gap}:${zoomFactor}`;
   const hasColumns = view.dom.querySelector('.columns-block') !== null;
   clearColumnPageFlow(view);
   let units: FlowUnit[];
@@ -400,14 +404,14 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
   } else {
     // Column rows reflow across pages, so a document with columns is always measured in full.
     const reusable = hasColumns || cached?.boxKey !== boxKey || breakCountChanged ? undefined : cached;
-    let measured = measureFlow(view, box, reusable, view.state.selection.head);
+    let measured = measureFlow(view, layoutBox, reusable, view.state.selection.head, zoomFactor);
     if (mode === 'pages' && hasColumns) {
-      const initial = paginateFlow(measured.units, box);
+      const initial = paginateFlow(measured.units, layoutBox);
       applyColumnPageFlow(view, box, initial.pageCount, mode);
-      measured = measureFlow(view, box, undefined, view.state.selection.head);
+      measured = measureFlow(view, layoutBox, undefined, view.state.selection.head, zoomFactor);
     }
     units = measured.units;
-    layout = paginateFlow(units, box);
+    layout = paginateFlow(units, layoutBox);
     caches.set(view, {
       doc: view.state.doc,
       width,
@@ -436,7 +440,7 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
       const decorations = previous.signature === signature && !breakCountChanged
         ? previous.decorations
         : mode === 'pages'
-          ? decorationsFor(view.state.doc, layout, box)
+          ? decorationsFor(view.state.doc, layout, layoutBox, zoomFactor)
           : DecorationSet.empty;
       const next: PaginationState = {
         decorations,
@@ -506,13 +510,24 @@ export function paginationWidgetPos(doc: ProseNode, pos: number): number | null 
   return pos;
 }
 
-function decorationsFor(doc: ProseNode, layout: PageLayout, box: PageBox): DecorationSet {
+function decorationsFor(
+  doc: ProseNode,
+  layout: PageLayout,
+  box: PageBox,
+  zoomFactor: number,
+): DecorationSet {
   const decorations = [];
+  const paint = (spacer: LayoutSpacer, layoutBox: PageBox) => {
+    const base = spacerRenderHeight(spacer, layoutBox);
+    return Number.isFinite(zoomFactor) && zoomFactor > 0 && zoomFactor !== 1
+      ? base * zoomFactor
+      : base;
+  };
   for (const spacer of layout.spacers) {
     if (spacer.height < 1 || spacer.pos < 0 || spacer.pos > doc.content.size) {
       continue;
     }
-    const height = spacerRenderHeight(spacer, box);
+    const height = paint(spacer, box);
     if (spacer.where === 'break') {
       const node = doc.nodeAt(spacer.pos);
       if (node === null || node.type.name !== 'page_break') {
@@ -618,6 +633,7 @@ function measureFlow(
   box: PageBox,
   cached: MeasureCache | undefined,
   caretHead: number,
+  zoomFactor: number,
 ): MeasureFlowResult {
   const sheet = view.dom;
   sheet.classList.add('page-measuring');
@@ -652,7 +668,7 @@ function measureFlow(
     if (incremental) {
       let runningCursor = initialCursor;
       const measureBlock = (blockIndex: number): BlockSegment => {
-        const segment = measureBlockAt(view, box, blockIndex, runningCursor);
+        const segment = measureBlockAt(view, box, blockIndex, runningCursor, zoomFactor);
         runningCursor = segment.cursorAfter;
         return segment;
       };
@@ -677,14 +693,14 @@ function measureFlow(
       segments = [];
       endCursor = contentTop;
       for (let blockIndex = 0; blockIndex < blockCount; blockIndex += 1) {
-        const segment = measureBlockAt(view, box, blockIndex, endCursor);
+        const segment = measureBlockAt(view, box, blockIndex, endCursor, zoomFactor);
         segments.push(segment);
         endCursor = segment.cursorAfter;
       }
     }
 
     return {
-      units: concatFlowUnits(segments),
+      units: scaleFlowUnitsToLayout(concatFlowUnits(segments), zoomFactor),
       segments,
       endCursor,
     };
@@ -709,6 +725,7 @@ function measureBlockAt(
   box: PageBox,
   blockIndex: number,
   startCursor: number,
+  zoomFactor: number,
 ): BlockSegment {
   const node = view.state.doc.child(blockIndex);
   let blockPos = 0;
@@ -717,7 +734,7 @@ function measureBlockAt(
       blockPos = offset;
     }
   });
-  const raw = collectRawForNode(view, box, node, blockPos, blockIndex);
+  const raw = collectRawForNode(view, box, node, blockPos, blockIndex, zoomFactor);
   const { units, cursorAfter } = flowUnitsFromRaw(view, raw, startCursor);
   return { blockIndex, blockPos, units, cursorAfter };
 }
@@ -771,6 +788,7 @@ function collectRawForNode(
   node: ProseNode,
   pos: number,
   blockIndex: number,
+  zoomFactor: number,
 ): RawUnit[] {
   const raw: RawUnit[] = [];
   const walk = (inner: ProseNode, innerPos: number) => {
@@ -786,7 +804,7 @@ function collectRawForNode(
       return;
     }
     if (inner.isTextblock || inner.isLeaf) {
-      measureBlock(view, inner, innerPos, raw, box, blockIndex);
+      measureBlock(view, inner, innerPos, raw, box, blockIndex, zoomFactor);
       return;
     }
     inner.forEach((child, offset) => {
@@ -827,7 +845,9 @@ function measureBlock(
   raw: RawUnit[],
   box: PageBox,
   blockIndex: number,
+  zoomFactor: number,
 ): void {
+  const heightScale = Number.isFinite(zoomFactor) && zoomFactor > 0 ? zoomFactor : 1;
   const dom = view.nodeDOM(pos);
   if (!(dom instanceof HTMLElement)) {
     return;
@@ -844,7 +864,7 @@ function measureBlock(
   if (structuredType !== null && isAtomicStructuredType(structuredType)) {
     const rect = dom.getBoundingClientRect();
     const limit = textAreaHeight(box);
-    const blockHeight = rect.height;
+    const blockHeight = rect.height / heightScale;
     const fitsOnePage = blockHeight > 0 && blockHeight <= limit + 1;
     raw.push({
       ...measureElementBand(dom, pos, pos, true, true),
@@ -887,7 +907,7 @@ function measureBlock(
   const rects = caretOnly ? [] : lineRects(dom);
   const limit = textAreaHeight(box);
   const blockRect = dom.getBoundingClientRect();
-  const blockHeight = blockRect.height;
+  const blockHeight = blockRect.height / heightScale;
   const fitsOnePage = blockHeight > 0
     && blockHeight <= limit + 1
     && node.type.name !== 'list_item'
