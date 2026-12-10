@@ -248,6 +248,8 @@ export interface ImageBlock {
   id: BlockId;
   sha256: Sha256;
   width: number;
+  /** Display height in inches; when omitted, height follows the asset aspect ratio. */
+  height?: number;
   rotation: 0 | 90 | 180 | 270;
   flipHorizontal: boolean;
   flipVertical: boolean;
@@ -309,6 +311,8 @@ export interface SignatureBlock {
   sha256: Sha256;
   line: boolean;
   width: number;
+  /** Display height in inches; when omitted, height follows the asset aspect ratio. */
+  height?: number;
   labels: string[];
   align: "left" | "center" | "right";
   blank: boolean;

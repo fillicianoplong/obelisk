@@ -18,6 +18,12 @@
   z-index: 2;
 }
 
+.structured-frame-edge {
+  border-radius: calc(var(--space-3xs));
+  height: calc(var(--space-s) - var(--space-3xs));
+  width: calc(var(--space-s) - var(--space-3xs));
+}
+
 .ProseMirror-selectednode .structured-frame-handle {
   display: block;
 }
@@ -44,4 +50,32 @@
   bottom: calc(var(--space-2xs) * -1);
   cursor: nesw-resize;
   left: calc(var(--space-2xs) * -1);
+}
+
+.structured-frame-n {
+  cursor: ns-resize;
+  left: 50%;
+  top: calc(var(--space-2xs) * -1);
+  transform: translateX(-50%);
+}
+
+.structured-frame-s {
+  bottom: calc(var(--space-2xs) * -1);
+  cursor: ns-resize;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.structured-frame-e {
+  cursor: ew-resize;
+  right: calc(var(--space-2xs) * -1);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.structured-frame-w {
+  cursor: ew-resize;
+  left: calc(var(--space-2xs) * -1);
+  top: 50%;
+  transform: translateY(-50%);
 }

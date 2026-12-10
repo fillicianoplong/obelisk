@@ -1,7 +1,7 @@
 import type { JsonObject } from '../../../shared/ipc/types.js';
 import type { DrawingLayer, ImageBlock, Stroke } from '../../../shared/schema/types.js';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
-import { clampImageWidthInches } from './layout.js';
+import { clampImageHeightInches, clampImageWidthInches } from './layout.js';
 
 function normalizeRotation(value: unknown): 0 | 90 | 180 | 270 {
   return value === 90 || value === 180 || value === 270 ? value : 0;
@@ -67,6 +67,9 @@ export function imagePayloadFromBlock(block: JsonObject): JsonObject {
     flipVertical: block.flipVertical === true,
     alt: typeof block.alt === 'string' ? block.alt : '',
   };
+  if (typeof block.height === 'number' && block.height > 0) {
+    payload.height = clampImageHeightInches(block.height);
+  }
   if (typeof block.align === 'string' && block.align !== 'left') {
     payload.align = block.align;
   }
@@ -103,6 +106,9 @@ export function imageBlockFromPayload(blockId: string, payload: JsonObject): Ima
     id: blockId,
     sha256: typeof payload.sha256 === 'string' ? payload.sha256 : '',
     width: typeof payload.width === 'number' && payload.width > 0 ? payload.width : 1,
+    height: typeof payload.height === 'number' && payload.height > 0
+      ? clampImageHeightInches(payload.height)
+      : undefined,
     rotation: payload.rotation === 90 || payload.rotation === 180 || payload.rotation === 270
       ? payload.rotation
       : 0,

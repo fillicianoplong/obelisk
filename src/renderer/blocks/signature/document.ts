@@ -12,6 +12,13 @@ function clampWidth(width: number): number {
   return Math.min(SIGNATURE_WIDTH_MAX_IN, Math.max(SIGNATURE_WIDTH_MIN_IN, width));
 }
 
+function clampHeight(height: number): number {
+  if (!Number.isFinite(height)) {
+    return DEFAULT_SIGNATURE_WIDTH * 0.4;
+  }
+  return Math.min(SIGNATURE_WIDTH_MAX_IN, Math.max(0.25, height));
+}
+
 export function parseSignaturePayload(attrs: Record<string, unknown>): SignatureBlock | null {
   const parsed = parsePayload(attrs.payload);
   if (parsed === null) {
@@ -33,6 +40,9 @@ export function parseSignaturePayload(attrs: Record<string, unknown>): Signature
     sha256: typeof parsed.sha256 === 'string' ? parsed.sha256 : '',
     line: parsed.line === true,
     width: clampWidth(typeof parsed.width === 'number' ? parsed.width : DEFAULT_SIGNATURE_WIDTH),
+    height: typeof parsed.height === 'number' && parsed.height > 0
+      ? clampHeight(parsed.height)
+      : undefined,
     labels,
     align,
     blank: parsed.blank === true,
@@ -46,6 +56,7 @@ export function signaturePayloadFromBlock(block: SignatureBlock): JsonObject {
     sha256: block.sha256,
     line: block.line,
     width: block.width,
+    ...(block.height !== undefined && block.height > 0 ? { height: block.height } : {}),
     labels: block.labels,
     align: block.align,
     blank: block.blank,
