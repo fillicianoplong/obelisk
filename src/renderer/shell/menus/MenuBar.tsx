@@ -15,9 +15,10 @@ import {
   reduceMenuKey,
 } from './keyboard.js';
 import type { MenuResult, MenuSession } from './keyboard.js';
-import { focusMenuItemId, MenuItems, MenuText } from './MenuTree.js';
+import { focusMenuItemId, MenuItems } from './MenuTree.js';
 import { liveMenus, type LiveMenuContext } from './apply.js';
-import { noteLiveSelection, withLiveEditor } from './live-editor.js';
+import { noteLiveSelection, pageEditorView, withLiveEditor } from './live-editor.js';
+import { tableProgrammaticFocusKey } from '../../blocks/table/selection.js';
 import type { AppMenu } from './model.js';
 
 interface MenuBarProps {
@@ -41,7 +42,25 @@ function noteOutsideFocus(bar: HTMLElement | null, slot: { current: HTMLElement 
   slot.current = active;
 }
 
+function shouldSkipPageFocusRestore(): boolean {
+  if (document.querySelector('[data-band-editing="true"]') !== null) {
+    return true;
+  }
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active.closest('.table-cell-input, .page-band-editor') !== null) {
+    return true;
+  }
+  const view = pageEditorView();
+  if (view !== null && tableProgrammaticFocusKey.getState(view.state) !== null) {
+    return true;
+  }
+  return false;
+}
+
 function returnToPage(page: HTMLElement): void {
+  if (shouldSkipPageFocusRestore()) {
+    return;
+  }
   commitPageKeyboardFocus(page);
   announceFocusRegion(window, PAGE_REGION);
 }
@@ -235,13 +254,14 @@ export function MenuBar({ menuContext, onCommand }: MenuBarProps) {
               aria-haspopup="menu"
               aria-expanded={open}
               aria-controls={open ? `menu-panel-${menu.id}` : undefined}
+              aria-label={menu.label}
               data-menu={menu.id}
               onClick={() => {
                 noteLiveSelection();
                 applyResult(pointerToggleMenu(sessionRef.current, menu.id));
               }}
             >
-              <MenuText label={menu.label} accessKey={menu.accessKey} occurrence={menu.accessOccurrence} />
+              {menu.label}
             </button>
             {open ? (
               <MenuItems

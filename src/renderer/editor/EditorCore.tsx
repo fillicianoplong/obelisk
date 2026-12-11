@@ -47,6 +47,7 @@ import {
   paintTableSelectionInDom,
   setTableSelection,
   setTableBubbleOutsideSuppressed,
+  tableProgrammaticFocusKey,
 } from '../blocks/table/selection.js';
 import { syncPortaledBubbles } from '../blocks/bubble/bubble-portal.js';
 import { scheduleFrame } from '../blocks/bubble/schedule-frame.js';
@@ -878,6 +879,13 @@ export function EditorCore({
     };
 
     const placeSelectionInDom = (editorView: EditorView) => {
+      const active = editorView.dom.ownerDocument.activeElement;
+      if (active instanceof HTMLElement && active.closest('.table-cell-input, .page-band-editor') !== null) {
+        return;
+      }
+      if (tableProgrammaticFocusKey.getState(editorView.state) !== null) {
+        return;
+      }
       const live = selectionFromEditorDom(editorView);
       if (live?.eq(editorView.state.selection)) {
         return;
