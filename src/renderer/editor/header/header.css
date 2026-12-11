@@ -113,8 +113,13 @@
 
 .page-band:hover .page-band-hit,
 .page-band[data-editing='true'] .page-band-hit,
+.page-band[data-selected='true'] .page-band-hit,
 .page-band[data-mirror='true'] .page-band-hit {
   outline: calc(var(--space-2xs) / 2) dashed var(--color-border-control);
+}
+
+.page-band-bubble {
+  display: none;
 }
 
 .page-band-text,

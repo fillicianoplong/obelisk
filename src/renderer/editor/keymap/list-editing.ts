@@ -141,13 +141,22 @@ export function listBackspaceAtStartCommand(): Command {
       }
       return true;
     }
-    if ($from.index(ctx.itemDepth) !== 0) {
-      return false;
+    const list = $from.node(ctx.listDepth);
+    if (list.childCount === 1) {
+      const tr = replaceSingleItemListWithParagraph(state, ctx);
+      if (tr === null) {
+        return false;
+      }
+      if (dispatch) {
+        dispatch(tr);
+      }
+      return true;
     }
-    const tr = replaceSingleItemListWithParagraph(state, ctx);
-    if (tr === null) {
-      return false;
-    }
+    const itemPos = $from.before(ctx.itemDepth);
+    const itemEnd = $from.after(ctx.itemDepth);
+    let tr = markCloseHistoryGroup(state.tr.delete(itemPos, itemEnd));
+    const resolvePos = Math.min(itemPos, tr.doc.content.size);
+    tr = tr.setSelection(TextSelection.near(tr.doc.resolve(resolvePos), 1));
     if (dispatch) {
       dispatch(tr);
     }

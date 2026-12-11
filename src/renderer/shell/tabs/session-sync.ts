@@ -4,8 +4,12 @@ import type { PageTab } from './model.js';
 
 const SESSION_SYNC_MS = 300;
 
-export function buildSessionHandles(tabs: readonly PageTab[], activeId: string): SessionSetRequest {
-  return sessionSetRequest(tabs, activeId);
+export function buildSessionHandles(
+  tabs: readonly PageTab[],
+  activeId: string,
+  viewScrollForTab?: (tabId: string) => { scrollTop: number; scrollLeft: number } | undefined,
+): SessionSetRequest {
+  return sessionSetRequest(tabs, activeId, viewScrollForTab);
 }
 
 export function createSessionSync() {

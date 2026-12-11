@@ -95,7 +95,7 @@ export function pointerOverBlockPointerBand(
     return false;
   }
   const blockEl = blockContentElement(view, blockIndex);
-  const slack = withSlack && blockEl !== null && !blockEl.classList.contains('table-block') ? 8 : 0;
+  const slack = withSlack && blockEl !== null && !blockEl.classList.contains('table-block') ? 16 : 0;
   return clientX >= band.left - slack
     && clientX <= band.right + slack
     && clientY >= band.top - slack

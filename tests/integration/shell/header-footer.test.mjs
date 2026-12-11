@@ -73,6 +73,23 @@ async function click(client, x, y) {
   });
 }
 
+async function doubleClick(client, x, y) {
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    x,
+    y,
+    button: 'left',
+    clickCount: 2,
+  });
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x,
+    y,
+    button: 'left',
+    clickCount: 2,
+  });
+}
+
 async function clickSelector(client, selector) {
   const point = await evaluate(
     client,
@@ -86,6 +103,21 @@ async function clickSelector(client, selector) {
   );
   assert.ok(point, `${selector} is not visible`);
   await click(client, point.x, point.y);
+}
+
+async function doubleClickSelector(client, selector) {
+  const point = await evaluate(
+    client,
+    `(() => {
+      const node = document.querySelector(${JSON.stringify(selector)});
+      if (!node) return null;
+      const rect = node.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) return null;
+      return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+    })()`,
+  );
+  assert.ok(point, `${selector} is not visible`);
+  await doubleClick(client, point.x, point.y);
 }
 
 async function clickMenu(client, label) {
@@ -171,34 +203,39 @@ test('the same header is on every page and each page shows its own number', { ti
     const headerBefore = await evaluate(client, bandGeometry('header'));
 
     await clickSelector(client, '[data-page-band-page="1"][data-page-part="header"] .page-band-hit');
+  await waitFor(
+      session.child,
+      async () => evaluate(
+        client,
+        `document.querySelector('[data-page-band-page="1"][data-page-part="header"][data-selected="true"]') ? true : null`,
+      ),
+      5_000,
+    );
+    await doubleClickSelector(client, '[data-page-band-page="1"][data-page-part="header"] .page-band-hit');
     await waitFor(
       session.child,
       async () => evaluate(client, `document.querySelector('[data-header-editor="true"]') ? true : null`),
       5_000,
     );
-    const bubble = await evaluate(
+    const dockedToolbar = await evaluate(
       client,
       `(() => {
         const band = document.querySelector('[data-page-band-page="1"][data-page-part="header"]');
         const hit = band.querySelector('.page-band-hit');
-        const tools = band.querySelector('[data-page-band-bubble]');
+        const tools = document.querySelector('[data-region="band-toolbar"]');
         const sheet = getComputedStyle(document.querySelector('.page-sheet'));
-        const bandRect = band.getBoundingClientRect();
         const hitRect = hit.getBoundingClientRect();
         const toolsRect = tools.getBoundingClientRect();
-        const toolsStyle = getComputedStyle(tools);
         return {
           paddingTop: sheet.paddingTop,
-          position: toolsStyle.position,
-          above: toolsRect.bottom <= hitRect.top + 1,
-          centered: Math.abs((toolsRect.left + toolsRect.right) / 2 - (bandRect.left + bandRect.right) / 2) < 2,
+          docked: tools !== null && document.querySelector('.shell').contains(tools),
+          aboveBandHit: toolsRect.bottom <= hitRect.top + 1,
         };
       })()`,
     );
-    assert.equal(bubble.paddingTop, '96px', JSON.stringify(bubble));
-    assert.equal(bubble.position, 'absolute', JSON.stringify(bubble));
-    assert.equal(bubble.above, true, JSON.stringify(bubble));
-    assert.equal(bubble.centered, true, JSON.stringify(bubble));
+    assert.equal(dockedToolbar.paddingTop, '96px', JSON.stringify(dockedToolbar));
+    assert.equal(dockedToolbar.docked, true, JSON.stringify(dockedToolbar));
+    assert.equal(dockedToolbar.aboveBandHit, false, JSON.stringify(dockedToolbar));
     sameGeometry(headerBefore, await evaluate(client, bandGeometry('header')), 'header open');
     await client.send('Input.insertText', { text: 'Plong ' });
     await sleep(80);
@@ -230,24 +267,20 @@ test('the same header is on every page and each page shows its own number', { ti
     );
     await sleep(40);
     const footerBefore = await evaluate(client, bandGeometry('footer'));
-    await clickSelector(client, '[data-page-band-page="1"][data-page-part="footer"] .page-band-hit');
+    await doubleClickSelector(client, '[data-page-band-page="1"][data-page-part="footer"] .page-band-hit');
     await waitFor(
       session.child,
       async () => evaluate(client, `document.querySelector('[data-header-editor="true"]') ? true : null`),
       5_000,
     );
-    const footerBubble = await evaluate(
+    const footerToolbar = await evaluate(
       client,
       `(() => {
-        const band = document.querySelector('[data-page-band-page="1"][data-page-part="footer"]');
-        const hit = band.querySelector('.page-band-hit');
-        const tools = band.querySelector('[data-page-band-bubble]');
-        const hitRect = hit.getBoundingClientRect();
-        const toolsRect = tools.getBoundingClientRect();
-        return { above: toolsRect.bottom <= hitRect.top + 1 };
+        const tools = document.querySelector('[data-region="band-toolbar"]');
+        return { docked: tools !== null };
       })()`,
     );
-    assert.equal(footerBubble.above, true, JSON.stringify(footerBubble));
+    assert.equal(footerToolbar.docked, true, JSON.stringify(footerToolbar));
     sameGeometry(footerBefore, await evaluate(client, bandGeometry('footer')), 'footer open');
     await clickSelector(client, '[data-insert-close]');
     await sleep(40);

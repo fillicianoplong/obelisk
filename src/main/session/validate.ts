@@ -59,7 +59,50 @@ export function normalizeSession(source: Record<string, unknown> | null): Sessio
       activeDraftId = source.activeDraftId;
     }
   }
-  return { version, paths, activePath, order, activeDraftId };
+  const viewScrollByHandle = normalizeScrollMap(source.viewScrollByHandle);
+  const viewScrollByRecoveryId = normalizeScrollMap(source.viewScrollByRecoveryId);
+  return {
+    version,
+    paths,
+    activePath,
+    order,
+    activeDraftId,
+    viewScrollByHandle,
+    viewScrollByRecoveryId,
+  };
+}
+
+function normalizeViewScroll(value: unknown): import('./defaults.js').SessionTabViewScroll | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  const record = value as Record<string, unknown>;
+  const scrollTop = Number(record.scrollTop);
+  const scrollLeft = Number(record.scrollLeft);
+  if (!Number.isFinite(scrollTop) || !Number.isFinite(scrollLeft)) {
+    return undefined;
+  }
+  return {
+    scrollTop: Math.max(0, Math.round(scrollTop)),
+    scrollLeft: Math.max(0, Math.round(scrollLeft)),
+  };
+}
+
+function normalizeScrollMap(value: unknown): Record<string, import('./defaults.js').SessionTabViewScroll> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return {};
+  }
+  const out: Record<string, import('./defaults.js').SessionTabViewScroll> = {};
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof key !== 'string' || key.length === 0) {
+      continue;
+    }
+    const scroll = normalizeViewScroll(raw);
+    if (scroll !== undefined) {
+      out[key] = scroll;
+    }
+  }
+  return out;
 }
 
 function normalizeOrder(order: unknown, fallbackPaths: readonly string[]): import('./defaults.js').SessionOrderEntry[] {
@@ -72,8 +115,13 @@ function normalizeOrder(order: unknown, fallbackPaths: readonly string[]): impor
       continue;
     }
     const record = item as Record<string, unknown>;
+    const viewScroll = normalizeViewScroll(record.viewScroll);
     if (record.kind === 'path' && typeof record.path === 'string' && isObkPath(record.path)) {
-      entries.push({ kind: 'path', path: record.path });
+      entries.push({
+        kind: 'path',
+        path: record.path,
+        ...(viewScroll !== undefined ? { viewScroll } : {}),
+      });
       continue;
     }
     if (record.kind === 'draft'
@@ -81,7 +129,12 @@ function normalizeOrder(order: unknown, fallbackPaths: readonly string[]): impor
       && /^[A-Za-z0-9_-]{1,128}$/.test(record.recoveryId)
       && typeof record.title === 'string'
       && record.title.length > 0) {
-      entries.push({ kind: 'draft', recoveryId: record.recoveryId, title: record.title.slice(0, 256) });
+      entries.push({
+        kind: 'draft',
+        recoveryId: record.recoveryId,
+        title: record.title.slice(0, 256),
+        ...(viewScroll !== undefined ? { viewScroll } : {}),
+      });
     }
   }
   if (entries.length === 0) {

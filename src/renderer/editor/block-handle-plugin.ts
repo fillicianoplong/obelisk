@@ -398,7 +398,7 @@ export function pointerOverBlockContentBox(
   const blockEl = blockContentElement(view, blockIndex);
   const isTable = blockEl?.classList.contains('table-block') === true;
   const isBreak = view.state.doc.child(blockIndex).type.name === 'page_break';
-  const slack = isTable || isBreak ? 0 : 8;
+  const slack = isTable || isBreak ? 0 : 16;
   if (band.height <= 0 && !isBreak) {
     return false;
   }
@@ -456,6 +456,24 @@ function pointerInBlockHandleHit(
 }
 
 function hoverBlockIndexFromPointer(view: EditorView, event: MouseEvent): number | null {
+  if (event.target instanceof HTMLElement) {
+    const tableHost = event.target.closest('.table-block');
+    if (tableHost instanceof HTMLElement) {
+      const tableIndex = blockIndexFromStructuredDomTarget(view, tableHost);
+      if (tableIndex !== null) {
+        return tableIndex;
+      }
+    }
+    if (event.target.closest('.table-cell-input') !== null || event.target.closest('[data-table-cell]') !== null) {
+      const active = view.dom.ownerDocument.activeElement;
+      if (active instanceof HTMLElement && active.closest('.table-block') instanceof HTMLElement) {
+        const tableIndex = blockIndexFromStructuredDomTarget(view, active.closest('.table-block') as HTMLElement);
+        if (tableIndex !== null) {
+          return tableIndex;
+        }
+      }
+    }
+  }
   const gutterIndex = blockIndexFromGutterColumn(view, event.clientX, event.clientY);
   if (gutterIndex !== null) {
     return gutterIndex;
@@ -1729,7 +1747,22 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     if (menuOpen) {
       closeMenu(false);
     }
-    const blockIndex = gutterBlockIndex();
+    let blockIndex = gutterBlockIndex();
+    if (blockIndex < 0) {
+      const handle = target.closest('[data-block-index]');
+      if (handle instanceof HTMLElement) {
+        const raw = Number(handle.dataset.blockIndex);
+        if (Number.isInteger(raw)) {
+          blockIndex = raw;
+        }
+      }
+    }
+    if (blockIndex < 0) {
+      const hit = blockIndexAtClientPoint(view, event.clientX, event.clientY);
+      if (hit !== null) {
+        blockIndex = hit;
+      }
+    }
     if (blockIndex < 0 || blockIndex >= view.state.doc.childCount) {
       return;
     }

@@ -14,14 +14,16 @@ const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.ur
 const gapUrl = new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url);
 const ctxUrl = new URL('../../../src/renderer/shell/contextmenu/model.ts', import.meta.url);
 const tableCommandsUrl = new URL('../../../src/renderer/blocks/table/commands.ts', import.meta.url);
+const tableSelectionUrl = new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url);
 const moveUrl = new URL('../../../src/renderer/editor/block-move-commands.ts', import.meta.url);
 const handleUrl = new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url);
 const scrollUrl = new URL('../../../src/renderer/editor/selection-scroll.ts', import.meta.url);
 const pageScrollUrl = new URL('../../../src/renderer/editor/layout/page-scroll.ts', import.meta.url);
 
-test('insert table selects the block without gap caret or a trailing paragraph', async () => {
+test('insert table focuses the first cell without gap caret or a trailing paragraph', async () => {
   const { insertTableCommand } = await loadRenderer(tableCommandsUrl);
   const { blockGapCaretState } = await loadRenderer(gapUrl);
+  const { tableSelectionState } = await loadRenderer(tableSelectionUrl);
   const { createTabEditorState } = await loadRenderer(stateUrl);
   let state = createTabEditorState();
   assert.ok(insertTableCommand()(state, (tr) => { state = state.apply(tr); }));
@@ -29,8 +31,7 @@ test('insert table selects the block without gap caret or a trailing paragraph',
   assert.ok(tableIndex >= 0);
   assert.equal(state.doc.childCount, tableIndex + 1);
   assert.equal(blockGapCaretState(state), null);
-  assert.ok(state.selection instanceof NodeSelection);
-  assert.equal(state.selection.$from.index(0), tableIndex);
+  assert.deepEqual(tableSelectionState(state).active, { blockIndex: tableIndex, row: 0, col: 0 });
 });
 
 test('delete selected blocks clears grip state and removes every index', async () => {

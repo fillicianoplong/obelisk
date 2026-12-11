@@ -1,8 +1,13 @@
 import { SESSION_VERSION } from './constants.js';
 
+export interface SessionTabViewScroll {
+  scrollTop: number;
+  scrollLeft: number;
+}
+
 export type SessionOrderEntry =
-  | { kind: 'path'; path: string }
-  | { kind: 'draft'; recoveryId: string; title: string };
+  | { kind: 'path'; path: string; viewScroll?: SessionTabViewScroll }
+  | { kind: 'draft'; recoveryId: string; title: string; viewScroll?: SessionTabViewScroll };
 
 export interface SessionRecord {
   version: number;
@@ -10,6 +15,8 @@ export interface SessionRecord {
   activePath: string | null;
   order?: SessionOrderEntry[];
   activeDraftId?: string | null;
+  viewScrollByHandle?: Record<string, SessionTabViewScroll>;
+  viewScrollByRecoveryId?: Record<string, SessionTabViewScroll>;
 }
 
 export function emptySession(): SessionRecord {
@@ -19,5 +26,7 @@ export function emptySession(): SessionRecord {
     activePath: null,
     order: [],
     activeDraftId: null,
+    viewScrollByHandle: {},
+    viewScrollByRecoveryId: {},
   };
 }
