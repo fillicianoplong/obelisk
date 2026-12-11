@@ -333,7 +333,6 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
     } else if (
       target.kind === 'block'
       && target.blockIndex !== null
-      && !inTextContent
       && !multiBlockSelectionIncludes(view.state, target.blockIndex)
     ) {
       const tr = selectBlockByIndex(view.state, target.blockIndex, false);

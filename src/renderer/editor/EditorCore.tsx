@@ -1221,8 +1221,19 @@ export function EditorCore({
       region.scrollTop = savedScroll.scrollTop;
       region.scrollLeft = savedScroll.scrollLeft;
     }
+    const onRegionScroll = () => {
+      if (!(region instanceof HTMLElement)) {
+        return;
+      }
+      onViewScrollRef.current?.(ownedTabId, {
+        scrollTop: region.scrollTop,
+        scrollLeft: region.scrollLeft,
+      });
+    };
+    region?.addEventListener('scroll', onRegionScroll, { passive: true });
 
     return () => {
+      region?.removeEventListener('scroll', onRegionScroll);
       if (syncKeyboardFrame !== null) {
         view.dom.ownerDocument.defaultView?.cancelAnimationFrame(syncKeyboardFrame);
       }

@@ -1520,8 +1520,19 @@ export function Shell() {
   }, [tabs, activeId, shellReady]);
 
   useEffect(() => {
+    function captureLiveScroll() {
+      const active = activeIdRef.current;
+      const region = document.querySelector(`#panel-${active} .page-region`);
+      if (active.length > 0 && region instanceof HTMLElement) {
+        tabViewScrollRef.current.set(active, {
+          scrollTop: region.scrollTop,
+          scrollLeft: region.scrollLeft,
+        });
+      }
+    }
     function flushSession() {
       sessionSync.current.cancel();
+      captureLiveScroll();
       const request = sessionSetRequest(
         tabsRef.current,
         activeIdRef.current,
@@ -1753,6 +1764,7 @@ export function Shell() {
       <FocusCycle />
       <TitleBar />
       <MenuBar menuContext={menuContext} onCommand={onMenuCommand} />
+      {documentTab ? <GlobalBlockToolbar /> : null}
       {documentTab && documentView(activeTab) === 'pages' && (bandEdit !== null || bandSelection !== null) ? (
         <BandToolbar
           band={bandEdit ?? bandSelection ?? { part: 'header', page: 1 }}
@@ -1790,8 +1802,6 @@ export function Shell() {
             document.querySelector<HTMLElement>('[data-region="page-editor"]')?.focus();
           }}
         />
-      ) : documentTab ? (
-        <GlobalBlockToolbar />
       ) : null}
       {documentTab ? (
         <ContextMenu tabId={activeTab.id} menuContext={menuContext} onCommand={onMenuCommand} />
