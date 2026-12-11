@@ -49,6 +49,16 @@ export class ColumnsBlockView implements NodeView {
 
   private readonly onDocumentKeyDown: (event: KeyboardEvent) => void;
 
+  private readonly onPointerDown: (event: Event) => void;
+
+  private readonly onBeforeInput: (event: Event) => void;
+
+  /** The column field a pointer chose, until a pointer lands outside the columns. */
+  private armedField: HTMLElement | null = null;
+
+  /** Ignore a focusout caused by the click that armed the field. */
+  private armUntil = 0;
+
   private readonly fieldBindings = new WeakMap<HTMLElement, { columnIndex: number; block: NestedBlock }>();
 
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
@@ -58,6 +68,10 @@ export class ColumnsBlockView implements NodeView {
     this.dom = document.createElement('div');
     this.dom.className = 'columns-block';
     this.dom.dataset.blockType = 'columns';
+    // The page sheet is contenteditable. This island keeps a nested field as
+    // its own editing host, so a click and the following keystrokes stay in
+    // the column instead of the page.
+    this.dom.contentEditable = 'false';
     const blockId = columnBlockId(node);
     if (blockId.length > 0 && columnGuidePreview.has(blockId)) {
       this.dom.classList.add('columns-guide-preview');
@@ -88,7 +102,7 @@ export class ColumnsBlockView implements NodeView {
       }
     });
     this.dom.addEventListener('focusout', (event) => {
-      if (this.structuralEdit) {
+      if (this.structuralEdit || Date.now() < this.armUntil) {
         return;
       }
       const next = event.relatedTarget;
@@ -102,7 +116,16 @@ export class ColumnsBlockView implements NodeView {
     this.onDocumentKeyDown = (event: KeyboardEvent) => {
       this.handleDocumentNestedKey(event);
     };
-    view.dom.ownerDocument.addEventListener('keydown', this.onDocumentKeyDown, true);
+    this.onPointerDown = (event: Event) => {
+      this.armNestedField(event);
+    };
+    this.onBeforeInput = (event: Event) => {
+      this.redirectFieldInput(event);
+    };
+    const owner = view.dom.ownerDocument;
+    owner.addEventListener('keydown', this.onDocumentKeyDown, true);
+    owner.addEventListener('pointerdown', this.onPointerDown, true);
+    owner.addEventListener('beforeinput', this.onBeforeInput, true);
     this.render(node);
   }
 
@@ -439,11 +462,92 @@ export class ColumnsBlockView implements NodeView {
         return field;
       }
     }
+    const armed = this.armedField;
+    if (armed !== null && armed.isConnected && this.dom.contains(armed)) {
+      return armed;
+    }
     const remembered = this.focusedEditor;
     if (remembered !== null && remembered.isConnected && this.dom.contains(remembered)) {
       return remembered;
     }
     return null;
+  }
+
+  private fieldAtClientPoint(clientX: number, clientY: number): HTMLElement | null {
+    const fields = this.dom.querySelectorAll('[data-nested-editable]');
+    for (const field of fields) {
+      if (!(field instanceof HTMLElement)) {
+        continue;
+      }
+      const rect = field.getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+        return field;
+      }
+    }
+    return null;
+  }
+
+  private armNestedField(event: Event): void {
+    const target = event.target;
+    const element = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+    let field = element?.closest('[data-nested-editable]');
+    if (!(field instanceof HTMLElement) || !this.dom.contains(field)) {
+      const pointer = event as MouseEvent;
+      field = typeof pointer.clientX === 'number'
+        ? this.fieldAtClientPoint(pointer.clientX, pointer.clientY)
+        : null;
+    }
+    if (field instanceof HTMLElement && this.dom.contains(field)) {
+      this.armedField = field;
+      this.focusedEditor = field;
+      this.armUntil = Date.now() + 400;
+      this.placeCaretInField(field, (field.textContent ?? '').length);
+      return;
+    }
+    if (element === null || element.closest('.columns-block') !== this.dom) {
+      this.armedField = null;
+    }
+  }
+
+  /** Keystrokes that still target the page sheet belong to the column that was clicked. */
+  private redirectFieldInput(event: Event): void {
+    const input = event as InputEvent;
+    if (typeof input.inputType !== 'string') {
+      return;
+    }
+    const field = this.nestedFieldFromDocument();
+    if (field === null || event.defaultPrevented) {
+      return;
+    }
+    if (event.target instanceof Node && (event.target === field || field.contains(event.target))) {
+      return;
+    }
+    const text = input.data;
+    if (
+      (input.inputType !== 'insertText' && input.inputType !== 'insertCompositionText')
+      || typeof text !== 'string'
+      || text.length === 0
+    ) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    this.placeCaretInField(field, (field.textContent ?? '').length);
+    const inserted = field.ownerDocument.createTextNode(text);
+    const selection = field.ownerDocument.getSelection();
+    const range = selection !== null && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+    if (range !== null && field.contains(range.startContainer)) {
+      range.insertNode(inserted);
+      range.setStartAfter(inserted);
+      range.collapse(true);
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    } else {
+      field.append(inserted);
+      this.placeCaretInField(field, (field.textContent ?? '').length);
+    }
+    this.focusedEditor = field;
+    field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
   }
 
   private handleNestedFieldKey(event: KeyboardEvent, field: HTMLElement): void {
@@ -713,7 +817,11 @@ export class ColumnsBlockView implements NodeView {
     this.rememberGuidePreview();
     this.guideObserver?.disconnect();
     this.guideObserver = null;
-    this.view.dom.ownerDocument.removeEventListener('keydown', this.onDocumentKeyDown, true);
+    const owner = this.view.dom.ownerDocument;
+    owner.removeEventListener('keydown', this.onDocumentKeyDown, true);
+    owner.removeEventListener('pointerdown', this.onPointerDown, true);
+    owner.removeEventListener('beforeinput', this.onBeforeInput, true);
+    this.armedField = null;
     this.focusedEditor = null;
   }
 }
