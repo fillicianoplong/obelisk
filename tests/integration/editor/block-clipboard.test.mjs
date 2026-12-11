@@ -129,8 +129,8 @@ test('AC-15: copy a table to another tab, with rich HTML and plain text on the c
   assert.equal(clipboard.text.includes('Beta'), true);
   assert.equal(clipboard.text.includes('\t'), true);
   assert.equal(clipboard.text.includes('<'), false);
-  assert.match(clipboard.html, /<table>/);
-  assert.match(clipboard.html, /<th>/);
+  assert.match(clipboard.html, /<table[\s>]/);
+  assert.match(clipboard.html, /<th[\s>]/);
   assert.match(clipboard.html, /Alpha/);
   assert.equal(clipboard.html.includes('<script'), false);
 

@@ -4,7 +4,10 @@ export function structuredColumnWidthPx(host: HTMLElement, fallbackPx: number): 
   if (!(sheet instanceof HTMLElement)) {
     return fallbackPx;
   }
-  const style = sheet.ownerDocument.defaultView?.getComputedStyle(sheet);
+  const view = sheet.ownerDocument.defaultView;
+  const style = view !== null && typeof view.getComputedStyle === 'function'
+    ? view.getComputedStyle(sheet)
+    : undefined;
   if (style === undefined) {
     return Math.max(1, sheet.clientWidth);
   }

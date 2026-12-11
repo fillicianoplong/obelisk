@@ -320,7 +320,15 @@ export class DiagramBubble {
       this.gridSnapBtn.setAttribute('aria-pressed', grid.snap ? 'true' : 'false');
     }
     if (this.gridSizeSelect !== null) {
-      this.gridSizeSelect.value = String(grid.size);
+      const next = String(grid.size);
+      // linkedom's HTMLSelectElement.value is getter-only. A real select accepts the assignment.
+      try {
+        this.gridSizeSelect.value = next;
+      } catch {
+        for (const option of this.gridSizeSelect.options) {
+          option.selected = option.value === next;
+        }
+      }
     }
     this.gridMenuBtn?.classList.toggle('is-on', grid.visible);
   }

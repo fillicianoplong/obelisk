@@ -545,12 +545,14 @@ export class CanvasStage {
 
   private paintInk(host: HTMLElement, strokes: CanvasInkObject['strokes'], width: number, height: number): void {
     const svg = host.querySelector('svg');
-    if (!(svg instanceof SVGSVGElement)) {
+    // instanceof SVGSVGElement throws where that global is missing (linkedom).
+    // localName is the same check in a browser and in the unit DOM.
+    if (svg === null || svg.localName !== 'svg') {
       return;
     }
     const live = svg.querySelector('.drawing-live-stroke');
     svg.replaceChildren();
-    if (live instanceof SVGGElement) {
+    if (live !== null && live.localName === 'g') {
       svg.append(live);
     }
     const layer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
