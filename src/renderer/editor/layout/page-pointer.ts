@@ -258,7 +258,26 @@ export function pageNumberAtClientY(view: EditorView, clientY: number): number |
   return null;
 }
 
-function blockOverlapsPageFrame(view: EditorView, blockIndex: number, pageNumber: number): boolean {
+export function pageTextBandForFrame(
+  view: EditorView,
+  pageNumber: number,
+): { top: number; bottom: number } | null {
+  const frame = view.dom.ownerDocument.querySelector(`.page-frame[data-page="${pageNumber}"]`);
+  const canvas = view.dom.closest('.page-canvas');
+  if (!(frame instanceof HTMLElement) || !(canvas instanceof HTMLElement)) {
+    return null;
+  }
+  const style = canvas.ownerDocument.defaultView?.getComputedStyle(canvas);
+  const padTop = style === undefined ? 0 : Number.parseFloat(style.getPropertyValue('--page-pad-top')) || 0;
+  const padBottom = style === undefined ? 0 : Number.parseFloat(style.getPropertyValue('--page-pad-bottom')) || 0;
+  const frameRect = frame.getBoundingClientRect();
+  return {
+    top: frameRect.top + padTop,
+    bottom: frameRect.bottom - padBottom,
+  };
+}
+
+export function blockOverlapsPageFrame(view: EditorView, blockIndex: number, pageNumber: number): boolean {
   const frame = view.dom.ownerDocument.querySelector(`.page-frame[data-page="${pageNumber}"]`);
   const block = blockContentElement(view, blockIndex);
   if (!(frame instanceof HTMLElement) || block === null) {
@@ -269,7 +288,7 @@ function blockOverlapsPageFrame(view: EditorView, blockIndex: number, pageNumber
   return blockRect.bottom > frameRect.top + 1 && blockRect.top < frameRect.bottom - 1;
 }
 
-function nearestBlockOnPage(view: EditorView, clientY: number, pageNumber: number): number | null {
+export function nearestBlockOnPage(view: EditorView, clientY: number, pageNumber: number): number | null {
   const { doc } = view.state;
   let best: number | null = null;
   let bestDistance = Number.POSITIVE_INFINITY;
