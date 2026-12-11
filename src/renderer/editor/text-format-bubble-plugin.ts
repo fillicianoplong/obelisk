@@ -48,6 +48,9 @@ function documentFocused(doc: Document, view: EditorView): boolean {
     return true;
   }
   const active = doc.activeElement;
+  if (active instanceof HTMLElement && active.closest('[data-header-editor="true"], .page-band-editor') !== null) {
+    return true;
+  }
   if (active !== null && typeof active === 'object' && 'closest' in active && typeof active.closest === 'function') {
     const row = doc.querySelector('[data-global-toolbar-row]');
     if (row instanceof HTMLElement && row.contains(active)) {
@@ -127,8 +130,12 @@ export function textFormatBubblePlugin(): Plugin {
         const owner = preferredToolbarLabel(view);
         const focused = documentFocused(doc, view);
         const showBlockToolbar = owner !== null && owner !== FORMAT_BUBBLE_LABEL;
+        const headerFieldActive = doc.querySelector('[data-band-editing="true"]') !== null
+          || (doc.activeElement instanceof HTMLElement
+            && doc.activeElement.closest('[data-header-editor="true"], .page-band-editor') !== null);
         const show = focused && (
-          (caretInSharedFormatContext(view.state) && owner === FORMAT_BUBBLE_LABEL)
+          headerFieldActive
+          || (caretInSharedFormatContext(view.state) && owner === FORMAT_BUBBLE_LABEL)
           || (!showBlockToolbar)
         );
         toolbar.setPortaledVisible(show);

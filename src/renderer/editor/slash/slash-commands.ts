@@ -5,7 +5,7 @@ import { blockIndexAtPos, blockPosAtIndex } from '../block-handle-plugin.js';
 import { createEquationNode } from '../../blocks/equation/commands.js';
 import { defaultFormulaLatex } from '../../blocks/equation/document.js';
 import { createCanvasNode, canvasBodyForKind } from '../../blocks/canvas/commands.js';
-import { createTableNode } from '../../blocks/table/commands.js';
+import { createTableNode, focusFirstTableCellAfterInsert } from '../../blocks/table/commands.js';
 import { defaultTableBody } from '../../blocks/table/document.js';
 import { createColumnsNode } from '../../blocks/columns/commands.js';
 import { defaultColumnsBody } from '../../blocks/columns/document.js';
@@ -280,6 +280,12 @@ function replaceTopLevelBlock(tr: Transaction, blockIndex: number, ref: SlashMen
   const inserted = replaced.doc.child(blockIndex);
   if (inserted.type.name === 'code_block') {
     return finishStructuredBlockInsert(replaced, blockPosAtIndex(replaced.doc, blockIndex), newBlockId);
+  }
+  if (
+    inserted.type.name === 'structured_block'
+    && String(inserted.attrs.blockType ?? '') === 'table'
+  ) {
+    return focusFirstTableCellAfterInsert(replaced, blockIndex);
   }
   if (isComplexBlockGapCaret(inserted)) {
     return selectInsertedComplexBlock(replaced, blockIndex).scrollIntoView();

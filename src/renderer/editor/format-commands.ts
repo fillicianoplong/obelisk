@@ -67,7 +67,35 @@ function toggleNamedMark(name: CharacterMarkName): Command {
     if (type === null) {
       return false;
     }
-    return toggleMark(type)(state, dispatch);
+    const indices = selectedBlockIndices(state);
+    const gripBlocks = indices.length > 0
+      && (state.selection.empty || isNodeSelection(state.selection));
+    if (!gripBlocks) {
+      return toggleMark(type)(state, dispatch);
+    }
+    let tr = state.tr;
+    let changed = false;
+    for (const blockIndex of indices) {
+      const node = tr.doc.child(blockIndex);
+      if (!node.isTextblock || node.content.size === 0) {
+        continue;
+      }
+      const from = blockPosAtIndex(tr.doc, blockIndex) + 1;
+      const to = from + node.content.size;
+      changed = true;
+      if (tr.doc.rangeHasMark(from, to, type)) {
+        tr = tr.removeMark(from, to, type);
+      } else {
+        tr = tr.addMark(from, to, type.create());
+      }
+    }
+    if (!changed) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(tr.setMeta('blockHandleKeep', true));
+    }
+    return true;
   };
 }
 

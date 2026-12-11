@@ -42,6 +42,15 @@ type Align = (typeof ALIGNMENTS)[number];
 type DialogLineSpacing = LineSpacingRule;
 type SpacePt = (typeof SPACE_BEFORE_AFTER_PT)[number];
 
+function dispatchKeepingGripSelection(
+  state: EditorState,
+  dispatch: (tr: Transaction) => void,
+  tr: Transaction,
+): void {
+  const keep = selectedBlockIndices(state).length > 0;
+  dispatch(keep ? tr.setMeta('blockHandleKeep', true) : tr);
+}
+
 function applyCommand(state: EditorState, command: Command): EditorState | null {
   let next: EditorState | null = null;
   const applied = command(state, (tr) => {
@@ -116,7 +125,7 @@ function setParagraphFieldsCommand(fields: Record<string, unknown>): Command {
       return false;
     }
     if (dispatch) {
-      dispatch(tr);
+      dispatchKeepingGripSelection(state, dispatch, tr);
     }
     return true;
   };
@@ -444,7 +453,10 @@ function indentSelectionCommand(deltaSteps: number): Command {
     if (!changed) {
       return false;
     }
-    dispatch?.(markCloseHistoryGroup(tr.scrollIntoView()));
+    const grouped = markCloseHistoryGroup(tr.scrollIntoView());
+    if (dispatch !== undefined) {
+      dispatchKeepingGripSelection(state, dispatch, grouped);
+    }
     return true;
   };
 }
@@ -468,7 +480,7 @@ function toggleSpaceFieldCommand(field: 'spaceBefore' | 'spaceAfter'): Command {
       return false;
     }
     if (dispatch) {
-      dispatch(tr);
+      dispatchKeepingGripSelection(state, dispatch, tr);
     }
     return true;
   };
@@ -836,7 +848,7 @@ export function applyParagraphDialogCommand(options: ParagraphDialogApply): Comm
       return false;
     }
     if (dispatch) {
-      dispatch(tr);
+      dispatchKeepingGripSelection(state, dispatch, tr);
     }
     return true;
   };

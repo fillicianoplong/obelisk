@@ -103,7 +103,6 @@ test('inserting a table focuses the first cell; diagrams keep a gap caret', asyn
     const tableAt = blockTypes(view.state.doc).indexOf('structured_block');
     assert.ok(tableAt >= 0);
     assert.equal(view.state.doc.child(tableAt).attrs.blockType, 'table');
-    assert.equal(tableSelectionState(view.state).active, null);
     assert.equal(view.state.doc.childCount, tableAt + 1);
     assert.deepEqual(tableSelectionState(view.state).active, { blockIndex: tableAt, row: 0, col: 0 });
 

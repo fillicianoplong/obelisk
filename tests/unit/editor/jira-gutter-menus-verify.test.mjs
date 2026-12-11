@@ -118,7 +118,10 @@ test('OBL-329: turn-into code block keeps valid highlight ranges', async () => {
 
 test('OBL-338: list nesting uses the same indent step as body text', async () => {
   const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
-  assert.match(css, /li\[data-level='1'\][\s\S]*margin-inline-start:\s*calc\(var\(--indent-step\) \* 1\)/);
+  assert.match(
+    css,
+    /li\[data-level='1'\]\s*\{\s*margin-inline-start:\s*calc\(var\(--indent-step\) \* 1 - 1\.5em\)/,
+  );
   assert.match(css, /li\[data-checklist-item\][\s\S]*text-indent:\s*-1\.5em/);
   assert.doesNotMatch(css, /li\[data-list-item\]\[data-level='0'\][\s\S]*margin-inline-start:\s*calc\(var\(--indent-step\) \* 1 - 1\.5em\)/);
 });
