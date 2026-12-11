@@ -430,6 +430,24 @@ function pointerInBlockHandleHit(
 }
 
 function hoverBlockIndexFromPointer(view: EditorView, event: MouseEvent): number | null {
+  if (event.target instanceof HTMLElement) {
+    const tableHost = event.target.closest('.table-block');
+    if (tableHost instanceof HTMLElement) {
+      const tableIndex = blockIndexFromStructuredDomTarget(view, tableHost);
+      if (tableIndex !== null) {
+        return tableIndex;
+      }
+    }
+    if (event.target.closest('.table-cell-input') !== null || event.target.closest('[data-table-cell]') !== null) {
+      const active = view.dom.ownerDocument.activeElement;
+      if (active instanceof HTMLElement && active.closest('.table-block') instanceof HTMLElement) {
+        const tableIndex = blockIndexFromStructuredDomTarget(view, active.closest('.table-block') as HTMLElement);
+        if (tableIndex !== null) {
+          return tableIndex;
+        }
+      }
+    }
+  }
   const gutterIndex = blockIndexFromGutterColumn(view, event.clientX, event.clientY);
   if (gutterIndex !== null) {
     return gutterIndex;

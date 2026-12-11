@@ -231,7 +231,7 @@ function highlightedLineHtml(line: string, language: string): string {
       html += plainCodeSpan(line.slice(cursor, token.from));
     }
     const slice = escapeHtml(line.slice(token.from, token.to));
-    html += `<span style="color: ${CODE_COLORS[token.kind]}; font-family: ${CODE_FONT}; font-size: ${CODE_FONT_SIZE}">${slice}</span>`;
+    html += `<font color="${CODE_COLORS[token.kind]}"><span style="font-family: ${CODE_FONT}; font-size: ${CODE_FONT_SIZE}">${slice}</span></font>`;
     cursor = token.to;
   }
   if (cursor < line.length) {

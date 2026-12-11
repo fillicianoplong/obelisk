@@ -9,7 +9,7 @@ import type { FileService } from '../file/service.js';
 import type { RecoveryService } from '../recoveryStore/service.js';
 import { preferencesStore } from '../preferences/store.js';
 import { sessionLaunchPlan } from '../session/launch-plan.js';
-import type { SessionOrderEntry } from '../session/defaults.js';
+import type { SessionOrderEntry, SessionTabViewScroll } from '../session/defaults.js';
 import { sessionStore } from '../session/store.js';
 
 export interface SessionHandlerOptions {
@@ -48,12 +48,16 @@ async function orderFromSnapshots(
   paths: string[];
   activePath: string | null;
   activeDraftId: string | null;
+  viewScrollByHandle: Record<string, SessionTabViewScroll>;
+  viewScrollByRecoveryId: Record<string, SessionTabViewScroll>;
 } | null> {
   if (snapshots === undefined || snapshots.length === 0) {
     return null;
   }
   const order: SessionOrderEntry[] = [];
   const paths: string[] = [];
+  const viewScrollByHandle: Record<string, SessionTabViewScroll> = {};
+  const viewScrollByRecoveryId: Record<string, SessionTabViewScroll> = {};
   let activePath: string | null = null;
   let activeDraftId: string | null = null;
   for (const snapshot of snapshots) {
@@ -62,7 +66,15 @@ async function orderFromSnapshots(
       if (issued === null) {
         continue;
       }
-      order.push({ kind: 'path', path: issued.filePath });
+      const viewScroll = snapshot.viewScroll;
+      order.push({
+        kind: 'path',
+        path: issued.filePath,
+        ...(viewScroll !== undefined ? { viewScroll } : {}),
+      });
+      if (viewScroll !== undefined) {
+        viewScrollByHandle[snapshot.handle] = viewScroll;
+      }
       paths.push(issued.filePath);
       if (activeTabId === snapshot.handle || activeTabId === issued.filePath) {
         activePath = issued.filePath;
@@ -90,13 +102,22 @@ async function orderFromSnapshots(
     if (recoveryId === null || recoveryId.length === 0) {
       continue;
     }
-    order.push({ kind: 'draft', recoveryId, title: snapshot.title });
+    const viewScroll = snapshot.viewScroll;
+    order.push({
+      kind: 'draft',
+      recoveryId,
+      title: snapshot.title,
+      ...(viewScroll !== undefined ? { viewScroll } : {}),
+    });
+    if (viewScroll !== undefined) {
+      viewScrollByRecoveryId[recoveryId] = viewScroll;
+    }
     if (activeTabId === snapshot.tabId) {
       activePath = null;
       activeDraftId = recoveryId;
     }
   }
-  return { order, paths, activePath, activeDraftId };
+  return { order, paths, activePath, activeDraftId, viewScrollByHandle, viewScrollByRecoveryId };
 }
 
 function orderFromSnapshotsSync(
@@ -109,6 +130,8 @@ function orderFromSnapshotsSync(
   }
   const order: SessionOrderEntry[] = [];
   const paths: string[] = [];
+  const viewScrollByHandle: Record<string, SessionTabViewScroll> = {};
+  const viewScrollByRecoveryId: Record<string, SessionTabViewScroll> = {};
   let activePath: string | null = null;
   let activeDraftId: string | null = null;
   for (const snapshot of snapshots) {
@@ -117,7 +140,15 @@ function orderFromSnapshotsSync(
       if (issued === null) {
         continue;
       }
-      order.push({ kind: 'path', path: issued.filePath });
+      const viewScroll = snapshot.viewScroll;
+      order.push({
+        kind: 'path',
+        path: issued.filePath,
+        ...(viewScroll !== undefined ? { viewScroll } : {}),
+      });
+      if (viewScroll !== undefined) {
+        viewScrollByHandle[snapshot.handle] = viewScroll;
+      }
       paths.push(issued.filePath);
       if (activeTabId === snapshot.handle || activeTabId === issued.filePath) {
         activePath = issued.filePath;
@@ -129,13 +160,22 @@ function orderFromSnapshotsSync(
     if (recoveryId === null || recoveryId.length === 0) {
       continue;
     }
-    order.push({ kind: 'draft', recoveryId, title: snapshot.title });
+    const viewScroll = snapshot.viewScroll;
+    order.push({
+      kind: 'draft',
+      recoveryId,
+      title: snapshot.title,
+      ...(viewScroll !== undefined ? { viewScroll } : {}),
+    });
+    if (viewScroll !== undefined) {
+      viewScrollByRecoveryId[recoveryId] = viewScroll;
+    }
     if (activeTabId === snapshot.tabId) {
       activePath = null;
       activeDraftId = recoveryId;
     }
   }
-  return { order, paths, activePath, activeDraftId };
+  return { order, paths, activePath, activeDraftId, viewScrollByHandle, viewScrollByRecoveryId };
 }
 
 export function handleSessionSetBlocking(
@@ -158,7 +198,14 @@ export function handleSessionSetBlocking(
   const activePath = resolved?.activePath ?? fallback.activePath;
   const activeDraftId = resolved?.activeDraftId ?? null;
   const order = resolved?.order ?? fallback.paths.map((entry) => ({ kind: 'path' as const, path: entry }));
-  sessions.scheduleUpdate({ paths, activePath, order, activeDraftId });
+  sessions.scheduleUpdate({
+    paths,
+    activePath,
+    order,
+    activeDraftId,
+    viewScrollByHandle: resolved?.viewScrollByHandle ?? {},
+    viewScrollByRecoveryId: resolved?.viewScrollByRecoveryId ?? {},
+  });
   sessions.queuePersistBlocking();
   return { status: 'ok' };
 }
@@ -189,7 +236,14 @@ export async function handleSessionSet(
   const activePath = resolved?.activePath ?? fallback.activePath;
   const activeDraftId = resolved?.activeDraftId ?? null;
   const order = resolved?.order ?? fallback.paths.map((entry) => ({ kind: 'path' as const, path: entry }));
-  sessions.scheduleUpdate({ paths, activePath, order, activeDraftId });
+  sessions.scheduleUpdate({
+    paths,
+    activePath,
+    order,
+    activeDraftId,
+    viewScrollByHandle: resolved?.viewScrollByHandle ?? {},
+    viewScrollByRecoveryId: resolved?.viewScrollByRecoveryId ?? {},
+  });
   try {
     await sessions.queuePersist(immediate);
   } catch {
@@ -210,5 +264,7 @@ export function handleSessionLaunchPlan(options: SessionHandlerOptions): Session
     drafts: plan.drafts,
     activePath: plan.activePath,
     activeDraftId: plan.activeDraftId,
+    viewScrollByHandle: plan.viewScrollByHandle,
+    viewScrollByRecoveryId: plan.viewScrollByRecoveryId,
   };
 }

@@ -8,6 +8,7 @@ import { dispatchEditorKeyDown, prepareEditorDom } from './dom-test-helpers.mjs'
 const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.url);
 const tableCommandsUrl = new URL('../../../src/renderer/blocks/table/commands.ts', import.meta.url);
 const gapUrl = new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url);
+const tableSelectionUrl = new URL('../../../src/renderer/blocks/table/selection.ts', import.meta.url);
 const mappingUrl = new URL('../../../src/renderer/editor/schema/mapping.ts', import.meta.url);
 
 function id(n) {
@@ -49,26 +50,31 @@ function documentWithBlocks(blocks) {
   };
 }
 
-test('insert table command selects the table block without a gap caret', async () => {
+test('insert table command focuses the first cell without a gap caret', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { insertTableCommand } = await loadRenderer(tableCommandsUrl);
   const { blockGapCaretState } = await loadRenderer(gapUrl);
+  const { tableSelectionState } = await loadRenderer(tableSelectionUrl);
   let state = createTabEditorState();
   assert.ok(insertTableCommand()(state, (tr) => { state = state.apply(tr); }));
   const tableIndex = [...Array(state.doc.childCount)].findIndex((_, i) => state.doc.child(i).attrs.blockType === 'table');
   assert.ok(tableIndex >= 0);
   assert.equal(state.doc.childCount, tableIndex + 1);
   assert.equal(blockGapCaretState(state), null);
-  assert.ok(state.selection instanceof NodeSelection);
-  assert.equal(state.selection.$from.index(0), tableIndex);
+  assert.deepEqual(tableSelectionState(state).active, { blockIndex: tableIndex, row: 0, col: 0 });
 });
 
 test('Enter with the table block selected inserts a paragraph below', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { insertTableCommand } = await loadRenderer(tableCommandsUrl);
+  const { selectBlockByIndex } = await loadRenderer(
+    new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url),
+  );
   let state = createTabEditorState();
   assert.ok(insertTableCommand()(state, (tr) => { state = state.apply(tr); }));
   const tableIndex = [...Array(state.doc.childCount)].findIndex((_, i) => state.doc.child(i).attrs.blockType === 'table');
+  state = state.apply(selectBlockByIndex(state, tableIndex));
+  assert.ok(state.selection instanceof NodeSelection);
   const { enterAfterSelectedBlockCommand } = await loadRenderer(
     new URL('../../../src/renderer/editor/structured-block-caret.ts', import.meta.url),
   );
