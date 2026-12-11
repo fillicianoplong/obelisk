@@ -5,6 +5,10 @@ import type { Stroke } from '../../shared/schema/types.js';
 import { drawShapeDiagram } from '../blocks/diagram/shape-draw.js';
 import { renderFormulaLatex } from '../../shared/formula/render.js';
 import katex from 'katex';
+import { DEFAULT_DRAWING_HEIGHT, DEFAULT_DRAWING_WIDTH } from '../../shared/drawing/pad-size.js';
+import { parseDiagramCanvas } from '../../shared/diagram/shape-model.js';
+import { activeImageStore } from '../blocks/image/assets.js';
+import { isStoredSha256 } from '../../shared/images/asset.js';
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -134,7 +138,7 @@ export function blockPngDataUrlFromDom(doc: Document, blockId: string): string |
         return raster;
       }
     }
-    const diagramSvg = node.querySelector('.diagram-preview svg, .diagram-canvas-host svg');
+    const diagramSvg = node.querySelector('.diagram-preview svg, .diagram-canvas-host svg, .canvas-diagram-preview svg');
     if (diagramSvg instanceof SVGSVGElement) {
       const raster = rasterSvgElement(diagramSvg);
       if (raster !== null) {
@@ -150,6 +154,106 @@ export function blockPngDataUrlFromDom(doc: Document, blockId: string): string |
     }
   }
   return null;
+}
+
+function blitDataUrl(
+  ctx: CanvasRenderingContext2D,
+  doc: Document,
+  dataUrl: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): void {
+  const img = doc.createElement('img');
+  img.src = dataUrl;
+  if (img.complete && img.naturalWidth > 0) {
+    ctx.drawImage(img, x, y, width, height);
+  }
+}
+
+function drawCanvasObjectOnContext(
+  ctx: CanvasRenderingContext2D,
+  doc: Document,
+  object: JsonObject,
+): void {
+  const x = typeof object.x === 'number' ? object.x : 0;
+  const y = typeof object.y === 'number' ? object.y : 0;
+  const width = typeof object.width === 'number' ? object.width : DEFAULT_DRAWING_WIDTH;
+  const height = typeof object.height === 'number' ? object.height : DEFAULT_DRAWING_HEIGHT;
+  const kind = object.kind;
+  if (kind === 'ink') {
+    const strokes = Array.isArray(object.strokes) ? object.strokes as unknown as Stroke[] : [];
+    const layer = drawingPngFromStrokes(doc, {
+      width,
+      height,
+      strokes: strokes as unknown as JsonObject['strokes'],
+    } as JsonObject);
+    if (layer !== null) {
+      blitDataUrl(ctx, doc, layer, x, y, width, height);
+    }
+    return;
+  }
+  if (kind === 'diagram') {
+    const diagramCanvas = parseDiagramCanvas(object.canvas);
+    if (diagramCanvas !== null) {
+      const layer = diagramPngFromCanvas(doc, diagramCanvas as unknown as DiagramCanvas);
+      if (layer !== null) {
+        blitDataUrl(ctx, doc, layer, x, y, width, height);
+      }
+    }
+    return;
+  }
+  if (kind === 'image' || kind === 'signature') {
+    const sha256 = typeof object.sha256 === 'string' ? object.sha256 : '';
+    if (!isStoredSha256(sha256)) {
+      return;
+    }
+    const stored = activeImageStore().get(sha256);
+    if (stored === undefined) {
+      return;
+    }
+    const img = doc.createElement('img');
+    img.src = imageBytesToDataUrl(stored.type, stored.bytes);
+    doc.body.append(img);
+    try {
+      const raster = rasterImageElement(img);
+      if (raster !== null) {
+        blitDataUrl(ctx, doc, raster, x, y, width, height);
+      }
+    } finally {
+      img.remove();
+    }
+  }
+}
+
+function canvasPngFromPayload(doc: Document, block: JsonObject): string | null {
+  const width = typeof block.width === 'number' && block.width > 0
+    ? Math.round(block.width)
+    : DEFAULT_DRAWING_WIDTH;
+  const height = typeof block.height === 'number' && block.height > 0
+    ? Math.round(block.height)
+    : DEFAULT_DRAWING_HEIGHT;
+  if (width < 1 || height < 1) {
+    return null;
+  }
+  const surface = doc.createElement('canvas');
+  surface.width = width;
+  surface.height = height;
+  const ctx = surface.getContext('2d');
+  if (ctx === null) {
+    return null;
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, width, height);
+  const objects = Array.isArray(block.objects) ? block.objects : [];
+  for (const raw of objects) {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      continue;
+    }
+    drawCanvasObjectOnContext(ctx, doc, raw as JsonObject);
+  }
+  return dataUrlFromCanvas(surface);
 }
 
 function diagramPngFromCanvas(doc: Document, canvas: DiagramCanvas): string | null {
@@ -218,6 +322,9 @@ export function blockPngDataUrl(block: Block | JsonObject, doc: Document): strin
     if (canvas !== undefined) {
       return diagramPngFromCanvas(doc, canvas);
     }
+  }
+  if (block.type === 'canvas') {
+    return canvasPngFromPayload(doc, block as JsonObject);
   }
   if (block.type === 'formula' && typeof block.latex === 'string') {
     const rendered = renderFormulaLatex(block.latex, true);
