@@ -61,7 +61,8 @@ test('bug 14: turn into signature converts through turnBlockIntoRef without auto
   assert.doesNotMatch(slash, /item\.id === 'signature'/);
   const equation = await readSrc('src/renderer/blocks/equation/view.ts');
   const mousedown = equation.slice(equation.indexOf("'mousedown'"), equation.indexOf("'dblclick'"));
-  assert.doesNotMatch(mousedown, /openDialog\(\)/);
+  assert.match(mousedown, /selectEquationBlock\(\)/);
+  assert.match(mousedown, /openDialog\(\)/);
 });
 
 test('bug 15: date chip double-click and bubble toolbar are wired', async () => {
