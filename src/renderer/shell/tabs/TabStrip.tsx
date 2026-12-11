@@ -249,6 +249,12 @@ export function TabStrip({
         return;
       }
       up.preventDefault();
+      const row = listRef.current;
+      if (row !== null) {
+        const boxes = tabBoxes(row);
+        dragDropIndexRef.current = dropIndexFromPointer(boxes, tabId, up.clientX);
+        setDropIndex(dragDropIndexRef.current);
+      }
       endDrag(false);
     }
 
