@@ -212,15 +212,16 @@ export function ParagraphDialog({
                 onChange={(next) => setValue((current) => ({ ...current, spaceAfter: snapSpacePt(next) }))}
                 snap={snapSpacePt}
               />
-              <DialogSpin
-                label="At"
-                suffix={lineSpacingAtSuffix(value.lineSpacing)}
-                value={value.lineSpacingAt}
-                step={value.lineSpacing === 'multiple' ? 0.05 : 1}
-                disabled={atDisabled}
-                onChange={(next) => setValue((current) => ({ ...current, lineSpacingAt: next }))}
-                snap={(n) => snapLineSpacingAt(value.lineSpacing, n)}
-              />
+              {atDisabled ? null : (
+                <DialogSpin
+                  label="At"
+                  suffix={lineSpacingAtSuffix(value.lineSpacing)}
+                  value={value.lineSpacingAt}
+                  step={value.lineSpacing === 'multiple' ? 0.05 : 1}
+                  onChange={(next) => setValue((current) => ({ ...current, lineSpacingAt: next }))}
+                  snap={(n) => snapLineSpacingAt(value.lineSpacing, n)}
+                />
+              )}
             </div>
             <label className="dir-paragraph-checkbox">
               <input

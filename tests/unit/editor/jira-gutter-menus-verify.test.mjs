@@ -112,14 +112,15 @@ test('OBL-329: turn-into code block keeps valid highlight ranges', async () => {
   assert.ok(tr);
   state = state.apply(tr);
   assert.equal(state.doc.child(0).type.name, 'code_block');
+  const { TextSelection } = await import('prosemirror-state');
+  assert.ok(state.selection instanceof TextSelection);
 });
 
-test('OBL-338: top-level list markers indent from the text edge', async () => {
+test('OBL-338: list nesting uses the same indent step as body text', async () => {
   const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
-  assert.match(css, /\.page-sheet ul\[data-list-style\][\s\S]*padding-inline-start:\s*var\(--indent-step\)/);
-  assert.match(css, /\.page-sheet ol\[data-list-style\][\s\S]*padding-inline-start:\s*var\(--indent-step\)/);
-  assert.match(css, /li\[data-list-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*0/);
-  assert.match(css, /li\[data-checklist-item\]\[data-level='0'\][\s\S]*padding-inline-start:\s*var\(--indent-step\)/);
+  assert.match(css, /li\[data-level='1'\][\s\S]*margin-inline-start:\s*calc\(var\(--indent-step\) \* 1\)/);
+  assert.match(css, /li\[data-checklist-item\][\s\S]*text-indent:\s*-1\.5em/);
+  assert.doesNotMatch(css, /li\[data-list-item\]\[data-level='0'\][\s\S]*margin-inline-start:\s*calc\(var\(--indent-step\) \* 1 - 1\.5em\)/);
 });
 
 test('OBL-339: checklist marker toggles checked state on click', async () => {

@@ -1,7 +1,8 @@
 import { redo, undo } from 'prosemirror-history';
 import type { Command, EditorState } from 'prosemirror-state';
 import { insertTextBlock } from './block-commands.js';
-import { withTrailingParagraphAfterStructured } from './structured-block-trailing.js';
+import { blockPosAtIndex } from './block-handle-plugin.js';
+import { finishStructuredBlockInsert, withTrailingParagraphAfterStructured } from './structured-block-trailing.js';
 import type { TextBlockKind } from './schema/index.js';
 import { newBlockId } from './block-id.js';
 import { applyBlockMenuAction, blockMenuActionEnabled, insertBlockMenuCommand } from './block-gutter.js';
@@ -183,8 +184,11 @@ export function editorMenuCommand(menuId: string): Command | null {
         after: index,
         level: insert.level,
       });
+      const insertPos = blockPosAtIndex(tr.doc, index + 1);
       if (insert.kind === 'divider') {
         tr = withTrailingParagraphAfterStructured(tr, index + 1, newBlockId);
+      } else if (insert.kind === 'code') {
+        tr = finishStructuredBlockInsert(tr, insertPos, newBlockId);
       }
       if (dispatch) {
         dispatch(tr);

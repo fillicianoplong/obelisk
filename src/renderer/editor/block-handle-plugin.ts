@@ -2246,6 +2246,12 @@ export function blockHandlePlugin(): Plugin {
           if (event.target.closest('.block-handle') !== null) {
             return true;
           }
+          if (event.button === 2) {
+            return false;
+          }
+          if (event.target.closest('[data-global-toolbar-row], [data-region="band-toolbar"]') !== null) {
+            return false;
+          }
           if (event.button === 0 && !event.altKey) {
             const breakIndex = pageBreakIndexAtClientPoint(view, event.clientX, event.clientY);
             if (breakIndex !== null) {
