@@ -134,17 +134,23 @@ const EXACT_SLASH_IDS: Readonly<Record<string, string>> = {
   math: 'equation',
   latex: 'equation',
   formula: 'equation',
-  image: 'image',
-  img: 'image',
-  picture: 'image',
-  photo: 'image',
+  image: 'canvas',
+  img: 'canvas',
+  picture: 'canvas',
+  photo: 'canvas',
   column: 'columns',
-  draw: 'drawing',
-  drawing: 'drawing',
-  sketch: 'drawing',
-  pad: 'drawing',
-  sign: 'signature',
-  signature: 'signature',
+  draw: 'canvas',
+  drawing: 'canvas',
+  sketch: 'canvas',
+  pad: 'canvas',
+  diagram: 'canvas',
+  mermaid: 'canvas',
+  flowchart: 'canvas',
+  chart: 'canvas',
+  sign: 'canvas',
+  signature: 'canvas',
+  graphics: 'canvas',
+  canvas: 'canvas',
   link: 'link',
 };
 
@@ -192,14 +198,13 @@ function blockRefToKind(ref: SlashMenuBlockRef): { kind: TextBlockKind; level?: 
     case 'table':
       return { kind: 'paragraph' };
     case 'equation':
-    case 'image':
-    case 'diagram':
+    case 'canvas':
     case 'columns':
-    case 'drawing':
-    case 'signature':
       return { kind: 'paragraph' };
-    default:
-      return { kind: 'paragraph' };
+    default: {
+      const unreachable: never = ref;
+      return unreachable;
+    }
   }
 }
 
@@ -216,12 +221,9 @@ function slashBlockNeedsTrailingParagraph(kind: SlashMenuBlockRef['kind']): bool
     case 'quote':
     case 'code':
     case 'columns':
-    case 'image':
-    case 'signature':
+    case 'canvas':
     case 'equation':
     case 'table':
-    case 'diagram':
-    case 'drawing':
       return false;
     default: {
       const unreachable: never = kind;
@@ -248,22 +250,13 @@ export function nodeForSlashRef(
       blockId,
     );
   }
-  if (ref.kind === 'diagram') {
-    return createCanvasNode(schema, canvasBodyForKind('diagram'), blockId);
+  if (ref.kind === 'canvas') {
+    return createCanvasNode(schema, canvasBodyForKind('ink'), blockId);
   }
   if (ref.kind === 'columns') {
     const count = ref.count ?? 2;
     const body = defaultColumnsBody(count);
     return createColumnsNode(schema, { type: 'columns', id: blockId, ...body } as never, blockId);
-  }
-  if (ref.kind === 'drawing') {
-    return createCanvasNode(schema, canvasBodyForKind('ink'), blockId);
-  }
-  if (ref.kind === 'image') {
-    return createCanvasNode(schema, canvasBodyForKind('image'), blockId);
-  }
-  if (ref.kind === 'signature') {
-    return createCanvasNode(schema, canvasBodyForKind('signature'), blockId);
   }
   const { kind, level } = blockRefToKind(ref);
   return createTextBlockNode(kind, schema, () => blockId, { level, text });

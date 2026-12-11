@@ -66,6 +66,7 @@ import {
   DiagramBubble,
   type DiagramColorChannel,
   type DiagramTool,
+  type ShapeDiagramBubbleCallbacks,
 } from './diagram-bubble.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -414,6 +415,28 @@ export class ShapeDiagramSession {
     this.deleteSelection();
   }
 
+  isDiagramTextEditing(): boolean {
+    return this.textTarget !== null;
+  }
+
+  diagramHostToolbarCallbacks(): ShapeDiagramBubbleCallbacks {
+    return {
+      getTool: () => this.tool,
+      setTool: (tool) => {
+        this.tool = tool;
+        this.bubble.syncTool(tool);
+        this.render();
+      },
+      getColors: () => this.colors,
+      setColor: (channel, color) => this.applyColor(channel, color),
+      getConnectorStyle: () => this.connectorStyle,
+      setConnectorStyle: (patch) => this.applyConnectorStyle(patch),
+      deleteSelection: () => this.deleteSelection(),
+      getGrid: () => this.gridSettings,
+      setGrid: (patch) => this.applyGrid(patch),
+    };
+  }
+
   private canvas(): DiagramCanvas {
     return this.preview ?? this.readCanvas();
   }
@@ -726,7 +749,8 @@ export class ShapeDiagramSession {
         return;
       }
       this.textEditor.value = shape.text;
-      this.placeTextBox(shape.x, shape.y, shape.width, shape.height);
+      this.textEditor.rows = Math.max(3, Math.min(8, Math.ceil(shape.text.length / 24) + 2));
+      this.placeTextBox(shape.x, shape.y, Math.max(shape.width, 120), Math.max(shape.height, 40));
     } else {
       const connector = canvas.connectors.find((entry) => entry.id === target.id);
       const geometry = connector === undefined ? null : connectorGeometry(canvas, connector);
@@ -788,7 +812,15 @@ export class ShapeDiagramSession {
   }
 
   private onEditorKey(event: KeyboardEvent): void {
-    if (this.textTarget !== null || !this.nodeIsSelected()) {
+    if (this.textTarget !== null) {
+      return;
+    }
+    if (this.embedded !== null) {
+      if (event.key === 'Delete' || event.key === 'Backspace' || (event.key === 'Enter' && !event.shiftKey)) {
+        return;
+      }
+    }
+    if (!this.nodeIsSelected()) {
       return;
     }
     if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -891,7 +923,7 @@ export class ShapeDiagramSession {
       this.svg.append(this.handleGroup(selected));
     }
     const empty = canvas.shapes.length === 0 && canvas.connectors.length === 0 && this.drag === null;
-    this.placeholder.hidden = !empty;
+    this.placeholder.hidden = this.embedded !== null || !empty;
   }
 
   private connectorNode(canvas: DiagramCanvas, connector: DiagramConnector): SVGGElement {
