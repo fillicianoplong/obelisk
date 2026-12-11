@@ -23,7 +23,7 @@ test('Insert follows the slash menu groups with Date and time and Link', async (
   const items = insert.entries.filter((entry) => !isSeparator(entry)).map((entry) => itemLabel(entry));
   assert.ok(items.includes('Date and time…'));
   assert.ok(items.includes('Columns'));
-  assert.ok(items.includes('Diagram'));
+  assert.ok(items.includes('Canvas'));
   assert.ok(items.includes('Link…'));
   const linkIndex = items.indexOf('Link…');
   const dateIndex = items.indexOf('Date and time…');

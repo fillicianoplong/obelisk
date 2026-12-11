@@ -194,14 +194,14 @@ test('with a table selected, ArrowDown opens the text block below', async () => 
 test('inserting a drawing block selects it as a whole node', async () => {
   const { blockPosAtIndex } = await loadRenderer(new URL('../../../src/renderer/editor/block-handle-plugin.ts', import.meta.url));
   const { assertComplexBlockSelected } = await import('./assert-complex-selection.mjs');
-  const { insertDrawingCommand } = await loadRenderer(drawingCommandsUrl);
+  const { insertCanvasCommand } = await loadRenderer(new URL('../../../src/renderer/blocks/canvas/commands.ts', import.meta.url));
   const { view, restore } = await editorView([paragraph('')]);
   try {
     let state = view.state;
-    assert.ok(insertDrawingCommand()(state, (tr) => { state = state.apply(tr); }));
+    assert.ok(insertCanvasCommand('ink')(state, (tr) => { state = state.apply(tr); }));
     view.updateState(state);
     const blockIndex = 1;
-    assert.equal(view.state.doc.child(blockIndex).attrs.blockType, 'drawing');
+    assert.equal(view.state.doc.child(blockIndex).attrs.blockType, 'canvas');
     assert.equal(view.state.doc.childCount, 2);
     assertComplexBlockSelected(view.state, blockPosAtIndex, blockIndex);
   } finally {
