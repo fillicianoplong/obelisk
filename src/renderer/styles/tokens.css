@@ -34,6 +34,7 @@
   --line-height-page: 1.15;
 
   /* Spacing scale (4 px grid) */
+  --space-3xs: 1px;
   --space-2xs: 2px;
   --space-xs: 4px;
   --space-sheet-line-gap: calc(var(--space-xs) + 1px);
@@ -54,6 +55,8 @@
   --size-titlebar: 32px;
   --size-menubar: 32px;
   --size-block-toolbar: 40px;
+  --size-global-toolbar: 40px;
+  --page-break-chrome-height: 1.25rem;
   --size-tabstrip: 40px;
   --size-statusbar: 28px;
   --size-find-field: 28px;
