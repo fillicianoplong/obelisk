@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { DrawingToolbar, type DrawingToolbarToolState } from '../drawing/toolbar.js';
-import { defaultSignatureInkState } from './signature-ink-preset.js';
+import { defaultSignatureInkState, writeSignatureInkPreset } from './signature-ink-preset.js';
 
 export { defaultSignatureInkState };
 
@@ -24,6 +24,7 @@ export function SignatureInkToolbar({ stateRef, onChange, onClear }: SignatureIn
       getState: () => stateRef.current,
       setState: (patch) => {
         stateRef.current = { ...stateRef.current, ...patch };
+        writeSignatureInkPreset(stateRef.current);
         onChange();
         toolbar.sync();
       },

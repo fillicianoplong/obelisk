@@ -28,6 +28,7 @@ import { clampImageHeightInches, clampImageWidthInches, naturalWidthInches } fro
 import { runImagePick, runImageReplace } from './pick.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { selectedImageBlock, selectedImageBlockIndex } from './selection.js';
+import { insertCanvasImageAssetCommand, selectedCanvasBlockIndex } from '../canvas/commands.js';
 
 export function resolvedImageBlockIndex(state: EditorState): number | null {
   const selected = selectedImageBlockIndex(state);
@@ -194,6 +195,9 @@ export function applyPickedImage(image: {
       return true;
     }
     activeImageStore().put(asset);
+    if (selectedCanvasBlockIndex(state) !== null) {
+      return insertCanvasImageAssetCommand(asset)(state, dispatch, view);
+    }
     return insertImageAssetCommand(asset)(state, dispatch, view);
   };
 }

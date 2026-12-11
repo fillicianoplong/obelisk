@@ -66,6 +66,7 @@ export interface ShapeDiagramBubbleCallbacks {
   deleteSelection: () => void;
   getGrid: () => DiagramGridSettings;
   setGrid: (patch: Partial<DiagramGridSettings>) => void;
+  hostToolbar?: BubbleToolbar;
 }
 
 const SHAPE_DROPDOWN: readonly { id: ShapeKind; label: string; icon?: string; customIcon?: (doc: Document) => Node }[] = [
@@ -99,6 +100,8 @@ export class DiagramBubble {
   private readonly mermaidCallbacks: DiagramBubbleCallbacks | null;
 
   private readonly shapeCallbacks: ShapeDiagramBubbleCallbacks | null;
+
+  private readonly ownsToolbar: boolean;
 
   private codeBtn: HTMLButtonElement | null = null;
 
@@ -141,7 +144,9 @@ export class DiagramBubble {
   constructor(view: EditorView, callbacks: DiagramBubbleCallbacks | ShapeDiagramBubbleCallbacks) {
     this.view = view;
     this.doc = view.dom.ownerDocument;
-    this.toolbar = new BubbleToolbar({ ariaLabel: 'Diagram', ownerDocument: this.doc });
+    const hostToolbar = isShapeCallbacks(callbacks) ? callbacks.hostToolbar : undefined;
+    this.ownsToolbar = hostToolbar === undefined;
+    this.toolbar = hostToolbar ?? new BubbleToolbar({ ariaLabel: 'Diagram', ownerDocument: this.doc });
     if (isShapeCallbacks(callbacks)) {
       this.mermaidCallbacks = null;
       this.shapeCallbacks = callbacks;
@@ -363,7 +368,9 @@ export class DiagramBubble {
   destroy(): void {
     this.closeColor();
     this.setArrowMenuOpen(false);
-    this.toolbar.destroy();
+    if (this.ownsToolbar) {
+      this.toolbar.destroy();
+    }
   }
 
   private setArrowMenuOpen(next: boolean): void {

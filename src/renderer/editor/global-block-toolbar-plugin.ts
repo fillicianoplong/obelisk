@@ -77,6 +77,9 @@ function toolbarLabelForStructuredNode(
   if (blockType === 'signature') {
     return 'Signature';
   }
+  if (blockType === 'canvas') {
+    return 'Graphics';
+  }
   if (blockType === 'table') {
     return 'Table';
   }
@@ -127,6 +130,9 @@ export function preferredToolbarLabel(view: EditorView): string | null {
   if (signatureBlockSelected(view)) {
     return 'Signature';
   }
+  if (canvasBlockSelected(view)) {
+    return 'Graphics';
+  }
   const selection = view.state.selection;
   if (isNodeSelection(selection) && selection.node.type.name === 'structured_block') {
     const blockType = selection.node.attrs.blockType;
@@ -148,6 +154,9 @@ export function preferredToolbarLabel(view: EditorView): string | null {
     }
     if (blockType === 'signature') {
       return 'Signature';
+    }
+    if (blockType === 'canvas') {
+      return 'Graphics';
     }
     if (blockType === 'formula') {
       return 'Equation';
@@ -304,6 +313,23 @@ function gapCaretOwnsStructuredToolbar(view: EditorView, blockType: string): boo
   }
   const node = view.state.doc.child(gap.blockIndex);
   return node.type.name === 'structured_block' && node.attrs.blockType === blockType;
+}
+
+function canvasBlockSelected(view: EditorView): boolean {
+  if (gapCaretOwnsStructuredToolbar(view, 'canvas')) {
+    return true;
+  }
+  if (structuredBlockSelected(view, 'canvas')) {
+    return true;
+  }
+  const active = view.dom.ownerDocument.activeElement;
+  if (active instanceof HTMLElement) {
+    const block = active.closest('.canvas-block');
+    if (block instanceof HTMLElement && view.dom.contains(block)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function drawingBlockSelected(view: EditorView): boolean {
