@@ -6,8 +6,6 @@ import { deleteBlockRange } from '../../editor/block-move-commands.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
 import { clearBlockGapCaret } from '../../editor/block-gap-caret.js';
-import { blockPosAtIndex } from '../../editor/block-handle-plugin.js';
-import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
 import {
@@ -31,11 +29,11 @@ import { setTableSelection, tableProgrammaticFocusKey, tableSelectionState } fro
 /** Table cell selection after insert (slash paths that keep editing inside the grid). */
 export function focusFirstTableCellAfterInsert(tr: Transaction, blockIndex: number): Transaction {
   const head = { blockIndex, row: 0, col: 0 };
-  const pos = blockPosAtIndex(tr.doc, blockIndex);
-  let next = clearBlockGapCaret(tr)
-    .setSelection(NodeSelection.create(tr.doc, pos));
-  next = setTableSelection(next, head);
-  return next
+  return setTableSelection(clearBlockGapCaret(tr), {
+    active: head,
+    anchor: head,
+    head,
+  })
     .setMeta(tableProgrammaticFocusKey, head)
     .setMeta('tableFocusCell', true)
     .scrollIntoView();
@@ -136,7 +134,8 @@ export function insertTableCommand(): Command {
     const after = caretBlockIndex(state);
     const pos = insertTablePos(state.tr, after);
     let tr = state.tr.insert(pos, node);
-    tr = finishStructuredBlockInsert(tr, pos, newBlockId);
+    const blockIndex = tr.doc.resolve(Math.min(pos, tr.doc.content.size)).index(0);
+    tr = focusFirstTableCellAfterInsert(tr, blockIndex);
     if (dispatch) {
       dispatch(tr);
     }

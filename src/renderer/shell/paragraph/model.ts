@@ -187,8 +187,11 @@ export function paragraphDialogInitial(
     }, document)
     : documentDefaultParagraphFormat(document);
   const lineSpacing = effectiveLineSpacingRule(attrs.lineSpacing, document);
-  const lineSpacingAt = effectiveLineSpacingAt(attrs.lineSpacing, attrs.lineSpacingAt, document)
+  let lineSpacingAt = effectiveLineSpacingAt(attrs.lineSpacing, attrs.lineSpacingAt, document)
     ?? defaultLineSpacingAt(lineSpacing);
+  if (lineSpacingRuleNeedsAt(lineSpacing) && (!Number.isFinite(lineSpacingAt) || lineSpacingAt <= 0)) {
+    lineSpacingAt = defaultLineSpacingAt(lineSpacing);
+  }
   const { specialIndent, specialBy } = specialIndentFromFields(
     blockFormat.indents.first,
     blockFormat.indents.hanging,
