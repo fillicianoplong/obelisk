@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { DEFAULT_INK, type PenWidthKey } from '../../../shared/drawing/strokes.js';
 import { DrawingToolbar, type DrawingToolbarToolState } from '../drawing/toolbar.js';
+import { defaultSignatureInkState } from './signature-ink-preset.js';
+
+export { defaultSignatureInkState };
 
 export interface SignatureInkToolbarProps {
   stateRef: React.MutableRefObject<DrawingToolbarToolState>;
@@ -37,8 +39,4 @@ export function SignatureInkToolbar({ stateRef, onChange, onClear }: SignatureIn
   }, [onChange, onClear, stateRef]);
 
   return <div ref={hostRef} className="signature-dialog-draw-toolbar" />;
-}
-
-export function defaultSignatureInkState(): DrawingToolbarToolState {
-  return { tool: 'pen', color: DEFAULT_INK, widthKey: 'medium' satisfies PenWidthKey };
 }

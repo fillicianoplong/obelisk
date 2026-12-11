@@ -8,6 +8,7 @@ import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
 import { registerSharedBlockLayoutTools } from '../bubble/shared-block-layout-tools.js';
 import { registerSharedTextFormatTools } from '../bubble/shared-text-format-tools.js';
 import { DrawingToolbar, type DrawingToolbarToolState } from '../drawing/toolbar.js';
+import { writeSignatureInkPreset } from './signature-ink-preset.js';
 import { editorMenuCommand } from '../../editor/menu-commands.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 
@@ -24,6 +25,7 @@ export class SignatureBubble {
   };
 
   constructor(view: EditorView) {
+    writeSignatureInkPreset(this.toolState);
     const doc = view.dom.ownerDocument;
     this.toolbar = new BubbleToolbar({ ariaLabel: 'Signature', ownerDocument: doc });
     const runFormat = (menuId: string) => {
@@ -66,13 +68,14 @@ export class SignatureBubble {
       getState: () => this.toolState,
       setState: (patch) => {
         Object.assign(this.toolState, patch);
+        writeSignatureInkPreset(this.toolState);
         this.drawingToolbar.sync();
       },
       onUndo: () => {},
       onRedo: () => {},
       onClear: () => {},
       onToolActivate: () => {
-        requestShellCommand('signature-change', doc.defaultView, undefined, 'draw');
+        this.drawingToolbar.sync();
       },
     });
 

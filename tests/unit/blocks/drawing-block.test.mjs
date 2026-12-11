@@ -63,7 +63,7 @@ test('insert-drawing command adds a structured drawing block', async () => {
   assert.equal(state.selection.$from.index(0), 1);
 });
 
-test('slash drawing replaces the slash line with a drawing block', () => {
+test('slash drawing replaces the slash line with a canvas block', () => {
   let state = createTabEditorState();
   state = insertText(state, '/draw');
   const slashPos = 1;
@@ -72,10 +72,14 @@ test('slash drawing replaces the slash line with a drawing block', () => {
   assert.ok(tr);
   const next = state.apply(tr);
   const block = next.doc.child(0);
-  assert.equal(block.attrs.blockType, 'drawing');
+  assert.equal(block.attrs.blockType, 'canvas');
   const built = mapping.documentFromEditorDoc(emptyDoc(), next.doc, newBlockId);
-  assert.equal(built.document.blocks[0].type, 'drawing');
-  assert.deepEqual(built.document.blocks[0].strokes, []);
+  assert.equal(built.document.blocks[0].type, 'canvas');
+  const objects = built.document.blocks[0].objects;
+  assert.ok(Array.isArray(objects));
+  const ink = objects.find((object) => object.kind === 'ink');
+  assert.ok(ink !== undefined);
+  assert.deepEqual(ink.strokes, []);
 });
 
 test('drawing strokes round-trip through encode and decode', async () => {

@@ -94,15 +94,19 @@ test('/image removes the trigger and opens the image picker dialog', async () =>
   }
 });
 
-test('/signature removes the trigger and inserts a signature block in place', async () => {
+test('/signature removes the trigger and inserts a canvas signature in place', async () => {
   const { slashMenuState } = await loadRenderer(slashUrl);
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
   try {
     chooseSlash(view, 'signature');
     assert.equal(slashMenuState(view.state).open, false);
     const block = view.state.doc.child(0);
-    assert.equal(block.attrs.blockType, 'signature');
-    assert.equal(JSON.parse(block.attrs.payload).sha256, '');
+    assert.equal(block.attrs.blockType, 'canvas');
+    const payload = JSON.parse(block.attrs.payload);
+    assert.ok(Array.isArray(payload.objects));
+    const signature = payload.objects.find((object) => object.kind === 'signature');
+    assert.ok(signature !== undefined);
+    assert.equal(signature.sha256, '');
     assert.equal(view.state.doc.childCount, 1);
   } finally {
     view.destroy();
