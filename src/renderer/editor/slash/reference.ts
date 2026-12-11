@@ -12,18 +12,15 @@ export type SlashMenuBlockRef =
   | { kind: 'page-break' }
   | { kind: 'table' }
   | { kind: 'equation' }
-  | { kind: 'image' }
-  | { kind: 'diagram' }
-  | { kind: 'columns'; count?: number }
-  | { kind: 'drawing' }
-  | { kind: 'signature' };
+  | { kind: 'canvas' }
+  | { kind: 'columns'; count?: number };
 
 export interface SlashMenuItem {
   id: string;
   label: string;
   block: SlashMenuBlockRef | null;
   /** A shell command the item runs instead of inserting a block, such as the Link dialog. */
-  command?: 'insert-link' | 'insert-date-time' | 'insert-image-dialog' | 'insert-signature';
+  command?: 'insert-link' | 'insert-date-time';
 }
 
 export interface SlashMenuRow {
@@ -50,11 +47,8 @@ const EXISTING: SlashMenuItem[] = [
   { id: 'code-block', label: 'Code block', block: { kind: 'code' } },
   { id: 'columns', label: 'Columns', block: { kind: 'columns', count: 2 } },
   { id: 'table', label: 'Table', block: { kind: 'table' } },
-  { id: 'image', label: 'Image', block: null, command: 'insert-image-dialog' },
   { id: 'equation', label: 'Equation', block: { kind: 'equation' } },
-  { id: 'diagram', label: 'Diagram', block: { kind: 'diagram' } },
-  { id: 'drawing', label: 'Drawing', block: { kind: 'drawing' } },
-  { id: 'signature', label: 'Signature', block: { kind: 'signature' } },
+  { id: 'canvas', label: 'Canvas', block: { kind: 'canvas' } },
   { id: 'date', label: 'Date', block: null, command: 'insert-date-time' },
   { id: 'link', label: 'Link', block: null, command: 'insert-link' },
   { id: 'horizontal-line', label: 'Horizontal line', block: { kind: 'divider' } },
@@ -79,9 +73,9 @@ export const SLASH_MENU_ENTRIES: readonly SlashMenuEntry[] = [
   { type: 'separator' },
   ...group(EXISTING.slice(9, 10)),
   { type: 'separator' },
-  ...group(EXISTING.slice(10, 18)),
+  ...group(EXISTING.slice(10, 15)),
   { type: 'separator' },
-  ...group(EXISTING.slice(18, 20)),
+  ...group(EXISTING.slice(15, 17)),
 ];
 
 export const SLASH_MENU_ITEM_LABELS: readonly string[] = EXISTING.map((item) => item.label);
@@ -107,12 +101,9 @@ export const BLOCK_KIND_CHOICES: readonly BlockKindChoice[] = [
   { id: 'horizontal', label: 'Horizontal line', accessKey: 'h', ref: { kind: 'divider' } },
   { id: 'page-break', label: 'Page break', accessKey: 'p', ref: { kind: 'page-break' } },
   { id: 'table', label: 'Table', accessKey: 't', ref: { kind: 'table' } },
-  { id: 'image', label: 'Image', accessKey: 'i', ref: { kind: 'image' } },
   { id: 'equation', label: 'Equation', accessKey: 'e', ref: { kind: 'equation' } },
-  { id: 'diagram', label: 'Diagram', accessKey: 'd', ref: { kind: 'diagram' } },
+  { id: 'canvas', label: 'Canvas', accessKey: 'v', ref: { kind: 'canvas' } },
   { id: 'columns', label: 'Columns', accessKey: 'o', ref: { kind: 'columns', count: 2 } },
-  { id: 'drawing', label: 'Drawing', accessKey: 'w', ref: { kind: 'drawing' } },
-  { id: 'signature', label: 'Signature', accessKey: 's', ref: { kind: 'signature' } },
 ];
 
 /** Lowercase search aliases from the Slash menu reference. */
@@ -128,11 +119,24 @@ export const SLASH_ITEM_SEARCH_WORDS: Readonly<Record<string, readonly string[]>
   'code-block': ['code'],
   columns: ['column', 'side by side'],
   table: ['grid', 'tab'],
-  image: ['picture', 'photo', 'img'],
   equation: ['equation', 'math', 'latex', 'formula'],
-  diagram: ['mermaid', 'flowchart', 'chart'],
-  drawing: ['draw', 'sketch', 'pad'],
-  signature: ['sign', 'signature'],
+  canvas: [
+    'graphics',
+    'draw',
+    'drawing',
+    'sketch',
+    'pad',
+    'diagram',
+    'mermaid',
+    'flowchart',
+    'chart',
+    'image',
+    'picture',
+    'photo',
+    'img',
+    'sign',
+    'signature',
+  ],
   date: ['date', 'time', 'today', 'now'],
   link: ['url', 'hyperlink', 'web', 'address'],
   'horizontal-line': ['hr', 'line', 'divider'],

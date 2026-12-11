@@ -110,13 +110,13 @@ test('inserting a table uses gap caret; diagrams keep a gap caret', async () => 
     caretAtEndOfFirstBlock(view);
     const slashPos = view.state.selection.from;
     const slashState = view.state.apply(view.state.tr.insertText('/diagram', slashPos));
-    const tr = applySlashMenuItem(slashState, slashPos, { id: 'diagram', label: 'Diagram', block: { kind: 'diagram' } });
+    const tr = applySlashMenuItem(slashState, slashPos, { id: 'canvas', label: 'Canvas', block: { kind: 'canvas' } });
     assert.ok(tr);
     const next = slashState.apply(tr);
-    const diagramAt = [...Array(next.doc.childCount)].findIndex((_, index) => (
-      next.doc.child(index).attrs.blockType === 'diagram'
+    const canvasAt = [...Array(next.doc.childCount)].findIndex((_, index) => (
+      next.doc.child(index).attrs.blockType === 'canvas'
     ));
-    assert.ok(diagramAt >= 0);
+    assert.ok(canvasAt >= 0);
     assert.ok(next.selection instanceof NodeSelection);
     assert.equal(next.doc.childCount, 2);
   } finally {
