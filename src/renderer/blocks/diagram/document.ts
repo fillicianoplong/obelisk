@@ -18,6 +18,12 @@ import {
 } from '../structured/block-layout-payload.js';
 import { parsePayload } from '../structured/payload.js';
 
+export interface DiagramGridSettings {
+  size: number;
+  visible: boolean;
+  snap: boolean;
+}
+
 export interface DiagramBlockPayload {
   source: string;
   canvas: DiagramCanvas | null;
@@ -25,8 +31,29 @@ export interface DiagramBlockPayload {
   frameWidth?: number;
   /** Display height of the diagram frame in pixels (mermaid and canvas). */
   frameHeight?: number;
+  grid?: DiagramGridSettings;
   align?: 'left' | 'center' | 'right';
   indents?: Indents;
+}
+
+export const DEFAULT_DIAGRAM_GRID: DiagramGridSettings = {
+  size: 8,
+  visible: false,
+  snap: true,
+};
+
+function parseDiagramGrid(record: JsonObject): DiagramGridSettings {
+  const raw = record.grid;
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return { ...DEFAULT_DIAGRAM_GRID };
+  }
+  const grid = raw as Record<string, unknown>;
+  const size = typeof grid.size === 'number' && grid.size >= 4 ? Math.round(grid.size) : DEFAULT_DIAGRAM_GRID.size;
+  return {
+    size,
+    visible: grid.visible === true,
+    snap: grid.snap !== false,
+  };
 }
 
 export function diagramFrameWidthPx(payload: DiagramBlockPayload): number {
@@ -56,7 +83,11 @@ export function defaultDiagramSource(): string {
 }
 
 export function newShapeDiagramPayload(): DiagramBlockPayload {
-  return { source: SHAPE_DIAGRAM_SOURCE, canvas: emptyDiagramCanvas() };
+  return {
+    source: SHAPE_DIAGRAM_SOURCE,
+    canvas: emptyDiagramCanvas(),
+    grid: { ...DEFAULT_DIAGRAM_GRID },
+  };
 }
 
 export function diagramPayloadFromBlock(block: JsonObject): DiagramBlockPayload {
@@ -81,6 +112,7 @@ export function diagramPayloadFromBlock(block: JsonObject): DiagramBlockPayload 
   if (indents !== undefined) {
     base.indents = indents;
   }
+  base.grid = parseDiagramGrid(block);
   return base;
 }
 
@@ -102,6 +134,13 @@ export function diagramPayloadJson(payload: DiagramBlockPayload): JsonObject {
   }
   if (payload.frameHeight !== undefined && payload.frameHeight > 0) {
     json.frameHeight = payload.frameHeight;
+  }
+  if (payload.grid !== undefined) {
+    json.grid = {
+      size: payload.grid.size,
+      visible: payload.grid.visible,
+      snap: payload.grid.snap,
+    };
   }
   mergeStructuredAlign(json, payload.align);
   mergeStructuredIndents(json, payload.indents);

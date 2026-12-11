@@ -180,8 +180,23 @@ export function scaleDiagramCanvas(canvas: DiagramCanvas, nextWidth: number): Di
   };
 }
 
+let diagramSnapEnabled = true;
+let diagramSnapStep = DIAGRAM_GRID_SIZE;
+
+export function setDiagramSnapSettings(options: { snap?: boolean; size?: number }): void {
+  if (options.snap !== undefined) {
+    diagramSnapEnabled = options.snap;
+  }
+  if (options.size !== undefined && options.size >= 4) {
+    diagramSnapStep = Math.round(options.size);
+  }
+}
+
 export function snapDiagramCoord(value: number): number {
-  const step = DIAGRAM_GRID_SIZE;
+  if (!diagramSnapEnabled) {
+    return Math.round(value);
+  }
+  const step = diagramSnapStep;
   return Math.round(value / step) * step;
 }
 

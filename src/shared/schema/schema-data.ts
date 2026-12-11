@@ -1287,6 +1287,329 @@ export const documentSchema: JsonSchema = {
         }
       }
     },
+    "canvasGridSettings": {
+      "title": "CanvasGridSettings",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "size",
+        "visible",
+        "snap"
+      ],
+      "properties": {
+        "size": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 64
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "snap": {
+          "type": "boolean"
+        }
+      }
+    },
+    "canvasInkObject": {
+      "title": "CanvasInkObject",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "x",
+        "y",
+        "width",
+        "height",
+        "strokes"
+      ],
+      "properties": {
+        "kind": {
+          "const": "ink"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 8000
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 8000
+        },
+        "rotation": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        },
+        "strokes": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": {
+            "$ref": "#/$defs/stroke"
+          }
+        }
+      }
+    },
+    "canvasDiagramObject": {
+      "title": "CanvasDiagramObject",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "x",
+        "y",
+        "width",
+        "height",
+        "canvas"
+      ],
+      "properties": {
+        "kind": {
+          "const": "diagram"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 8000
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 8000
+        },
+        "rotation": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "canvas": {
+          "$ref": "#/$defs/diagramCanvas"
+        }
+      }
+    },
+    "canvasImageObject": {
+      "title": "CanvasImageObject",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "x",
+        "y",
+        "width",
+        "height",
+        "sha256"
+      ],
+      "properties": {
+        "kind": {
+          "const": "image"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 8000
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 8000
+        },
+        "rotation": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "alt": {
+          "type": "string",
+          "maxLength": 500
+        }
+      }
+    },
+    "canvasSignatureObject": {
+      "title": "CanvasSignatureObject",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "x",
+        "y",
+        "width",
+        "height",
+        "sha256"
+      ],
+      "properties": {
+        "kind": {
+          "const": "signature"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 8000
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 8000
+        },
+        "rotation": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "canvasObject": {
+      "title": "CanvasObject",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/canvasInkObject"
+        },
+        {
+          "$ref": "#/$defs/canvasDiagramObject"
+        },
+        {
+          "$ref": "#/$defs/canvasImageObject"
+        },
+        {
+          "$ref": "#/$defs/canvasSignatureObject"
+        }
+      ]
+    },
+    "canvasBlock": {
+      "title": "CanvasBlock",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id",
+        "width",
+        "height",
+        "grid",
+        "objects"
+      ],
+      "properties": {
+        "type": {
+          "const": "canvas"
+        },
+        "id": {
+          "$ref": "#/$defs/blockId"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8000
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8000
+        },
+        "grid": {
+          "$ref": "#/$defs/canvasGridSettings"
+        },
+        "objects": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/canvasObject"
+          }
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "indents": {
+          "$ref": "#/$defs/indents"
+        }
+      }
+    },
     "drawingBlock": {
       "title": "DrawingBlock",
       "type": "object",
@@ -1625,6 +1948,9 @@ export const documentSchema: JsonSchema = {
         },
         {
           "$ref": "#/$defs/diagramBlock"
+        },
+        {
+          "$ref": "#/$defs/canvasBlock"
         }
       ]
     },
@@ -1678,6 +2004,9 @@ export const documentSchema: JsonSchema = {
         },
         {
           "$ref": "#/$defs/diagramBlock"
+        },
+        {
+          "$ref": "#/$defs/canvasBlock"
         }
       ]
     },

@@ -72,7 +72,11 @@ export class DrawingBlockView implements NodeView {
 
   private padFrame: HTMLTableElement;
 
+  private padHost: HTMLElement;
+
   private detachFrameResize: (() => void) | null = null;
+
+  private expandedPadOnce = false;
 
   private livePadWidth = 0;
 
@@ -115,9 +119,12 @@ export class DrawingBlockView implements NodeView {
     frame.setAttribute('role', 'presentation');
     this.padFrame = frame;
     frame.append(body);
-    this.dom.append(this.toolbar, frame);
+    this.padHost = document.createElement('div');
+    this.padHost.className = 'drawing-pad-host structured-content-frame';
+    this.padHost.append(frame);
+    this.dom.append(this.toolbar, this.padHost);
     this.detachFrameResize = attachStructuredFrameResize({
-      host: this.padFrame,
+      host: this.padHost,
       minWidth: MIN_DRAWING_WIDTH,
       maxWidth: MAX_DRAWING_WIDTH,
       minHeight: MIN_DRAWING_HEIGHT,
@@ -263,8 +270,13 @@ export class DrawingBlockView implements NodeView {
   }
 
   private applyPreviewFrame(width: number, height: number): void {
-    this.padFrame.style.width = `min(${width}px, 100%)`;
-    this.surface.style.aspectRatio = `${width} / ${height}`;
+    this.padHost.style.width = `min(${width}px, 100%)`;
+    this.padHost.style.height = `${height}px`;
+    this.padFrame.style.width = '100%';
+    this.padFrame.style.height = '100%';
+    this.surface.style.width = '100%';
+    this.surface.style.height = '100%';
+    this.surface.style.aspectRatio = '';
   }
 
   private applyPreviewSize(width: number, height: number): void {
@@ -304,6 +316,9 @@ export class DrawingBlockView implements NodeView {
   }
 
   private maybeExpandToColumnWidth(): void {
+    if (this.expandedPadOnce) {
+      return;
+    }
     const drawing = this.drawingData();
     if (drawing === null || drawing.strokes.length > 0) {
       return;
@@ -314,6 +329,7 @@ export class DrawingBlockView implements NodeView {
       return;
     }
     if (drawing.width < DEFAULT_DRAWING_WIDTH || drawing.width < target - 4) {
+      this.expandedPadOnce = true;
       this.commitDrawing({ strokes: drawing.strokes, width: target, height: drawing.height });
     }
   }
@@ -452,9 +468,9 @@ export class DrawingBlockView implements NodeView {
     }
     this.dom.dataset.blockId = drawing.id;
     applyStructuredBlockLayoutStyles(this.dom, { align: drawing.align, indents: drawing.indents });
-    this.padFrame.style.width = `min(${drawing.width}px, 100%)`;
     this.livePadWidth = drawing.width;
     this.livePadHeight = drawing.height;
+    this.applyPreviewFrame(drawing.width, drawing.height);
     this.renderStrokes();
     this.syncToolbar();
     const win = this.view.dom.ownerDocument.defaultView;

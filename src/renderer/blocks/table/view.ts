@@ -20,6 +20,7 @@ import { EquationBlockView } from '../equation/view.js';
 import { DiagramBlockView } from '../diagram/view.js';
 import { stringifyPayload } from '../structured/payload.js';
 import { ColumnsBlockView } from '../columns/view.js';
+import { CanvasBlockView } from '../canvas/view.js';
 import { DrawingBlockView } from '../drawing/view.js';
 import { TableBubble } from './table-bubble.js';
 import { syncPortaledBubbles } from '../bubble/bubble-portal.js';
@@ -1058,6 +1059,9 @@ export function structuredNodeViews(): Record<string, (node: ProseNode, view: Ed
       }
       if (node.attrs.blockType === 'drawing') {
         return new DrawingBlockView(node, view, getPos);
+      }
+      if (node.attrs.blockType === 'canvas') {
+        return new CanvasBlockView(node, view, getPos);
       }
       return new (class implements NodeView {
         dom = document.createElement('div');

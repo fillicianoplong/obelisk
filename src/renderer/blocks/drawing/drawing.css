@@ -21,17 +21,23 @@
   width: auto;
 }
 
+.drawing-pad-host {
+  box-sizing: border-box;
+  max-width: 100%;
+  position: relative;
+}
+
 .drawing-pad-frame {
   border-collapse: collapse;
   border-spacing: 0;
   box-sizing: border-box;
-  display: block;
+  height: 100%;
   max-width: 100%;
   position: relative;
   width: 100%;
 }
 
-.drawing-block.ProseMirror-selectednode .drawing-pad-frame {
+.drawing-block.ProseMirror-selectednode .drawing-pad-host {
   outline: var(--size-focus-ring) solid var(--color-accent);
   outline-offset: 1px;
 }
@@ -257,7 +263,7 @@
 
 .drawing-surface svg {
   display: block;
-  height: auto;
+  height: 100%;
   pointer-events: none;
   vertical-align: top;
   width: 100%;

@@ -21,12 +21,15 @@ import {
 } from '../../blocks/equation/commands.js';
 import { formulaPayloadFromBlock } from '../../blocks/equation/document.js';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
-import { createImageNode, imageBlockJsonFromAttrs } from '../../blocks/image/commands.js';
-import { createDiagramNode, diagramBlockJsonFromAttrs, diagramPayloadEqual } from '../../blocks/diagram/commands.js';
+import { imageBlockJsonFromAttrs } from '../../blocks/image/commands.js';
+import { diagramBlockJsonFromAttrs, diagramPayloadEqual } from '../../blocks/diagram/commands.js';
 import { diagramPayloadFromBlock } from '../../blocks/diagram/document.js';
-import { createDrawingNode, drawingBlockJsonFromAttrs } from '../../blocks/drawing/commands.js';
+import { createCanvasNode, canvasBlockJsonFromAttrs } from '../../blocks/canvas/commands.js';
+import { canvasBlockFromDocument } from '../../blocks/canvas/document.js';
+import { canvasBodyFromLegacyBlock } from '../../blocks/canvas/legacy.js';
+import { drawingBlockJsonFromAttrs } from '../../blocks/drawing/commands.js';
 import { drawingPayloadFromBlock } from '../../blocks/drawing/document.js';
-import { createSignatureNode, signatureBlockJsonFromAttrs } from '../../blocks/signature/commands.js';
+import { signatureBlockJsonFromAttrs } from '../../blocks/signature/commands.js';
 import { createTableNode, tableBlockJsonFromAttrs } from '../../blocks/table/commands.js';
 import { columnsBlockJsonFromAttrs, createColumnsNode } from '../../blocks/columns/commands.js';
 import { columnsPayloadFromBlock } from '../../blocks/columns/document.js';
@@ -249,20 +252,17 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
   if (type === 'formula') {
     return createEquationNode(schema, block, blockId);
   }
-  if (type === 'image') {
-    return createImageNode(schema, block, blockId);
+  if (type === 'canvas') {
+    return createCanvasNode(schema, canvasBodyFromLegacyBlock(block) ?? canvasBlockFromDocument(block), blockId);
   }
-  if (type === 'diagram') {
-    return createDiagramNode(schema, block, blockId);
+  if (type === 'image' || type === 'diagram' || type === 'drawing' || type === 'signature') {
+    const legacyBody = canvasBodyFromLegacyBlock(block);
+    if (legacyBody !== null) {
+      return createCanvasNode(schema, legacyBody, blockId);
+    }
   }
   if (type === 'columns') {
     return createColumnsNode(schema, block, blockId);
-  }
-  if (type === 'drawing') {
-    return createDrawingNode(schema, block, blockId);
-  }
-  if (type === 'signature') {
-    return createSignatureNode(schema, block, blockId);
   }
   if (typeof type === 'string') {
     return schema.nodes.foreign_block.create({
@@ -616,6 +616,13 @@ export function blockJsonFromNode(
         const basePayload = base && base.type === 'columns' ? columnsPayloadFromBlock(base) : null;
         const nextPayload = columnsPayloadFromBlock(next);
         if (base && base.type === 'columns' && base.id === blockId && payloadEqual(basePayload, nextPayload)) {
+          return base;
+        }
+        return next;
+      }
+      if (node.attrs.blockType === 'canvas') {
+        const next = canvasBlockJsonFromAttrs(blockId, node.attrs);
+        if (base && base.type === 'canvas' && base.id === blockId && JSON.stringify(base) === JSON.stringify(next)) {
           return base;
         }
         return next;

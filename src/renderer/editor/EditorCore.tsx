@@ -122,6 +122,10 @@ import {
   signatureBlockIndex,
   updateSignatureBlock,
 } from '../blocks/signature/commands.js';
+import {
+  applyCanvasSignatureAssetCommand,
+  selectedCanvasBlockIndex,
+} from '../blocks/canvas/commands.js';
 import { parseSignaturePayload } from '../blocks/signature/document.js';
 import { structuredNodeViews } from '../blocks/image/view.js';
 import { codeBlockNodeView } from '../blocks/code/view.js';
@@ -598,7 +602,12 @@ function installEditorCommands(
           }
           return;
         }
-        applied = insertSignatureAssetCommand(asset)(view.state, dispatch, view);
+        const canvasIndex = selectedCanvasBlockIndex(view.state);
+        if (canvasIndex !== null) {
+          applied = applyCanvasSignatureAssetCommand(asset)(view.state, dispatch, view);
+        } else {
+          applied = insertSignatureAssetCommand(asset)(view.state, dispatch, view);
+        }
       });
       return applied;
     },

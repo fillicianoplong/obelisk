@@ -20,6 +20,7 @@ import {
 } from './document.js';
 import { SIGNATURE_WIDTH_MAX_IN, SIGNATURE_WIDTH_MIN_IN } from '../../../shared/schema/limits.js';
 import { NodeSelection } from 'prosemirror-state';
+import { canvasBodyForKind, createCanvasNode } from '../canvas/commands.js';
 
 function insertSignaturePos(tr: Transaction, after: number | undefined): number {
   if (after === undefined || after < 0 || after >= tr.doc.childCount) {
@@ -43,19 +44,6 @@ function defaultBlock(asset: StoredImageAsset): SignatureBlock {
     sha256: asset.sha256,
     line: true,
     width: Math.min(4, Math.max(1.5, displayInches(asset.pixelWidth) || DEFAULT_SIGNATURE_WIDTH)),
-    labels: [],
-    align: 'left',
-    blank: false,
-  };
-}
-
-function pendingSignatureBlock(blockId: string): SignatureBlock {
-  return {
-    type: 'signature',
-    id: blockId,
-    sha256: '',
-    line: true,
-    width: DEFAULT_SIGNATURE_WIDTH,
     labels: [],
     align: 'left',
     blank: false,
@@ -99,7 +87,7 @@ function placeSignatureNode(
 export function insertSignaturePlaceholderCommand(): Command {
   return (state, dispatch, view) => {
     const blockId = newBlockId();
-    const node = signatureStructuredNode(state.schema, blockId, pendingSignatureBlock(blockId));
+    const node = createCanvasNode(state.schema, canvasBodyForKind('signature'), blockId);
     const index = caretBlockIndex(state);
     const placed = placeSignatureNode(state.tr, index, node);
     const structuredPos = blockPosAtIndex(placed.tr.doc, placed.structuredIndex);
@@ -107,6 +95,7 @@ export function insertSignaturePlaceholderCommand(): Command {
     if (dispatch) {
       dispatch(tr);
       view?.focus();
+      requestShellCommand('insert-signature', view?.dom.ownerDocument.defaultView);
     }
     return true;
   };

@@ -340,6 +340,38 @@ function blockIssue(block: Block, path: string, ids: Set<string>): SchemaFailure
       }
       return null;
     }
+    case 'canvas': {
+      for (let objectIndex = 0; objectIndex < block.objects.length; objectIndex += 1) {
+        const object = block.objects[objectIndex];
+        if (object === undefined) {
+          continue;
+        }
+        const basePath = `${path}/objects/${objectIndex}`;
+        if (object.kind === 'ink') {
+          const issue = drawingIssue(object, basePath);
+          if (issue !== null) {
+            return issue;
+          }
+        }
+        if (object.kind === 'diagram') {
+          const source = object.source;
+          if (source !== undefined && characterLength(source) > DIAGRAM_MAX_CHARS) {
+            return failure('out-of-range', `${basePath}/source`, `Use at most ${DIAGRAM_MAX_CHARS} characters.`);
+          }
+          const issue = diagramCanvasIssue(object.canvas, `${basePath}/canvas`);
+          if (issue !== null) {
+            return issue;
+          }
+        }
+        if (object.kind === 'image' || object.kind === 'signature') {
+          const issue = decimalIssue(object.width, `${basePath}/width`);
+          if (issue !== null) {
+            return issue;
+          }
+        }
+      }
+      return null;
+    }
     default: {
       const unexpected: never = block;
       return unexpected;

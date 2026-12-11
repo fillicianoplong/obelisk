@@ -15,6 +15,7 @@ import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { editorMenuCommand } from '../../editor/menu-commands.js';
 import { formatMenuCommand } from '../../editor/format-commands.js';
+import type { DiagramGridSettings } from './document.js';
 
 const SAMPLE_FLOWCHART = `flowchart TD
   Start([Start]) --> Decide{Ready?}
@@ -63,6 +64,9 @@ export interface ShapeDiagramBubbleCallbacks {
   getConnectorStyle: () => { strokeWidth: number; arrow: DiagramConnectorArrow };
   setConnectorStyle: (patch: { strokeWidth?: number; arrow?: DiagramConnectorArrow }) => void;
   deleteSelection: () => void;
+  getGrid: () => DiagramGridSettings;
+  setGrid: (patch: Partial<DiagramGridSettings>) => void;
+  hostToolbar?: BubbleToolbar;
 }
 
 const SHAPE_DROPDOWN: readonly { id: ShapeKind; label: string; icon?: string; customIcon?: (doc: Document) => Node }[] = [
@@ -97,6 +101,8 @@ export class DiagramBubble {
 
   private readonly shapeCallbacks: ShapeDiagramBubbleCallbacks | null;
 
+  private readonly ownsToolbar: boolean;
+
   private codeBtn: HTMLButtonElement | null = null;
 
   private previewBtn: HTMLButtonElement | null = null;
@@ -127,10 +133,20 @@ export class DiagramBubble {
 
   private arrowMenu: HTMLElement | null = null;
 
+  private gridMenuBtn: HTMLButtonElement | null = null;
+
+  private gridShowBtn: HTMLButtonElement | null = null;
+
+  private gridSnapBtn: HTMLButtonElement | null = null;
+
+  private gridSizeSelect: HTMLSelectElement | null = null;
+
   constructor(view: EditorView, callbacks: DiagramBubbleCallbacks | ShapeDiagramBubbleCallbacks) {
     this.view = view;
     this.doc = view.dom.ownerDocument;
-    this.toolbar = new BubbleToolbar({ ariaLabel: 'Diagram', ownerDocument: this.doc });
+    const hostToolbar = isShapeCallbacks(callbacks) ? callbacks.hostToolbar : undefined;
+    this.ownsToolbar = hostToolbar === undefined;
+    this.toolbar = hostToolbar ?? new BubbleToolbar({ ariaLabel: 'Diagram', ownerDocument: this.doc });
     if (isShapeCallbacks(callbacks)) {
       this.mermaidCallbacks = null;
       this.shapeCallbacks = callbacks;
@@ -294,6 +310,21 @@ export class DiagramBubble {
     }
   }
 
+  syncGrid(grid: DiagramGridSettings): void {
+    if (this.gridShowBtn !== null) {
+      this.gridShowBtn.textContent = grid.visible ? 'Hide grid' : 'Show grid';
+      this.gridShowBtn.setAttribute('aria-pressed', grid.visible ? 'true' : 'false');
+    }
+    if (this.gridSnapBtn !== null) {
+      this.gridSnapBtn.textContent = grid.snap ? 'Snap on' : 'Snap off';
+      this.gridSnapBtn.setAttribute('aria-pressed', grid.snap ? 'true' : 'false');
+    }
+    if (this.gridSizeSelect !== null) {
+      this.gridSizeSelect.value = String(grid.size);
+    }
+    this.gridMenuBtn?.classList.toggle('is-on', grid.visible);
+  }
+
   syncColors(colors: DiagramColors): void {
     for (const [channel, chip] of this.colorChips) {
       chip.style.backgroundColor = colors[channel];
@@ -337,7 +368,9 @@ export class DiagramBubble {
   destroy(): void {
     this.closeColor();
     this.setArrowMenuOpen(false);
-    this.toolbar.destroy();
+    if (this.ownsToolbar) {
+      this.toolbar.destroy();
+    }
   }
 
   private setArrowMenuOpen(next: boolean): void {
@@ -552,6 +585,68 @@ export class DiagramBubble {
     }
     this.toolbar.register({ id: 'color-host', node: this.colorHost });
     this.syncColors(callbacks.getColors());
+
+    const gridBtn = bubbleButton(this.doc, {
+      label: 'Grid',
+      title: 'Diagram grid',
+      icon: 'Grid3x3',
+    });
+    this.gridMenuBtn = gridBtn;
+    gridBtn.setAttribute('aria-haspopup', 'menu');
+    const gridMenu = this.doc.createElement('div');
+    gridMenu.className = 'diagram-grid-menu';
+    gridMenu.hidden = true;
+    const toggleVisible = this.doc.createElement('button');
+    toggleVisible.type = 'button';
+    this.gridShowBtn = toggleVisible;
+    toggleVisible.textContent = 'Show grid';
+    toggleVisible.addEventListener('click', () => {
+      const grid = callbacks.getGrid();
+      callbacks.setGrid({ visible: !grid.visible });
+      this.syncGrid(callbacks.getGrid());
+    });
+    const snapToggle = this.doc.createElement('button');
+    snapToggle.type = 'button';
+    this.gridSnapBtn = snapToggle;
+    snapToggle.textContent = 'Snap to grid';
+    snapToggle.addEventListener('click', () => {
+      const grid = callbacks.getGrid();
+      callbacks.setGrid({ snap: !grid.snap });
+      this.syncGrid(callbacks.getGrid());
+    });
+    const sizeLabel = this.doc.createElement('label');
+    sizeLabel.className = 'diagram-grid-size';
+    sizeLabel.textContent = 'Grid size';
+    const sizeSelect = this.doc.createElement('select');
+    this.gridSizeSelect = sizeSelect;
+    for (const size of [4, 8, 16, 24, 32]) {
+      const option = this.doc.createElement('option');
+      option.value = String(size);
+      option.textContent = `${size}px`;
+      sizeSelect.append(option);
+    }
+    sizeSelect.addEventListener('change', () => {
+      const next = Number.parseInt(sizeSelect.value, 10);
+      if (Number.isFinite(next)) {
+        callbacks.setGrid({ size: next });
+        this.syncGrid(callbacks.getGrid());
+      }
+    });
+    sizeLabel.append(sizeSelect);
+    gridMenu.append(toggleVisible, snapToggle, sizeLabel);
+    gridBtn.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    gridBtn.addEventListener('click', () => {
+      gridMenu.hidden = !gridMenu.hidden;
+      if (!gridMenu.hidden) {
+        placeMenuInFront(gridMenu, gridBtn);
+      }
+    });
+    this.toolbar.register({ id: 'diagram-grid', node: gridBtn });
+    this.toolbar.register({ id: 'diagram-grid-menu', node: gridMenu });
+    this.syncGrid(callbacks.getGrid());
 
     const del = bubbleButton(this.doc, { label: 'Delete shape', icon: 'Trash2', title: 'Delete shape' });
     del.addEventListener('mousedown', (event) => {

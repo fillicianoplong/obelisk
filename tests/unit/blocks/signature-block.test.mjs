@@ -159,8 +159,8 @@ test('signature draw UI uses the shared drawing toolbar for ink tools', async ()
 test('signature block view opens shell dialog instead of inline composer', async () => {
   const viewSource = await readFile(new URL('../../../src/renderer/blocks/signature/view.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(viewSource, /SignatureComposer/);
-  assert.match(viewSource, /signature-block-placeholder/);
-  assert.match(viewSource, /insert-signature/);
+  assert.doesNotMatch(viewSource, /signature-block-placeholder/);
+  assert.match(viewSource, /insert-signature|signature-change/);
 });
 
 test('AC-26 Markdown export embeds a signature as an image link', async () => {

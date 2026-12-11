@@ -33,8 +33,6 @@ export class SignatureBlockView implements NodeView {
 
   private img: HTMLImageElement;
 
-  private placeholder: HTMLButtonElement;
-
   private line: HTMLElement;
 
   private labels: HTMLElement;
@@ -67,15 +65,6 @@ export class SignatureBlockView implements NodeView {
     this.bubble = new SignatureBubble(view);
     this.wrap = document.createElement('div');
     this.wrap.className = 'signature-block-wrap structured-content-frame';
-    this.placeholder = document.createElement('button');
-    this.placeholder.type = 'button';
-    this.placeholder.className = 'signature-block-placeholder';
-    this.placeholder.textContent = 'Add signature…';
-    this.placeholder.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      this.openSignatureDialog('insert');
-    });
     this.figure = document.createElement('figure');
     this.figure.className = 'signature-block-figure';
     this.img = document.createElement('img');
@@ -87,7 +76,7 @@ export class SignatureBlockView implements NodeView {
     this.line.setAttribute('aria-hidden', 'true');
     this.labels = document.createElement('div');
     this.labels.className = 'signature-block-labels';
-    this.wrap.append(this.placeholder, this.figure, this.line, this.labels);
+    this.wrap.append(this.figure, this.line, this.labels);
     this.dom.append(this.bubble.toolbar.root, this.wrap);
     const pxPerIn = () => pixelsPerInch() * pageZoomFactor(this.dom);
     const signatureHeightIn = (block: ReturnType<typeof parseSignaturePayload>): number => {
@@ -143,9 +132,6 @@ export class SignatureBlockView implements NodeView {
         if (bubbleInteractionTarget(event.target)) {
           return;
         }
-        if (event.target === this.placeholder) {
-          return;
-        }
         event.preventDefault();
         event.stopPropagation();
         this.selectSignatureBlock();
@@ -157,9 +143,6 @@ export class SignatureBlockView implements NodeView {
         return;
       }
       if (bubbleInteractionTarget(event.target)) {
-        return;
-      }
-      if (event.target === this.placeholder) {
         return;
       }
       event.preventDefault();
@@ -218,15 +201,6 @@ export class SignatureBlockView implements NodeView {
     this.img.style.objectFit = 'fill';
     const pending = !isStoredSha256(signature.sha256);
     this.dom.classList.toggle('signature-block--pending', pending);
-    if (pending) {
-      if (!this.placeholder.isConnected) {
-        this.wrap.prepend(this.placeholder);
-      }
-      this.placeholder.hidden = false;
-    } else {
-      this.placeholder.hidden = true;
-      this.placeholder.remove();
-    }
     this.line.hidden = !signature.line || pending;
     this.labels.replaceChildren();
     for (const text of signature.labels) {
