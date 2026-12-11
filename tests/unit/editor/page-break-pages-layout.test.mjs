@@ -12,8 +12,9 @@ test('OBL-348: Pages view keeps page breaks at a fixed height and gaps in flow s
   const css = await readFile(editorCss, 'utf8');
   assert.match(
     css,
-    /\.page-canvas\[data-page-view='pages'\]\s+\.page-break\s*\{[^}]*height:\s*0/,
+    /\.page-canvas\[data-page-view='pages'\]\s+\.page-break\s*\{[^}]*--page-break-chrome-height/,
   );
+  assert.match(css, /pointer-events:\s*auto/);
   const source = await readFile(pluginPath, 'utf8');
   assert.doesNotMatch(
     source,

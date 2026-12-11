@@ -313,6 +313,43 @@ function blockGutterWidthPx(view: EditorView, layer: HTMLElement): number {
   return (parseFloat(rootStyle.getPropertyValue('--size-block-gutter')) || 52) * pageZoomFactor(layer);
 }
 
+function gutterBlockBand(
+  view: EditorView,
+  blockIndex: number,
+  blockEl: HTMLElement,
+): { top: number; bottom: number } | null {
+  const node = view.state.doc.child(blockIndex);
+  if (node.type.name === 'page_break' && pagesViewActive(view)) {
+    const band = blockPointerBandRect(view, blockIndex);
+    if (band === null) {
+      return null;
+    }
+    return { top: band.top, bottom: band.bottom };
+  }
+  const blockRect = blockEl.getBoundingClientRect();
+  return { top: blockRect.top, bottom: blockRect.bottom };
+}
+
+function gutterHitAtIndex(
+  view: EditorView,
+  blockIndex: number,
+  clientX: number,
+  clientY: number,
+  gutterWidth: number,
+): boolean {
+  const blockEl = blockContentElement(view, blockIndex);
+  if (blockEl === null) {
+    return false;
+  }
+  const band = gutterBlockBand(view, blockIndex, blockEl);
+  if (band === null || clientY < band.top || clientY > band.bottom) {
+    return false;
+  }
+  const blockRect = blockEl.getBoundingClientRect();
+  const gutterLeft = blockRect.left - gutterWidth;
+  return clientX >= gutterLeft && clientX < blockRect.left;
+}
+
 export function blockIndexFromGutterColumn(
   view: EditorView,
   clientX: number,
@@ -327,32 +364,21 @@ export function blockIndexFromGutterColumn(
     return null;
   }
   const gutterWidth = blockGutterWidthPx(view, layer);
-  for (let blockIndex = 0; blockIndex < doc.childCount; blockIndex += 1) {
-    const blockEl = blockContentElement(view, blockIndex);
-    if (blockEl === null) {
-      continue;
-    }
-    const node = doc.child(blockIndex);
-    let bandTop: number;
-    let bandBottom: number;
-    if (node.type.name === 'page_break' && pagesViewActive(view)) {
-      const band = blockPointerBandRect(view, blockIndex);
-      if (band === null) {
+  if (pagesViewActive(view)) {
+    for (let blockIndex = 0; blockIndex < doc.childCount; blockIndex += 1) {
+      if (doc.child(blockIndex).type.name !== 'page_break') {
         continue;
       }
-      bandTop = band.top;
-      bandBottom = band.bottom;
-    } else {
-      const blockRect = blockEl.getBoundingClientRect();
-      bandTop = blockRect.top;
-      bandBottom = blockRect.bottom;
+      if (gutterHitAtIndex(view, blockIndex, clientX, clientY, gutterWidth)) {
+        return blockIndex;
+      }
     }
-    if (clientY < bandTop || clientY > bandBottom) {
+  }
+  for (let blockIndex = 0; blockIndex < doc.childCount; blockIndex += 1) {
+    if (pagesViewActive(view) && doc.child(blockIndex).type.name === 'page_break') {
       continue;
     }
-    const blockRect = blockEl.getBoundingClientRect();
-    const gutterLeft = blockRect.left - gutterWidth;
-    if (clientX >= gutterLeft && clientX < blockRect.left) {
+    if (gutterHitAtIndex(view, blockIndex, clientX, clientY, gutterWidth)) {
       return blockIndex;
     }
   }
@@ -2120,6 +2146,11 @@ export function blockHandlePlugin(): Plugin {
             return true;
           }
           if (event.button === 0 && !event.altKey) {
+            const breakIndex = pageBreakIndexAtClientPoint(view, event.clientX, event.clientY);
+            if (breakIndex !== null) {
+              blockHandleMouseDown(view, event, breakIndex, null);
+              return true;
+            }
             const chromeIndex = blockIndexAtClientPoint(view, event.clientX, event.clientY);
             if (chromeIndex !== null && event.target instanceof HTMLElement) {
               const inText = event.target.closest(
