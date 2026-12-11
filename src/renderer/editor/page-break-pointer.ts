@@ -2,6 +2,8 @@ import type { EditorView } from 'prosemirror-view';
 import { blockContentElement } from './block-handle-plugin.js';
 import { clientBand, type ClientBand } from './client-band.js';
 
+const PAGE_BREAK_CHROME_REM = 1.25;
+
 function pagesViewActive(view: EditorView): boolean {
   return view.dom.closest('.page-canvas')?.getAttribute('data-page-view') === 'pages';
 }
@@ -23,6 +25,17 @@ export function pageZoomFactor(element: HTMLElement): number {
   }
 }
 
+/** Fixed Pages-view hit chrome; must not track layout spacers or the break node's own box. */
+export function pageBreakChromeHeightPx(element: HTMLElement): number {
+  const win = element.ownerDocument.defaultView;
+  const zoom = pageZoomFactor(element);
+  if (win === null) {
+    return 20 * zoom;
+  }
+  const rootPx = Number.parseFloat(win.getComputedStyle(win.document.documentElement).fontSize) || 16;
+  return PAGE_BREAK_CHROME_REM * rootPx * zoom;
+}
+
 /** Pointer hit band for a top-level block, including the page-break gap in Pages view. */
 export function blockPointerBandRect(view: EditorView, blockIndex: number): ClientBand | null {
   const blockEl = blockContentElement(view, blockIndex);
@@ -40,16 +53,7 @@ export function blockPointerBandRect(view: EditorView, blockIndex: number): Clie
     }
   }
   if (node.type.name === 'page_break' && pagesViewActive(view)) {
-    const zoom = pageZoomFactor(blockEl);
-    bottom = Math.max(bottom, top + 20 * zoom);
-    let sibling = blockEl.nextElementSibling;
-    if (sibling instanceof HTMLElement && sibling.classList.contains('page-flow-spacer')) {
-      bottom = Math.max(bottom, sibling.getBoundingClientRect().bottom);
-      sibling = sibling.nextElementSibling;
-    }
-    if (sibling instanceof HTMLElement && !sibling.classList.contains('page-flow-spacer')) {
-      bottom = Math.min(bottom, sibling.getBoundingClientRect().top - 2);
-    }
+    bottom = top + pageBreakChromeHeightPx(blockEl);
   }
   return clientBand(rect.left, top, rect.width, bottom - top);
 }
