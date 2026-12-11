@@ -1740,6 +1740,23 @@ export function Shell() {
         }
         onMenuCommand(command);
       }
+      if (
+        (command === 'edit-page-band' || command === 'select-page-band')
+        && (detail?.bandPart === 'header' || detail?.bandPart === 'footer')
+        && typeof detail.bandPage === 'number'
+      ) {
+        const active = tabsRef.current.find((tab) => tab.id === activeIdRef.current);
+        if (active === undefined || isShellTab(active) || documentView(active) === 'pageless') {
+          return;
+        }
+        const next = { part: detail.bandPart, page: detail.bandPage };
+        setBandSelection(next);
+        if (command === 'edit-page-band') {
+          setBandEdit(next);
+        } else {
+          setBandEdit(null);
+        }
+      }
     }
     window.addEventListener(EDITOR_SHELL_COMMAND, onEditorCommand);
     return () => {

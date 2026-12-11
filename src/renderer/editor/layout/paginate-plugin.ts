@@ -4,10 +4,13 @@ import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { EditorView } from 'prosemirror-view';
 import {
+  pageBandMarginAtPoint,
   pagesViewActive,
   pointerOverBlockContentBox,
   posAtCoordsForEditor,
 } from './page-pointer.js';
+import { pointerHitsTextInk } from './text-ink-pointer.js';
+import { requestShellBandEdit, requestShellBandSelect } from '../editor-command-event.js';
 import { pageBreakIndexAtClientPoint, pageZoomFactorForView } from '../page-break-pointer.js';
 import { blockContentElement, blockIndexAtPos, selectBlockByIndex } from '../block-handle-plugin.js';
 import { selectDrawingBlockAtClientPoint } from '../../blocks/drawing/pointer-selection.js';
@@ -263,6 +266,18 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           if (selectDrawingBlockAtClientPoint(view, event.clientX, event.clientY)) {
             return true;
           }
+          const marginBand = pageBandMarginAtPoint(view, event.clientX, event.clientY);
+          if (marginBand !== null) {
+            event.preventDefault();
+            event.stopPropagation();
+            const win = view.dom.ownerDocument.defaultView;
+            if (event.detail >= 2) {
+              requestShellBandEdit(marginBand.part, marginBand.page, win);
+            } else {
+              requestShellBandSelect(marginBand.part, marginBand.page, win);
+            }
+            return true;
+          }
           if (!(target instanceof HTMLElement)) {
             return false;
           }
@@ -277,6 +292,16 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           const node = view.state.doc.child(index);
           if (!node.isTextblock && !pointerPosInListItem(view.state.doc, index, hit.pos)) {
             return false;
+          }
+          const onInk = pointerHitsTextInk(view, event.clientX, event.clientY, hit.pos);
+          if (node.isTextblock && !onInk) {
+            const tr = selectBlockByIndex(view.state, index, false);
+            if (tr !== null) {
+              event.preventDefault();
+              view.dispatch(tr.setMeta('pointer', true).setMeta('blockHandleKeep', true));
+              view.focus();
+            }
+            return true;
           }
           const { doc } = view.state;
           try {

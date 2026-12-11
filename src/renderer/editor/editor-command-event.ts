@@ -7,6 +7,8 @@ export interface EditorShellCommandDetail {
   address?: string;
   /** Signature dialog tab when opening change signature from the block toolbar. */
   signatureTab?: 'draw' | 'type' | 'image' | 'saved';
+  bandPart?: 'header' | 'footer';
+  bandPage?: number;
 }
 
 export function requestShellCommand(
@@ -32,4 +34,42 @@ export function requestShellCommand(
     detail.signatureTab = signatureTab;
   }
   view.dispatchEvent(new Ctor<EditorShellCommandDetail>(EDITOR_SHELL_COMMAND, { detail }));
+}
+
+export function requestShellBandEdit(
+  part: 'header' | 'footer',
+  page: number,
+  target?: EventTarget | null,
+): void {
+  const view = (target ?? (typeof window === 'undefined' ? null : window)) as
+    (EventTarget & { CustomEvent?: typeof CustomEvent }) | null;
+  if (view === null || typeof view.dispatchEvent !== 'function') {
+    return;
+  }
+  const Ctor = view.CustomEvent ?? globalThis.CustomEvent;
+  if (typeof Ctor !== 'function') {
+    return;
+  }
+  view.dispatchEvent(new Ctor<EditorShellCommandDetail>(EDITOR_SHELL_COMMAND, {
+    detail: { command: 'edit-page-band', bandPart: part, bandPage: page },
+  }));
+}
+
+export function requestShellBandSelect(
+  part: 'header' | 'footer',
+  page: number,
+  target?: EventTarget | null,
+): void {
+  const view = (target ?? (typeof window === 'undefined' ? null : window)) as
+    (EventTarget & { CustomEvent?: typeof CustomEvent }) | null;
+  if (view === null || typeof view.dispatchEvent !== 'function') {
+    return;
+  }
+  const Ctor = view.CustomEvent ?? globalThis.CustomEvent;
+  if (typeof Ctor !== 'function') {
+    return;
+  }
+  view.dispatchEvent(new Ctor<EditorShellCommandDetail>(EDITOR_SHELL_COMMAND, {
+    detail: { command: 'select-page-band', bandPart: part, bandPage: page },
+  }));
 }
