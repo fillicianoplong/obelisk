@@ -65,6 +65,64 @@ export function paragraphDialogApplyOptions(value: ParagraphDialogValue): Paragr
   };
 }
 
+function spinNumber(form: HTMLFormElement, label: string): number | null {
+  const row = [...form.querySelectorAll<HTMLElement>('.dir-paragraph-field-row')].find(
+    (node) => node.querySelector('.dir-col-label')?.textContent === label,
+  );
+  const input = row?.querySelector('input.dir-input');
+  if (!(input instanceof HTMLInputElement) || input.disabled) {
+    return null;
+  }
+  const parsed = Number.parseFloat(input.value.trim());
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/** OK reads the spin fields from the DOM. A click can submit before React stores the draft. */
+function valueWithCommittedSpins(
+  form: HTMLFormElement | null,
+  current: ParagraphDialogValue,
+): ParagraphDialogValue {
+  if (form === null) {
+    return current;
+  }
+  const next: ParagraphDialogValue = { ...current };
+  const before = spinNumber(form, 'Before');
+  if (before !== null) {
+    next.spaceBefore = snapSpacePt(before);
+  }
+  const after = spinNumber(form, 'After');
+  if (after !== null) {
+    next.spaceAfter = snapSpacePt(after);
+  }
+  const left = spinNumber(form, 'Left');
+  if (left !== null) {
+    next.indentLeft = snapIndentInches(left, INDENT_LEFT_MAX_IN);
+  }
+  const right = spinNumber(form, 'Right');
+  if (right !== null) {
+    next.indentRight = snapIndentInches(right, INDENT_RIGHT_MAX_IN);
+  }
+  const by = spinNumber(form, 'By');
+  if (by !== null) {
+    const max = current.specialIndent === 'hanging' ? INDENT_HANGING_MAX_IN : INDENT_FIRST_MAX_IN;
+    next.specialBy = snapIndentInches(by, max, 0);
+  }
+  const at = spinNumber(form, 'At');
+  if (at !== null) {
+    next.lineSpacingAt = snapLineSpacingAt(current.lineSpacing, at);
+  }
+  const lineSelect = [...form.querySelectorAll('select.dir-select')].find(
+    (select) => select.closest('.dir-paragraph-field-row')?.querySelector('.dir-col-label')?.textContent === 'Line spacing',
+  );
+  if (lineSelect instanceof HTMLSelectElement) {
+    const match = LINE_SPACING_OPTIONS.find((option) => option.id === lineSelect.value);
+    if (match !== undefined) {
+      next.lineSpacing = match.id;
+    }
+  }
+  return next;
+}
+
 export function ParagraphDialog({
   initial,
   showScopeChoice,
@@ -82,10 +140,7 @@ export function ParagraphDialog({
 
   function applyAndClose(): void {
     formRef.current?.querySelector<HTMLElement>(':focus')?.blur();
-    onApply({
-      ...value,
-      scope: showScopeChoice ? value.scope : value.scope,
-    });
+    onApply(valueWithCommittedSpins(formRef.current, value));
   }
 
   const atDisabled = !lineSpacingRuleNeedsAt(value.lineSpacing);
