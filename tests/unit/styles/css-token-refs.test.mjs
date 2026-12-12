@@ -106,6 +106,8 @@ const RUNTIME_TOKENS = new Set([
   '--page-stack-height',
   '--page-zoom',
   '--image-draw-toolbar-stack',
+  '--canvas-frame-height',
+  '--canvas-frame-width',
 ]);
 
 /** Pre-existing drift tracked on another branch (table block). */

@@ -34,7 +34,7 @@ function context(assets = emptyAssets, extras = {}) {
 test('WORD_BLOCK_MAPPERS lists every export-reference block type', () => {
   const expected = [
     'paragraph', 'heading', 'list', 'quote', 'code', 'divider', 'pageBreak', 'table',
-    'image', 'formula', 'columns', 'drawing', 'signature', 'diagram',
+    'image', 'formula', 'columns', 'drawing', 'signature', 'diagram', 'canvas',
   ];
   assert.deepEqual(expected.sort(), Object.keys(WORD_BLOCK_MAPPERS).sort());
 });

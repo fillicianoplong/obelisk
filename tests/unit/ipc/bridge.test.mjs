@@ -62,7 +62,7 @@ test('the channel list matches the architecture IPC table', async () => {
     }
   }
   assert.deepEqual([...names].sort(), [...IPC_CHANNELS].sort());
-  assert.equal(IPC_INVOKE_CHANNELS.length, 28);
+  assert.equal(IPC_INVOKE_CHANNELS.length, 29);
   assert.equal(IPC_CHANNELS.includes(IPC_EVENT_CHANNEL), true);
   assert.equal(IPC_INVOKE_CHANNELS.includes(IPC_EVENT_CHANNEL), false);
   assert.equal(IPC_INVOKE_CHANNELS.includes('prefs:get'), true);
@@ -347,7 +347,10 @@ test('preload exposes only listed channels', async () => {
     ipc,
   );
   assert.equal(exposed.apiKey, OBELISK_BRIDGE_KEY);
-  assert.deepEqual(Object.keys(exposed.api).sort(), [...IPC_CHANNELS].sort());
+  assert.deepEqual(
+    Object.keys(exposed.api).sort(),
+    [...IPC_CHANNELS, 'session:setSync'].sort(),
+  );
   for (const key of ['invoke', 'send', 'sendSync', 'on', 'postMessage', 'ipcRenderer']) {
     assert.equal(Object.hasOwn(exposed.api, key), false, key);
   }
@@ -363,6 +366,7 @@ test('preload exposes only listed channels', async () => {
       || channel === 'file:launchWait'
       || channel === 'image:pick'
       || channel === 'recents:list'
+      || channel === 'session:launchPlan'
     ) {
       await api[channel]();
       assert.equal(invocations.at(-1).channel, channel);
@@ -400,7 +404,11 @@ test('preload exposes only listed channels', async () => {
   assert.equal(preloadSource.includes('.send'), false);
   assert.equal(preloadSource.includes('sendSync'), false);
   assert.equal(bridgeSource.includes('.send('), false);
-  assert.equal(bridgeSource.includes('sendSync'), false);
+  assert.match(bridgeSource, /ipc\.sendSync\('session:set-sync'/);
+  const withoutSyncSetter = bridgeSource
+    .replace(/sendSync\(channel: string, \.\.\.args: unknown\[\]\): unknown;/, '')
+    .replace(/ipc\.sendSync\('session:set-sync', request\)/, '');
+  assert.equal(withoutSyncSetter.includes('sendSync'), false);
   assert.equal(bridgeSource.includes('exposeInMainWorld'), true);
 });
 
