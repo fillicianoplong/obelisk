@@ -1542,20 +1542,271 @@ export const documentSchema: JsonSchema = {
         }
       }
     },
+    "canvasStrokeObject": {
+      "title": "CanvasStrokeObject",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "points",
+        "width",
+        "color"
+      ],
+      "properties": {
+        "kind": {
+          "const": "stroke"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "points": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100000,
+          "items": {
+            "$ref": "#/$defs/point"
+          }
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 8000
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "highlighter": {
+          "type": "boolean"
+        }
+      }
+    },
+    "canvasShapeObject": {
+      "title": "CanvasShapeObject",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "shape",
+        "x",
+        "y",
+        "width",
+        "height",
+        "text",
+        "fill",
+        "stroke",
+        "textColor"
+      ],
+      "properties": {
+        "kind": {
+          "const": "shape"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "shape": {
+          "enum": [
+            "rectangle",
+            "rounded-rect",
+            "ellipse",
+            "diamond",
+            "parallelogram",
+            "cylinder",
+            "text"
+          ]
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 8000
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 8000
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "fill": {
+          "$ref": "#/$defs/color"
+        },
+        "stroke": {
+          "$ref": "#/$defs/color"
+        },
+        "textColor": {
+          "$ref": "#/$defs/color"
+        }
+      }
+    },
+    "canvasConnectorObject": {
+      "title": "CanvasConnectorObject",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "x1",
+        "y1",
+        "x2",
+        "y2",
+        "label",
+        "stroke",
+        "strokeWidth",
+        "arrow"
+      ],
+      "properties": {
+        "kind": {
+          "const": "connector"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "x1": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "y1": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "x2": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "y2": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "stroke": {
+          "$ref": "#/$defs/color"
+        },
+        "strokeWidth": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 64
+        },
+        "arrow": {
+          "enum": [
+            "end",
+            "start",
+            "both",
+            "none"
+          ]
+        }
+      }
+    },
+    "canvasTextObject": {
+      "title": "CanvasTextObject",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "x",
+        "y",
+        "width",
+        "height",
+        "text",
+        "fill",
+        "textColor"
+      ],
+      "properties": {
+        "kind": {
+          "const": "text"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8000
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 8000
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 8000
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "fill": {
+          "$ref": "#/$defs/color"
+        },
+        "stroke": {
+          "$ref": "#/$defs/color"
+        },
+        "textColor": {
+          "$ref": "#/$defs/color"
+        }
+      }
+    },
     "canvasObject": {
       "title": "CanvasObject",
       "oneOf": [
         {
-          "$ref": "#/$defs/canvasInkObject"
+          "$ref": "#/$defs/canvasStrokeObject"
         },
         {
-          "$ref": "#/$defs/canvasDiagramObject"
+          "$ref": "#/$defs/canvasShapeObject"
+        },
+        {
+          "$ref": "#/$defs/canvasConnectorObject"
         },
         {
           "$ref": "#/$defs/canvasImageObject"
         },
         {
+          "$ref": "#/$defs/canvasTextObject"
+        },
+        {
           "$ref": "#/$defs/canvasSignatureObject"
+        },
+        {
+          "$ref": "#/$defs/canvasInkObject"
+        },
+        {
+          "$ref": "#/$defs/canvasDiagramObject"
         }
       ]
     },

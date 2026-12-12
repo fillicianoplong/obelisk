@@ -16,6 +16,8 @@ import { firstFramePngForBlock, formulaAssetsForBlock } from '../assets.js';
 import { demoFlowchartSvg } from '../diagram-draw.js';
 import { parseDiagramCanvas } from '../../diagram/shape-model.js';
 import { diagramCanvasToSvg } from '../../diagram/shape-svg.js';
+import { flattenCanvasObjects } from '../../canvas/scene.js';
+import { canvasSceneToSvg } from '../../canvas/scene-svg.js';
 import { bodyRunsHtml } from '../inline-html.js';
 import type { PrintBlockContext } from './registry.js';
 import { registerPrintBlockRenderer } from './registry.js';
@@ -237,53 +239,14 @@ function renderDrawing(block: JsonObject, context: PrintBlockContext): string {
 }
 
 function renderCanvas(block: JsonObject, context: PrintBlockContext): string {
-  const parts: string[] = [];
-  const objects = Array.isArray(block.objects) ? block.objects : [];
-  for (const raw of objects) {
-    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      continue;
-    }
-    const object = raw as JsonObject;
-    const kind = object.kind;
-    if (kind === 'ink') {
-      parts.push(renderDrawing({
-        type: 'drawing',
-        width: object.width,
-        height: object.height,
-        strokes: object.strokes,
-      }, context));
-      continue;
-    }
-    if (kind === 'diagram') {
-      parts.push(renderDiagram({
-        type: 'diagram',
-        source: typeof object.source === 'string' ? object.source : 'shape',
-        canvas: object.canvas,
-      }, context));
-      continue;
-    }
-    if (kind === 'image') {
-      parts.push(renderImage({
-        type: 'image',
-        sha256: object.sha256,
-        width: 4,
-        alt: typeof object.alt === 'string' ? object.alt : '',
-      }, context));
-      continue;
-    }
-    if (kind === 'signature') {
-      parts.push(renderImage({
-        type: 'image',
-        sha256: object.sha256,
-        width: 2,
-        alt: 'Signature',
-      }, context));
-    }
+  const png = firstFramePngForBlock(block, context.slots, context.assets);
+  const width = typeof block.width === 'number' && block.width > 0 ? Math.round(block.width) : DEFAULT_DRAWING_WIDTH;
+  const height = typeof block.height === 'number' && block.height > 0 ? Math.round(block.height) : DEFAULT_DRAWING_HEIGHT;
+  if (png !== null && png.length > 40) {
+    return `<figure class="print-block print-canvas"><img src="${pngDataUrl(png)}" alt="" style="width:${width}px;max-width:100%;height:auto" /></figure>`;
   }
-  if (parts.length === 0) {
-    return '';
-  }
-  return `<figure class="print-block print-canvas">${parts.join('')}</figure>`;
+  const objects = flattenCanvasObjects(block.objects, () => 'print');
+  return `<figure class="print-block print-canvas">${canvasSceneToSvg(width, height, objects)}</figure>`;
 }
 
 function renderDiagram(block: JsonObject, context: PrintBlockContext): string {

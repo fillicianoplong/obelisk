@@ -251,7 +251,7 @@ export function nodeForSlashRef(
     );
   }
   if (ref.kind === 'canvas') {
-    return createCanvasNode(schema, canvasBodyForKind('ink'), blockId);
+    return createCanvasNode(schema, canvasBodyForKind('scene'), blockId);
   }
   if (ref.kind === 'columns') {
     const count = ref.count ?? 2;

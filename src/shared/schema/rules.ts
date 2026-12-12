@@ -28,6 +28,7 @@ import type {
   PageSetup,
   ParagraphBlock,
 } from './types.js';
+import { isStoredSha256 } from '../images/asset.js';
 import { characterLength } from './validate.js';
 
 const STILL_IMAGE_SET: ReadonlySet<string> = new Set(STILL_IMAGE_TYPES);
@@ -446,6 +447,21 @@ export function checkImages(document: Document, manifest: Manifest): SchemaFailu
       used.add(block.sha256);
       if (!available.has(block.sha256)) {
         return failure('invalid', `${path}/sha256`, 'Image is not in the manifest.');
+      }
+    }
+    if (block.type === 'canvas') {
+      for (let objectIndex = 0; objectIndex < block.objects.length; objectIndex += 1) {
+        const object = block.objects[objectIndex];
+        if (object === undefined || (object.kind !== 'image' && object.kind !== 'signature')) {
+          continue;
+        }
+        if (!isStoredSha256(object.sha256)) {
+          continue;
+        }
+        used.add(object.sha256);
+        if (!available.has(object.sha256)) {
+          return failure('invalid', `${path}/objects/${objectIndex}/sha256`, 'Image is not in the manifest.');
+        }
       }
     }
     if (block.type === 'columns') {

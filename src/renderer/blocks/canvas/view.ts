@@ -8,6 +8,8 @@ import { enterAfterSelectedBlockCommand } from '../../editor/structured-block-ca
 import { clearBlockGapCaret } from '../../editor/block-gap-caret.js';
 import { blockStartPos } from '../table/position.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
+import { canvasObjectsUseLayers } from '../../../shared/canvas/scene.js';
+import { parsePayload } from '../structured/payload.js';
 import { parseCanvasPayload, defaultCanvasBody } from './document.js';
 import { replaceCanvasPayload, selectedCanvasBlockIndex } from './commands.js';
 import { DEFAULT_DRAWING_WIDTH } from '../../../shared/drawing/pad-size.js';
@@ -218,13 +220,16 @@ export class CanvasBlockView implements NodeView {
     this.frameHost.style.marginTop = '';
     this.frameHost.style.marginLeft = '';
     const columnPx = structuredColumnWidthPx(this.dom, DEFAULT_DRAWING_WIDTH);
-    if (body.width < columnPx - 4 && body.objects.length === 1 && body.objects[0]?.kind === 'ink'
-      && body.objects[0].strokes.length === 0) {
+    if (body.width < columnPx - 4 && body.objects.length === 0) {
       const nextWidth = Math.min(MAX_SIZE, columnPx);
       body = { ...scaleCanvasBody({ ...body, width: nextWidth }, nextWidth, body.height), id: body.id };
     }
     this.stage.sync(body, node);
     this.toolbar.syncMode();
+    const raw = parsePayload(node.attrs.payload);
+    if (raw !== null && canvasObjectsUseLayers(raw.objects)) {
+      this.commitBody(body);
+    }
   }
 
   private bindSelect(): void {
@@ -257,6 +262,12 @@ export class CanvasBlockView implements NodeView {
           return;
         }
         if (this.stage.isDiagramTextEditing()) {
+          return;
+        }
+        if (this.stage.getSelectedObjectId() !== null) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.stage.deleteSelectedObject();
           return;
         }
         event.preventDefault();

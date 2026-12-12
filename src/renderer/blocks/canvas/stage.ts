@@ -1,40 +1,28 @@
 import type { Node as ProseNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
-import type {
-  CanvasBlockBody,
-  CanvasDiagramObject,
-  CanvasImageObject,
-  CanvasInkObject,
-  CanvasObject,
-  CanvasSignatureObject,
-} from '../../../shared/canvas/model.js';
 import {
-  SHAPE_DIAGRAM_SOURCE,
-  emptyDiagramCanvas,
-  scaleDiagramCanvasBox,
-} from '../../../shared/diagram/shape-model.js';
-import { diagramCanvasToSvg } from '../../../shared/diagram/shape-svg.js';
-import { DEFAULT_INK, DEFAULT_PEN_SIZE, isHighlighterStroke, scaleStrokes } from '../../../shared/drawing/strokes.js';
+  canvasItemBounds,
+  type CanvasBlockBody,
+  type CanvasConnectorObject,
+  type CanvasObject,
+  type CanvasPoint,
+  type CanvasShapeObject,
+  type CanvasTextObject,
+} from '../../../shared/canvas/model.js';
+import { shapeOutline, type DiagramShape, type ShapeKind } from '../../../shared/diagram/shape-model.js';
+import { DEFAULT_INK, DEFAULT_PEN_SIZE, isHighlighterStroke } from '../../../shared/drawing/strokes.js';
 import { pageThemeIsDark } from '../../../shared/drawing/colors.js';
-import { renderStrokeElement } from '../../../shared/drawing/render.js';
-import { bindStrokeSurface } from '../drawing/stroke-surface.js';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
 import { activeImageStore } from '../image/assets.js';
-import {
-  ShapeDiagramSession,
-  type EmbeddedDiagramHost,
-} from '../diagram/canvas-editor.js';
-import { diagramPayloadJson, type DiagramBlockPayload } from '../diagram/document.js';
-import { stringifyPayload } from '../structured/payload.js';
 import { newBlockId } from '../../editor/block-id.js';
-import { attachCanvasObjectBox, applyObjectBoxStyle, type CanvasObjectBox } from './object-box.js';
 import type { CanvasInteractionMode } from './toolbar.js';
 import type { DrawingToolbarToolState } from '../drawing/toolbar.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
-import { DEFAULT_SIGNATURE_WIDTH } from '../signature/document.js';
-import type { ShapeDiagramBubbleCallbacks } from '../diagram/diagram-bubble.js';
+import type { DiagramTool, ShapeDiagramBubbleCallbacks } from '../diagram/diagram-bubble.js';
+import { DIAGRAM_FILL, DIAGRAM_STROKE, DIAGRAM_TEXT } from '../../../shared/diagram/shape-model.js';
 
-const MIN_OBJECT = 24;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const MIN_SHAPE = 8;
 
 type Body = CanvasBlockBody & { id: string };
 
@@ -48,24 +36,31 @@ export interface CanvasStageOptions {
   onActivate?: () => void;
 }
 
-interface ObjectSlot {
-  shell: HTMLElement;
-  content: HTMLElement;
-  detachResize: (() => void) | null;
-  unbindInk: (() => void) | null;
-  diagramSession: ShapeDiagramSession | null;
-}
-
 export class CanvasStage {
   readonly stage: HTMLElement;
 
   private readonly options: CanvasStageOptions;
 
-  private readonly slots = new Map<string, ObjectSlot>();
+  private readonly svg: SVGSVGElement;
 
-  private selectedId: string | null = null;
+  private readonly selectionLayer: HTMLElement;
+
+  private readonly marquee: HTMLElement;
+
+  private readonly textEditor: HTMLTextAreaElement;
+
+  private selectedIds: string[] = [];
 
   private mode: CanvasInteractionMode = 'select';
+
+  private shapeTool: DiagramTool = 'select';
+
+  private colors = { fill: DIAGRAM_FILL, stroke: DIAGRAM_STROKE, textColor: DIAGRAM_TEXT };
+
+  private connectorStyle: { strokeWidth: number; arrow: CanvasConnectorObject['arrow'] } = {
+    strokeWidth: 2,
+    arrow: 'end',
+  };
 
   private inkState: DrawingToolbarToolState = {
     tool: 'pen',
@@ -74,25 +69,50 @@ export class CanvasStage {
     width: DEFAULT_PEN_SIZE,
   };
 
-  private diagramHost: EmbeddedDiagramHost | null = null;
-
-  private moveDrag: { id: string; startX: number; startY: number; originX: number; originY: number } | null = null;
+  private textTarget: string | null = null;
 
   private canvasW = 0;
 
   private canvasH = 0;
 
+  private readonly blobUrls: string[] = [];
+
   constructor(options: CanvasStageOptions) {
     this.options = options;
     this.stage = document.createElement('div');
     this.stage.className = 'canvas-objects-stage';
+    this.svg = document.createElementNS(SVG_NS, 'svg');
+    this.svg.setAttribute('class', 'canvas-surface');
+    this.svg.setAttribute('preserveAspectRatio', 'none');
+    this.selectionLayer = document.createElement('div');
+    this.selectionLayer.className = 'canvas-selection-layer';
+    this.marquee = document.createElement('div');
+    this.marquee.className = 'canvas-marquee';
+    this.marquee.hidden = true;
+    this.textEditor = document.createElement('textarea');
+    this.textEditor.className = 'canvas-inline-text';
+    this.textEditor.hidden = true;
+    this.textEditor.setAttribute('aria-label', 'Shape text');
+    this.textEditor.addEventListener('pointerdown', (event) => event.stopPropagation());
+    this.textEditor.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.closeTextEditor(false);
+      }
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        this.closeTextEditor(true);
+      }
+    });
+    this.textEditor.addEventListener('blur', () => this.closeTextEditor(true));
+    this.stage.append(this.svg, this.selectionLayer, this.marquee, this.textEditor);
     this.options.frameHost.append(this.stage);
-    this.diagramHost = this.createDiagramHost();
-    this.bindStagePointer();
+    this.stage.addEventListener('pointerdown', (event) => this.onPointerDown(event));
+    this.stage.addEventListener('dblclick', (event) => this.onDoubleClick(event));
   }
 
   getSelectedObjectId(): string | null {
-    return this.selectedId;
+    return this.selectedIds[this.selectedIds.length - 1] ?? null;
   }
 
   getInteractionMode(): CanvasInteractionMode {
@@ -100,35 +120,22 @@ export class CanvasStage {
   }
 
   isDiagramTextEditing(): boolean {
-    if (this.selectedId === null) {
-      return false;
-    }
-    return this.slots.get(this.selectedId)?.diagramSession?.isDiagramTextEditing() ?? false;
+    return this.textTarget !== null;
   }
 
   selectObject(id: string | null): void {
-    this.selectedId = id;
-    this.syncSelectionChrome();
-    this.mountActiveDiagram();
+    this.selectedIds = id === null ? [] : [id];
+    this.paintSelection();
   }
 
-  sync(body: Body, node: ProseNode): void {
+  sync(body: Body, _node: ProseNode): void {
     this.canvasW = body.width;
     this.canvasH = body.height;
     this.stage.style.width = `${body.width}px`;
     this.stage.style.height = `${body.height}px`;
-    const ids = new Set(body.objects.map((object) => object.id));
-    for (const id of this.slots.keys()) {
-      if (!ids.has(id)) {
-        this.destroySlot(id);
-      }
-    }
-    body.objects.forEach((object, index) => {
-      this.ensureSlot(object, index);
-      this.renderObject(object, node);
-    });
-    this.syncSelectionChrome();
-    this.mountActiveDiagram();
+    this.svg.setAttribute('viewBox', `0 0 ${body.width} ${body.height}`);
+    this.paintScene(body);
+    this.paintSelection();
   }
 
   deleteSelectedObject(): void {
@@ -136,8 +143,8 @@ export class CanvasStage {
   }
 
   destroy(): void {
-    for (const id of [...this.slots.keys()]) {
-      this.destroySlot(id);
+    for (const url of this.blobUrls) {
+      URL.revokeObjectURL(url);
     }
     this.stage.remove();
   }
@@ -147,605 +154,720 @@ export class CanvasStage {
       getMode: () => this.mode,
       setMode: (mode: CanvasInteractionMode) => {
         this.mode = mode;
-        const body = this.options.readBody();
-        if (body === null) {
-          return;
-        }
-        if (mode === 'ink') {
-          let ink = body.objects.find((object) => object.kind === 'ink');
-          if (ink === undefined) {
-            ink = defaultInkObject(body.width, body.height);
-            this.options.onCommit(addCanvasObject(body, ink));
-          }
-          this.selectObject(ink.id);
-        } else if (mode === 'diagram') {
-          this.ensureDiagramEditing(body);
-        }
       },
       getInkState: () => this.inkState,
       setInkState: (patch: Partial<DrawingToolbarToolState>) => {
         this.inkState = { ...this.inkState, ...patch };
       },
       onClearInk: () => {
-        const ink = this.selectedInk();
-        if (ink !== null) {
-          this.updateObject(ink.id, { ...ink, strokes: [] } as CanvasObject);
-        }
-      },
-      diagram: this.diagramCallbacks(),
-      onInsertImage: () => requestShellCommand('insert-image-dialog', view.dom.ownerDocument.defaultView),
-      onInsertSignature: () => {
         const body = this.options.readBody();
         if (body === null) {
           return;
         }
-        const id = newBlockId();
-        const widthPx = Math.round(DEFAULT_SIGNATURE_WIDTH * 96);
-        const signature: CanvasSignatureObject = {
-          kind: 'signature',
-          id,
-          x: 24,
-          y: 24,
-          width: widthPx,
-          height: Math.round(widthPx * 0.35),
-          sha256: '',
-        };
-        this.options.onCommit(addCanvasObject(body, signature));
-        this.selectObject(id);
-        requestShellCommand('insert-signature', view.dom.ownerDocument.defaultView);
+        this.options.onCommit({
+          ...body,
+          objects: body.objects.filter((object) => object.kind !== 'stroke'),
+        });
       },
+      diagram: this.diagramCallbacks(),
+      onInsertImage: () => requestShellCommand('insert-image-dialog', view.dom.ownerDocument.defaultView),
+      onInsertSignature: () => requestShellCommand('insert-signature', view.dom.ownerDocument.defaultView),
       onBringForward: () => this.reorderSelected(1),
       onSendBackward: () => this.reorderSelected(-1),
       onDeleteObject: () => this.deleteSelected(),
     };
   }
 
-  private ensureDiagramEditing(body: Body): void {
-    this.mode = 'diagram';
-    let diagram = this.selectedDiagram()
-      ?? body.objects.find((object) => object.kind === 'diagram');
-    if (diagram === undefined) {
-      diagram = defaultDiagramObject(body.width, body.height);
-      this.options.onCommit(addCanvasObject(body, diagram));
-      diagram = this.options.readBody()?.objects.find((object) => object.kind === 'diagram') ?? diagram;
-    }
-    this.selectObject(diagram.id);
-    const fresh = this.options.readBody();
-    if (fresh !== null) {
-      this.sync(fresh, this.options.readNode());
-    }
-  }
-
   private diagramCallbacks(): ShapeDiagramBubbleCallbacks {
-    const session = () => {
-      const id = this.selectedId;
-      if (id === null) {
-        return null;
-      }
-      const body = this.options.readBody();
-      const object = body?.objects.find((entry) => entry.id === id);
-      if (object?.kind !== 'diagram') {
-        return null;
-      }
-      return this.slots.get(id)?.diagramSession ?? null;
-    };
-    const fallbackGrid = () => this.options.readBody()?.grid ?? { size: 8, visible: false, snap: true };
-    const fallbackColors = { fill: '#FFFFFF', stroke: '#1F2630', textColor: '#1F2630' };
     return {
-      getTool: () => session()?.getDiagramTool() ?? 'select',
+      getTool: () => this.shapeTool,
       setTool: (tool) => {
-        const body = this.options.readBody();
-        if (body !== null) {
-          this.ensureDiagramEditing(body);
-        }
-        session()?.setDiagramTool(tool);
+        this.shapeTool = tool;
+        this.mode = 'diagram';
       },
-      getColors: () => session()?.diagramHostToolbarCallbacks().getColors() ?? fallbackColors,
+      getColors: () => this.colors,
       setColor: (channel, color) => {
-        session()?.diagramHostToolbarCallbacks().setColor(channel, color);
+        this.colors = { ...this.colors, [channel]: color };
+        this.recolorSelection(channel, color);
       },
-      getConnectorStyle: () => session()?.diagramHostToolbarCallbacks().getConnectorStyle()
-        ?? { strokeWidth: 2, arrow: 'end' },
+      getConnectorStyle: () => this.connectorStyle,
       setConnectorStyle: (patch) => {
-        session()?.diagramHostToolbarCallbacks().setConnectorStyle(patch);
+        this.connectorStyle = { ...this.connectorStyle, ...patch };
       },
-      deleteSelection: () => session()?.diagramDeleteSelection(),
-      getGrid: () => session()?.diagramHostToolbarCallbacks().getGrid() ?? fallbackGrid(),
+      deleteSelection: () => this.deleteSelected(),
+      getGrid: () => this.options.readBody()?.grid ?? { size: 8, visible: false, snap: true },
       setGrid: (patch) => {
-        const active = session();
-        if (active !== null) {
-          active.diagramHostToolbarCallbacks().setGrid(patch);
+        const body = this.options.readBody();
+        if (body === null) {
           return;
         }
-        const body = this.options.readBody();
-        if (body !== null) {
-          this.options.onCommit({ ...body, grid: { ...body.grid, ...patch } });
-        }
+        this.options.onCommit({ ...body, grid: { ...body.grid, ...patch } });
       },
     };
   }
 
-  private createDiagramHost(): EmbeddedDiagramHost {
-    return {
-      readPayload: (): DiagramBlockPayload | null => {
-        const object = this.selectedDiagram();
-        const body = this.options.readBody();
-        if (object === null || body === null) {
-          return null;
-        }
-        return {
-          source: SHAPE_DIAGRAM_SOURCE,
-          canvas: object.canvas,
-          frameWidth: object.width,
-          frameHeight: object.height,
-          grid: body.grid,
-        };
-      },
-      commitPayload: (payload) => {
-        const object = this.selectedDiagram();
-        const body = this.options.readBody();
-        if (object === null || body === null || payload.canvas === null) {
-          return;
-        }
-        const nextObject: CanvasDiagramObject = { ...object, canvas: payload.canvas };
-        const objects = body.objects.map((entry) => (entry.id === object.id ? nextObject : entry));
-        this.options.onCommit({
-          ...body,
-          objects,
-          grid: payload.grid ?? body.grid,
-        });
-      },
-      commitFrameSize: (width, height) => {
-        const object = this.selectedDiagram();
-        const body = this.options.readBody();
-        if (object === null || body === null) {
-          return;
-        }
-        const canvas = scaleDiagramCanvasBox(object.canvas, width, height);
-        this.updateObject(object.id, { ...object, width, height, canvas });
-      },
-    };
-  }
-
-  private patchObjects(body: Body, id: string, next: CanvasObject, bodyPatch?: Body): void {
-    const objects = body.objects.map((object) => (object.id === id ? next : object));
-    this.options.onCommit({ ...(bodyPatch ?? body), objects });
-  }
-
-  private updateObject(id: string, next: CanvasObject): void {
+  private recolorSelection(channel: 'fill' | 'stroke' | 'textColor', color: string): void {
     const body = this.options.readBody();
+    if (body === null || this.selectedIds.length === 0) {
+      return;
+    }
+    const selected = new Set(this.selectedIds);
+    const objects = body.objects.map((object) => {
+      if (!selected.has(object.id) || (object.kind !== 'shape' && object.kind !== 'text')) {
+        return object;
+      }
+      if (object.kind === 'text' && channel === 'stroke') {
+        return object;
+      }
+      return { ...object, [channel]: color };
+    });
+    this.options.onCommit({ ...body, objects });
+  }
+
+  private paintScene(body: Body): void {
+    for (const url of this.blobUrls) {
+      URL.revokeObjectURL(url);
+    }
+    this.blobUrls.length = 0;
+    const doc = this.svg.ownerDocument;
+    this.svg.replaceChildren();
+    const dark = pageThemeIsDark(doc);
+    for (const object of body.objects) {
+      const node = this.paintObject(doc, object, dark);
+      if (node !== null) {
+        node.setAttribute('data-object-id', object.id);
+        this.svg.append(node);
+      }
+    }
+  }
+
+  private paintObject(doc: Document, object: CanvasObject, dark: boolean): SVGElement | null {
+    if (object.kind === 'stroke') {
+      const path = doc.createElementNS(SVG_NS, 'polyline');
+      path.setAttribute('points', object.points.map((point) => `${point.x},${point.y}`).join(' '));
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', object.color);
+      path.setAttribute('stroke-width', String(object.width));
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      if (object.highlighter === true || isHighlighterStroke({ color: object.color, highlighter: object.highlighter })) {
+        path.setAttribute('opacity', '0.45');
+      }
+      if (dark && object.color.toLowerCase() === '#000000') {
+        path.setAttribute('stroke', '#E8E8E8');
+      }
+      return path;
+    }
+    if (object.kind === 'connector') {
+      const group = doc.createElementNS(SVG_NS, 'g');
+      const line = doc.createElementNS(SVG_NS, 'line');
+      line.setAttribute('x1', String(object.x1));
+      line.setAttribute('y1', String(object.y1));
+      line.setAttribute('x2', String(object.x2));
+      line.setAttribute('y2', String(object.y2));
+      line.setAttribute('stroke', object.stroke);
+      line.setAttribute('stroke-width', String(object.strokeWidth));
+      group.append(line);
+      if (object.label.length > 0) {
+        const label = doc.createElementNS(SVG_NS, 'text');
+        label.setAttribute('x', String((object.x1 + object.x2) / 2));
+        label.setAttribute('y', String((object.y1 + object.y2) / 2));
+        label.setAttribute('text-anchor', 'middle');
+        label.textContent = object.label;
+        group.append(label);
+      }
+      return group;
+    }
+    if (object.kind === 'image' || object.kind === 'signature') {
+      const image = doc.createElementNS(SVG_NS, 'image');
+      image.setAttribute('x', String(object.x));
+      image.setAttribute('y', String(object.y));
+      image.setAttribute('width', String(object.width));
+      image.setAttribute('height', String(object.height));
+      const asset = isStoredSha256(object.sha256) ? activeImageStore().get(object.sha256) : undefined;
+      if (asset !== undefined) {
+        const copy = new Uint8Array(asset.bytes.byteLength);
+        copy.set(asset.bytes);
+        const url = URL.createObjectURL(new Blob([copy], { type: asset.type === 'jpeg' ? 'image/jpeg' : 'image/png' }));
+        this.blobUrls.push(url);
+        image.setAttribute('href', url);
+      }
+      return image;
+    }
+    return this.paintShape(doc, object);
+  }
+
+  private paintShape(doc: Document, object: CanvasShapeObject | CanvasTextObject): SVGElement {
+    const asShape: DiagramShape = {
+      id: object.id,
+      kind: object.kind === 'text' ? 'text' : object.shape,
+      x: object.x,
+      y: object.y,
+      width: object.width,
+      height: object.height,
+      text: object.text,
+      fill: object.fill,
+      stroke: object.kind === 'text' ? object.textColor : object.stroke,
+      textColor: object.textColor,
+    };
+    const group = doc.createElementNS(SVG_NS, 'g');
+    for (const node of shapeNodes(doc, asShape)) {
+      group.append(node);
+    }
+    if (asShape.text.length > 0) {
+      const label = doc.createElementNS(SVG_NS, 'text');
+      label.setAttribute('x', String(asShape.x + asShape.width / 2));
+      label.setAttribute('y', String(asShape.y + asShape.height / 2));
+      label.setAttribute('text-anchor', 'middle');
+      label.setAttribute('dominant-baseline', 'middle');
+      label.setAttribute('fill', asShape.textColor);
+      label.textContent = asShape.text;
+      group.append(label);
+    }
+    return group;
+  }
+
+  private paintSelection(): void {
+    const body = this.options.readBody();
+    this.selectionLayer.replaceChildren();
     if (body === null) {
       return;
     }
-    this.patchObjects(body, id, next);
-  }
-
-  private selectedInk(): CanvasInkObject | null {
-    const body = this.options.readBody();
-    if (body === null || this.selectedId === null) {
-      return null;
-    }
-    const object = body.objects.find((entry) => entry.id === this.selectedId);
-    return object?.kind === 'ink' ? object : null;
-  }
-
-  private selectedDiagram(): CanvasDiagramObject | null {
-    const body = this.options.readBody();
-    if (body === null || this.selectedId === null) {
-      return null;
-    }
-    const object = body.objects.find((entry) => entry.id === this.selectedId);
-    return object?.kind === 'diagram' ? object : null;
-  }
-
-  private destroySlot(id: string): void {
-    const slot = this.slots.get(id);
-    if (slot === undefined) {
-      return;
-    }
-    slot.detachResize?.();
-    slot.unbindInk?.();
-    slot.diagramSession?.destroy();
-    slot.shell.remove();
-    this.slots.delete(id);
-  }
-
-  private ensureSlot(object: CanvasObject, zIndex: number): void {
-    if (this.slots.has(object.id)) {
-      const slot = this.slots.get(object.id)!;
-      slot.shell.style.zIndex = String(zIndex);
-      return;
-    }
-    const shell = document.createElement('div');
-    shell.className = 'canvas-object-shell';
-    shell.dataset.objectId = object.id;
-    shell.style.zIndex = String(zIndex);
-    const content = document.createElement('div');
-    content.className = 'canvas-object-content';
-    shell.append(content);
-    shell.addEventListener('mousedown', (event) => {
-      if (event.button !== 0) {
-        return;
+    const selected = new Set(this.selectedIds);
+    for (const object of body.objects) {
+      if (!selected.has(object.id)) {
+        continue;
       }
+      const bounds = canvasItemBounds(object);
+      const frame = document.createElement('div');
+      frame.className = 'canvas-select-frame';
+      frame.style.left = `${bounds.x}px`;
+      frame.style.top = `${bounds.y}px`;
+      frame.style.width = `${Math.max(bounds.width, 1)}px`;
+      frame.style.height = `${Math.max(bounds.height, 1)}px`;
+      this.selectionLayer.append(frame);
+    }
+  }
+
+  private pointer(event: PointerEvent): CanvasPoint {
+    const rect = this.stage.getBoundingClientRect();
+    const x = rect.width > 0 ? ((event.clientX - rect.left) / rect.width) * this.canvasW : 0;
+    const y = rect.height > 0 ? ((event.clientY - rect.top) / rect.height) * this.canvasH : 0;
+    return { x, y };
+  }
+
+  private hitTest(point: CanvasPoint): CanvasObject | null {
+    const body = this.options.readBody();
+    if (body === null) {
+      return null;
+    }
+    for (let index = body.objects.length - 1; index >= 0; index -= 1) {
+      const object = body.objects[index];
+      if (object !== undefined && this.contains(object, point)) {
+        return object;
+      }
+    }
+    return null;
+  }
+
+  private contains(object: CanvasObject, point: CanvasPoint): boolean {
+    if (object.kind === 'stroke') {
+      const slop = Math.max(6, object.width);
+      for (let index = 1; index < object.points.length; index += 1) {
+        const start = object.points[index - 1];
+        const end = object.points[index];
+        if (start !== undefined && end !== undefined && distanceToSegment(point, start, end) <= slop) {
+          return true;
+        }
+      }
+      const only = object.points[0];
+      return only !== undefined && Math.hypot(point.x - only.x, point.y - only.y) <= slop;
+    }
+    if (object.kind === 'connector') {
+      return distanceToSegment(point, { x: object.x1, y: object.y1 }, { x: object.x2, y: object.y2 }) <= 8;
+    }
+    return point.x >= object.x && point.x <= object.x + object.width
+      && point.y >= object.y && point.y <= object.y + object.height;
+  }
+
+  private onPointerDown(event: PointerEvent): void {
+    if (event.button !== 0 || this.textEditor.contains(event.target as Node)) {
+      return;
+    }
+    const point = this.pointer(event);
+    this.options.onActivate?.();
+    if (this.mode === 'ink') {
+      this.dragStroke(point, event);
+      return;
+    }
+    if (this.mode === 'diagram' && this.shapeTool !== 'select' && this.shapeTool !== 'connector') {
+      this.dragShape(point, event, this.shapeTool);
+      return;
+    }
+    if (this.mode === 'diagram' && this.shapeTool === 'connector') {
+      this.dragConnector(point, event);
+      return;
+    }
+    const hit = this.hitTest(point);
+    if (hit === null) {
+      if (!event.shiftKey) {
+        this.selectedIds = [];
+        this.paintSelection();
+      }
+      this.dragMarquee(point, event);
+      return;
+    }
+    if (event.shiftKey) {
+      this.selectedIds = this.selectedIds.includes(hit.id)
+        ? this.selectedIds.filter((id) => id !== hit.id)
+        : [...this.selectedIds, hit.id];
+      this.paintSelection();
+      return;
+    }
+    this.selectedIds = [hit.id];
+    this.paintSelection();
+    this.dragMove(hit, point, event);
+  }
+
+  private onDoubleClick(event: MouseEvent): void {
+    const point = this.pointer(event as PointerEvent);
+    const hit = this.hitTest(point);
+    if (hit === null) {
+      return;
+    }
+    if (hit.kind === 'shape' || hit.kind === 'text') {
+      event.preventDefault();
       event.stopPropagation();
-      const wasSelected = this.selectedId === object.id;
-      this.options.onActivate?.();
-      this.selectObject(object.id);
-      const onResizeHandle = event.target instanceof HTMLElement
-        && event.target.closest('.structured-frame-handle') !== null;
-      const allowBodyDrag = object.kind !== 'ink' && !onResizeHandle;
-      if (this.mode === 'select' && wasSelected && (onResizeHandle || allowBodyDrag)) {
-        this.startMove(object.id, event);
-      }
-    });
-    shell.addEventListener('dblclick', (event) => {
-      if (object.kind === 'signature') {
-        event.preventDefault();
-        event.stopPropagation();
-        requestShellCommand('signature-change', this.options.view.dom.ownerDocument.defaultView);
-      }
-    });
-    this.stage.append(shell);
-    this.slots.set(object.id, {
-      shell,
-      content,
-      detachResize: null,
-      unbindInk: null,
-      diagramSession: null,
-    });
+      this.openTextEditor(hit);
+      return;
+    }
+    if (hit.kind === 'signature') {
+      event.preventDefault();
+      requestShellCommand('signature-change', this.options.view.dom.ownerDocument.defaultView);
+    }
   }
 
-  private startMove(id: string, event: MouseEvent): void {
+  private openTextEditor(object: CanvasShapeObject | CanvasTextObject): void {
+    this.textTarget = object.id;
+    this.textEditor.hidden = false;
+    this.textEditor.style.left = `${object.x}px`;
+    this.textEditor.style.top = `${object.y}px`;
+    this.textEditor.style.width = `${object.width}px`;
+    this.textEditor.style.height = `${object.height}px`;
+    this.textEditor.value = object.text;
+    this.textEditor.focus();
+  }
+
+  private closeTextEditor(commit: boolean): void {
+    const id = this.textTarget;
+    if (id === null) {
+      return;
+    }
+    const value = this.textEditor.value;
+    this.textTarget = null;
+    this.textEditor.hidden = true;
+    if (!commit) {
+      return;
+    }
     const body = this.options.readBody();
     if (body === null) {
       return;
     }
-    const object = body.objects.find((entry) => entry.id === id);
-    if (object === undefined) {
-      return;
-    }
-    this.moveDrag = {
-      id,
-      startX: event.clientX,
-      startY: event.clientY,
-      originX: object.x,
-      originY: object.y,
-    };
-    const onMove = (moveEvent: PointerEvent) => {
-      if (this.moveDrag === null || this.moveDrag.id !== id) {
-        return;
+    const objects = body.objects.map((object) => {
+      if (object.id !== id || (object.kind !== 'shape' && object.kind !== 'text')) {
+        return object;
       }
-      const zoom = pageZoom(this.options.frameHost);
-      const dx = (moveEvent.clientX - this.moveDrag.startX) / zoom;
-      const dy = (moveEvent.clientY - this.moveDrag.startY) / zoom;
-      const box: CanvasObjectBox = {
-        x: Math.max(0, Math.round(this.moveDrag.originX + dx)),
-        y: Math.max(0, Math.round(this.moveDrag.originY + dy)),
-        width: object.width,
-        height: object.height,
-      };
-      const slot = this.slots.get(id);
-      if (slot !== undefined) {
-        applyObjectBoxStyle(slot.shell, box);
-      }
+      return { ...object, text: value.slice(0, 500) };
+    });
+    this.options.onCommit({ ...body, objects });
+  }
+
+  private dragStroke(start: CanvasPoint, event: PointerEvent): void {
+    const points = [start];
+    const onMove = (move: PointerEvent) => {
+      points.push(this.pointer(move));
     };
     const onUp = () => {
-      if (this.moveDrag === null || this.moveDrag.id !== id) {
-        return;
-      }
-      const slot = this.slots.get(id);
-      if (slot !== undefined) {
-        const x = Number.parseFloat(slot.shell.style.left) || object.x;
-        const y = Number.parseFloat(slot.shell.style.top) || object.y;
-        this.updateObject(id, { ...object, x, y });
-      }
-      this.moveDrag = null;
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      if (points.length < 2) {
+        return;
+      }
+      const body = this.options.readBody();
+      if (body === null) {
+        return;
+      }
+      const stroke = {
+        kind: 'stroke' as const,
+        id: newBlockId(),
+        points: points.map((point) => ({ x: round(point.x), y: round(point.y) })),
+        width: this.inkState.width ?? DEFAULT_PEN_SIZE,
+        color: this.inkState.color,
+        ...(this.inkState.tool === 'highlighter' ? { highlighter: true } : {}),
+      };
+      this.selectedIds = [stroke.id];
+      this.options.onCommit(addCanvasObject(body, stroke));
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    event.preventDefault();
+  }
+
+  private dragShape(start: CanvasPoint, event: PointerEvent, tool: ShapeKind): void {
+    let end = start;
+    const preview = this.svg.ownerDocument.createElementNS(SVG_NS, 'rect');
+    preview.setAttribute('class', 'canvas-shape-draft');
+    preview.setAttribute('fill', this.colors.fill);
+    preview.setAttribute('stroke', this.colors.stroke);
+    this.svg.append(preview);
+    const place = () => {
+      const box = normalizedBox(start, end);
+      preview.setAttribute('x', String(box.x));
+      preview.setAttribute('y', String(box.y));
+      preview.setAttribute('width', String(box.width));
+      preview.setAttribute('height', String(box.height));
+    };
+    const onMove = (move: PointerEvent) => {
+      end = this.pointer(move);
+      place();
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      preview.remove();
+      const box = normalizedBox(start, end);
+      if (box.width < MIN_SHAPE || box.height < MIN_SHAPE) {
+        return;
+      }
+      const body = this.options.readBody();
+      if (body === null) {
+        return;
+      }
+      const shape = tool === 'text'
+        ? {
+          kind: 'text' as const,
+          id: newBlockId(),
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
+          text: '',
+          fill: this.colors.fill,
+          textColor: this.colors.textColor,
+        }
+        : {
+          kind: 'shape' as const,
+          id: newBlockId(),
+          shape: tool,
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
+          text: '',
+          fill: this.colors.fill,
+          stroke: this.colors.stroke,
+          textColor: this.colors.textColor,
+        };
+      this.selectedIds = [shape.id];
+      this.options.onCommit(addCanvasObject(body, shape));
+    };
+    place();
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    event.preventDefault();
+  }
+
+  private dragConnector(start: CanvasPoint, event: PointerEvent): void {
+    let end = start;
+    const line = this.svg.ownerDocument.createElementNS(SVG_NS, 'line');
+    line.setAttribute('stroke', this.colors.stroke);
+    line.setAttribute('stroke-width', String(this.connectorStyle.strokeWidth));
+    this.svg.append(line);
+    const place = () => {
+      line.setAttribute('x1', String(start.x));
+      line.setAttribute('y1', String(start.y));
+      line.setAttribute('x2', String(end.x));
+      line.setAttribute('y2', String(end.y));
+    };
+    const onMove = (move: PointerEvent) => {
+      end = this.pointer(move);
+      place();
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      line.remove();
+      if (Math.hypot(end.x - start.x, end.y - start.y) < MIN_SHAPE) {
+        return;
+      }
+      const body = this.options.readBody();
+      if (body === null) {
+        return;
+      }
+      const connector: CanvasConnectorObject = {
+        kind: 'connector',
+        id: newBlockId(),
+        x1: round(start.x),
+        y1: round(start.y),
+        x2: round(end.x),
+        y2: round(end.y),
+        label: '',
+        stroke: this.colors.stroke,
+        strokeWidth: this.connectorStyle.strokeWidth,
+        arrow: this.connectorStyle.arrow,
+      };
+      this.selectedIds = [connector.id];
+      this.options.onCommit(addCanvasObject(body, connector));
+    };
+    place();
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    event.preventDefault();
+  }
+
+  private dragMarquee(start: CanvasPoint, event: PointerEvent): void {
+    let end = start;
+    const place = () => {
+      const box = normalizedBox(start, end);
+      this.marquee.hidden = false;
+      this.marquee.style.left = `${box.x}px`;
+      this.marquee.style.top = `${box.y}px`;
+      this.marquee.style.width = `${box.width}px`;
+      this.marquee.style.height = `${box.height}px`;
+    };
+    const onMove = (move: PointerEvent) => {
+      end = this.pointer(move);
+      place();
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      this.marquee.hidden = true;
+      const box = normalizedBox(start, end);
+      if (box.width < 4 && box.height < 4) {
+        return;
+      }
+      const body = this.options.readBody();
+      if (body === null) {
+        return;
+      }
+      const hits = body.objects.filter((object) => intersects(canvasItemBounds(object), box)).map((object) => object.id);
+      this.selectedIds = event.shiftKey ? [...new Set([...this.selectedIds, ...hits])] : hits;
+      this.paintSelection();
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
   }
 
-  private renderObject(object: CanvasObject, node: ProseNode): void {
-    const slot = this.slots.get(object.id);
-    if (slot === undefined) {
-      return;
-    }
-    applyObjectBoxStyle(slot.shell, {
-      x: object.x,
-      y: object.y,
-      width: object.width,
-      height: object.height,
-    });
-    slot.detachResize?.();
-    slot.detachResize = attachCanvasObjectBox({
-      shell: slot.shell,
-      minWidth: MIN_OBJECT,
-      minHeight: MIN_OBJECT,
-      maxWidth: this.canvasW,
-      maxHeight: this.canvasH,
-      readBox: () => ({
-        x: object.x,
-        y: object.y,
-        width: object.width,
-        height: object.height,
-      }),
-      onPreview: (box) => {
-        if (object.kind === 'ink') {
-          const ink = object as CanvasInkObject;
-          const strokes = scaleStrokes(ink.strokes, ink.width, ink.height, box.width, box.height);
-          this.paintInk(slot.content, strokes, box.width, box.height);
-        }
-        applyObjectBoxStyle(slot.shell, box);
-      },
-      onCommit: (box) => {
-        let next: CanvasObject = { ...object, ...box };
-        if (object.kind === 'ink') {
-          const ink = object as CanvasInkObject;
-          next = {
-            ...ink,
-            ...box,
-            strokes: scaleStrokes(ink.strokes, ink.width, ink.height, box.width, box.height),
-          };
-        }
-        if (object.kind === 'diagram') {
-          const diagram = object as CanvasDiagramObject;
-          next = {
-            ...diagram,
-            ...box,
-            canvas: scaleDiagramCanvasBox(diagram.canvas, box.width, box.height),
-          };
-        }
-        this.updateObject(object.id, next);
-      },
-      cornerLocksAspect: object.kind === 'image',
-    });
-
-    if (object.kind === 'ink') {
-      this.renderInkObject(object, slot);
-      return;
-    }
-    if (object.kind === 'diagram') {
-      this.renderDiagramObject(object, slot, node);
-      return;
-    }
-    if (object.kind === 'image') {
-      this.renderImageObject(object, slot);
-      return;
-    }
-    this.renderSignatureObject(object, slot);
+  private dragMove(object: CanvasObject, start: CanvasPoint, event: PointerEvent): void {
+    const origin = snapshot(object);
+    const onMove = (move: PointerEvent) => {
+      const point = this.pointer(move);
+      this.previewMove(object.id, origin, point.x - start.x, point.y - start.y);
+    };
+    const onUp = (up: PointerEvent) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      const point = this.pointer(up);
+      this.commitMove(object.id, origin, point.x - start.x, point.y - start.y);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    event.preventDefault();
   }
 
-  private renderInkObject(object: CanvasInkObject, slot: ObjectSlot): void {
-    slot.diagramSession?.destroy();
-    slot.diagramSession = null;
-    slot.content.replaceChildren();
-    const surface = document.createElement('div');
-    surface.className = 'canvas-ink-surface drawing-surface';
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    const liveLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    liveLayer.setAttribute('class', 'drawing-live-stroke');
-    svg.append(liveLayer);
-    surface.append(svg);
-    slot.content.append(surface);
-    this.paintInk(slot.content, object.strokes, object.width, object.height);
-    slot.unbindInk?.();
-    if (this.selectedId === object.id && this.mode === 'ink') {
-      slot.unbindInk = bindStrokeSurface({
-        surface,
-        svg,
-        liveLayer,
-        getLayer: () => ({ width: object.width, height: object.height, strokes: object.strokes }),
-        onCommit: (strokes) => this.updateObject(object.id, { ...object, strokes }),
-        getToolState: () => this.inkState,
-      });
+  private previewMove(_id: string, origin: CanvasObject, dx: number, dy: number): void {
+    const moved = translate(origin, dx, dy);
+    const bounds = canvasItemBounds(moved);
+    const frame = this.selectionLayer.querySelector('.canvas-select-frame');
+    if (frame instanceof HTMLElement && this.selectedIds.length === 1) {
+      frame.style.left = `${bounds.x}px`;
+      frame.style.top = `${bounds.y}px`;
     }
   }
 
-  private paintInk(host: HTMLElement, strokes: CanvasInkObject['strokes'], width: number, height: number): void {
-    const svg = host.querySelector('svg');
-    // instanceof SVGSVGElement throws where that global is missing (linkedom).
-    // localName is the same check in a browser and in the unit DOM.
-    if (svg === null || svg.localName !== 'svg') {
-      return;
-    }
-    const live = svg.querySelector('.drawing-live-stroke');
-    svg.replaceChildren();
-    if (live !== null && live.localName === 'g') {
-      svg.append(live);
-    }
-    const layer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    const ordered = [
-      ...strokes.map((stroke, index) => ({ stroke, index })).filter((item) => isHighlighterStroke(item.stroke)),
-      ...strokes.map((stroke, index) => ({ stroke, index })).filter((item) => !isHighlighterStroke(item.stroke)),
-    ];
-    for (const item of ordered) {
-      layer.append(renderStrokeElement(document, item.stroke, item.index, this.strokeRenderOptions()));
-    }
-    svg.insertBefore(layer, live ?? null);
-    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  }
-
-  private renderDiagramObject(object: CanvasDiagramObject, slot: ObjectSlot, node: ProseNode): void {
-    const editLive = this.selectedId === object.id && this.mode === 'diagram';
-    if (!editLive) {
-      slot.unbindInk?.();
-      slot.unbindInk = null;
-      slot.diagramSession?.destroy();
-      slot.diagramSession = null;
-      slot.content.replaceChildren();
-      const preview = document.createElement('div');
-      preview.className = 'canvas-diagram-preview';
-      preview.innerHTML = diagramCanvasToSvg(object.canvas);
-      slot.content.append(preview);
-      return;
-    }
+  private commitMove(id: string, origin: CanvasObject, dx: number, dy: number): void {
     const body = this.options.readBody();
-    if (body === null || this.diagramHost === null) {
+    if (body === null) {
       return;
     }
-    const payload = diagramPayloadJson({
-      source: SHAPE_DIAGRAM_SOURCE,
-      canvas: object.canvas,
-      frameWidth: object.width,
-      frameHeight: object.height,
-      grid: body.grid,
-    });
-    const proxy = node.type.create({
-      blockId: body.id,
-      blockType: 'diagram',
-      payload: stringifyPayload(payload),
-    });
-    if (slot.diagramSession === null) {
-      slot.content.replaceChildren();
-      slot.diagramSession = new ShapeDiagramSession(
-        proxy,
-        this.options.view,
-        this.options.getPos,
-        this.diagramHost,
-      );
-      slot.content.append(slot.diagramSession.dom);
-    } else if (!slot.diagramSession.isDiagramTextEditing()) {
-      slot.diagramSession.update(proxy);
-    }
-    slot.diagramSession.selectNode();
-  }
-
-  private renderImageObject(object: CanvasImageObject, slot: ObjectSlot): void {
-    slot.content.replaceChildren();
-    const img = document.createElement('img');
-    img.className = 'canvas-object-image';
-    img.alt = object.alt ?? '';
-    img.draggable = false;
-    const asset = isStoredSha256(object.sha256) ? activeImageStore().get(object.sha256) : undefined;
-    if (asset !== undefined) {
-      const copy = new Uint8Array(asset.bytes.byteLength);
-      copy.set(asset.bytes);
-      img.src = URL.createObjectURL(new Blob([copy], { type: 'image/png' }));
-    }
-    slot.content.append(img);
-  }
-
-  private renderSignatureObject(object: CanvasSignatureObject, slot: ObjectSlot): void {
-    slot.content.replaceChildren();
-    const figure = document.createElement('figure');
-    figure.className = 'canvas-object-signature';
-    const img = document.createElement('img');
-    img.className = 'canvas-signature-preview';
-    img.alt = 'Signature';
-    img.draggable = false;
-    if (isStoredSha256(object.sha256)) {
-      const asset = activeImageStore().get(object.sha256);
-      if (asset !== undefined) {
-        const copy = new Uint8Array(asset.bytes.byteLength);
-        copy.set(asset.bytes);
-        img.src = URL.createObjectURL(new Blob([copy], { type: 'image/png' }));
-      }
-    }
-    figure.append(img);
-    slot.content.append(figure);
-  }
-
-  private mountActiveDiagram(): void {
-    // diagram sessions are mounted per-object during renderObject
-  }
-
-  private syncSelectionChrome(): void {
-    const body = this.options.readBody();
-    for (const [id, slot] of this.slots) {
-      slot.shell.classList.toggle('canvas-object-selected', id === this.selectedId);
-      const object = body?.objects.find((entry) => entry.id === id);
-      const passThroughInk = object?.kind === 'ink'
-        && this.mode === 'select'
-        && id !== this.selectedId;
-      slot.shell.style.pointerEvents = passThroughInk ? 'none' : '';
-      const handles = slot.shell.querySelectorAll('.structured-frame-handle');
-      for (const handle of handles) {
-        (handle as HTMLElement).hidden = id !== this.selectedId;
-      }
-    }
+    const moved = translate(origin, dx, dy);
+    const objects = body.objects.map((object) => (object.id === id ? moved : object));
+    this.options.onCommit({ ...body, objects });
   }
 
   private reorderSelected(delta: number): void {
     const body = this.options.readBody();
-    if (body === null || this.selectedId === null) {
+    const id = this.getSelectedObjectId();
+    if (body === null || id === null) {
       return;
     }
-    const index = body.objects.findIndex((object) => object.id === this.selectedId);
+    const index = body.objects.findIndex((object) => object.id === id);
     const next = index + delta;
     if (index < 0 || next < 0 || next >= body.objects.length) {
       return;
     }
     const objects = [...body.objects];
     const [item] = objects.splice(index, 1);
+    if (item === undefined) {
+      return;
+    }
     objects.splice(next, 0, item);
     this.options.onCommit({ ...body, objects });
   }
 
   private deleteSelected(): void {
     const body = this.options.readBody();
-    if (body === null || this.selectedId === null) {
+    if (body === null || this.selectedIds.length === 0) {
       return;
     }
-    const objects = body.objects.filter((object) => object.id !== this.selectedId);
-    this.selectedId = null;
-    this.options.onCommit({ ...body, objects });
-  }
-
-  private bindStagePointer(): void {
-    this.stage.addEventListener('mousedown', (event) => {
-      if (event.target !== this.stage || event.button !== 0) {
-        return;
-      }
-      this.options.onActivate?.();
-      this.selectObject(null);
+    const drop = new Set(this.selectedIds);
+    this.selectedIds = [];
+    this.options.onCommit({
+      ...body,
+      objects: body.objects.filter((object) => !drop.has(object.id)),
     });
-  }
-
-  private strokeRenderOptions(): { darkTheme: boolean } {
-    const doc = this.options.view.dom.ownerDocument;
-    return { darkTheme: pageThemeIsDark(doc) };
   }
 }
 
-function pageZoom(host: HTMLElement): number {
-  const raw = host.ownerDocument.defaultView?.getComputedStyle(host).getPropertyValue('--page-zoom').trim() ?? '';
-  const value = Number.parseFloat(raw);
-  return Number.isFinite(value) && value > 0 ? value : 1;
+function paintSvgShape(node: SVGElement, shape: DiagramShape): void {
+  node.setAttribute('fill', shape.fill);
+  node.setAttribute('stroke', shape.stroke);
+  node.setAttribute('stroke-width', '2');
+}
+
+function shapeNodes(doc: Document, shape: DiagramShape): SVGElement[] {
+  const outline = shapeOutline(shape);
+  switch (outline.kind) {
+    case 'ellipse': {
+      const node = doc.createElementNS(SVG_NS, 'ellipse');
+      node.setAttribute('cx', String(outline.cx));
+      node.setAttribute('cy', String(outline.cy));
+      node.setAttribute('rx', String(outline.rx));
+      node.setAttribute('ry', String(outline.ry));
+      paintSvgShape(node, shape);
+      return [node];
+    }
+    case 'polygon': {
+      const node = doc.createElementNS(SVG_NS, 'polygon');
+      node.setAttribute('points', outline.points.map((point) => `${point.x},${point.y}`).join(' '));
+      paintSvgShape(node, shape);
+      return [node];
+    }
+    case 'rect': {
+      const node = doc.createElementNS(SVG_NS, 'rect');
+      node.setAttribute('x', String(outline.x));
+      node.setAttribute('y', String(outline.y));
+      node.setAttribute('width', String(outline.width));
+      node.setAttribute('height', String(outline.height));
+      if (outline.radius > 0) {
+        node.setAttribute('rx', String(outline.radius));
+      }
+      paintSvgShape(node, shape);
+      return [node];
+    }
+    case 'cylinder': {
+      const { x, y, width, height, cap } = outline;
+      const bodyTop = y + cap;
+      const body = doc.createElementNS(SVG_NS, 'rect');
+      body.setAttribute('x', String(x));
+      body.setAttribute('y', String(bodyTop));
+      body.setAttribute('width', String(width));
+      body.setAttribute('height', String(Math.max(0, height - cap * 2)));
+      const bottom = doc.createElementNS(SVG_NS, 'ellipse');
+      bottom.setAttribute('cx', String(x + width / 2));
+      bottom.setAttribute('cy', String(y + height - cap));
+      bottom.setAttribute('rx', String(width / 2));
+      bottom.setAttribute('ry', String(cap));
+      const top = doc.createElementNS(SVG_NS, 'ellipse');
+      top.setAttribute('cx', String(x + width / 2));
+      top.setAttribute('cy', String(bodyTop));
+      top.setAttribute('rx', String(width / 2));
+      top.setAttribute('ry', String(cap));
+      for (const node of [body, bottom, top]) {
+        paintSvgShape(node, shape);
+      }
+      return [body, bottom, top];
+    }
+    default: {
+      const unexpected: never = outline;
+      return unexpected;
+    }
+  }
+}
+
+function round(value: number): number {
+  return Math.round(value);
+}
+
+function normalizedBox(start: CanvasPoint, end: CanvasPoint): { x: number; y: number; width: number; height: number } {
+  const x = Math.max(0, Math.round(Math.min(start.x, end.x)));
+  const y = Math.max(0, Math.round(Math.min(start.y, end.y)));
+  return {
+    x,
+    y,
+    width: Math.max(MIN_SHAPE, Math.round(Math.abs(end.x - start.x))),
+    height: Math.max(MIN_SHAPE, Math.round(Math.abs(end.y - start.y))),
+  };
+}
+
+function intersects(
+  left: { x: number; y: number; width: number; height: number },
+  right: { x: number; y: number; width: number; height: number },
+): boolean {
+  return left.x < right.x + right.width
+    && left.x + left.width > right.x
+    && left.y < right.y + right.height
+    && left.y + left.height > right.y;
+}
+
+function distanceToSegment(point: CanvasPoint, start: CanvasPoint, end: CanvasPoint): number {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const length = dx * dx + dy * dy;
+  if (length === 0) {
+    return Math.hypot(point.x - start.x, point.y - start.y);
+  }
+  const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / length));
+  return Math.hypot(point.x - (start.x + t * dx), point.y - (start.y + t * dy));
+}
+
+function snapshot(object: CanvasObject): CanvasObject {
+  if (object.kind === 'stroke') {
+    return { ...object, points: object.points.map((point) => ({ ...point })) };
+  }
+  return { ...object };
+}
+
+function translate(object: CanvasObject, dx: number, dy: number): CanvasObject {
+  if (object.kind === 'stroke') {
+    return {
+      ...object,
+      points: object.points.map((point) => ({ x: round(point.x + dx), y: round(point.y + dy) })),
+    };
+  }
+  if (object.kind === 'connector') {
+    return {
+      ...object,
+      x1: round(object.x1 + dx),
+      y1: round(object.y1 + dy),
+      x2: round(object.x2 + dx),
+      y2: round(object.y2 + dy),
+    };
+  }
+  return {
+    ...object,
+    x: Math.max(0, round(object.x + dx)),
+    y: Math.max(0, round(object.y + dy)),
+  };
 }
 
 export function addCanvasObject(body: Body, object: CanvasObject): Body {
+  const bounds = canvasItemBounds(object);
   return {
     ...body,
-    width: Math.max(body.width, object.x + object.width),
-    height: Math.max(body.height, object.y + object.height),
+    width: Math.max(body.width, Math.ceil(bounds.x + bounds.width)),
+    height: Math.max(body.height, Math.ceil(bounds.y + bounds.height)),
     objects: [...body.objects, object],
-  };
-}
-
-export function defaultDiagramObject(frameWidth: number, frameHeight: number): CanvasDiagramObject {
-  const width = Math.max(MIN_OBJECT, Math.round(frameWidth));
-  const height = Math.max(MIN_OBJECT, Math.round(frameHeight));
-  return {
-    kind: 'diagram',
-    id: newBlockId(),
-    x: 0,
-    y: 0,
-    width,
-    height,
-    canvas: scaleDiagramCanvasBox(emptyDiagramCanvas(), width, height),
-  };
-}
-
-export function defaultInkObject(width: number, height: number): CanvasInkObject {
-  return {
-    kind: 'ink',
-    id: newBlockId(),
-    x: 0,
-    y: 0,
-    width,
-    height,
-    strokes: [],
   };
 }
