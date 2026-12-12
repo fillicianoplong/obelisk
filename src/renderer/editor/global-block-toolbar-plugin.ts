@@ -277,15 +277,25 @@ function syncBlockToolbarDock(view: EditorView): void {
   }
   active.classList.toggle('text-format-bubble', active.getAttribute('aria-label') === 'Document formatting');
   const widthFor = (share: number) => `${Math.floor(row.clientWidth * share)}px`;
-  active.style.maxWidth = withDraw ? widthFor(0.56) : `${row.clientWidth}px`;
-  if (withDraw) {
-    drawRoot.style.maxWidth = widthFor(0.42);
+  const activeMax = withDraw ? widthFor(0.56) : `${row.clientWidth}px`;
+  if (active.style.maxWidth !== activeMax) {
+    active.style.maxWidth = activeMax;
+  }
+  const drawMax = widthFor(0.42);
+  if (withDraw && drawRoot.style.maxWidth !== drawMax) {
+    drawRoot.style.maxWidth = drawMax;
   }
   scheduleFrame(doc, () => {
     if (active.isConnected) {
-      active.style.maxWidth = withDraw ? widthFor(0.56) : `${row.clientWidth}px`;
+      const nextActive = withDraw ? widthFor(0.56) : `${row.clientWidth}px`;
+      if (active.style.maxWidth !== nextActive) {
+        active.style.maxWidth = nextActive;
+      }
       if (withDraw) {
-        drawRoot.style.maxWidth = widthFor(0.42);
+        const nextDraw = widthFor(0.42);
+        if (drawRoot.style.maxWidth !== nextDraw) {
+          drawRoot.style.maxWidth = nextDraw;
+        }
         drawRoot.dispatchEvent(new (doc.defaultView?.Event ?? Event)('obelisk-bubble-layout', { bubbles: false }));
       }
       const EventCtor = doc.defaultView?.Event ?? Event;
@@ -443,6 +453,11 @@ export function globalBlockToolbarPlugin(): Plugin {
       };
       const afterInteraction = (event?: Event) => {
         if (event !== undefined && bubbleInteractionTarget(event.target)) {
+          return;
+        }
+        // A right-click opens the context menu. Re-docking on that pointerup
+        // rewrites the toolbar and dismisses the native menu.
+        if (event instanceof MouseEvent && event.button === 2) {
           return;
         }
         scheduleRun();

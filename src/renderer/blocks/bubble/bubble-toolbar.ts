@@ -23,6 +23,7 @@ interface Slot {
   pinned: boolean;
   overflowFirst: boolean;
   slot: HTMLElement;
+  measuredWidth?: number;
 }
 
 export class BubbleToolbar {
@@ -134,7 +135,33 @@ export class BubbleToolbar {
 
   setPortaledVisible(visible: boolean): void {
     this.root.classList.toggle('bubble--shown', visible);
-    this.root.removeAttribute('hidden');
+    if (this.root.hasAttribute('hidden')) {
+      this.root.removeAttribute('hidden');
+    }
+  }
+
+  /** The docked toolbar already fits, so a later layout must not unhide and rehide its slots. */
+  private layoutAlreadyFits(maxW: number): boolean {
+    if (this.ordered.length === 0) {
+      return false;
+    }
+    if (this.root.style.maxWidth !== `${maxW}px` || this.root.style.width !== 'max-content') {
+      return false;
+    }
+    if (this.root.scrollWidth > maxW + 1) {
+      return false;
+    }
+    for (const id of this.ordered) {
+      const row = this.slots.get(id);
+      if (row === undefined) {
+        return false;
+      }
+      const hidden = row.slot.classList.contains('bubble-slot--hidden') || row.slot.style.display === 'none';
+      if (hidden && (row.measuredWidth ?? 0) <= 0) {
+        return false;
+      }
+    }
+    return true;
   }
 
   layout(): void {
@@ -156,6 +183,9 @@ export class BubbleToolbar {
     if (maxW <= 0) {
       return;
     }
+    if (this.layoutAlreadyFits(maxW)) {
+      return;
+    }
     this.root.style.maxWidth = `${maxW}px`;
     this.root.style.width = 'max-content';
     const ids = [...this.ordered];
@@ -167,7 +197,11 @@ export class BubbleToolbar {
       }
       row.slot.classList.remove('bubble-slot--hidden');
       row.slot.style.removeProperty('display');
-      widths.set(id, row.slot.offsetWidth || row.slot.getBoundingClientRect().width);
+      const width = row.slot.offsetWidth || row.slot.getBoundingClientRect().width;
+      if (width > 0) {
+        row.measuredWidth = width;
+      }
+      widths.set(id, width);
     }
     const anyWidth = [...widths.values()].some((width) => width > 0);
     if (!anyWidth) {
