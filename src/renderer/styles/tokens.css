@@ -251,11 +251,11 @@
     --color-surface-chrome: #242424;
     --color-surface-chrome-hover: #2E2E2E;
     --color-surface-chrome-pressed: #383838;
-    --color-surface-canvas: #101010;
+    --color-surface-canvas: #101010;         /* behind pages; also the active tab */
     --color-surface-tabstrip: #1A1A1A;
     --color-surface-tabstrip-hover: #242424;
-    --color-surface-tab-active: #2B2B2B;
-    --color-tab-active-accent: #C8C8C8;
+    --color-surface-tab-active: #101010;
+    --color-tab-active-accent: transparent;
     --color-surface-page: #2B2B2B;
     --color-surface-pageless: #2B2B2B;
     --color-surface-raised: #2D2D2D;
@@ -339,11 +339,11 @@
   --color-surface-chrome: #242424;
   --color-surface-chrome-hover: #2E2E2E;
   --color-surface-chrome-pressed: #383838;
-  --color-surface-canvas: #101010;
+  --color-surface-canvas: #101010;          /* behind pages; also the active tab */
   --color-surface-tabstrip: #1A1A1A;
   --color-surface-tabstrip-hover: #242424;
-  --color-surface-tab-active: #2B2B2B;
-  --color-tab-active-accent: #C8C8C8;
+  --color-surface-tab-active: #101010;
+  --color-tab-active-accent: transparent;
   --color-surface-page: #2B2B2B;
   --color-surface-pageless: #2B2B2B;
   --color-surface-raised: #2D2D2D;

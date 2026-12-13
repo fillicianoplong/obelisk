@@ -155,8 +155,8 @@ test('every theme token is defined for light and both dark blocks, and the dark 
   assert.equal(light.get('--color-scrollbar-thumb-hover'), '#767676');
   assert.equal(darkSystem.get('--color-surface-canvas'), '#101010');
   assert.equal(darkSystem.get('--color-surface-tabstrip'), '#1A1A1A');
-  assert.equal(darkSystem.get('--color-surface-tab-active'), '#2B2B2B');
-  assert.equal(darkSystem.get('--color-tab-active-accent'), '#C8C8C8');
+  assert.equal(darkSystem.get('--color-surface-tab-active'), '#101010');
+  assert.equal(darkSystem.get('--color-tab-active-accent'), 'transparent');
   assert.equal(light.get('--color-surface-page'), '#FFFFFF');
   assert.equal(light.get('--color-surface-pageless'), '#F5F6F8');
   assert.equal(darkSystem.get('--color-surface-page'), '#2B2B2B');
