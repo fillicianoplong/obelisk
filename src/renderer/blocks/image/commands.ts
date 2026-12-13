@@ -25,10 +25,10 @@ import {
 import { setImageDrawMode } from './draw-mode.js';
 import { INDENT_LEFT_MAX_IN, INDENT_LEFT_MIN_IN, stepIndentInches } from '../../editor/format/reference.js';
 import { clampImageHeightInches, clampImageWidthInches, naturalWidthInches } from './layout.js';
-import { runImageReplace } from './pick.js';
+import { runImagePick, runImageReplace } from './pick.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { selectedImageBlock, selectedImageBlockIndex } from './selection.js';
-import { insertCanvasImageAssetCommand } from '../canvas/commands.js';
+import { insertCanvasImageAssetCommand, selectedCanvasBlockIndex } from '../canvas/commands.js';
 
 export function resolvedImageBlockIndex(state: EditorState): number | null {
   const selected = selectedImageBlockIndex(state);
@@ -195,7 +195,10 @@ export function applyPickedImage(image: {
       return true;
     }
     activeImageStore().put(asset);
-    return insertCanvasImageAssetCommand(asset)(state, dispatch, view);
+    if (selectedCanvasBlockIndex(state) !== null) {
+      return insertCanvasImageAssetCommand(asset)(state, dispatch, view);
+    }
+    return insertImageAssetCommand(asset)(state, dispatch, view);
   };
 }
 
@@ -292,8 +295,10 @@ export async function insertPastedImageBytes(
     return true;
   }
   activeImageStore().put(asset);
-  activeImageStore().put(asset);
-  const command = insertCanvasImageAssetCommand(asset, afterBlockIndex ?? undefined);
+  const onCanvas = selectedCanvasBlockIndex(view.state) !== null;
+  const command = onCanvas
+    ? insertCanvasImageAssetCommand(asset, afterBlockIndex ?? undefined)
+    : insertImageAssetCommand(asset, afterBlockIndex ?? undefined);
   return command(view.state, view.dispatch.bind(view), view);
 }
 
@@ -443,6 +448,14 @@ export function imageLayoutMenuCommand(menuId: string): Command | null {
 
 export function imageMenuCommand(menuId: string): Command | null {
   switch (menuId) {
+    case 'insert-image':
+      return (_state, _dispatch, view) => {
+        if (view === undefined) {
+          return false;
+        }
+        runImagePick(view);
+        return true;
+      };
     case 'format-picture':
     case 'image-alt-text':
       return (state, _dispatch, view) => {
@@ -567,6 +580,9 @@ const IMAGE_SELECTION_MENUS = new Set([
 ]);
 
 export function imageCommandEnabled(state: EditorState, menuId: string): boolean {
+  if (menuId === 'insert-image') {
+    return true;
+  }
   if (IMAGE_SELECTION_MENUS.has(menuId)) {
     return selectedImageBlockIndex(state) !== null;
   }

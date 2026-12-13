@@ -288,7 +288,14 @@ export class CanvasStage {
       if (asset !== undefined) {
         const copy = new Uint8Array(asset.bytes.byteLength);
         copy.set(asset.bytes);
-        const url = URL.createObjectURL(new Blob([copy], { type: asset.type === 'jpeg' ? 'image/jpeg' : 'image/png' }));
+        const mime = asset.type === 'jpeg'
+          ? 'image/jpeg'
+          : asset.type === 'gif'
+            ? 'image/gif'
+            : asset.type === 'webp'
+              ? 'image/webp'
+              : 'image/png';
+        const url = URL.createObjectURL(new Blob([copy], { type: mime }));
         this.blobUrls.push(url);
         image.setAttribute('href', url);
       }
