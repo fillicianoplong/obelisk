@@ -1,4 +1,5 @@
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import type { JsonObject } from '../../../shared/ipc/types.js';
 import type { CanvasBlockBody } from '../../../shared/canvas/model.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
@@ -14,7 +15,8 @@ import { parseCanvasPayload } from './document.js';
 import { NodeSelection } from 'prosemirror-state';
 import type { StoredImageAsset } from '../image/assets.js';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
-import { addCanvasObject } from './stage.js';
+import { canvasImageObject, canvasSignatureObject, visibleCanvasCenter, type CanvasPoint } from './placement.js';
+import { canvasObjectSelection } from './selection.js';
 
 function insertAfterIndex(tr: Transaction, after: number | undefined): number {
   if (after === undefined || after < 0 || after >= tr.doc.childCount) {
@@ -155,24 +157,38 @@ export function selectedCanvasBlockIndex(state: EditorState): number | null {
   return null;
 }
 
-export function insertCanvasImageAssetCommand(asset: StoredImageAsset, after?: number): Command {
+function canvasCenter(canvas: { width: number; height: number }): CanvasPoint {
+  return { x: canvas.width / 2, y: canvas.height / 2 };
+}
+
+/** Centre of the selected canvas that is inside the page scroller. */
+export function canvasViewportCenter(view: EditorView, blockIndex: number, canvas: { width: number; height: number }): CanvasPoint {
+  const pos = blockStartPos(view.state.doc, blockIndex);
+  const dom = view.nodeDOM(pos);
+  if (!(dom instanceof HTMLElement)) {
+    return canvasCenter(canvas);
+  }
+  const stage = dom.querySelector('.canvas-objects-stage');
+  const scroller = stage?.closest('.page-region');
+  if (!(stage instanceof HTMLElement) || !(scroller instanceof HTMLElement)) {
+    return canvasCenter(canvas);
+  }
+  const stageRect = stage.getBoundingClientRect();
+  const viewRect = scroller.getBoundingClientRect();
+  return visibleCanvasCenter(stageRect, viewRect, canvas);
+}
+
+export function insertCanvasImageAssetCommand(
+  asset: StoredImageAsset,
+  after?: number,
+  at?: CanvasPoint,
+): Command {
   return (state, dispatch) => {
     const blockIndex = selectedCanvasBlockIndex(state);
-    const blockId = newBlockId();
-    const imageObject = {
-      kind: 'image' as const,
-      id: newBlockId(),
-      x: 0,
-      y: 0,
-      width: Math.min(800, Math.max(120, Math.round(asset.pixelWidth))),
-      height: Math.min(800, Math.max(80, Math.round(asset.pixelHeight))),
-      sha256: asset.sha256,
-      alt: '',
-    };
     if (blockIndex === null) {
-      const body = canvasBodyForKind('image');
-      body.objects = [imageObject];
-      const node = createCanvasNode(state.schema, body, blockId);
+      const body = canvasBodyForKind('scene');
+      const imageObject = canvasImageObject(body, asset, at);
+      const node = createCanvasNode(state.schema, { ...body, objects: [imageObject] }, newBlockId());
       const pos = insertAfterIndex(state.tr, after ?? caretBlockIndex(state));
       const tr = finishStructuredBlockInsert(state.tr.insert(pos, node), pos, newBlockId);
       if (dispatch) {
@@ -180,13 +196,17 @@ export function insertCanvasImageAssetCommand(asset: StoredImageAsset, after?: n
       }
       return true;
     }
-    const attrs = state.doc.child(blockIndex).attrs;
-    const body = parseCanvasPayload(attrs);
+    const body = parseCanvasPayload(state.doc.child(blockIndex).attrs);
     if (body === null) {
       return false;
     }
-    const next = addCanvasObject(body, imageObject);
-    const tr = replaceCanvasPayload(state.tr, blockIndex, next);
+    const imageObject = canvasImageObject(body, asset, at);
+    const tr = replaceCanvasPayload(state.tr, blockIndex, {
+      ...body,
+      width: body.width,
+      height: body.height,
+      objects: [...body.objects, imageObject],
+    });
     if (dispatch) {
       dispatch(tr);
     }
@@ -195,7 +215,7 @@ export function insertCanvasImageAssetCommand(asset: StoredImageAsset, after?: n
 }
 
 export function applyCanvasSignatureAssetCommand(asset: StoredImageAsset): Command {
-  return (state, dispatch) => {
+  return (state, dispatch, view) => {
     const blockIndex = selectedCanvasBlockIndex(state);
     if (blockIndex === null) {
       return false;
@@ -204,25 +224,33 @@ export function applyCanvasSignatureAssetCommand(asset: StoredImageAsset): Comma
     if (body === null) {
       return false;
     }
-    let pendingId: string | null = null;
-    for (const object of body.objects) {
-      if (object.kind === 'signature' && !isStoredSha256(object.sha256)) {
-        pendingId = object.id;
-        break;
-      }
+    const selected = new Set(canvasObjectSelection(body.id));
+    const target = body.objects.find((object) => object.kind === 'signature' && selected.has(object.id));
+    const center = view === undefined ? canvasCenter(body) : canvasViewportCenter(view, blockIndex, body);
+    let objects = body.objects;
+    if (target !== undefined) {
+      objects = body.objects.map((object) => (
+        object.kind === 'signature' && object.id === target.id
+          ? { ...object, sha256: asset.sha256 }
+          : object
+      ));
+    } else {
+      const created = canvasSignatureObject(body, asset, center);
+      const pending = body.objects.find((object) => object.kind === 'signature' && !isStoredSha256(object.sha256));
+      objects = pending === undefined
+        ? [...body.objects, created]
+        : body.objects.map((object) => (
+          object.kind === 'signature' && object.id === pending.id
+            ? { ...created, id: pending.id }
+            : object
+        ));
     }
-    const targetId = pendingId
-      ?? body.objects.find((object) => object.kind === 'signature')?.id
-      ?? null;
-    if (targetId === null) {
-      return false;
-    }
-    const objects = body.objects.map((object) => (
-      object.kind === 'signature' && object.id === targetId
-        ? { ...object, sha256: asset.sha256 }
-        : object
-    ));
-    const tr = replaceCanvasPayload(state.tr, blockIndex, { ...body, objects });
+    const tr = replaceCanvasPayload(state.tr, blockIndex, {
+      ...body,
+      width: body.width,
+      height: body.height,
+      objects,
+    });
     if (dispatch) {
       dispatch(tr);
     }

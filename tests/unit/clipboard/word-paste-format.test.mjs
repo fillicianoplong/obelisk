@@ -41,3 +41,20 @@ test('Word paste keeps headings, pictures, and indented code', async () => {
   assert.equal(code?.language, 'javascript');
   assert.equal(code?.text, '  const value = 1;');
 });
+
+test('copied code HTML pastes back as a code block', async () => {
+  const { blocksRichHtml, sanitizePaste } = await loadRenderer(clipboardUrl);
+  const html = blocksRichHtml([{
+    type: 'code',
+    id: '00000000-0000-4000-8000-000000000031',
+    language: 'javascript',
+    text: '  const value = 1;\n',
+  }]);
+  assert.match(html, /<span style="color: #8F1FB0; font-family: Consolas/);
+  assert.match(html, /<td[^>]*background-color: #F4F6F9/);
+  const result = await sanitizePaste({ html, text: 'const value = 1;', plain: false }, { ids: ids(), parseHtml });
+  const code = result.blocks.find((block) => block.type === 'code');
+  assert.equal(code?.language, 'javascript');
+  assert.match(code?.text ?? '', /const value = 1;/);
+  assert.equal(result.blocks.some((block) => block.type === 'table'), false);
+});

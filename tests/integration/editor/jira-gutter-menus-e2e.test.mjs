@@ -86,13 +86,22 @@ async function menuLabels(client) {
 async function openGripContextMenu(client) {
   await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.replaceText('Grip menu line.')`);
   await sleep(100);
+  const line = await evaluate(client, `(() => {
+    const p = document.querySelector('[data-region="page-editor"] > p');
+    const r = p.getBoundingClientRect();
+    return { x: Math.round(r.left + 40), y: Math.round(r.top + r.height / 2) };
+  })()`);
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: line.x, y: line.y });
+  await sleep(150);
   const grip = await evaluate(client, `(() => {
     const g = document.querySelector('.block-gutter-grip');
-    if (!g) return null;
+    const handle = g?.closest('.block-handle');
+    if (!g || handle?.hidden) return null;
     const r = g.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return null;
     return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
   })()`);
-  assert.ok(grip);
+  assert.ok(grip, 'grip is not visible');
   await click(client, grip, 'right');
   await sleep(200);
 }
@@ -345,7 +354,9 @@ test('OBL-253: grip context menu matches the block right-click menu', { timeout:
   await sleep(100);
   await openGripContextMenu(client);
   const gripLabels = await menuLabels(client);
-  assert.ok(gripLabels && gripLabels.includes('Cut') && gripLabels.includes('Paste'));
+  const gripKind = await evaluate(client, `document.querySelector('[data-region="context-menu"]')?.getAttribute('data-context-kind') ?? ''`);
+  assert.equal(gripKind, 'block', JSON.stringify({ gripKind, gripLabels }));
+  assert.ok(gripLabels && gripLabels.includes('Cut') && gripLabels.includes('Paste'), JSON.stringify(gripLabels));
   assert.equal(gripLabels.includes('Paste as plain text'), false);
 });
 

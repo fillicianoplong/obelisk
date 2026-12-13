@@ -26,7 +26,7 @@ const PNG = Uint8Array.from(atob(
 ), (char) => char.charCodeAt(0));
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const fullTestObk = path.join(root, 'assets', 'sample-document', 'full-test.obk');
+const fullTestObk = path.join(root, 'tests', 'fixtures', 'image-blocks.obk');
 
 const READY = `(() => {
   if (document.documentElement.dataset.shellCommands !== 'ready') return null;
@@ -168,7 +168,7 @@ test('image blocks and canvas images keep their bytes and paint after reopen', {
   await second.finish();
 });
 
-test('full-test.obk image blocks paint their packaged pictures', { timeout: 120_000 }, async (t) => {
+test('the image fixture paints packaged pictures in image blocks', { timeout: 120_000 }, async (t) => {
   const launched = await launchFile(t, fullTestObk);
   const painted = await waitForPaint(
     launched.session.client,
