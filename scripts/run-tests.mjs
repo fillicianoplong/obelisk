@@ -45,6 +45,7 @@ const electronTestFiles = [
   path.join('tests', 'integration', 'shell', 'pageless-width.test.mjs'),
   path.join('tests', 'integration', 'shell', 'view-mode.test.mjs'),
   path.join('tests', 'integration', 'shell', 'header-footer.test.mjs'),
+  path.join('tests', 'integration', 'shell', 'header-footer-focus.test.mjs'),
   path.join('tests', 'integration', 'shell', 'mla-template.test.mjs'),
   path.join('tests', 'integration', 'shell', 'page-band-regressions.test.mjs'),
   path.join('tests', 'integration', 'shell', 'zoom.test.mjs'),
