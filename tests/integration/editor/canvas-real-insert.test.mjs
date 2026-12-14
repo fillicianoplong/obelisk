@@ -19,7 +19,7 @@ import {
 } from '../electron-launch.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const fullTestObk = path.join(root, 'assets', 'sample-document', 'full-test.obk');
+const fullTestObk = path.join(root, 'tests', 'fixtures', 'layered-sample.obk');
 
 const READY = `(() => {
   if (document.documentElement.dataset.shellCommands !== 'ready') return null;
@@ -282,7 +282,7 @@ test('migrated sample canvas inserts from the toolbar and lightens default conne
   try {
     opened = await waitFor(session.child, async () => evaluate(client, `(() => {
       const tab = document.querySelector('[role="tablist"] [role="tab"]');
-      if (tab?.getAttribute('data-title') !== 'full-test.obk') return null;
+      if (tab?.getAttribute('data-title') !== 'layered-sample.obk') return null;
       const canvases = (${CANVASES});
       return canvases && canvases.length >= 2 ? canvases.map((canvas) => canvas.kinds) : null;
     })()`), 20_000);

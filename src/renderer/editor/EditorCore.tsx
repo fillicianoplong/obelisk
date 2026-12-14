@@ -872,6 +872,11 @@ export function EditorCore({
     };
 
     const placeSelectionInDom = (editorView: EditorView) => {
+      // While the header editor is open, painting the page selection here
+      // pulls the DOM caret out of the header before the user can type.
+      if (editorView.dom.ownerDocument.querySelector('[data-header-editor="true"]') !== null) {
+        return;
+      }
       const active = editorView.dom.ownerDocument.activeElement;
       if (active instanceof HTMLElement && active.closest('.table-cell-input, .page-band-editor') !== null) {
         return;
