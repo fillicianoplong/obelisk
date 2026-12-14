@@ -848,8 +848,9 @@ export function flowUnitsFromRaw(view: EditorView, raw: RawUnit[], startCursor: 
     }
     const bottom = item.bottom;
     const bandHeight = Math.max(0, item.bottom - item.top);
+    const stackedHeight = bottom <= cursor ? bandHeight : Math.max(bandHeight, bottom - cursor);
     const height = item.atomic === true && item.startsBlock === true
-      ? bandHeight
+      ? stackedHeight
       : bottom <= cursor
         ? 0
         : bottom - cursor;
@@ -948,7 +949,21 @@ function measureBlock(
   }
   const structuredType = structuredBlockType(node);
   if (structuredType === 'table') {
-    raw.push(...measureTableRows(dom, pos));
+    const rows = measureTableRows(dom, pos);
+    const tableRect = dom.getBoundingClientRect();
+    const tableMargins = blockMarginInsetsPx(dom);
+    const tableHeight = tableRect.height / heightScale + tableMargins.top + tableMargins.bottom;
+    const limit = textAreaHeight(box);
+    const tableFitsOnePage = tableHeight > 0 && tableHeight <= limit + 1;
+    if (rows.length === 1) {
+      rows[0].blockFitsOnePage = tableFitsOnePage;
+      rows[0].blockHeight = tableFitsOnePage ? tableHeight : undefined;
+      if (tableFitsOnePage) {
+        rows[0].spacerAtBlock = true;
+      }
+    }
+    raw.push(...rows);
+    applySheetChildMargins(view, blockIndex, raw, pos, dom);
     return;
   }
   if (structuredType !== null && isAtomicStructuredType(structuredType)) {
@@ -969,7 +984,7 @@ function measureBlock(
     const pre = codeBlockContentElement(dom);
     const contentStart = pos + 1;
     const lineStartAt = (rect: DOMRect, fallback: number) => lineStart(view, rect, fallback);
-    raw.push(...measureCodeBlockLines(pre, contentStart, pos, box, lineRects, lineStartAt));
+    raw.push(...measureCodeBlockLines(pre, contentStart, pos, box, lineRects, lineStartAt, heightScale));
     applySheetChildMargins(view, blockIndex, raw, pos, dom);
     return;
   }

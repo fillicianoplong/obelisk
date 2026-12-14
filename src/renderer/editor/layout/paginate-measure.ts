@@ -10,6 +10,7 @@ const ATOMIC_STRUCTURED = new Set([
   'formula',
   'equation',
   'foreign',
+  'canvas',
 ]);
 
 export interface RawFlowUnit {
@@ -91,7 +92,7 @@ export function measureTableRows(
       bottom: rect.bottom,
       startsBlock: index === 0,
       atomic: true,
-      spacerAtBlock: true,
+      spacerAtBlock: index === 0,
     });
   });
   if (raw.length === 0) {
@@ -107,10 +108,12 @@ export function measureCodeBlockLines(
   box: PageBox,
   lineRects: (element: HTMLElement) => DOMRect[],
   lineStart: (rect: DOMRect, fallback: number) => number,
+  heightScale: number,
 ): RawFlowUnit[] {
+  const scale = Number.isFinite(heightScale) && heightScale > 0 ? heightScale : 1;
   const rects = lineRects(pre);
   const blockRect = pre.getBoundingClientRect();
-  const blockHeight = blockRect.height;
+  const blockHeight = blockRect.height / scale;
   const limit = textAreaHeight(box);
   const fitsOnePage = blockHeight <= limit + 1;
   if (rects.length === 0) {
@@ -126,20 +129,15 @@ export function measureCodeBlockLines(
       spacerAtBlock: fitsOnePage,
     }];
   }
-  // Pagination widgets cannot sit inside code_block text; one unit avoids invalid gap pos.
   if (!fitsOnePage) {
-    const lastRect = rects[rects.length - 1] ?? blockRect;
-    return [{
-      kind: 'line',
-      pos: contentStart,
+    return rects.map((rect, index) => ({
+      kind: 'line' as const,
+      pos: index === 0 ? contentStart : lineStart(rect, contentStart),
       blockPos,
-      top: blockRect.top,
-      bottom: lastRect.bottom,
-      startsBlock: true,
-      blockFitsOnePage: false,
-      blockHeight: blockHeight,
-      spacerAtBlock: true,
-    }];
+      top: rect.top,
+      bottom: rect.bottom,
+      startsBlock: index === 0,
+    }));
   }
   return rects.map((rect, index) => ({
     kind: 'line',
