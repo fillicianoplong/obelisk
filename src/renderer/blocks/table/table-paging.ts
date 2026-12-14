@@ -136,12 +136,12 @@ export function applyTablePageFlow(
       const rowTop = firstTr.getBoundingClientRect().top;
       const pastContent = band0 !== undefined && rowTop >= band0.bottom - 1;
       if (!blockHasPageGapWidget(layout, offset) && (firstPage > 0 || pastContent)) {
-        let height: number;
-        if (pastContent && firstPage === 0) {
-          const nextBand = bands[1];
-          height = nextBand === undefined ? 0 : Math.max(0, Math.ceil(nextBand.top - rowTop));
-        } else {
-          const pageBefore = firstPage > 0 ? firstPage - 1 : 0;
+        const targetBand = firstPage > 0 ? bands[firstPage] : bands[1];
+        let height = targetBand === undefined
+          ? 0
+          : Math.max(0, Math.ceil(targetBand.top - rowTop));
+        if (height < 1 && firstPage > 0) {
+          const pageBefore = firstPage - 1;
           const used = usedOnPageBeforeUnit(units, layout.unitPage, first.index, pageBefore);
           height = spacerHeightForBreak(used, box);
         }

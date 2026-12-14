@@ -179,6 +179,36 @@ test('a two-row table that does not fit on the remainder moves to the next page'
   assert.deepEqual(layout.unitPage.slice(1, 3), [1, 1]);
 });
 
+test('a stale past-content flag does not add a page-gap when the table already flows on page two', async () => {
+  const { paginateFlow, textAreaHeight } = await loadRenderer(paginateUrl);
+  const page = box();
+  const limit = textAreaHeight(page);
+  const rowHeight = 24;
+  const tablePos = 6;
+  const units = [
+    { pos: 1, blockPos: 0, height: limit, kind: 'line', startsBlock: true },
+    { pos: 2, blockPos: 2, height: 24, kind: 'line', startsBlock: true },
+    { pos: 4, blockPos: 4, height: 24, kind: 'line', startsBlock: true },
+    ...[0, 1, 2, 3].map((row) => ({
+      pos: tablePos,
+      blockPos: tablePos,
+      height: rowHeight,
+      kind: 'line',
+      startsBlock: row === 0,
+      tableInternal: true,
+      tableRowIndex: row,
+      spacerAtBlock: row === 0 ? true : undefined,
+      tableStartsPastPageContent: row === 0 ? true : undefined,
+    })),
+  ];
+  const layout = paginateFlow(units, page);
+  assert.equal(layout.pageCount, 2);
+  assert.ok(
+    layout.spacers.every((spacer) => spacer.pos !== tablePos),
+    'table block should not get a sheet-level gap on a fresh page',
+  );
+});
+
 test('a table whose first row starts past the content bottom moves to the next page', async () => {
   const { paginateFlow, textAreaHeight } = await loadRenderer(paginateUrl);
   const page = box();

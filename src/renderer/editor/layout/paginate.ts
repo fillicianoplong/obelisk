@@ -226,6 +226,29 @@ function breakPosForUnit(unit: FlowUnit): number {
   return spacerPosForUnit(unit);
 }
 
+/** Highest 0-based page index that holds substantive content or a break. */
+export function contentHighPage(
+  units: readonly FlowUnit[],
+  unitPage: readonly number[],
+): number {
+  let high = 0;
+  for (let index = 0; index < units.length; index += 1) {
+    const unit = units[index];
+    const onPage = unitPage[index];
+    if (unit === undefined || onPage === undefined) {
+      continue;
+    }
+    if (unit.kind === 'page-break') {
+      high = Math.max(high, onPage);
+      continue;
+    }
+    if (unit.height > TEXT_SLACK_PX) {
+      high = Math.max(high, onPage);
+    }
+  }
+  return high;
+}
+
 export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayout {
   const limit = textAreaHeight(box);
   const spacers: LayoutSpacer[] = [];
@@ -259,8 +282,12 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
     }
     if (unit.columnsInternal === true || unit.tableInternal === true) {
       const firstTableRow = unit.tableInternal === true && unit.tableRowIndex === 0;
+      const pastMarginOnSharedPage = firstTableRow
+        && unit.tableStartsPastPageContent === true
+        && page === 0
+        && used > TEXT_SLACK_PX;
       const moveTableBlock = firstTableRow && (
-        unit.tableStartsPastPageContent === true
+        pastMarginOnSharedPage
         || unitOverflowsPage(used, height, limit)
       );
       if (moveTableBlock) {
@@ -293,8 +320,9 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
     used += height;
   }
 
+  const high = contentHighPage(units, unitPage);
   return {
-    pageCount: page + 1,
+    pageCount: high + 1,
     spacers,
     unitPage,
   };

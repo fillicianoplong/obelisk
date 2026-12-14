@@ -80,6 +80,7 @@ export function measureTableRows(
   dom: HTMLElement,
   blockPos: number,
   pageContentBottom: number | null,
+  stackTopBeforeTable: number | null = null,
 ): RawFlowUnit[] {
   const raw: RawFlowUnit[] = [];
   const rows = [...dom.querySelectorAll('.obelisk-table tr')].filter(
@@ -94,7 +95,9 @@ export function measureTableRows(
     const startsPastContent = index === 0
       && multiRow
       && pageContentBottom !== null
-      && rect.top >= pageContentBottom - 1;
+      && rect.top >= pageContentBottom - 1
+      && stackTopBeforeTable !== null
+      && stackTopBeforeTable < pageContentBottom - 1;
     raw.push({
       kind: 'line',
       pos: blockPos,
