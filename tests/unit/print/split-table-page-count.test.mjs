@@ -7,7 +7,10 @@ import {
   estimatePrintPageCount,
   simulatePaginatePageCountUnits,
 } from '../../../dist/shared/print/layout-measured.js';
-import { splitTablePrintDocument } from '../../fixtures/split-table-print.mjs';
+import {
+  multilineSplitTablePrintDocument,
+  splitTablePrintDocument,
+} from '../../fixtures/split-table-print.mjs';
 import { electronBinaryFrom, repoRoot as integrationRepoRoot } from '../../integration/electron-launch.mjs';
 import { countPdfPages, extractPdfText } from './pdf-bytes.mjs';
 
@@ -30,6 +33,17 @@ test('sixteen lead-in paragraphs with a split table and trailing paragraph stay 
 
 test('a ninety-row table with a trailing paragraph estimates three pages', () => {
   const document = splitTablePrintDocument({ paraCount: 0, rowCount: 90 });
+  assert.equal(estimatePrintPageCount(document), 3);
+});
+
+test('a forty-row multiline-cell table estimates three pages', () => {
+  const document = multilineSplitTablePrintDocument({ rowCount: 40 });
+  const measured = simulatePaginatePageCountUnits(document);
+  const tableBlockIndex = document.blocks.findIndex((block) => block.type === 'table');
+  const tableUnits = measured.filter((unit) => unit.blockIndex === tableBlockIndex);
+  assert.equal(tableUnits.length, 40);
+  const tallRows = tableUnits.filter((_, index) => index % 2 === 1);
+  assert.ok(tallRows.every((unit) => unit.height > 26));
   assert.equal(estimatePrintPageCount(document), 3);
 });
 
@@ -57,8 +71,9 @@ test('PDF export includes all table rows and matches the page-count estimate', a
     t.skip(`Electron PDF export did not finish in this environment: ${(result.stderr || result.stdout || 'no output').slice(0, 300)}`);
     return;
   }
-  assert.match(result.stdout ?? '', /ok 12p 30r/);
-  assert.match(result.stdout ?? '', /ok 90p 90r/);
+  assert.match(result.stdout ?? '', /ok 12p-30r/);
+  assert.match(result.stdout ?? '', /ok 0p-90r/);
+  assert.match(result.stdout ?? '', /ok multiline-40r/);
 });
 
 test('PDF bytes include row markers without pdfinfo', () => {

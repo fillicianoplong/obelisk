@@ -29,7 +29,15 @@ function marksStyle(marks: JsonObject | undefined): string {
   return parts.length > 0 ? ` style="${parts.join(';')}"` : '';
 }
 
-function wrapMarks(text: string, marks: JsonObject | undefined): string {
+function htmlForPlainText(text: string, marks: JsonObject | undefined): string {
+  const lines = text.split('\n');
+  if (lines.length <= 1) {
+    return wrapMarksSingleLine(text, marks);
+  }
+  return lines.map((line) => wrapMarksSingleLine(line, marks)).join('<br />');
+}
+
+function wrapMarksSingleLine(text: string, marks: JsonObject | undefined): string {
   let html = escapeHtml(text);
   if (!marks) {
     return html;
@@ -61,6 +69,10 @@ function wrapMarks(text: string, marks: JsonObject | undefined): string {
   }
   const style = marksStyle(marks);
   return style.length > 0 ? `<span${style}>${html}</span>` : html;
+}
+
+function wrapMarks(text: string, marks: JsonObject | undefined): string {
+  return htmlForPlainText(text, marks);
 }
 
 export function headerRunsHtml(

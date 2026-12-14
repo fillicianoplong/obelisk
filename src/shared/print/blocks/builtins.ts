@@ -163,7 +163,8 @@ function renderPageBreak(): string {
 
 function cellHtml(cell: TableCell): string {
   if (cell.kind === 'text') {
-    return bodyRunsHtml(cell.content as unknown as import('../../ipc/types.js').JsonValue[]);
+    const inner = bodyRunsHtml(cell.content as unknown as import('../../ipc/types.js').JsonValue[]);
+    return `<div class="print-cell-body">${inner}</div>`;
   }
   return escapeHtml(cell.source);
 }
