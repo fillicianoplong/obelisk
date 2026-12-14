@@ -1011,6 +1011,9 @@ function measureBlock(
       if (tableFitsOnePage) {
         rows[0].spacerAtBlock = true;
       }
+    } else if (tableFitsOnePage) {
+      rows[0].blockFitsOnePage = true;
+      rows[0].blockHeight = tableHeight;
     }
     raw.push(...rows);
     applySheetChildMargins(view, blockIndex, raw, pos, dom);

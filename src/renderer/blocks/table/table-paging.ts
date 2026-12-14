@@ -2,6 +2,18 @@ import type { EditorView } from 'prosemirror-view';
 import type { FlowUnit, PageBox, PageLayout } from '../../editor/layout/paginate.js';
 import { gapAfterUsed, textAreaHeight } from '../../editor/layout/paginate.js';
 
+const BAND_SLACK_PX = 1;
+
+function rowWithinContentBand(
+  rowTop: number,
+  band: { top: number; bottom: number } | undefined,
+): boolean {
+  if (band === undefined) {
+    return false;
+  }
+  return rowTop >= band.top - BAND_SLACK_PX && rowTop < band.bottom - BAND_SLACK_PX;
+}
+
 function pageBands(box: PageBox, pageCount: number, canvas: HTMLElement): { top: number; bottom: number }[] {
   const frames = canvas.querySelectorAll<HTMLElement>('.page-frame');
   const bands: { top: number; bottom: number }[] = [];
@@ -134,17 +146,16 @@ export function applyTablePageFlow(
       const firstPage = layout.unitPage[first.index] ?? 0;
       const band0 = bands[0];
       const rowTop = firstTr.getBoundingClientRect().top;
-      const pastContent = band0 !== undefined && rowTop >= band0.bottom - 1;
-      if (!blockHasPageGapWidget(layout, offset) && (firstPage > 0 || pastContent)) {
-        const targetBand = firstPage > 0 ? bands[firstPage] : bands[1];
-        let height = targetBand === undefined
-          ? 0
-          : Math.max(0, Math.ceil(targetBand.top - rowTop));
-        if (height < 1 && firstPage > 0) {
-          const pageBefore = firstPage - 1;
-          const used = usedOnPageBeforeUnit(units, layout.unitPage, first.index, pageBefore);
-          height = spacerHeightForBreak(used, box);
-        }
+      const targetBand = firstPage > 0 ? bands[firstPage] : undefined;
+      const pastContent = band0 !== undefined && rowTop >= band0.bottom - BAND_SLACK_PX;
+      const bandForLeading = firstPage > 0 ? targetBand : pastContent ? bands[1] : undefined;
+      if (
+        !blockHasPageGapWidget(layout, offset)
+        && bandForLeading !== undefined
+        && !rowWithinContentBand(rowTop, bandForLeading)
+        && rowTop < bandForLeading.top - BAND_SLACK_PX
+      ) {
+        const height = Math.max(0, Math.ceil(bandForLeading.top - rowTop));
         insertSpacerRow(body, firstTr, height, doc);
       }
     }
