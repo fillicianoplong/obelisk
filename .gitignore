@@ -12,3 +12,4 @@ tests/visual/output/
 tests/fixtures/hostile/
 *.log
 *.pfx
+split-table-*.pdf

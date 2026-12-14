@@ -60,7 +60,6 @@ export interface PageLayoutReport {
 export interface PaginationHost {
   getMode: () => 'pages' | 'pageless';
   getBox: () => PageBox;
-  getDocumentPageCount?: () => number | undefined;
   onLayout: (report: PageLayoutReport) => void;
 }
 
@@ -459,12 +458,11 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
       layout,
     });
   }
-  const page = pageIndexAt(units, layout.unitPage, view.state.selection.head) + 1;
-  const documentPages = host.getDocumentPageCount?.();
-  const pageCount = Math.max(
+  const page = Math.min(
+    pageIndexAt(units, layout.unitPage, view.state.selection.head) + 1,
     layout.pageCount,
-    typeof documentPages === 'number' && documentPages > 0 ? documentPages : layout.pageCount,
   );
+  const pageCount = layout.pageCount;
   const label = pageCountLabel(page, pageCount);
   const signature = decorationSignature(mode, layout);
   const previous = paginationKey.getState(view.state) ?? EMPTY;
