@@ -319,6 +319,12 @@ export class DrawingToolbar {
         return;
       }
       if (this.root.contains(target)) {
+        const onInk = [...this.hosts.values()].some((host) => host.contains(target))
+          || [...this.menus.values()].some((menu) => menu.contains(target));
+        if (onInk) {
+          return;
+        }
+        this.setPopover(null);
         return;
       }
       for (const menu of this.menus.values()) {

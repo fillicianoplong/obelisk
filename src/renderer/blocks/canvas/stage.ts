@@ -11,7 +11,7 @@ import {
 } from '../../../shared/canvas/model.js';
 import { shapeOutline, type DiagramShape, type ShapeKind } from '../../../shared/diagram/shape-model.js';
 import { DEFAULT_INK, DEFAULT_PEN_SIZE, isHighlighterStroke } from '../../../shared/drawing/strokes.js';
-import { pageThemeIsDark } from '../../../shared/drawing/colors.js';
+import { pageThemeIsDark, strokeDisplayColor } from '../../../shared/drawing/colors.js';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
 import { activeImageStore, assetFromRawBytes } from '../image/assets.js';
 import { newBlockId } from '../../editor/block-id.js';
@@ -80,6 +80,8 @@ export class CanvasStage {
 
   private readonly blobUrls: string[] = [];
 
+  private readonly themeObserver: MutationObserver;
+
   constructor(options: CanvasStageOptions) {
     this.options = options;
     this.stage = document.createElement('div');
@@ -113,6 +115,16 @@ export class CanvasStage {
     this.stage.addEventListener('pointerdown', (event) => this.onPointerDown(event));
     this.stage.addEventListener('dblclick', (event) => this.onDoubleClick(event));
     this.bindImageDrop();
+    this.themeObserver = new MutationObserver(() => {
+      const body = this.options.readBody();
+      if (body !== null) {
+        this.paintScene(body);
+      }
+    });
+    this.themeObserver.observe(this.stage.ownerDocument.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
   }
 
   getSelectedObjectId(): string | null {
@@ -147,6 +159,7 @@ export class CanvasStage {
   }
 
   destroy(): void {
+    this.themeObserver.disconnect();
     for (const url of this.blobUrls) {
       URL.revokeObjectURL(url);
     }
@@ -250,15 +263,12 @@ export class CanvasStage {
       const path = doc.createElementNS(SVG_NS, 'polyline');
       path.setAttribute('points', object.points.map((point) => `${point.x},${point.y}`).join(' '));
       path.setAttribute('fill', 'none');
-      path.setAttribute('stroke', object.color);
+      path.setAttribute('stroke', strokeDisplayColor(object.color, dark));
       path.setAttribute('stroke-width', String(object.width));
       path.setAttribute('stroke-linecap', 'round');
       path.setAttribute('stroke-linejoin', 'round');
       if (object.highlighter === true || isHighlighterStroke({ color: object.color, highlighter: object.highlighter })) {
         path.setAttribute('opacity', '0.45');
-      }
-      if (dark && object.color.toLowerCase() === '#000000') {
-        path.setAttribute('stroke', '#E8E8E8');
       }
       return path;
     }
@@ -269,7 +279,8 @@ export class CanvasStage {
       line.setAttribute('y1', String(object.y1));
       line.setAttribute('x2', String(object.x2));
       line.setAttribute('y2', String(object.y2));
-      line.setAttribute('stroke', object.stroke);
+      const shown = strokeDisplayColor(object.stroke, dark);
+      line.setAttribute('stroke', shown);
       line.setAttribute('stroke-width', String(object.strokeWidth));
       group.append(line);
       if (object.label.length > 0) {
@@ -277,6 +288,7 @@ export class CanvasStage {
         label.setAttribute('x', String((object.x1 + object.x2) / 2));
         label.setAttribute('y', String((object.y1 + object.y2) / 2));
         label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('fill', shown);
         label.textContent = object.label;
         group.append(label);
       }
@@ -305,10 +317,11 @@ export class CanvasStage {
       }
       return image;
     }
-    return this.paintShape(doc, object);
+    return this.paintShape(doc, object, dark);
   }
 
-  private paintShape(doc: Document, object: CanvasShapeObject | CanvasTextObject): SVGElement {
+  private paintShape(doc: Document, object: CanvasShapeObject | CanvasTextObject, dark: boolean): SVGElement {
+    const storedStroke = object.kind === 'text' ? object.textColor : object.stroke;
     const asShape: DiagramShape = {
       id: object.id,
       kind: object.kind === 'text' ? 'text' : object.shape,
@@ -318,7 +331,7 @@ export class CanvasStage {
       height: object.height,
       text: object.text,
       fill: object.fill,
-      stroke: object.kind === 'text' ? object.textColor : object.stroke,
+      stroke: strokeDisplayColor(storedStroke, dark),
       textColor: object.textColor,
     };
     const group = doc.createElementNS(SVG_NS, 'g');
@@ -442,6 +455,9 @@ export class CanvasStage {
 
   private onPointerDown(event: PointerEvent): void {
     if (event.button !== 0 || this.textEditor.contains(event.target as Node)) {
+      return;
+    }
+    if (event.detail > 1) {
       return;
     }
     const point = this.pointer(event);

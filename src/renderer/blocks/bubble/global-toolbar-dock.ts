@@ -1,3 +1,5 @@
+import { bubbleLayoutPaused } from './bubble-pointer-lock.js';
+
 const ROW_SELECTOR = '[data-global-toolbar-row]';
 
 export function globalToolbarEnabled(doc: Document): boolean {
@@ -11,6 +13,9 @@ function toolbarRow(doc: Document): HTMLElement | null {
 
 /** Keep a bubble in the document when it leaves the row, so it can dock again. */
 export function parkBubble(root: HTMLElement): void {
+  if (bubbleLayoutPaused()) {
+    return;
+  }
   root.classList.remove('bubble--docked', 'bubble--shown');
   root.classList.add('bubble--parked');
   const doc = root.ownerDocument;
@@ -20,6 +25,9 @@ export function parkBubble(root: HTMLElement): void {
 }
 
 export function dockBubbleRoot(root: HTMLElement, keep: HTMLElement | null = null): boolean {
+  if (bubbleLayoutPaused()) {
+    return false;
+  }
   const doc = root.ownerDocument;
   if (!globalToolbarEnabled(doc)) {
     return false;

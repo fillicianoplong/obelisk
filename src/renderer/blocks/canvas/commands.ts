@@ -15,7 +15,7 @@ import { parseCanvasPayload } from './document.js';
 import { NodeSelection } from 'prosemirror-state';
 import type { StoredImageAsset } from '../image/assets.js';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
-import { canvasImageObject, canvasSignatureObject, visibleCanvasCenter, type CanvasPoint } from './placement.js';
+import { addCanvasObject, canvasImageObject, canvasSignatureObject, visibleCanvasCenter, type CanvasPoint } from './placement.js';
 import { canvasObjectSelection, clearArmedCanvas, peekArmedCanvas } from './selection.js';
 
 function insertAfterIndex(tr: Transaction, after: number | undefined): number {
@@ -233,11 +233,15 @@ export function insertCanvasImageAssetCommand(
       return false;
     }
     const imageObject = canvasImageObject(body, asset, at);
-    const tr = replaceCanvasPayload(state.tr, blockIndex, {
+    const next = at === undefined ? addCanvasObject(body, imageObject) : {
       ...body,
-      width: body.width,
-      height: body.height,
       objects: [...body.objects, imageObject],
+    };
+    const tr = replaceCanvasPayload(state.tr, blockIndex, {
+      width: next.width,
+      height: next.height,
+      grid: body.grid,
+      objects: next.objects,
     });
     if (dispatch) {
       dispatch(tr);
