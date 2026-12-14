@@ -75,6 +75,8 @@ p.print-block, blockquote.print-block {
   margin: 0 0 8pt;
   table-layout: fixed;
   width: 100%;
+  break-inside: auto;
+  page-break-inside: auto;
 }
 .print-table th,
 .print-table td {
@@ -82,10 +84,15 @@ p.print-block, blockquote.print-block {
   padding: 6px 8px !important;
   vertical-align: top;
   word-break: break-word;
+  min-height: 1.5em;
 }
 .print-table tr {
   break-inside: avoid;
   page-break-inside: avoid;
+}
+.print-table tbody {
+  break-inside: auto;
+  page-break-inside: auto;
 }
 .print-table th {
   background: #EEF1F5 !important;
@@ -136,6 +143,14 @@ ${printListIndentCss()}
   html, body, .print-sheet, .print-flow-body {
     background: ${PRINT_COLORS.paper} !important;
     color: ${PRINT_COLORS.text} !important;
+  }
+  .print-table {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+  .print-table tbody {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
   }
   .page-flow-spacer,
   .column-page-spacer {

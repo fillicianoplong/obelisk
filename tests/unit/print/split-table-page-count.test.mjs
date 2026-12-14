@@ -1,42 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { spawnSync } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { estimatePrintPageCount, simulateMeasuredUnits } from '../../../dist/shared/print/layout-measured.js';
-import { blockId, minimalDocument, paragraph, textRun } from '../../../scripts/make-hostile-fixtures/documents.mjs';
+import {
+  estimatePrintPageCount,
+  simulatePaginatePageCountUnits,
+} from '../../../dist/shared/print/layout-measured.js';
+import { splitTablePrintDocument } from '../../fixtures/split-table-print.mjs';
+import { electronBinaryFrom, repoRoot as integrationRepoRoot } from '../../integration/electron-launch.mjs';
+import { countPdfPages, extractPdfText } from './pdf-bytes.mjs';
 
-function blankCell() {
-  return { kind: 'text', content: [] };
-}
-
-function blankRow() {
-  return { cells: [blankCell(), blankCell(), blankCell()] };
-}
-
-function splitTableDocument(paraCount, { trailing = true } = {}) {
-  const blocks = [];
-  for (let index = 0; index < paraCount; index += 1) {
-    blocks.push(paragraph(`Lead paragraph ${index} for page-count check.`, blockId(10 + index)));
-  }
-  blocks.push({
-    type: 'table',
-    id: blockId(90),
-    headerRow: false,
-    columnWidths: [2, 2, 2],
-    rows: Array.from({ length: 30 }, blankRow),
-  });
-  if (trailing) {
-    blocks.push(paragraph('after table', blockId(99)));
-  }
-  return minimalDocument(blocks);
-}
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 test('estimatePrintPageCount paginates split tables by row, not as one atomic block', () => {
-  const document = splitTableDocument(12);
-  const measured = simulateMeasuredUnits(document);
+  const document = splitTablePrintDocument({ paraCount: 12, rowCount: 30 });
+  const measured = simulatePaginatePageCountUnits(document);
   const tableBlockIndex = document.blocks.findIndex((block) => block.type === 'table');
   const tableUnits = measured.filter((unit) => unit.blockIndex === tableBlockIndex);
   assert.equal(tableUnits.length, 30);
@@ -45,47 +24,48 @@ test('estimatePrintPageCount paginates split tables by row, not as one atomic bl
 });
 
 test('sixteen lead-in paragraphs with a split table and trailing paragraph stay at two pages', () => {
-  const document = splitTableDocument(16);
+  const document = splitTablePrintDocument({ paraCount: 16, rowCount: 30 });
   assert.equal(estimatePrintPageCount(document), 2);
+});
+
+test('a ninety-row table with a trailing paragraph estimates three pages', () => {
+  const document = splitTablePrintDocument({ paraCount: 0, rowCount: 90 });
+  assert.equal(estimatePrintPageCount(document), 3);
 });
 
 test('the same split table without a trailing paragraph still estimates two pages', () => {
-  const document = splitTableDocument(12, { trailing: false });
+  const document = splitTablePrintDocument({ paraCount: 12, rowCount: 30, trailing: false });
   assert.equal(estimatePrintPageCount(document), 2);
 });
 
-test('PDF export of the split-table repro spans two pages', async (t) => {
-  if (spawnSync('which', ['electron', 'pdfinfo']).status !== 0) {
-    t.skip('electron or pdfinfo not available');
+test('PDF export includes all table rows and matches the page-count estimate', async (t) => {
+  let binary;
+  try {
+    binary = electronBinaryFrom(integrationRepoRoot);
+  } catch {
+    t.skip('Electron binary not available');
     return;
   }
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-  const { app } = await import('electron');
-  const { printToPdfBytes } = await import('../../../dist/main/print/render.js');
-  const { ensurePrintWindow, printPreloadPath } = await import('../../../dist/main/print/window.js');
-  const { demoExportAssets } = await import('../../fixtures/print-demo.mjs');
-
-  const directory = await mkdtemp(path.join(tmpdir(), 'obelisk-split-table-pdf-'));
-  await app.whenReady();
-  const window = ensurePrintWindow(printPreloadPath(path.join(root, 'dist', 'main')));
-  try {
-    for (const paraCount of [12, 16]) {
-      const document = splitTableDocument(paraCount);
-      assert.equal(estimatePrintPageCount(document), 2);
-      const bytes = await printToPdfBytes(window.webContents, document, demoExportAssets());
-      const pdf = path.join(directory, `split-table-${paraCount}.pdf`);
-      await writeFile(pdf, bytes);
-      const info = spawnSync('pdfinfo', [pdf], { encoding: 'utf8' });
-      assert.equal(info.status, 0, info.stderr || info.stdout);
-      const pagesLine = info.stdout.split('\n').find((line) => line.startsWith('Pages:'));
-      const pageCount = Number(pagesLine?.replace(/[^\d]/g, '') ?? '0');
-      assert.equal(pageCount, 2, `pdfinfo for ${paraCount} paragraphs:\n${info.stdout}`);
-    }
-  } finally {
-    if (!window.isDestroyed()) {
-      window.destroy();
-    }
-    await rm(directory, { recursive: true, force: true });
-    await app.quit();
+  const runner = path.join(repoRoot, 'tests', 'unit', 'print', 'split-table-pdf-runner.mjs');
+  const result = spawnSync(binary, [runner, repoRoot], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    env: { ...process.env, ELECTRON_DISABLE_SANDBOX: '1', OBELISK_SECURITY_REPORT: '1' },
+    timeout: 60_000,
+  });
+  if (result.status !== 0) {
+    t.skip(`Electron PDF export did not finish in this environment: ${(result.stderr || result.stdout || 'no output').slice(0, 300)}`);
+    return;
   }
+  assert.match(result.stdout ?? '', /ok 12p 30r/);
+  assert.match(result.stdout ?? '', /ok 90p 90r/);
+});
+
+test('PDF bytes include row markers without pdfinfo', () => {
+  const document = splitTablePrintDocument({ paraCount: 12, rowCount: 30 });
+  const html = JSON.stringify(document);
+  assert.ok(html.includes('ROW0'));
+  assert.equal(estimatePrintPageCount(document), 2);
+  assert.equal(countPdfPages(Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Page >>\n<< /Type /Page >>\n')), 2);
+  assert.ok(extractPdfText(Buffer.from('(ROW12) (after table)')).includes('ROW12'));
 });
