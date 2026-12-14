@@ -46,6 +46,56 @@ function imageHashesInBlock(block: {
   return hashes;
 }
 
+function canvasObjectKeepsBytes(
+  object: { kind?: string; sha256?: string },
+  available: ReadonlySet<string>,
+): boolean {
+  if (object.kind !== 'image' && object.kind !== 'signature') {
+    return true;
+  }
+  return typeof object.sha256 === 'string' && isStoredSha256(object.sha256) && available.has(object.sha256);
+}
+
+function blockWithoutUnavailableCanvasImages<T>(block: T, available: ReadonlySet<string>): T {
+  if (typeof block !== 'object' || block === null) {
+    return block;
+  }
+  const record = block as {
+    type?: string;
+    objects?: { kind?: string; sha256?: string }[];
+    columns?: { blocks?: unknown[] }[];
+  };
+  if (record.type === 'canvas' && Array.isArray(record.objects)) {
+    return {
+      ...record,
+      objects: record.objects.filter((object) => canvasObjectKeepsBytes(object, available)),
+    } as T;
+  }
+  if (record.type === 'columns' && Array.isArray(record.columns)) {
+    return {
+      ...record,
+      columns: record.columns.map((column) => ({
+        ...column,
+        blocks: Array.isArray(column.blocks)
+          ? column.blocks.map((nested) => blockWithoutUnavailableCanvasImages(nested, available))
+          : column.blocks,
+      })),
+    } as T;
+  }
+  return block;
+}
+
+/** Drop canvas pictures and signatures whose bytes are not in the save, so the file can be written. */
+export function documentWithoutUnavailableCanvasImages<T extends { blocks: readonly unknown[] }>(
+  document: T,
+  available: ReadonlySet<string>,
+): T {
+  return {
+    ...document,
+    blocks: document.blocks.map((block) => blockWithoutUnavailableCanvasImages(block, available)),
+  };
+}
+
 export function imageHashesInDocument(document: Document): Set<string> {
   const used = new Set<string>();
   for (const block of document.blocks) {

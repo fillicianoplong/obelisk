@@ -310,14 +310,21 @@ async function writeOsClipboard(
   view: EditorView,
   payload: { text: string; html: string; blocks?: string },
 ): Promise<void> {
+  const root = view.dom.ownerDocument.documentElement;
   const write = view.dom.ownerDocument.defaultView?.obelisk?.['clipboard:write'];
   if (typeof write !== 'function') {
+    root.dataset.clipboardWrite = 'failed';
     return;
   }
+  root.dataset.clipboardWrite = 'pending';
   try {
-    await write(payload);
+    const result = await write(payload);
+    const status = result !== null && typeof result === 'object' && 'status' in result
+      ? result.status
+      : 'ok';
+    root.dataset.clipboardWrite = status === 'ok' ? 'ready' : 'failed';
   } catch {
-    // A clipboard the page cannot reach leaves execCommand as the only path.
+    root.dataset.clipboardWrite = 'failed';
   }
 }
 

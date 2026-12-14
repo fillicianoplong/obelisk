@@ -4,6 +4,7 @@ import {
   type DiagramCanvas,
   type DiagramShape,
 } from '../diagram/shape-model.js';
+import { isStoredSha256 } from '../images/asset.js';
 import type { Stroke } from '../schema/types.js';
 import type {
   CanvasConnectorObject,
@@ -36,8 +37,15 @@ function num(value: unknown, fallback = 0): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
-function intBox(value: number, min = 0): number {
-  return Math.max(min, Math.round(value));
+function intBox(value: number, min = 0, max = 8000): number {
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function clampAxis(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.min(8000, Math.max(0, value));
 }
 
 function textOf(value: unknown, max: number): string {
@@ -97,19 +105,20 @@ function shapeFromDiagram(
   originY: number,
   scaleX: number,
   scaleY: number,
+  mint: () => string,
 ): CanvasShapeObject {
   return {
     kind: 'shape',
-    id: shape.id,
+    id: idOf(shape.id, mint),
     shape: shape.kind,
     x: intBox(originX + shape.x * scaleX),
     y: intBox(originY + shape.y * scaleY),
     width: intBox(shape.width * scaleX, 8),
     height: intBox(shape.height * scaleY, 8),
-    text: shape.text,
-    fill: shape.fill,
-    stroke: shape.stroke,
-    textColor: shape.textColor,
+    text: textOf(shape.text, 500),
+    fill: colorOf(shape.fill, '#FFFFFF'),
+    stroke: colorOf(shape.stroke, '#1F2630'),
+    textColor: colorOf(shape.textColor, '#1F2630'),
   };
 }
 
@@ -129,14 +138,14 @@ function connectorsFromDiagram(
     }
     connectors.push({
       kind: 'connector',
-      id: connector.id.length > 0 ? connector.id : mint(),
-      x1: originX + geometry.x1 * scaleX,
-      y1: originY + geometry.y1 * scaleY,
-      x2: originX + geometry.x2 * scaleX,
-      y2: originY + geometry.y2 * scaleY,
-      label: connector.label,
-      stroke: connector.stroke,
-      strokeWidth: connector.strokeWidth ?? 2,
+      id: idOf(connector.id, mint),
+      x1: clampAxis(originX + geometry.x1 * scaleX),
+      y1: clampAxis(originY + geometry.y1 * scaleY),
+      x2: clampAxis(originX + geometry.x2 * scaleX),
+      y2: clampAxis(originY + geometry.y2 * scaleY),
+      label: textOf(connector.label, 200),
+      stroke: colorOf(connector.stroke, '#1F2630'),
+      strokeWidth: Math.min(64, Math.max(0.5, connector.strokeWidth ?? 2)),
       arrow: connector.arrow ?? 'end',
     });
   }
@@ -213,21 +222,25 @@ function parseFlat(rec: Record<string, unknown>, mint: () => string): CanvasObje
     };
     return connector;
   }
-  if (kind === 'image') {
-    const image: CanvasImageObject = {
-      kind: 'image',
-      id,
-      x: intBox(num(rec.x)),
-      y: intBox(num(rec.y)),
-      width: intBox(num(rec.width, 120), 8),
-      height: intBox(num(rec.height, 80), 8),
-      sha256: typeof rec.sha256 === 'string' ? rec.sha256 : '',
-      alt: textOf(rec.alt, 500),
-      ...(rec.rotation === 90 || rec.rotation === 180 || rec.rotation === 270 ? { rotation: rec.rotation } : {}),
-    };
-    return image;
-  }
-  if (kind === 'signature') {
+  if (kind === 'image' || kind === 'signature') {
+    const sha256 = typeof rec.sha256 === 'string' ? rec.sha256 : '';
+    if (!isStoredSha256(sha256)) {
+      return null;
+    }
+    if (kind === 'image') {
+      const image: CanvasImageObject = {
+        kind: 'image',
+        id,
+        x: intBox(num(rec.x)),
+        y: intBox(num(rec.y)),
+        width: intBox(num(rec.width, 120), 8),
+        height: intBox(num(rec.height, 80), 8),
+        sha256,
+        alt: textOf(rec.alt, 500),
+        ...(rec.rotation === 90 || rec.rotation === 180 || rec.rotation === 270 ? { rotation: rec.rotation } : {}),
+      };
+      return image;
+    }
     const signature: CanvasSignatureObject = {
       kind: 'signature',
       id,
@@ -235,7 +248,7 @@ function parseFlat(rec: Record<string, unknown>, mint: () => string): CanvasObje
       y: intBox(num(rec.y)),
       width: intBox(num(rec.width, 180), 8),
       height: intBox(num(rec.height, 64), 8),
-      sha256: typeof rec.sha256 === 'string' ? rec.sha256 : '',
+      sha256,
       ...(rec.rotation === 90 || rec.rotation === 180 || rec.rotation === 270 ? { rotation: rec.rotation } : {}),
     };
     return signature;
@@ -281,7 +294,7 @@ export function flattenCanvasObjects(rawObjects: unknown, mint: () => string): C
       const scaleX = canvas.width > 0 ? boxW / canvas.width : 1;
       const scaleY = canvas.height > 0 ? boxH / canvas.height : 1;
       for (const shape of canvas.shapes) {
-        const next = shapeFromDiagram(shape, originX, originY, scaleX, scaleY);
+        const next = shapeFromDiagram(shape, originX, originY, scaleX, scaleY, mint);
         objects.push(next.shape === 'text'
           ? {
             kind: 'text',

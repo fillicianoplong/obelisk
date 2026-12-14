@@ -5,6 +5,9 @@ import { DEFAULT_SIGNATURE_WIDTH } from '../signature/document.js';
 /** Inserted pictures stay at their pixel size until they would pass half the canvas width. */
 export const CANVAS_IMAGE_WIDTH_FRACTION = 0.5;
 
+/** Gap kept between a newly placed picture and the canvas edge or another object. */
+export const CANVAS_PLACE_MARGIN = 16;
+
 const SIGNATURE_ASPECT = 0.35;
 
 export interface CanvasPixelSize {
@@ -66,14 +69,58 @@ function placeBox(
   return clampBoxOrigin(center.x - width / 2, center.y - height / 2, width, height, canvas);
 }
 
-export function canvasImageObject(
+function boxesSeparated(
+  left: { x: number; y: number; width: number; height: number },
+  right: { x: number; y: number; width: number; height: number },
+  gap: number,
+): boolean {
+  return left.x + left.width + gap <= right.x
+    || right.x + right.width + gap <= left.x
+    || left.y + left.height + gap <= right.y
+    || right.y + right.height + gap <= left.y;
+}
+
+/** First spot from the top-left that keeps `gap` clear of existing objects. */
+export function firstFreeCanvasOrigin(
   canvas: { width: number; height: number },
+  width: number,
+  height: number,
+  objects: readonly CanvasObject[],
+  gap = CANVAS_PLACE_MARGIN,
+): { x: number; y: number } {
+  const maxX = Math.max(0, canvas.width - width);
+  const maxY = Math.max(0, canvas.height - height);
+  const edge = Math.min(gap, maxX, maxY);
+  const occupied = objects.map((object) => canvasItemBounds(object));
+  const step = 8;
+  for (let y = edge; y <= maxY; y += step) {
+    for (let x = edge; x <= maxX; x += step) {
+      const box = { x, y, width, height };
+      if (occupied.every((item) => boxesSeparated(box, item, gap))) {
+        return { x, y };
+      }
+    }
+  }
+  for (let y = 0; y <= maxY; y += step) {
+    for (let x = 0; x <= maxX; x += step) {
+      const box = { x, y, width, height };
+      if (occupied.every((item) => boxesSeparated(box, item, 0))) {
+        return { x, y };
+      }
+    }
+  }
+  return clampBoxOrigin(edge, edge, width, height, canvas);
+}
+
+export function canvasImageObject(
+  canvas: { width: number; height: number; objects?: readonly CanvasObject[] },
   asset: CanvasPixelSize,
   at?: CanvasPoint,
 ): CanvasImageObject {
   const size = fittedCanvasImageSize(canvas, asset);
-  const center = at ?? { x: canvas.width / 2, y: canvas.height / 2 };
-  const origin = placeBox(canvas, size.width, size.height, center);
+  const origin = at === undefined
+    ? firstFreeCanvasOrigin(canvas, size.width, size.height, canvas.objects ?? [])
+    : placeBox(canvas, size.width, size.height, at);
   return {
     kind: 'image',
     id: newBlockId(),
