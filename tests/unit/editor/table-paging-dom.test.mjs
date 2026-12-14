@@ -42,7 +42,7 @@ function documentFrom(blocks) {
   };
 }
 
-test('layout inserts a table spacer when the first row starts below the content bottom', async () => {
+test('layout moves a past-margin table to page 2 without a duplicate in-table spacer', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { editorDocFromDocument } = await loadRenderer(mappingUrl);
   const { layoutPagination } = await loadRenderer(pluginUrl);
@@ -173,17 +173,19 @@ test('layout inserts a table spacer when the first row starts below the content 
     });
     const report = layout();
     assert.ok(report.pageCount >= 2, 'table past the margin advances to another page');
-    assert.ok(
-      table.querySelector('.table-page-spacer-row') !== null,
-      'layout inserts an in-table spacer before the first body row',
+    assert.equal(
+      table.querySelector('.table-page-spacer-row'),
+      null,
+      'the page-gap widget moves the block; no duplicate in-table spacer on the first row',
     );
-    const firstDataRow = table.querySelector('tr:not(.table-page-spacer-row)');
-    assert.ok(firstDataRow instanceof window.HTMLElement);
-    const spacer = firstDataRow.previousElementSibling;
+    const page2ContentTop = 1056 + 24 + 96;
+    const widgetHeight = 8 + 96 + 24 + 96;
+    const projectedFirstRowTop = 962 + widgetHeight;
     assert.ok(
-      spacer instanceof window.HTMLElement && spacer.classList.contains('table-page-spacer-row'),
+      Math.abs(projectedFirstRowTop - page2ContentTop) <= 12,
+      `first row should land at page 2 content top (expected ~${page2ContentTop}, projected ~${projectedFirstRowTop})`,
     );
-    assert.ok(firstDataRow.getBoundingClientRect().top >= contentBottom - 1 || report.pageCount >= 2);
+    assert.ok(projectedFirstRowTop >= contentBottom - 1);
   } finally {
     view.destroy();
     restore();

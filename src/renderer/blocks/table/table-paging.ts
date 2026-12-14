@@ -24,6 +24,12 @@ function spacerHeightForBreak(used: number, box: PageBox): number {
   return gapAfterUsed(used, box);
 }
 
+function blockHasPageGapWidget(layout: PageLayout, blockPos: number): boolean {
+  return layout.spacers.some(
+    (spacer) => spacer.where === 'widget' && spacer.pos === blockPos && spacer.height >= 1,
+  );
+}
+
 /** Remove row spacers inserted on the previous layout pass. */
 export function clearTablePageFlow(view: EditorView): void {
   view.dom.querySelectorAll('.table-page-spacer-row').forEach((row) => {
@@ -129,9 +135,17 @@ export function applyTablePageFlow(
       const band0 = bands[0];
       const rowTop = firstTr.getBoundingClientRect().top;
       const pastContent = band0 !== undefined && rowTop >= band0.bottom - 1;
-      if (firstPage > 0 || pastContent) {
-        const used = usedOnPageBeforeUnit(units, layout.unitPage, first.index, 0);
-        insertSpacerRow(body, firstTr, spacerHeightForBreak(used, box), doc);
+      if (!blockHasPageGapWidget(layout, offset) && (firstPage > 0 || pastContent)) {
+        let height: number;
+        if (pastContent && firstPage === 0) {
+          const nextBand = bands[1];
+          height = nextBand === undefined ? 0 : Math.max(0, Math.ceil(nextBand.top - rowTop));
+        } else {
+          const pageBefore = firstPage > 0 ? firstPage - 1 : 0;
+          const used = usedOnPageBeforeUnit(units, layout.unitPage, first.index, pageBefore);
+          height = spacerHeightForBreak(used, box);
+        }
+        insertSpacerRow(body, firstTr, height, doc);
       }
     }
     for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
