@@ -85,7 +85,8 @@
 
 /* Measure the unpaginated lines. Spacers and break gaps stay out of that pass. */
 .page-sheet.page-measuring .page-flow-spacer,
-.page-sheet.page-measuring .page-break {
+.page-sheet.page-measuring .page-break,
+.page-sheet.page-measuring .table-page-spacer-row {
   display: none !important;
 }
 

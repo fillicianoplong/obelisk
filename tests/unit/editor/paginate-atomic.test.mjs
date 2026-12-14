@@ -208,14 +208,10 @@ test('a table whose first row starts past the content bottom moves to the next p
   assert.equal(layout.spacers[0].pos, 8);
 });
 
-test('a long split table and a trailing paragraph do not report an empty extra page', async () => {
-  const { paginateFlow, contentHighPage } = await loadRenderer(paginateUrl);
-  const page = box();
-  const paraHeight = 28;
-  const rowHeight = 28;
+function unitsForSplitTableDoc(paraCount, rowCount, paraHeight, rowHeight, afterParaHeight) {
   const units = [];
   let pos = 1;
-  for (let index = 0; index < 12; index += 1) {
+  for (let index = 0; index < paraCount; index += 1) {
     units.push({
       pos,
       blockPos: pos,
@@ -227,7 +223,7 @@ test('a long split table and a trailing paragraph do not report an empty extra p
   }
   const tablePos = pos;
   pos += 1;
-  for (let row = 0; row < 30; row += 1) {
+  for (let row = 0; row < rowCount; row += 1) {
     units.push({
       pos: tablePos,
       blockPos: tablePos,
@@ -241,14 +237,26 @@ test('a long split table and a trailing paragraph do not report an empty extra p
   units.push({
     pos,
     blockPos: pos,
-    height: 24,
+    height: afterParaHeight,
     kind: 'line',
     startsBlock: true,
   });
-  const layout = paginateFlow(units, page);
-  assert.equal(contentHighPage(units, layout.unitPage), 1);
+  return units;
+}
+
+test('a long split table and a trailing paragraph do not report an empty extra page', async () => {
+  const { paginateFlow } = await loadRenderer(paginateUrl);
+  const page = box();
+  const layout = paginateFlow(unitsForSplitTableDoc(12, 30, 28, 28, 24), page);
   assert.equal(layout.pageCount, 2);
   assert.equal(layout.unitPage.at(-1), 1, 'trailing paragraph stays on the last content page');
+});
+
+test('sixteen lead-in paragraphs with a split table still use two pages', async () => {
+  const { paginateFlow } = await loadRenderer(paginateUrl);
+  const page = box();
+  const layout = paginateFlow(unitsForSplitTableDoc(16, 30, 28, 28, 24), page);
+  assert.equal(layout.pageCount, 2);
 });
 
 test('a multi-row table breaks between rows before the bottom margin', async () => {
