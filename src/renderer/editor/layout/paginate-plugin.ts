@@ -9,6 +9,7 @@ import {
   pointerOverBlockContentBox,
   posAtCoordsForEditor,
 } from './page-pointer.js';
+import { dispatchTextblockBlankCaret } from './page-pointer.js';
 import { pointerHitsTextInk } from './text-ink-pointer.js';
 import { requestShellBandEdit, requestShellBandSelect } from '../editor-command-event.js';
 import { pageBreakIndexAtClientPoint, pageZoomFactorForView } from '../page-break-pointer.js';
@@ -293,14 +294,18 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           if (!node.isTextblock && !pointerPosInListItem(view.state.doc, index, hit.pos)) {
             return false;
           }
-          const onInk = pointerHitsTextInk(view, event.clientX, event.clientY, hit.pos);
-          if (node.isTextblock && !onInk) {
-            const tr = selectBlockByIndex(view.state, index, false);
-            if (tr !== null) {
-              event.preventDefault();
-              view.dispatch(tr.setMeta('pointer', true).setMeta('blockHandleKeep', true));
-              view.focus();
+          if (node.isTextblock && !pointerHitsTextInk(view, event.clientX, event.clientY, hit.pos)) {
+            const { doc } = view.state;
+            if (!dispatchTextblockBlankCaret(view, event.clientX, event.clientY, hit.pos)) {
+              try {
+                view.dispatch(view.state.tr
+                  .setSelection(TextSelection.create(doc, hit.pos))
+                  .setMeta('pointer', true));
+              } catch {
+                return false;
+              }
             }
+            event.preventDefault();
             return true;
           }
           const { doc } = view.state;
