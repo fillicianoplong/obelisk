@@ -18,6 +18,7 @@ import { pointerPosInListItem } from '../structured-block-caret.js';
 import { caretLineVisible } from '../../../shared/zoom.js';
 import type { FlowUnit, LayoutSpacer, PageBox, PageLayout } from './paginate.js';
 import { applyColumnPageFlow, clearColumnPageFlow } from '../../blocks/columns/column-paging.js';
+import { applyTablePageFlow, clearTablePageFlow } from '../../blocks/table/table-paging.js';
 import {
   type BlockSegment,
   caretBlockIndex,
@@ -414,6 +415,7 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
   const boxKey = `${layoutBox.pageWidth}:${layoutBox.pageHeight}:${layoutBox.marginTop}:${layoutBox.marginRight}:${layoutBox.marginBottom}:${layoutBox.marginLeft}:${layoutBox.gap}:${zoomFactor}`;
   const hasColumns = view.dom.querySelector('.columns-block') !== null;
   clearColumnPageFlow(view);
+  clearTablePageFlow(view);
   let units: FlowUnit[];
   let layout: ReturnType<typeof paginateFlow>;
   const cached = caches.get(view);
@@ -431,7 +433,14 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
     layout = cached.layout;
   } else {
     // Column rows reflow across pages, so a document with columns is always measured in full.
-    const reusable = hasColumns || cached?.boxKey !== boxKey || breakCountChanged ? undefined : cached;
+    const structureUnchanged = cached !== undefined
+      && docStructureUnchanged(cached.doc, view.state.doc);
+    const reusable = hasColumns
+      || cached?.boxKey !== boxKey
+      || breakCountChanged
+      || !structureUnchanged
+      ? undefined
+      : cached;
     let measured = measureFlow(view, layoutBox, reusable, view.state.selection.head, zoomFactor);
     if (mode === 'pages' && hasColumns) {
       const initial = paginateFlow(measured.units, layoutBox);
@@ -488,10 +497,16 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
         .setMeta(paginationKey, next));
       host.onLayout({ pageCount, page, label });
     }
-    if (mode === 'pages' && hasColumns) {
-      applyColumnPageFlow(view, box, layout.pageCount, mode);
+    if (mode === 'pages') {
+      if (hasColumns) {
+        applyColumnPageFlow(view, box, layout.pageCount, mode);
+      } else {
+        clearColumnPageFlow(view);
+      }
+      applyTablePageFlow(view, box, layout, units);
     } else {
       clearColumnPageFlow(view);
+      clearTablePageFlow(view);
     }
     return { pageCount, page, label };
   } finally {
@@ -534,7 +549,8 @@ export function paginationWidgetPos(doc: ProseNode, pos: number): number | null 
   for (let depth = $pos.depth; depth > 0; depth -= 1) {
     const name = $pos.node(depth).type.name;
     if (name === 'code_block') {
-      return $pos.before(depth);
+      const blockStart = $pos.before(depth);
+      return pos > blockStart ? pos : blockStart;
     }
     if (name === 'list_item' || name === 'checklist_item') {
       // Gap widgets cannot be direct children of <ul>/<ol>; place them inside the item.
@@ -737,6 +753,8 @@ function measureFlow(
     const padTop = style === undefined ? 0 : Number.parseFloat(style.paddingTop) || 0;
     const contentTop = sheet.getBoundingClientRect().top + padTop;
     const blockCount = view.state.doc.childCount;
+    const structureUnchanged = cached !== undefined
+      && docStructureUnchanged(cached.doc, view.state.doc);
     const fromBlockIndex = cached !== undefined && !cached.doc.eq(view.state.doc)
       ? firstChangedBlockIndex(cached.doc, view.state.doc)
       : 0;
@@ -754,6 +772,7 @@ function measureFlow(
     const incremental = fromBlockIndex > 0
       && cached !== undefined
       && !cached.doc.eq(view.state.doc)
+      && structureUnchanged
       && reuse;
     if (incremental) {
       let runningCursor = initialCursor;
@@ -865,6 +884,8 @@ export function flowUnitsFromRaw(view: EditorView, raw: RawUnit[], startCursor: 
       spacerAtBlock: item.spacerAtBlock,
       blockFitsOnePage: item.blockFitsOnePage,
       blockHeight: item.blockHeight,
+      tableInternal: item.tableInternal,
+      tableRowIndex: item.tableRowIndex,
     });
     if (bottom > cursor) {
       cursor = bottom;
