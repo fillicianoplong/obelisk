@@ -3,6 +3,9 @@ import { CSS_PX_PER_INCH } from './pagination.js';
 
 export const PRINT_FONT_SIZE_PT = 12;
 export const PRINT_LINE_HEIGHT_PX = Math.round((PRINT_FONT_SIZE_PT * CSS_PX_PER_INCH) / 72 * 1.5);
+/** Matches estimateBlockHeight table row sizing (rows * PRINT_TABLE_ROW_HEIGHT_PX + margin). */
+export const PRINT_TABLE_ROW_HEIGHT_PX = 28;
+export const PRINT_TABLE_BLOCK_MARGIN_PX = 12;
 export const PRINT_HEADER_BAND_PX = Math.round(HEADER_OFFSET_IN * CSS_PX_PER_INCH);
 export const PRINT_FOOTER_BAND_PX = Math.round(HEADER_OFFSET_IN * CSS_PX_PER_INCH);
 

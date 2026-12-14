@@ -30,6 +30,8 @@ export interface FlowUnit {
   height: number;
   kind: 'line' | 'page-break';
   startsBlock: boolean;
+  tableInternal?: boolean;
+  tableRowIndex?: number;
 }
 
 export interface LayoutSpacer {
@@ -92,6 +94,29 @@ function gapAfterUsed(used: number, box: PageBox): number {
   return remain + box.marginBottom + box.gap + box.marginTop;
 }
 
+function unitOverflowsPage(used: number, height: number, limit: number): boolean {
+  return used > TEXT_SLACK_PX && used + height > limit + TEXT_SLACK_PX;
+}
+
+function contentHighPage(units: readonly FlowUnit[], unitPage: readonly number[]): number {
+  let high = 0;
+  for (let index = 0; index < units.length; index += 1) {
+    const unit = units[index];
+    const onPage = unitPage[index];
+    if (unit === undefined || onPage === undefined) {
+      continue;
+    }
+    if (unit.kind === 'page-break') {
+      high = Math.max(high, onPage);
+      continue;
+    }
+    if (unit.height > TEXT_SLACK_PX) {
+      high = Math.max(high, onPage);
+    }
+  }
+  return high;
+}
+
 export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayout {
   const limit = textAreaHeight(box);
   const spacers: LayoutSpacer[] = [];
@@ -116,7 +141,16 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
       unitPage.push(page);
       continue;
     }
-    if (used > TEXT_SLACK_PX && used + height > limit + TEXT_SLACK_PX) {
+    if (unit.tableInternal === true) {
+      if (unitOverflowsPage(used, height, limit)) {
+        page += 1;
+        used = 0;
+      }
+      unitPage.push(page);
+      used += height;
+      continue;
+    }
+    if (unitOverflowsPage(used, height, limit)) {
       advance(unit.startsBlock ? unit.blockPos : unit.pos, 'widget');
     }
     unitPage.push(page);
@@ -124,7 +158,7 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
   }
 
   return {
-    pageCount: page + 1,
+    pageCount: contentHighPage(units, unitPage) + 1,
     spacers,
     unitPage,
   };
