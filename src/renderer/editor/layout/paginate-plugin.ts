@@ -886,6 +886,7 @@ export function flowUnitsFromRaw(view: EditorView, raw: RawUnit[], startCursor: 
       blockHeight: item.blockHeight,
       tableInternal: item.tableInternal,
       tableRowIndex: item.tableRowIndex,
+      tableStartsPastPageContent: item.tableStartsPastPageContent,
     });
     if (bottom > cursor) {
       cursor = bottom;
@@ -970,7 +971,12 @@ function measureBlock(
   }
   const structuredType = structuredBlockType(node);
   if (structuredType === 'table') {
-    const rows = measureTableRows(dom, pos);
+    const sheet = view.dom;
+    const sheetStyle = sheet.ownerDocument.defaultView?.getComputedStyle(sheet);
+    const padTop = sheetStyle === undefined ? 0 : Number.parseFloat(sheetStyle.paddingTop) || 0;
+    const contentTop = sheet.getBoundingClientRect().top + padTop;
+    const pageContentBottom = contentTop + textAreaHeight(box) * heightScale;
+    const rows = measureTableRows(dom, pos, pageContentBottom);
     const tableRect = dom.getBoundingClientRect();
     const tableMargins = blockMarginInsetsPx(dom);
     const tableHeight = tableRect.height / heightScale + tableMargins.top + tableMargins.bottom;

@@ -44,6 +44,8 @@ export interface FlowUnit {
   tableInternal?: boolean;
   /** 0-based row index within a table block. */
   tableRowIndex?: number;
+  /** First table row already sits below the page text band (margin overflow). */
+  tableStartsPastPageContent?: boolean;
   /** A page break sits after the space below the block before it; that space fills the page first. */
   leadingMargin?: number;
   /** The whole block is one unit (image, table row, short code block, etc.). */
@@ -256,7 +258,14 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
       advance(breakPosForUnit(unit));
     }
     if (unit.columnsInternal === true || unit.tableInternal === true) {
-      if (unitOverflowsPage(used, height, limit)) {
+      const firstTableRow = unit.tableInternal === true && unit.tableRowIndex === 0;
+      const moveTableBlock = firstTableRow && (
+        unit.tableStartsPastPageContent === true
+        || unitOverflowsPage(used, height, limit)
+      );
+      if (moveTableBlock) {
+        advance(breakPosForUnit(unit));
+      } else if (unitOverflowsPage(used, height, limit)) {
         page += 1;
         used = 0;
       }

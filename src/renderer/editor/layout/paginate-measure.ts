@@ -23,6 +23,7 @@ export interface RawFlowUnit {
   columnsInternal?: boolean;
   tableInternal?: boolean;
   tableRowIndex?: number;
+  tableStartsPastPageContent?: boolean;
   atomic?: boolean;
   spacerAtBlock?: boolean;
   blockFitsOnePage?: boolean;
@@ -78,6 +79,7 @@ export function measureElementBand(
 export function measureTableRows(
   dom: HTMLElement,
   blockPos: number,
+  pageContentBottom: number | null,
 ): RawFlowUnit[] {
   const raw: RawFlowUnit[] = [];
   const rows = dom.querySelectorAll('.obelisk-table tr');
@@ -87,6 +89,10 @@ export function measureTableRows(
       return;
     }
     const rect = row.getBoundingClientRect();
+    const startsPastContent = index === 0
+      && multiRow
+      && pageContentBottom !== null
+      && rect.top >= pageContentBottom - 1;
     raw.push({
       kind: 'line',
       pos: blockPos,
@@ -95,9 +101,10 @@ export function measureTableRows(
       bottom: rect.bottom,
       startsBlock: index === 0,
       atomic: multiRow ? false : true,
-      spacerAtBlock: multiRow ? undefined : true,
+      spacerAtBlock: multiRow && index === 0 ? true : multiRow ? undefined : true,
       tableInternal: multiRow ? true : undefined,
       tableRowIndex: multiRow ? index : undefined,
+      tableStartsPastPageContent: startsPastContent ? true : undefined,
     });
   });
   if (raw.length === 0) {
