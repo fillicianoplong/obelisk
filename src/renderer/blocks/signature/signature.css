@@ -24,6 +24,13 @@ html[data-theme='dark'] .signature-block-img {
   background: var(--color-surface-page);
   border: 1px solid color-mix(in srgb, var(--color-text-primary) 18%, transparent);
   box-sizing: border-box;
+  filter: invert(1);
+}
+
+@media print {
+  html[data-theme='dark'] .signature-block-img {
+    filter: none;
+  }
 }
 
 .signature-block-line {

@@ -15,13 +15,13 @@ import {
 } from '../electron-launch.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const fullTestObk = path.join(root, 'assets', 'sample-document', 'full-test.obk');
+const fullTestObk = path.join(root, 'tests', 'fixtures', 'layered-sample.obk');
 
 const PROBE = `(() => {
   if (document.documentElement.dataset.shellCommands !== 'ready') return null;
   const list = document.querySelector('[role="tablist"]');
   const tab = list?.querySelector('[role="tab"]');
-  if (tab?.getAttribute('data-title') !== 'full-test.obk') return null;
+  if (tab?.getAttribute('data-title') !== 'layered-sample.obk') return null;
   const editor = document.querySelector('[data-region="page-editor"]');
   const view = editor?.editorView;
   if (!view) return null;

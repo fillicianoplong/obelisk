@@ -118,6 +118,57 @@ export function measureTableRows(
   return raw;
 }
 
+/** Split bands taller than one page into stacked line slices so pagination can break mid-paragraph. */
+export function segmentTallLineRects(
+  rects: DOMRect[],
+  limitCssPx: number,
+  heightScale: number,
+  element?: HTMLElement,
+): DOMRect[] {
+  if (element?.closest('td, th, .table-cell-input') !== null) {
+    return rects;
+  }
+  const scale = Number.isFinite(heightScale) && heightScale > 0 ? heightScale : 1;
+  const lineCss = element === undefined ? 0 : estimatedLineHeightCss(element);
+  const out: DOMRect[] = [];
+  for (const rect of rects) {
+    const cssHeight = rect.height / scale;
+    if (cssHeight <= limitCssPx + 1) {
+      out.push(rect);
+      continue;
+    }
+    const stepCss = lineCss > 0
+      ? Math.min(limitCssPx, lineCss)
+      : limitCssPx;
+    const stepScreen = stepCss * scale;
+    let top = rect.top;
+    const bottom = rect.bottom;
+    while (top < bottom - 0.5) {
+      const nextBottom = Math.min(top + stepScreen, bottom);
+      out.push(new DOMRect(rect.left, top, rect.width, nextBottom - top));
+      top = nextBottom;
+    }
+  }
+  return out;
+}
+
+function estimatedLineHeightCss(element: HTMLElement): number {
+  const view = element.ownerDocument.defaultView;
+  const style = view?.getComputedStyle(element);
+  if (style === undefined) {
+    return 0;
+  }
+  const lineHeight = Number.parseFloat(style.lineHeight);
+  if (Number.isFinite(lineHeight) && lineHeight > 0) {
+    return lineHeight;
+  }
+  const fontSize = Number.parseFloat(style.fontSize);
+  if (Number.isFinite(fontSize) && fontSize > 0) {
+    return fontSize * 1.2;
+  }
+  return 0;
+}
+
 export function measureCodeBlockLines(
   pre: HTMLElement,
   contentStart: number,

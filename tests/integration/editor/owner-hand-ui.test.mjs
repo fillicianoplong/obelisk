@@ -74,28 +74,35 @@ async function click(client, point, button = 'left') {
   await sleep(80);
 }
 
-test('insert table leaves the caret in a new paragraph below', { timeout: 90_000 }, async (t) => {
+test('insert table focuses the first cell without a trailing paragraph', { timeout: 90_000 }, async (t) => {
   const client = await launchEditor(t);
   await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('insert-table')`);
   await sleep(200);
   const state = await evaluate(client, `(() => {
     const view = document.querySelector('[data-region="page-editor"]').editorView;
-  const sel = view.state.selection;
-    const index = sel.$from.index(0);
-    const block = view.state.doc.child(index);
-    const prev = index > 0 ? view.state.doc.child(index - 1).type.name : null;
-    const prevBlockType = index > 0 ? view.state.doc.child(index - 1).attrs.blockType : null;
+    const tableIndex = [...Array(view.state.doc.childCount)].findIndex(
+      (_, i) => view.state.doc.child(i).attrs.blockType === 'table',
+    );
+    const last = view.state.doc.child(view.state.doc.childCount - 1);
+    const tableSel = view.state.plugins
+      .map((plugin) => plugin.getState(view.state))
+      .find((state) => state && 'active' in state && 'anchor' in state);
+    const cell = view.dom.querySelector('[data-table-cell][data-selected="true"]')
+      ?? view.dom.querySelector('.table-cell-input:focus')
+      ?? view.dom.querySelector('.table-cell-input');
     return {
-      blockType: block.type.name,
-      prevBlockType,
-      empty: sel.empty,
-      offset: sel.$from.parentOffset,
+      tableIndex,
+      childCount: view.state.doc.childCount,
+      lastBlockType: last.attrs.blockType,
+      activeCell: tableSel?.active ?? null,
+      hasFocusedCell: cell instanceof HTMLElement && document.activeElement === cell,
     };
   })()`);
-  assert.equal(state.prevBlockType, 'table');
-  assert.equal(state.blockType, 'paragraph');
-  assert.equal(state.empty, true);
-  assert.equal(state.offset, 0);
+  assert.ok(state.tableIndex >= 0);
+  assert.equal(state.childCount, state.tableIndex + 1, 'no trailing paragraph after the table');
+  assert.equal(state.lastBlockType, 'table');
+  assert.deepEqual(state.activeCell, { blockIndex: state.tableIndex, row: 0, col: 0 });
+  assert.equal(state.hasFocusedCell, true);
 });
 
 test('grip left click selects the block and does not open Search actions', { timeout: 60_000 }, async (t) => {
@@ -143,12 +150,16 @@ test('drawing colour popover lists saturated primaries', { timeout: 60_000 }, as
   const client = await launchEditor(t);
   await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('insert-drawing')`);
   await sleep(250);
-  const colorBtn = await centerOf(client, '.drawing-block button[aria-label="Colour"]');
-  assert.ok(colorBtn);
+  const stage = await centerOf(client, '.canvas-block .canvas-objects-stage');
+  assert.ok(stage, 'graphics canvas missing');
+  await click(client, stage);
+  await sleep(200);
+  const colorBtn = await centerOf(client, '.bubble[aria-label="Graphics"] button[aria-label="Pen"]');
+  assert.ok(colorBtn, 'pen colour control missing from the graphics toolbar');
   await click(client, colorBtn);
   await sleep(80);
   const swatches = await evaluate(client, `(() => {
-    const nodes = [...document.querySelectorAll('.drawing-block .drawing-popover-swatch')];
+    const nodes = [...document.querySelectorAll('.bubble[aria-label="Graphics"] .bubble-color-swatch, .drawing-popover .bubble-color-swatch')];
     return nodes.map((node) => ({
       label: node.getAttribute('aria-label'),
       bg: node.style.backgroundColor,

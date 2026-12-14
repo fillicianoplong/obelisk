@@ -61,8 +61,19 @@ async function openPage(port, session) {
 
 async function openShortcuts(client) {
   await evaluate(client, `document.querySelector('[data-menu="help"]').click()`);
-  await sleep(150);
-  await evaluate(client, `document.querySelector('[data-item="help-shortcuts"]').click()`);
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const opened = await evaluate(
+      client,
+      `(() => {
+        const item = document.querySelector('[data-item="help-shortcuts"]');
+        if (!item) return false;
+        item.click();
+        return true;
+      })()`,
+    );
+    if (opened) break;
+    await sleep(50);
+  }
   for (let attempt = 0; attempt < 40; attempt += 1) {
     if (await evaluate(client, `!!document.querySelector('[data-shortcuts-dialog]')`)) {
       return true;

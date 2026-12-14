@@ -9,10 +9,11 @@ import {
   pointerOverBlockContentBox,
   posAtCoordsForEditor,
 } from './page-pointer.js';
+import { dispatchTextblockBlankCaret } from './page-pointer.js';
 import { pointerHitsTextInk } from './text-ink-pointer.js';
 import { requestShellBandEdit, requestShellBandSelect } from '../editor-command-event.js';
 import { pageBreakIndexAtClientPoint, pageZoomFactorForView } from '../page-break-pointer.js';
-import { blockContentElement, blockIndexAtPos, selectBlockByIndex } from '../block-handle-plugin.js';
+import { blockContentElement, blockIndexAtPos, pageBreakIndexBesideGap, selectBlockByIndex } from '../block-handle-plugin.js';
 import { selectDrawingBlockAtClientPoint } from '../../blocks/drawing/pointer-selection.js';
 import { pointerPosInListItem } from '../structured-block-caret.js';
 import { caretLineVisible } from '../../../shared/zoom.js';
@@ -47,6 +48,7 @@ import {
   measureCodeBlockLines,
   measureElementBand,
   measureTableRows,
+  segmentTallLineRects,
   structuredBlockType,
 } from './paginate-measure.js';
 
@@ -249,7 +251,8 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           if (!pagesViewActive(view)) {
             return false;
           }
-          const breakIndex = pageBreakIndexAtClientPoint(view, event.clientX, event.clientY);
+          const breakIndex = pageBreakIndexAtClientPoint(view, event.clientX, event.clientY)
+            ?? pageBreakIndexBesideGap(view, event.target, event.clientX, event.clientY);
           if (breakIndex !== null) {
             event.preventDefault();
             const tr = selectBlockByIndex(view.state, breakIndex, false);
@@ -293,14 +296,18 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           if (!node.isTextblock && !pointerPosInListItem(view.state.doc, index, hit.pos)) {
             return false;
           }
-          const onInk = pointerHitsTextInk(view, event.clientX, event.clientY, hit.pos);
-          if (node.isTextblock && !onInk) {
-            const tr = selectBlockByIndex(view.state, index, false);
-            if (tr !== null) {
-              event.preventDefault();
-              view.dispatch(tr.setMeta('pointer', true).setMeta('blockHandleKeep', true));
-              view.focus();
+          if (node.isTextblock && !pointerHitsTextInk(view, event.clientX, event.clientY, hit.pos)) {
+            const { doc } = view.state;
+            if (!dispatchTextblockBlankCaret(view, event.clientX, event.clientY, hit.pos)) {
+              try {
+                view.dispatch(view.state.tr
+                  .setSelection(TextSelection.create(doc, hit.pos))
+                  .setMeta('pointer', true));
+              } catch {
+                return false;
+              }
             }
+            event.preventDefault();
             return true;
           }
           const { doc } = view.state;
@@ -312,6 +319,19 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           } catch {
             return false;
           }
+          return true;
+        },
+        dblclick(view, event) {
+          if (event.button !== 0 || !pagesViewActive(view)) {
+            return false;
+          }
+          const marginBand = pageBandMarginAtPoint(view, event.clientX, event.clientY);
+          if (marginBand === null) {
+            return false;
+          }
+          event.preventDefault();
+          event.stopPropagation();
+          requestShellBandEdit(marginBand.part, marginBand.page, view.dom.ownerDocument.defaultView);
           return true;
         },
       },
@@ -363,6 +383,7 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
         });
       };
       const observer = new ResizeObserver(() => {
+        caches.delete(editorView);
         schedule(false);
       });
       observer.observe(editorView.dom);
@@ -448,6 +469,16 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
     }
     units = measured.units;
     layout = paginateFlow(units, layoutBox);
+    if (
+      mode === 'pages'
+      && layout.pageCount <= 1
+      && contentOverflowsSinglePageArea(view, layoutBox, zoomFactor)
+    ) {
+      caches.delete(view);
+      measured = measureFlow(view, layoutBox, undefined, view.state.selection.head, zoomFactor);
+      units = measured.units;
+      layout = paginateFlow(units, layoutBox);
+    }
     caches.set(view, {
       doc: view.state.doc,
       width,
@@ -493,8 +524,8 @@ export function layoutPagination(view: EditorView, host: PaginationHost): PageLa
       view.dispatch(view.state.tr
         .setMeta('addToHistory', false)
         .setMeta(paginationKey, next));
-      host.onLayout({ pageCount, page, label });
     }
+    host.onLayout({ pageCount, page, label });
     if (mode === 'pages') {
       if (hasColumns) {
         applyColumnPageFlow(view, box, layout.pageCount, mode);
@@ -691,6 +722,38 @@ function extendRawWithBlockMargins(raw: RawUnit[], blockPos: number, dom: HTMLEl
   if (firstUnit.blockHeight !== undefined) {
     firstUnit.blockHeight += top + bottom;
   }
+}
+
+function contentOverflowsSinglePageArea(
+  view: EditorView,
+  layoutBox: PageBox,
+  zoomFactor: number,
+): boolean {
+  const scale = Number.isFinite(zoomFactor) && zoomFactor > 0 ? zoomFactor : 1;
+  const limit = textAreaHeight(layoutBox);
+  for (let index = 0; index < view.state.doc.childCount; index += 1) {
+    const el = blockContentElement(view, index) ?? view.nodeDOM(blockPosForIndex(view.state.doc, index));
+    if (!(el instanceof HTMLElement)) {
+      continue;
+    }
+    const rect = el.getBoundingClientRect();
+    const margins = blockMarginInsetsPx(el);
+    const height = rect.height / scale + margins.top + margins.bottom;
+    if (height > limit + 2) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function blockPosForIndex(doc: ProseNode, blockIndex: number): number {
+  let pos = 0;
+  doc.forEach((_child, offset, index) => {
+    if (index === blockIndex) {
+      pos = offset;
+    }
+  });
+  return pos;
 }
 
 function marginBeforeBreak(view: EditorView, pos: number): number {
@@ -904,8 +967,8 @@ export function flowUnitsFromRaw(
       blockFitsOnePage: item.blockFitsOnePage,
       blockHeight: item.blockHeight,
       tableInternal: item.tableInternal,
-      tableRowIndex: item.tableRowIndex,
-      tableStartsPastPageContent,
+      tableRowIndex: item.tableInternal === true ? item.tableRowIndex : undefined,
+      tableStartsPastPageContent: item.tableInternal === true ? tableStartsPastPageContent : undefined,
     });
     if (bottom > cursor) {
       cursor = bottom;
@@ -1064,7 +1127,6 @@ function measureBlock(
     }
   }
   const unitBlockPos = listRootPos !== null && listItemStartsBlock ? listRootPos : pos;
-  const rects = caretOnly ? [] : lineRects(dom);
   const limit = textAreaHeight(box);
   const blockRect = dom.getBoundingClientRect();
   const margins = blockMarginInsetsPx(dom);
@@ -1074,6 +1136,12 @@ function measureBlock(
     && node.type.name !== 'list_item'
     && node.type.name !== 'checklist_item'
     && listRootPos === null;
+  const exceedsOnePage = blockHeight > limit + 1;
+  const paragraphBandSplit = exceedsOnePage && dom.closest('td, th, .table-cell-input') === null;
+  let rects = caretOnly ? [] : lineRects(dom);
+  if (paragraphBandSplit && rects.length > 0) {
+    rects = segmentTallLineRects(rects, limit, heightScale, dom);
+  }
   if (rects.length === 0) {
     const rect = dom.getBoundingClientRect();
     if (caretOnly || rect.height <= 0) {
@@ -1091,16 +1159,21 @@ function measureBlock(
       applySheetChildMargins(view, blockIndex, raw, unitBlockPos, dom);
       return;
     }
-    raw.push({
-      kind: 'line',
-      pos: node.isTextblock ? contentStart : pos,
-      blockPos: unitBlockPos,
-      top: rect.top,
-      bottom: rect.bottom,
-      startsBlock: listRootPos === null ? true : listItemStartsBlock,
-      blockFitsOnePage: fitsOnePage,
-      blockHeight: fitsOnePage ? blockHeight : undefined,
-      spacerAtBlock: fitsOnePage ? true : undefined,
+    const tallBands = paragraphBandSplit
+      ? segmentTallLineRects([rect], limit, heightScale, dom)
+      : [rect];
+    tallBands.forEach((band, index) => {
+      raw.push({
+        kind: 'line',
+        pos: node.isTextblock ? contentStart : pos,
+        blockPos: unitBlockPos,
+        top: band.top,
+        bottom: band.bottom,
+        startsBlock: listRootPos === null ? index === 0 : listItemStartsBlock && index === 0,
+        blockFitsOnePage: fitsOnePage && index === 0 ? true : undefined,
+        blockHeight: fitsOnePage && index === 0 ? blockHeight : undefined,
+        spacerAtBlock: fitsOnePage && index === 0 ? true : undefined,
+      });
     });
     applySheetChildMargins(view, blockIndex, raw, unitBlockPos, dom);
     return;

@@ -255,6 +255,27 @@ export function setBlockHandleHover(view: EditorView, blockIndex: number | null)
  * The pointer moving over other blocks or off the page does not move or hide them.
  */
 const blockMenuLocks = new WeakMap<EditorView, number>();
+/** Block indices captured when a context menu opens, so Delete still targets a multi-grip selection. */
+const contextMenuBlockIndices = new WeakMap<EditorView, number[]>();
+
+export function stashContextMenuBlockIndices(
+  view: EditorView,
+  indices: readonly number[] | undefined,
+): void {
+  if (indices === undefined || indices.length === 0) {
+    contextMenuBlockIndices.delete(view);
+    return;
+  }
+  contextMenuBlockIndices.set(view, [...indices]);
+}
+
+export function contextMenuBlockIndicesFor(view: EditorView): readonly number[] | null {
+  return contextMenuBlockIndices.get(view) ?? null;
+}
+
+export function clearContextMenuBlockIndices(view: EditorView): void {
+  contextMenuBlockIndices.delete(view);
+}
 /** Which menu holds the lock: the grip menu, a right-click menu, or the slash menu opened from +. */
 export type BlockMenuLockOwner = 'grip' | 'context' | 'slash';
 interface BlockMenuLockInfo {
@@ -294,6 +315,9 @@ export function lockBlockMenuGutter(
     // Only the menu that took the lock can release it.
     if (!blockMenuLocks.has(view) || current?.owner !== owner) {
       return;
+    }
+    if (owner === 'context') {
+      clearContextMenuBlockIndices(view);
     }
     clearBlockMenuLock(view);
     dispatchHover(view, null, false);
@@ -1157,6 +1181,62 @@ export function textSelectionFromDocumentCoords(doc: ProseNode, anchor: number, 
   }
 }
 
+function pageBreakIndexFromSpacer(view: EditorView, spacer: Element | null): number | null {
+  if (!(spacer instanceof HTMLElement) || !view.dom.contains(spacer)) {
+    return null;
+  }
+  let previous: Element | null = spacer.previousElementSibling;
+  while (previous instanceof HTMLElement && previous.classList.contains('page-flow-spacer')) {
+    previous = previous.previousElementSibling;
+  }
+  if (!(previous instanceof HTMLElement) || !previous.classList.contains('page-break')) {
+    return null;
+  }
+  // posAtDOM on an atom lands after the node, so match the break element itself.
+  for (let index = 0; index < view.state.doc.childCount; index += 1) {
+    if (view.state.doc.child(index).type.name !== 'page_break') {
+      continue;
+    }
+    const nodeDom = view.nodeDOM(blockPosAtIndex(view.state.doc, index));
+    if (nodeDom === previous) {
+      return index;
+    }
+  }
+  return null;
+}
+
+/** A click in the gap drawn after a page break selects that break. */
+export function pageBreakIndexBesideGap(
+  view: EditorView,
+  target: EventTarget | null,
+  clientX = Number.NaN,
+  clientY = Number.NaN,
+): number | null {
+  if (target instanceof Element) {
+    const direct = pageBreakIndexFromSpacer(view, target.closest('.page-flow-spacer'));
+    if (direct !== null) {
+      return direct;
+    }
+  }
+  if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) {
+    return null;
+  }
+  for (const spacer of view.dom.querySelectorAll('.page-break + .page-flow-spacer')) {
+    if (!(spacer instanceof HTMLElement)) {
+      continue;
+    }
+    const rect = spacer.getBoundingClientRect();
+    if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
+      continue;
+    }
+    const index = pageBreakIndexFromSpacer(view, spacer);
+    if (index !== null) {
+      return index;
+    }
+  }
+  return null;
+}
+
 export function clearBlockSelectionForPointerClick(view: EditorView, event: MouseEvent): boolean {
   if (!(event.target instanceof HTMLElement)) {
     return false;
@@ -1164,7 +1244,8 @@ export function clearBlockSelectionForPointerClick(view: EditorView, event: Mous
   if (event.target.closest('.block-handle') !== null) {
     return false;
   }
-  if (pageBreakIndexAtClientPoint(view, event.clientX, event.clientY) !== null) {
+  if (pageBreakIndexAtClientPoint(view, event.clientX, event.clientY) !== null
+    || pageBreakIndexBesideGap(view, event.target, event.clientX, event.clientY) !== null) {
     return false;
   }
   if (!blockSelectionIsActive(view.state)) {
@@ -1280,11 +1361,13 @@ function blockHandleLayerHost(view: EditorView): HTMLElement {
   return view.dom.parentElement ?? view.dom;
 }
 
-export function blockHandleLayoutForBlock(
+export type BlockHandleLayout = { top: number; left: number; height: number };
+
+export function blockHandleLayoutsForBlock(
   view: EditorView,
   blockIndex: number,
   layerEl?: HTMLElement,
-): { top: number; left: number; height: number } | null {
+): BlockHandleLayout[] | null {
   const blockEl = blockContentElement(view, blockIndex);
   if (blockEl === null) {
     return null;
@@ -1312,49 +1395,50 @@ export function blockHandleLayoutForBlock(
   const rootStyle = getComputedStyle(view.dom.ownerDocument.documentElement);
   const gutterWidth = (parseFloat(rootStyle.getPropertyValue('--size-block-gutter')) || 52) * pageZoomFactor(layer);
   const gutterGap = (parseFloat(rootStyle.getPropertyValue('--size-block-handle-gap')) || 8) * pageZoomFactor(layer);
-  let top = blockRect.top - layerRect.top;
-  let height = blockHeight;
-  if (pagesViewActive(view)) {
-    const frames = view.dom.ownerDocument.querySelectorAll('.page-frame[data-page]');
-    let bestPage: number | null = null;
-    let bestVisible = 0;
-    for (const frame of frames) {
-      if (!(frame instanceof HTMLElement)) {
-        continue;
-      }
-      const page = Number(frame.dataset.page);
-      if (!Number.isFinite(page) || page <= 0) {
-        continue;
-      }
-      const band = pageTextBandForFrame(view, page);
-      if (band === null) {
-        continue;
-      }
-      const clipTop = Math.max(blockRect.top, band.top);
-      const clipBottom = Math.min(blockRect.bottom, band.bottom);
-      const visible = clipBottom - clipTop;
-      if (visible > bestVisible + 0.5) {
-        bestVisible = visible;
-        bestPage = page;
-      }
+  const left = blockRect.left - layerRect.left - gutterWidth - gutterGap;
+  const fullLayout = (): BlockHandleLayout => ({
+    top: blockRect.top - layerRect.top,
+    left,
+    height: blockHeight,
+  });
+  if (!pagesViewActive(view)) {
+    return [fullLayout()];
+  }
+  const blockBottom = blockRect.top + blockHeight;
+  const fragments: BlockHandleLayout[] = [];
+  const frames = view.dom.ownerDocument.querySelectorAll('.page-frame[data-page]');
+  for (const frame of frames) {
+    if (!(frame instanceof HTMLElement)) {
+      continue;
     }
-    if (bestPage !== null) {
-      const band = pageTextBandForFrame(view, bestPage);
-      if (band !== null) {
-        const clipTop = Math.max(blockRect.top, band.top);
-        const clipBottom = Math.min(blockRect.bottom, band.bottom);
-        if (clipBottom > clipTop + 0.5) {
-          top = clipTop - layerRect.top;
-          height = clipBottom - clipTop;
-        }
-      }
+    const page = Number(frame.dataset.page);
+    if (!Number.isFinite(page) || page <= 0) {
+      continue;
+    }
+    const band = pageTextBandForFrame(view, page);
+    if (band === null) {
+      continue;
+    }
+    const clipTop = Math.max(blockRect.top, band.top);
+    const clipBottom = Math.min(blockBottom, band.bottom);
+    if (clipBottom > clipTop + 0.5) {
+      fragments.push({
+        top: clipTop - layerRect.top,
+        left,
+        height: clipBottom - clipTop,
+      });
     }
   }
-  return {
-    top,
-    left: blockRect.left - layerRect.left - gutterWidth - gutterGap,
-    height,
-  };
+  return fragments.length > 0 ? fragments : [fullLayout()];
+}
+
+export function blockHandleLayoutForBlock(
+  view: EditorView,
+  blockIndex: number,
+  layerEl?: HTMLElement,
+): BlockHandleLayout | null {
+  const layouts = blockHandleLayoutsForBlock(view, blockIndex, layerEl);
+  return layouts?.[0] ?? null;
 }
 
 function pageZoomFactor(element: HTMLElement): number {
@@ -1434,6 +1518,7 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
   const host = blockHandleLayerHost(view);
   host.append(layer);
   layer.append(gutter);
+  const fragmentGutters: HTMLElement[] = [];
 
   let layoutFrame: number | null = null;
   let destroyed = false;
@@ -1442,13 +1527,105 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
   let tooltipTimer: number | null = null;
   let keyboardReturnCaret: number | null = null;
 
+  const resetGutterChrome = (handleGutter: HTMLElement): void => {
+    handleGutter.hidden = true;
+    handleGutter.removeAttribute('data-block-index');
+    handleGutter.removeAttribute('data-hover-active');
+    handleGutter.removeAttribute('data-block-selected');
+    handleGutter.style.removeProperty('--block-handle-top');
+    handleGutter.style.removeProperty('--block-handle-left');
+    handleGutter.style.removeProperty('--block-handle-height');
+  };
+
   const clearGutterLayout = (): void => {
-    gutter.hidden = true;
-    gutter.removeAttribute('data-block-index');
-    gutter.removeAttribute('data-hover-active');
-    gutter.style.removeProperty('--block-handle-top');
-    gutter.style.removeProperty('--block-handle-left');
-    gutter.style.removeProperty('--block-handle-height');
+    resetGutterChrome(gutter);
+    for (const extra of fragmentGutters) {
+      resetGutterChrome(extra);
+    }
+  };
+
+  const copyGutterBlockAttrs = (
+    fromGutter: HTMLElement,
+    editorView: EditorView,
+    blockIndex: number,
+  ): void => {
+    const node = editorView.state.doc.child(blockIndex);
+    fromGutter.hidden = false;
+    fromGutter.setAttribute('data-block-index', String(blockIndex));
+    fromGutter.setAttribute('data-hover-active', 'true');
+    if (blockIsSelected(blockHandleState(editorView.state), blockIndex)) {
+      fromGutter.setAttribute('data-block-selected', 'true');
+    } else {
+      fromGutter.removeAttribute('data-block-selected');
+    }
+    applyHandleBlockAttrs(fromGutter, node, editorView);
+  };
+
+  const wireFragmentGutter = (handleGutter: HTMLElement): void => {
+    handleGutter.addEventListener('mouseenter', () => {
+      if (blockMenuLocks.has(view)) {
+        return;
+      }
+      const index = activeBlockHandleIndex(view.state);
+      if (index !== null) {
+        dispatchHover(view, index, true);
+      }
+    });
+    handleGutter.addEventListener('mouseleave', (event) => {
+      if (menuOpen || blockMenuLocks.has(view)) {
+        return;
+      }
+      const index = activeBlockHandleIndex(view.state);
+      const blockEl = index === null ? null : blockContentElement(view, index);
+      const related = event.relatedTarget;
+      if (related instanceof Node && blockEl !== null) {
+        if (blockEl === related || blockEl.contains(related)) {
+          return;
+        }
+      }
+      if (related instanceof Node) {
+        const layerTarget = related instanceof Element ? related.closest('.block-handle-layer') : null;
+        if (layerTarget === layer && related instanceof Element && related.closest('.block-handle') !== null) {
+          return;
+        }
+        if (menu.root.contains(related)) {
+          return;
+        }
+      }
+      if (blockHandleState(view.state).drag === null) {
+        clearBlockHoverUnlessCaretInside(view);
+      }
+    });
+    handleGutter.addEventListener('mousedown', (event) => {
+      if (event.button !== 0) {
+        return;
+      }
+      handleGutter.dataset.input = 'pointer';
+      const blockIndex = Number(handleGutter.getAttribute('data-block-index'));
+      if (!Number.isInteger(blockIndex)) {
+        return;
+      }
+      if (menuOpen) {
+        closeMenu(false);
+      }
+      blockHandleMouseDown(view, event, blockIndex, null);
+    });
+  };
+
+  const fragmentGutterAt = (fragmentIndex: number): HTMLElement => {
+    const poolIndex = fragmentIndex - 1;
+    while (fragmentGutters.length <= poolIndex) {
+      const extra = doc.createElement('div');
+      extra.className = 'block-handle block-handle-fragment';
+      extra.hidden = true;
+      extra.dataset.input = 'pointer';
+      const extraGrip = createGutterButton(doc, 'grip');
+      extra.append(extraGrip);
+      layer.append(extra);
+      wireFragmentGutter(extra);
+      fragmentGutters.push(extra);
+    }
+    return fragmentGutters[poolIndex];
   };
 
   const relayout = (): void => {
@@ -1459,13 +1636,21 @@ function mountBlockHandleOverlay(view: EditorView): BlockHandleOverlay {
     if (!Number.isInteger(blockIndex)) {
       return;
     }
-    const layout = blockHandleLayoutForBlock(view, blockIndex, layer);
-    if (layout === null || layout.height <= 0) {
+    const layouts = blockHandleLayoutsForBlock(view, blockIndex, layer);
+    if (layouts === null || layouts.length === 0 || layouts[0].height <= 0) {
       clearGutterLayout();
       return;
     }
-    gutter.hidden = false;
-    applyBlockHandleLayout(gutter, layout);
+    copyGutterBlockAttrs(gutter, view, blockIndex);
+    applyBlockHandleLayout(gutter, layouts[0]);
+    for (let fragment = 1; fragment < layouts.length; fragment += 1) {
+      const extra = fragmentGutterAt(fragment);
+      copyGutterBlockAttrs(extra, view, blockIndex);
+      applyBlockHandleLayout(extra, layouts[fragment]);
+    }
+    for (let index = layouts.length - 1; index < fragmentGutters.length; index += 1) {
+      resetGutterChrome(fragmentGutters[index]);
+    }
   };
   const scheduleLayout = (): void => {
     if (destroyed) {
@@ -2294,26 +2479,57 @@ export function blockHandlePlugin(): Plugin {
             return false;
           }
           if (event.button === 0 && !event.altKey) {
-            const breakIndex = pageBreakIndexAtClientPoint(view, event.clientX, event.clientY);
+            const breakIndex = pageBreakIndexAtClientPoint(view, event.clientX, event.clientY)
+              ?? pageBreakIndexBesideGap(view, event.target, event.clientX, event.clientY);
             if (breakIndex !== null) {
               blockHandleMouseDown(view, event, breakIndex, null);
               return true;
             }
+            const modKey = event.ctrlKey || event.metaKey;
+            const rangeKey = event.shiftKey;
             const chromeIndex = blockIndexAtClientPoint(view, event.clientX, event.clientY);
-            if (chromeIndex !== null && event.target instanceof HTMLElement) {
-              const inText = event.target.closest(
-                'p, h1, h2, h3, h4, h5, h6, blockquote, pre, li, .table-cell-input, [data-nested-editable]',
-              ) !== null;
-              if (!inText) {
+            if (chromeIndex !== null) {
+              if (modKey || rangeKey) {
                 blockHandleMouseDown(view, event, chromeIndex, null);
                 return true;
               }
+              if (event.target instanceof HTMLElement) {
+                const inText = event.target.closest(
+                  'p, h1, h2, h3, h4, h5, h6, blockquote, pre, li, .table-cell-input, [data-nested-editable]',
+                ) !== null;
+                if (!inText) {
+                  // Column padding and the gap under a column keep a text caret.
+                  // Selecting the column here would steal that click.
+                  if (event.target.closest('.columns-block') !== null) {
+                    return false;
+                  }
+                  const columnsNode = view.state.doc.child(chromeIndex);
+                  if (
+                    columnsNode.type.name === 'structured_block'
+                    && columnsNode.attrs.blockType === 'columns'
+                  ) {
+                    const columnContent = blockContentElement(view, chromeIndex);
+                    const columnRect = columnContent?.getBoundingClientRect();
+                    if (columnRect !== undefined && event.clientY > columnRect.bottom + 2) {
+                      return false;
+                    }
+                  }
+                  blockHandleMouseDown(view, event, chromeIndex, null);
+                  return true;
+                }
+              }
             }
           }
-          if (pageBreakIndexAtClientPoint(view, event.clientX, event.clientY) !== null) {
+          if (pageBreakIndexAtClientPoint(view, event.clientX, event.clientY) !== null
+            || pageBreakIndexBesideGap(view, event.target, event.clientX, event.clientY) !== null) {
             return false;
           }
-          if (blockSelectionIsActive(view.state)) {
+          if (
+            blockSelectionIsActive(view.state)
+            && !event.ctrlKey
+            && !event.metaKey
+            && !event.shiftKey
+          ) {
             clearBlockSelectionForPointerClick(view, event);
           }
           return false;

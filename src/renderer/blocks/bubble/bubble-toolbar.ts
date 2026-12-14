@@ -23,6 +23,7 @@ interface Slot {
   pinned: boolean;
   overflowFirst: boolean;
   slot: HTMLElement;
+  measuredWidth?: number;
 }
 
 export class BubbleToolbar {
@@ -134,7 +135,33 @@ export class BubbleToolbar {
 
   setPortaledVisible(visible: boolean): void {
     this.root.classList.toggle('bubble--shown', visible);
-    this.root.removeAttribute('hidden');
+    if (this.root.hasAttribute('hidden')) {
+      this.root.removeAttribute('hidden');
+    }
+  }
+
+  /** The docked toolbar already fits, so a later layout must not unhide and rehide its slots. */
+  private layoutAlreadyFits(maxW: number): boolean {
+    if (this.ordered.length === 0) {
+      return false;
+    }
+    if (this.root.style.maxWidth !== `${maxW}px` || this.root.style.width !== 'max-content') {
+      return false;
+    }
+    if (this.root.scrollWidth > maxW + 1) {
+      return false;
+    }
+    for (const id of this.ordered) {
+      const row = this.slots.get(id);
+      if (row === undefined) {
+        return false;
+      }
+      const hidden = row.slot.classList.contains('bubble-slot--hidden') || row.slot.style.display === 'none';
+      if (hidden && (row.measuredWidth ?? 0) <= 0) {
+        return false;
+      }
+    }
+    return true;
   }
 
   layout(): void {
@@ -156,6 +183,9 @@ export class BubbleToolbar {
     if (maxW <= 0) {
       return;
     }
+    if (this.layoutAlreadyFits(maxW)) {
+      return;
+    }
     this.root.style.maxWidth = `${maxW}px`;
     this.root.style.width = 'max-content';
     const ids = [...this.ordered];
@@ -167,7 +197,11 @@ export class BubbleToolbar {
       }
       row.slot.classList.remove('bubble-slot--hidden');
       row.slot.style.removeProperty('display');
-      widths.set(id, row.slot.offsetWidth || row.slot.getBoundingClientRect().width);
+      const width = row.slot.offsetWidth || row.slot.getBoundingClientRect().width;
+      if (width > 0) {
+        row.measuredWidth = width;
+      }
+      widths.set(id, width);
     }
     const anyWidth = [...widths.values()].some((width) => width > 0);
     if (!anyWidth) {
@@ -180,6 +214,16 @@ export class BubbleToolbar {
     }
     const moreWidth = Math.ceil(this.moreButton.getBoundingClientRect().width) || 36;
     const padding = 16;
+    let gap = 0;
+    try {
+      const raw = this.root.ownerDocument.defaultView?.getComputedStyle(this.root).columnGap ?? '';
+      const parsed = Number.parseFloat(raw);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        gap = parsed;
+      }
+    } catch {
+      gap = 0;
+    }
     for (const id of ids) {
       const row = this.slots.get(id);
       if (row === undefined) {
@@ -192,15 +236,21 @@ export class BubbleToolbar {
     const overflowed: string[] = [];
     const visibleWidth = (): number => {
       let total = padding;
+      let count = 0;
       for (const id of ids) {
         const row = this.slots.get(id);
         if (row === undefined || row.slot.classList.contains('bubble-slot--hidden')) {
           continue;
         }
         total += widths.get(id) ?? 0;
+        count += 1;
       }
       if (overflowed.length > 0) {
         total += moreWidth;
+        count += 1;
+      }
+      if (count > 1 && gap > 0) {
+        total += gap * (count - 1);
       }
       return total;
     };
@@ -234,17 +284,28 @@ export class BubbleToolbar {
       row.slot.style.display = 'none';
       this.overflowHost.hidden = false;
     };
-    while (visibleWidth() > maxW) {
-      let victim = pickVictim(true);
+    const hideOne = (): boolean => {
+      const victim = pickVictim(true) ?? pickVictim(false);
       if (victim === null) {
-        victim = pickVictim(false);
-      }
-      if (victim === null) {
-        break;
+        return false;
       }
       const widthBefore = visibleWidth();
       hideVictim(victim);
-      if (visibleWidth() >= widthBefore) {
+      return visibleWidth() < widthBefore;
+    };
+    while (visibleWidth() > maxW) {
+      if (!hideOne()) {
+        break;
+      }
+    }
+    let guard = ids.length;
+    while (guard > 0 && this.root.scrollWidth > maxW + 1) {
+      guard -= 1;
+      const before = this.root.scrollWidth;
+      if (!hideOne()) {
+        break;
+      }
+      if (this.root.scrollWidth >= before) {
         break;
       }
     }

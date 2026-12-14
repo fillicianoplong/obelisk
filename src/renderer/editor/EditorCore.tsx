@@ -125,7 +125,7 @@ import {
 } from '../blocks/signature/commands.js';
 import {
   applyCanvasSignatureAssetCommand,
-  selectedCanvasBlockIndex,
+  canvasBlockIndexForInsert,
 } from '../blocks/canvas/commands.js';
 import { parseSignaturePayload } from '../blocks/signature/document.js';
 import { structuredNodeViews } from '../blocks/image/view.js';
@@ -592,6 +592,10 @@ function installEditorCommands(
       activeImageStore().put(asset);
       let applied = false;
       runWithSynchronousEditorUpdate(() => {
+        if (!replace && canvasBlockIndexForInsert(view.state) !== null) {
+          applied = applyCanvasSignatureAssetCommand(asset)(view.state, dispatch, view);
+          return;
+        }
         const blockIndex = signatureBlockIndex(view.state);
         if (replace || blockIndex !== null) {
           if (blockIndex === null) {
@@ -604,12 +608,7 @@ function installEditorCommands(
           }
           return;
         }
-        const canvasIndex = selectedCanvasBlockIndex(view.state);
-        if (canvasIndex !== null) {
-          applied = applyCanvasSignatureAssetCommand(asset)(view.state, dispatch, view);
-        } else {
-          applied = insertSignatureAssetCommand(asset)(view.state, dispatch, view);
-        }
+        applied = insertSignatureAssetCommand(asset)(view.state, dispatch, view);
       });
       return applied;
     },
@@ -873,6 +872,11 @@ export function EditorCore({
     };
 
     const placeSelectionInDom = (editorView: EditorView) => {
+      // While the header editor is open, painting the page selection here
+      // pulls the DOM caret out of the header before the user can type.
+      if (editorView.dom.ownerDocument.querySelector('[data-header-editor="true"]') !== null) {
+        return;
+      }
       const active = editorView.dom.ownerDocument.activeElement;
       if (active instanceof HTMLElement && active.closest('.table-cell-input, .page-band-editor') !== null) {
         return;
@@ -1022,7 +1026,7 @@ export function EditorCore({
       handleDOMEvents: {
         mousedown(_view, event) {
           if (event.target instanceof HTMLElement) {
-            const inBand = event.target.closest('.page-band-layer') !== null;
+            const inBand = event.target.closest('.page-band-layer, .band-toolbar, .band-toolbar-menu') !== null;
             if (!inBand) {
               onBandSelectRef.current?.(null);
               if (bandEditRef.current !== null && event.button === 0) {
@@ -1030,7 +1034,44 @@ export function EditorCore({
               }
             }
           }
+          // Before the line selection, so a double-click's deferred word restore
+          // does not put the word back over the triple-click.
           wordClicks.onPointerDown(event);
+          if (
+            event.button === 0
+            && event.detail >= 3
+            && !event.shiftKey
+            && !event.altKey
+            && !event.ctrlKey
+            && !event.metaKey
+          ) {
+            const found = _view.posAtCoords({ left: event.clientX, top: event.clientY });
+            const range = found === null ? null : textblockRangeAt(_view.state.doc, found.pos);
+            if (range !== null) {
+              const tr = _view.state.tr.setSelection(TextSelection.create(_view.state.doc, range.from, range.to));
+              tr.setMeta('pointer', true);
+              _view.dispatch(tr);
+              watchSelectionDrag(_view, event, 'line', range);
+              event.preventDefault();
+              return true;
+            }
+          }
+          // A real double-click reports detail 2. A later single click on the same
+          // word must stay a caret, so this does not guess from the clock.
+          if (
+            event.button === 0
+            && event.detail === 2
+            && !event.shiftKey
+            && !event.altKey
+            && !event.ctrlKey
+            && !event.metaKey
+          ) {
+            const found = _view.posAtCoords({ left: event.clientX, top: event.clientY });
+            if (found !== null && wordClicks.onDoubleClick(_view, found.pos, event)) {
+              event.preventDefault();
+              return true;
+            }
+          }
           return false;
         },
         mouseup(upView, event) {

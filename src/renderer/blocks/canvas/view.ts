@@ -8,13 +8,21 @@ import { enterAfterSelectedBlockCommand } from '../../editor/structured-block-ca
 import { clearBlockGapCaret } from '../../editor/block-gap-caret.js';
 import { blockStartPos } from '../table/position.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
+import { canvasObjectsUseLayers } from '../../../shared/canvas/scene.js';
+import { isStoredSha256 } from '../../../shared/images/asset.js';
+import { parsePayload } from '../structured/payload.js';
+import { activeImageStore } from '../image/assets.js';
 import { parseCanvasPayload, defaultCanvasBody } from './document.js';
-import { replaceCanvasPayload } from './commands.js';
+import { replaceCanvasPayload, selectedCanvasBlockIndex } from './commands.js';
+import { armCanvasForInsert } from './selection.js';
+import { runImagePick } from '../image/pick.js';
 import { DEFAULT_DRAWING_WIDTH } from '../../../shared/drawing/pad-size.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
+import { bubbleLayoutPaused } from '../bubble/bubble-pointer-lock.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { scheduleFrame } from '../bubble/schedule-frame.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { CanvasGraphicsToolbar } from './toolbar.js';
 import { CanvasStage } from './stage.js';
@@ -47,6 +55,10 @@ export class CanvasBlockView implements NodeView {
 
   private detachFrameResize: (() => void) | null = null;
 
+  private destroyed = false;
+
+  private repairQueued = false;
+
   private liveW = 0;
 
   private liveH = 0;
@@ -74,10 +86,20 @@ export class CanvasBlockView implements NodeView {
       frameHost: this.frameHost,
       onCommit: (body) => this.commitBody(body),
       readBody: () => this.bodyFromNode(),
+      readNode: () => this.node,
+      onActivate: () => this.activateBlock(),
     });
     const callbacks = this.stage.createToolbarCallbacks(view);
     this.toolbar = new CanvasGraphicsToolbar(view, {
       ...callbacks,
+      onInsertImage: () => {
+        this.armForInsert();
+        runImagePick(view);
+      },
+      onInsertSignature: () => {
+        this.armForInsert();
+        callbacks.onInsertSignature();
+      },
       setMode: (mode) => {
         callbacks.setMode(mode);
         this.toolbar.syncMode();
@@ -160,13 +182,43 @@ export class CanvasBlockView implements NodeView {
     this.view.dispatch(tr);
   }
 
+  private activateBlock(): void {
+    const pos = typeof this.getPos() === 'number'
+      ? this.getPos()!
+      : blockStartPos(this.view.state.doc, this.blockIndex() ?? 0);
+    const tr = clearBlockGapCaret(this.view.state.tr)
+      .setSelection(NodeSelection.create(this.view.state.doc, pos))
+      .setMeta('pointer', true);
+    this.view.dispatch(tr);
+    this.selectNode();
+    this.view.focus();
+  }
+
   private blockIndex(): number | null {
     const fromGetPos = this.getPos();
-    const resolved = typeof fromGetPos === 'number' ? fromGetPos : this.view.posAtDOM(this.dom, 0);
-    if (typeof resolved !== 'number' || resolved < 0) {
-      return null;
+    if (typeof fromGetPos === 'number') {
+      return this.view.state.doc.resolve(fromGetPos).index(0);
     }
-    return this.view.state.doc.resolve(resolved).index(0);
+    const resolved = this.view.posAtDOM(this.dom, 0);
+    if (typeof resolved === 'number' && resolved >= 0) {
+      return this.view.state.doc.resolve(resolved).index(0);
+    }
+    const fromSelection = selectedCanvasBlockIndex(this.view.state);
+    if (fromSelection !== null) {
+      return fromSelection;
+    }
+    const blockId = typeof this.node.attrs.blockId === 'string' ? this.node.attrs.blockId : '';
+    if (blockId.length > 0) {
+      for (let index = 0; index < this.view.state.doc.childCount; index += 1) {
+        const child = this.view.state.doc.child(index);
+        if (child.type.name === 'structured_block'
+          && child.attrs.blockType === 'canvas'
+          && child.attrs.blockId === blockId) {
+          return index;
+        }
+      }
+    }
+    return null;
   }
 
   private render(node: ProseNode): void {
@@ -185,13 +237,59 @@ export class CanvasBlockView implements NodeView {
     this.frameHost.style.marginTop = '';
     this.frameHost.style.marginLeft = '';
     const columnPx = structuredColumnWidthPx(this.dom, DEFAULT_DRAWING_WIDTH);
-    if (body.width < columnPx - 4 && body.objects.length === 1 && body.objects[0]?.kind === 'ink'
-      && body.objects[0].strokes.length === 0) {
+    if (body.width < columnPx - 4 && body.objects.length === 0) {
       const nextWidth = Math.min(MAX_SIZE, columnPx);
       body = { ...scaleCanvasBody({ ...body, width: nextWidth }, nextWidth, body.height), id: body.id };
     }
     this.stage.sync(body, node);
     this.toolbar.syncMode();
+    this.scheduleRepair();
+  }
+
+  private armForInsert(): void {
+    const blockId = typeof this.node.attrs.blockId === 'string' ? this.node.attrs.blockId : '';
+    if (blockId.length > 0) {
+      armCanvasForInsert(blockId);
+    }
+    this.activateBlock();
+  }
+
+  private missingCanvasBytes(object: Body['objects'][number]): boolean {
+    if (object.kind !== 'image' && object.kind !== 'signature') {
+      return false;
+    }
+    return !isStoredSha256(object.sha256) || activeImageStore().get(object.sha256) === undefined;
+  }
+
+  private scheduleRepair(): void {
+    const current = this.bodyFromNode();
+    const raw = parsePayload(this.node.attrs.payload);
+    const layered = raw !== null && canvasObjectsUseLayers(raw.objects);
+    const missing = current?.objects.some((object) => this.missingCanvasBytes(object)) === true;
+    if (!layered && !missing) {
+      return;
+    }
+    if (this.repairQueued) {
+      return;
+    }
+    this.repairQueued = true;
+    queueMicrotask(() => {
+      this.repairQueued = false;
+      if (this.destroyed) {
+        return;
+      }
+      const latest = this.bodyFromNode();
+      const latestRaw = parsePayload(this.node.attrs.payload);
+      if (latest === null) {
+        return;
+      }
+      const stillLayered = latestRaw !== null && canvasObjectsUseLayers(latestRaw.objects);
+      const objects = latest.objects.filter((object) => !this.missingCanvasBytes(object));
+      if (!stillLayered && objects.length === latest.objects.length) {
+        return;
+      }
+      this.commitBody({ ...latest, objects });
+    });
   }
 
   private bindSelect(): void {
@@ -226,6 +324,12 @@ export class CanvasBlockView implements NodeView {
         if (this.stage.isDiagramTextEditing()) {
           return;
         }
+        if (this.stage.getSelectedObjectId() !== null) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.stage.deleteSelectedObject();
+          return;
+        }
         event.preventDefault();
         event.stopPropagation();
         deleteSelectedBlocksCommand()(this.view.state, this.view.dispatch, this.view);
@@ -253,6 +357,9 @@ export class CanvasBlockView implements NodeView {
   }
 
   selectNode(): void {
+    if (bubbleLayoutPaused()) {
+      return;
+    }
     if (blockGripSelectionActive(this.view.state)) {
       syncBlockFocusRing(this.dom, { selected: true });
     }
@@ -263,14 +370,19 @@ export class CanvasBlockView implements NodeView {
       dockBubbleRoot(this.toolbar.root);
       const row = doc.querySelector('[data-global-toolbar-row]');
       if (row instanceof HTMLElement) {
+        this.toolbar.bindLayoutHost(row);
         this.toolbar.root.style.maxWidth = `${row.clientWidth}px`;
       }
       this.toolbar.layout();
+      scheduleFrame(doc, () => this.toolbar.layout());
     }
     syncGlobalBlockToolbar(this.view);
   }
 
   deselectNode(): void {
+    if (bubbleLayoutPaused()) {
+      return;
+    }
     syncBlockFocusRing(this.dom, { selected: false });
     this.dom.classList.remove('ProseMirror-selectednode');
     this.toolbar.root.classList.remove('bubble--shown');
@@ -284,6 +396,7 @@ export class CanvasBlockView implements NodeView {
   }
 
   destroy(): void {
+    this.destroyed = true;
     this.stage.destroy();
     this.toolbar.destroy();
     this.detachFrameResize?.();

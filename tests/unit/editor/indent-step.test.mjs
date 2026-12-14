@@ -44,10 +44,14 @@ test('the editor uses one indent-step token for list nesting', async () => {
     assert.match(
       editor,
       new RegExp(
-        String.raw`li\[data-level='${level}'\]\s*\{\s*margin-inline-start:\s*calc\(var\(--indent-step\)\s*\*\s*${level}\s*-\s*1\.5em\)`,
+        String.raw`li\[data-level='${level}'\]\s*\{\s*margin-inline-start:\s*calc\(var\(--indent-step\)\s*\*\s*${level}\s*-\s*var\(--space-xs\)\s*\*\s*var\(--page-zoom,\s*1\)\)`,
       ),
     );
   }
+  assert.match(
+    editor,
+    /\.ProseMirror\.page-sheet\s*>\s*:is\(p,[\s\S]*padding:\s*calc\(var\(--space-xs\)\s*\*\s*var\(--page-zoom,\s*1\)\)/,
+  );
   assert.match(
     format,
     new RegExp(String.raw`\[data-indent-left="${INDENT_STEP_IN}"\]\[data-indent-first="0"\]\[data-indent-hanging="0"\] \{ padding-inline-start: ${INDENT_STEP_IN}in; \}`),

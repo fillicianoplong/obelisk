@@ -1,3 +1,4 @@
+import { strokeDisplayColor } from '../../../shared/drawing/colors.js';
 import {
   DEFAULT_HIGHLIGHTER_COLOR,
   DEFAULT_INK,
@@ -39,11 +40,16 @@ export function signatureStrokeForTool(
   };
 }
 
-function strokeInk(stroke: SignatureStroke): string {
+function strokeInkStored(stroke: SignatureStroke): string {
   if (stroke.highlighter === true) {
     return stroke.color ?? DEFAULT_HIGHLIGHTER_COLOR;
   }
   return stroke.color ?? DEFAULT_INK;
+}
+
+export interface SignaturePaintOptions {
+  /** When true, map stored document colours to on-screen variants (dark page). */
+  darkTheme?: boolean;
 }
 
 function isHighlighterStroke(stroke: SignatureStroke): boolean {
@@ -56,7 +62,9 @@ export function paintSignatureStrokes(
   strokes: readonly SignatureStroke[],
   padWidth: number,
   padHeight: number,
+  options: SignaturePaintOptions = {},
 ): void {
+  const darkTheme = options.darkTheme === true;
   ctx.clearRect(0, 0, padWidth, padHeight);
   ctx.lineJoin = 'round';
   for (const highlighterPass of [true, false]) {
@@ -71,7 +79,7 @@ export function paintSignatureStrokes(
         ctx.globalCompositeOperation = 'multiply';
       }
       ctx.lineCap = highlighter ? 'butt' : 'round';
-      ctx.strokeStyle = strokeInk(stroke);
+      ctx.strokeStyle = strokeDisplayColor(strokeInkStored(stroke), darkTheme);
       ctx.lineWidth = stroke.width;
       ctx.beginPath();
       const first = stroke.points[0];

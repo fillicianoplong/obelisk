@@ -35,10 +35,14 @@
   left: var(--block-handle-left, 0);
   margin: 0;
   padding: 0;
-  pointer-events: auto;
+  pointer-events: none;
   position: absolute;
   top: var(--block-handle-top, 0);
   width: var(--size-block-gutter);
+}
+
+.block-handle .block-gutter-button {
+  pointer-events: auto;
 }
 
 .page-region .block-handle {
@@ -412,6 +416,7 @@
 .page-sheet ol[data-list-style] {
   list-style-position: outside;
   margin-block: 0.5em;
+  margin-inline-start: -1.5em;
   padding-inline-start: 1.5em;
 }
 
@@ -421,24 +426,99 @@
   text-indent: 0;
 }
 
+/* A paragraph's 4px padding is replaced by the first indent step, so that
+   Tab moves the text 44px. Subtract the same padding here so a list Tab matches. */
 .page-sheet li[data-level='1'] {
-  margin-inline-start: calc(var(--indent-step) * 1 - 1.5em);
+  margin-inline-start: calc(var(--indent-step) * 1 - var(--space-xs) * var(--page-zoom, 1));
 }
 
 .page-sheet li[data-level='2'] {
-  margin-inline-start: calc(var(--indent-step) * 2 - 1.5em);
+  margin-inline-start: calc(var(--indent-step) * 2 - var(--space-xs) * var(--page-zoom, 1));
 }
 
 .page-sheet li[data-level='3'] {
-  margin-inline-start: calc(var(--indent-step) * 3 - 1.5em);
+  margin-inline-start: calc(var(--indent-step) * 3 - var(--space-xs) * var(--page-zoom, 1));
 }
 
 .page-sheet li[data-level='4'] {
-  margin-inline-start: calc(var(--indent-step) * 4 - 1.5em);
+  margin-inline-start: calc(var(--indent-step) * 4 - var(--space-xs) * var(--page-zoom, 1));
 }
 
 .page-sheet li[data-level='5'] {
-  margin-inline-start: calc(var(--indent-step) * 5 - 1.5em);
+  margin-inline-start: calc(var(--indent-step) * 5 - var(--space-xs) * var(--page-zoom, 1));
+}
+
+.page-sheet ol[data-list-style='numbered'] {
+  counter-reset: obl-num-0;
+  list-style: none;
+  padding-inline-start: 1.5em;
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='0'] {
+  counter-increment: obl-num-0;
+  counter-reset: obl-num-1 obl-num-2 obl-num-3 obl-num-4 obl-num-5;
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='0']::before {
+  content: counter(obl-num-0) ". ";
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='1'] {
+  counter-increment: obl-num-1;
+  counter-reset: obl-num-2 obl-num-3 obl-num-4 obl-num-5;
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='1']::before {
+  content: counter(obl-num-1, lower-alpha) ". ";
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='2'] {
+  counter-increment: obl-num-2;
+  counter-reset: obl-num-3 obl-num-4 obl-num-5;
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='2']::before {
+  content: counter(obl-num-2, lower-roman) ". ";
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='3'] {
+  counter-increment: obl-num-3;
+  counter-reset: obl-num-4 obl-num-5;
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='3']::before {
+  content: counter(obl-num-3) ". ";
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='4'] {
+  counter-increment: obl-num-4;
+  counter-reset: obl-num-5;
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='4']::before {
+  content: counter(obl-num-4, lower-alpha) ". ";
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='5'] {
+  counter-increment: obl-num-5;
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='5']::before {
+  content: counter(obl-num-5, lower-roman) ". ";
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item]::before {
+  display: inline-block;
+  margin-inline-start: -1.5em;
+  min-width: 1.5em;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.page-canvas[data-page-view='pages'] :is(p, h1, h2, h3, h4, h5, h6, blockquote, li).block-is-selected,
+.page-canvas[data-page-view='pages'] :is(p, h1, h2, h3, h4, h5, h6, blockquote, li).block-is-hovered {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 .page-sheet ul[data-list-style] + ul[data-list-style],

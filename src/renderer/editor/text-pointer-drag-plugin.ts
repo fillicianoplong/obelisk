@@ -1,9 +1,13 @@
 import { Plugin } from 'prosemirror-state';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { placeCaretAroundColumn, placeListItemCaret, posAtCoordsForEditor } from './layout/page-pointer.js';
-import { pointerHitsTextInk } from './layout/text-ink-pointer.js';
-import { blockIndexAtPos, selectBlockByIndex } from './block-handle-plugin.js';
+import {
+  dispatchCollapsedTextSelection,
+  placeCaretAroundColumn,
+  placeListItemCaret,
+  posAtCoordsForEditor,
+  textblockBlankCaretPos,
+} from './layout/page-pointer.js';
 import { extendCharacterSelection } from './select-word.js';
 
 const DRAG_PX = 4;
@@ -23,11 +27,23 @@ export function textPointerDragPlugin(): Plugin {
           if (event.button !== 0 || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
             return false;
           }
+          // Double-click and triple-click own the drag. A character drag here
+          // would replace a whole-line extension.
+          if (event.detail >= 2) {
+            return false;
+          }
           if (!(event.target instanceof HTMLElement)) {
             return false;
           }
           if (event.target.closest(IGNORE_SELECTOR) !== null) {
             return false;
+          }
+          const nestedField = event.target.closest('[data-nested-editable]');
+          if (nestedField instanceof HTMLElement && view.dom.contains(nestedField)) {
+            // The browser has to place the caret. preventDefault would leave
+            // the page sheet as the editing host.
+            nestedField.focus();
+            return true;
           }
           if (placeCaretAroundColumn(view, event)) {
             event.preventDefault();
@@ -39,33 +55,28 @@ export function textPointerDragPlugin(): Plugin {
           } catch {
             return false;
           }
-          if (hit !== null && textblockIndexAtPos(view, hit.pos) && !pointerHitsTextInk(view, event.clientX, event.clientY, hit.pos)) {
-            const index = blockIndexAtPos(view.state.doc, hit.pos);
-            const tr = selectBlockByIndex(view.state, index, false);
-            if (tr !== null) {
-              event.preventDefault();
-              view.dispatch(tr.setMeta('pointer', true).setMeta('blockHandleKeep', true));
-              view.focus();
-              return true;
-            }
-          }
-          if (hit === null || !textblockIndexAtPos(view, hit.pos)) {
+          const blankAnchor = hit !== null
+            ? textblockBlankCaretPos(view, event.clientX, event.clientY, hit.pos)
+            : null;
+          const anchor = blankAnchor ?? hit?.pos;
+          if (hit === null || anchor === undefined || (!textblockIndexAtPos(view, anchor) && blankAnchor === null)) {
             if (placeListItemCaret(view, event.clientX, event.clientY)) {
               event.preventDefault();
               return true;
             }
             return false;
           }
-          let anchor = hit.pos;
           const { selection } = view.state;
+          let dragAnchor = anchor;
           if (
-            selection instanceof TextSelection
+            blankAnchor === null
+            && selection instanceof TextSelection
             && !selection.empty
             && selection.$from.parent.isTextblock
           ) {
-            const $hit = view.state.doc.resolve(hit.pos);
-            if ($hit.parent === selection.$from.parent && hit.pos >= selection.from && hit.pos <= selection.to) {
-              anchor = selection.from;
+            const $hit = view.state.doc.resolve(anchor);
+            if ($hit.parent === selection.$from.parent && anchor >= selection.from && anchor <= selection.to) {
+              dragAnchor = selection.from;
             }
           }
           const doc = view.dom.ownerDocument;
@@ -93,14 +104,17 @@ export function textPointerDragPlugin(): Plugin {
             if (next === null) {
               return;
             }
-            const range = extendCharacterSelection({ from: anchor, to: anchor }, next.pos);
-            const selection = TextSelection.create(view.state.doc, range.anchor, range.head);
-            if (!view.state.selection.eq(selection)) {
-              const tr = view.state.tr.setSelection(selection).setMeta('pointer', true);
+            const range = extendCharacterSelection({ from: dragAnchor, to: dragAnchor }, next.pos);
+            const nextSelection = TextSelection.create(view.state.doc, range.anchor, range.head);
+            if (!view.state.selection.eq(nextSelection)) {
+              const tr = view.state.tr.setSelection(nextSelection).setMeta('pointer', true);
               view.dispatch(tr);
             }
           };
           const onUp = () => {
+            if (!dragging && blankAnchor !== null) {
+              dispatchCollapsedTextSelection(view, blankAnchor);
+            }
             cleanup();
           };
           const cleanup = () => {

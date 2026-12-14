@@ -274,7 +274,7 @@ test('a new document is a Letter sheet with a header band and bundled text', { t
     near(narrow.frame.width, 816, 'narrow frame width');
     near(narrow.sheet.width, 816, 'narrow sheet width');
     assert.equal(narrow.scroll.scrollLeft, 0, JSON.stringify(narrow.scroll));
-    near(narrow.gap.visualLeft, 24, 'narrow left edge');
+    near(narrow.gap.visualLeft, 76, 'narrow left edge');
     near(narrow.textLeft - narrow.gap.visualLeft, 96, 'narrow left margin');
     assert.ok(narrow.textLeft < narrow.scroll.regionClient, `text at the window edge ${narrow.textLeft}`);
     assert.ok(narrow.scroll.regionScroll > narrow.scroll.regionClient + 1, JSON.stringify(narrow.scroll));
@@ -291,7 +291,7 @@ test('a new document is a Letter sheet with a header band and bundled text', { t
     );
     const resized = await evaluate(client, MEASURE);
     assert.equal(resized.scroll.scrollLeft, 0, JSON.stringify(resized.scroll));
-    near(resized.gap.visualLeft, 24, 'resized left edge');
+    near(resized.gap.visualLeft, 76, 'resized left edge');
     near(resized.frame.width, 816, 'resized frame width');
     const reach = await evaluate(
       client,

@@ -90,7 +90,10 @@ function setPressed(button: HTMLElement | null, on: boolean): void {
   if (button === null) {
     return;
   }
-  button.setAttribute('aria-pressed', on ? 'true' : 'false');
+  const pressed = on ? 'true' : 'false';
+  if (button.getAttribute('aria-pressed') !== pressed) {
+    button.setAttribute('aria-pressed', pressed);
+  }
   button.classList.toggle('is-on', on);
 }
 

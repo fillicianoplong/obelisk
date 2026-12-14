@@ -445,7 +445,7 @@ test('OBL-344: a selected date chip shows the Date and time toolbar with Edit', 
   const toolbar = await evaluate(client, `(() => {
     const bubble = document.querySelector('.bubble[aria-label="Date and time"].bubble--shown');
     if (!bubble) return null;
-    const labels = [...bubble.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    const labels = [...bubble.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
     return { labels };
   })()`);
   assert.ok(toolbar?.labels.includes('Edit'), `date toolbar labels: ${toolbar?.labels?.join(', ')}`);

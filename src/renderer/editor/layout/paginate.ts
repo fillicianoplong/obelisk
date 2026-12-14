@@ -222,6 +222,14 @@ export function unitOverflowsPage(used: number, height: number, limit: number): 
   return used > TEXT_SLACK_PX && used + height > limit + TEXT_SLACK_PX;
 }
 
+/** Page-sized chunks apply only to normal paragraph flow, not tables, columns, or atomic blocks. */
+function unitAllowsParagraphPageChunking(unit: FlowUnit): boolean {
+  return unit.kind === 'line'
+    && unit.atomic !== true
+    && unit.tableInternal !== true
+    && unit.columnsInternal !== true;
+}
+
 function breakPosForUnit(unit: FlowUnit): number {
   return spacerPosForUnit(unit);
 }
@@ -333,6 +341,25 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
       }
       unitPage.push(page);
       used += height;
+      continue;
+    }
+    if (unitAllowsParagraphPageChunking(unit) && height > limit + TEXT_SLACK_PX) {
+      let remaining = height;
+      while (remaining > TEXT_SLACK_PX) {
+        if (used > TEXT_SLACK_PX && used + remaining > limit + TEXT_SLACK_PX) {
+          advance(breakPosForUnit(unit));
+          continue;
+        }
+        if (used <= TEXT_SLACK_PX && remaining > limit + TEXT_SLACK_PX) {
+          used += limit;
+          remaining -= limit;
+          advance(breakPosForUnit(unit));
+          continue;
+        }
+        used += remaining;
+        remaining = 0;
+      }
+      unitPage.push(page);
       continue;
     }
     if (unitOverflowsPage(used, height, limit)) {

@@ -84,11 +84,11 @@ test('the first line of a block keeps its gap by breaking before the block', asy
   assert.equal(layout.spacers[0].where, 'widget');
 });
 
-test('a line taller than the text area is not split', async () => {
+test('a text line taller than the text area still advances page count', async () => {
   const { paginateFlow } = await loadRenderer(paginateUrl);
   const layout = paginateFlow([line(1, 2000, true)], box());
-  assert.equal(layout.pageCount, 1);
-  assert.equal(layout.spacers.length, 0);
+  assert.ok(layout.pageCount > 1);
+  assert.ok(layout.spacers.length > 0);
 });
 
 test('manual page break spacers use the same DOM height as natural overflow gaps', async () => {

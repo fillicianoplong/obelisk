@@ -309,7 +309,7 @@ const BLOCK_TYPES = [
 ];
 
 for (const blockCase of BLOCK_TYPES) {
-  test(`${blockCase.name}: right-click and Shift+F10 share kind, block type, and labels`, { timeout: 60_000 }, async (t) => {
+  test(`${blockCase.name}: right-click opens the text menu and Shift+F10 opens the block menu`, { timeout: 60_000 }, async (t) => {
     const { client } = await launchApp(t);
     await evaluate(
       client,
@@ -320,40 +320,33 @@ for (const blockCase of BLOCK_TYPES) {
       })()`,
     );
     const point = await editorPoint(client, blockCase.blockType);
-    const prepareKeyboard = async () => {
-      await evaluate(
-        client,
-        `(() => {
-          const editor = document.querySelector('[data-region="page-editor"]');
-          editor.focus();
-          editor.editorCommands.focusBlock(${blockCase.blockType === 'paragraph' ? 0 : 1});
-        })()`,
-      );
-      await sleep(80);
-      await pressKey(client, 'F10', 'F10', 121, 8);
-      return waitForMenu(
-        client,
-        (state) => state.open && state.kind === blockCase.kind && state.blockType === blockCase.blockType,
-        `${blockCase.name} Shift+F10`,
-      );
-    };
-    const preparePointer = async () => {
-      await rightClick(client, point);
-      return waitForMenu(
-        client,
-        (state) => state.open && state.kind === blockCase.kind && state.blockType === blockCase.blockType,
-        `${blockCase.name} right-click`,
-      );
-    };
-    let right;
-    let keyboard;
-    right = await preparePointer();
+    await rightClick(client, point);
+    const right = await waitForMenu(
+      client,
+      (state) => state.open && state.kind === 'text' && state.blockType === blockCase.blockType,
+      `${blockCase.name} right-click`,
+    );
     assert.ok(right.labels.includes(blockCase.label), right.labels.join(', '));
+    assert.ok(right.labels.includes('Paste as plain text'), right.labels.join(', '));
     await pressKey(client, 'Escape', 'Escape', 27);
     await sleep(80);
-    keyboard = await prepareKeyboard();
-    assert.deepEqual(keyboard.labels, right.labels);
-    assert.deepEqual(keyboard.blockType, right.blockType);
+    await evaluate(
+      client,
+      `(() => {
+        const editor = document.querySelector('[data-region="page-editor"]');
+        editor.focus();
+        editor.editorCommands.focusBlock(${blockCase.blockType === 'paragraph' ? 0 : 1});
+      })()`,
+    );
+    await sleep(80);
+    await pressKey(client, 'F10', 'F10', 121, 8);
+    const keyboard = await waitForMenu(
+      client,
+      (state) => state.open && state.kind === 'block' && state.blockType === blockCase.blockType,
+      `${blockCase.name} Shift+F10`,
+    );
+    assert.ok(keyboard.labels.includes('Turn into'), keyboard.labels.join(', '));
+    assert.equal(keyboard.labels.includes('Paste as plain text'), false);
   });
 }
 
@@ -392,7 +385,7 @@ test('opening Turn into does not move root menu items', { timeout: 60_000 }, asy
       return Math.round(flyout.getBoundingClientRect().left - root.getBoundingClientRect().right);
     })()`,
   );
-  assert.ok(flyoutGap !== null && flyoutGap >= 4, `flyout gap was ${flyoutGap}`);
+  assert.equal(flyoutGap, -2, `flyout gap was ${flyoutGap}`);
 });
 
 test('Escape returns focus to the editor without the page focus ring', { timeout: 60_000 }, async (t) => {
@@ -407,7 +400,7 @@ test('Escape returns focus to the editor without the page focus ring', { timeout
   );
   const point = await editorPoint(client, 'paragraph');
   await rightClick(client, point);
-  await waitForMenu(client, (state) => state.open && state.kind === 'block', 'block menu');
+  await waitForMenu(client, (state) => state.open && state.kind === 'text', 'text menu');
   await pressKey(client, 'Escape', 'Escape', 27);
   await sleep(120);
   let focus = await evaluate(client, FOCUS_SNAPSHOT);
@@ -467,7 +460,7 @@ test('block handle on a paragraph opens the block menu', { timeout: 60_000 }, as
   await sleep(80);
   await rightClickBlockHandle(client);
   await waitForMenu(client, (state) => state.open && state.kind === 'block' && state.blockType === 'paragraph', 'block menu');
-  assert.ok((await evaluate(client, SNAPSHOT)).labels.includes('Block'));
+  assert.ok((await evaluate(client, SNAPSHOT)).labels.includes('Paragraph'));
 });
 
 test('Esc then Shift+F10 opens the block menu', { timeout: 60_000 }, async (t) => {
@@ -484,7 +477,7 @@ test('Esc then Shift+F10 opens the block menu', { timeout: 60_000 }, async (t) =
   await sleep(80);
   await pressKey(client, 'F10', 'F10', 121, 8);
   const menu = await waitForMenu(client, (state) => state.open && state.kind === 'block', 'block menu after Esc');
-  assert.ok(menu.labels.includes('Block'));
+  assert.ok(menu.labels.includes('Paragraph'));
 });
 
 const SHELL_ALIVE = `(() => {

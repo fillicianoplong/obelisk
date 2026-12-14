@@ -13,6 +13,7 @@ import {
   pointerPosInListItem,
   textCaretBesideExitBlock,
 } from '../structured-block-caret.js';
+import { insertParagraphAfterGapBlock } from '../block-gap-caret.js';
 import { clickTargetsChecklistMarker } from '../checklist-click-plugin.js';
 import { pointerOverBlockPointerBand } from '../page-break-pointer.js';
 import { pointerHitsTextInk } from './text-ink-pointer.js';
@@ -20,6 +21,21 @@ import { pointerHitsTextInk } from './text-ink-pointer.js';
 const LIST_ITEM_SELECTOR = 'li[data-list-item], li[data-checklist-item]';
 
 function landAfterBlock(view: EditorView, blockIndex: number): boolean {
+  const doc = view.state.doc;
+  let followingText = false;
+  for (let index = blockIndex + 1; index < doc.childCount; index += 1) {
+    if (doc.child(index).isTextblock) {
+      followingText = true;
+      break;
+    }
+  }
+  // A click under a column at the end of the page needs a paragraph caret.
+  // The gap-caret command would node-select the column instead.
+  if (!followingText) {
+    view.dispatch(insertParagraphAfterGapBlock(view.state, blockIndex).setMeta('pointer', true));
+    view.focus();
+    return true;
+  }
   return landCaretBesideExitBlockCommand(blockIndex, 'after')(view.state, (tr) => {
     view.dispatch(tr.setMeta('pointer', true));
     view.focus();
@@ -179,7 +195,12 @@ export function placeCaretAroundColumn(view: EditorView, event: MouseEvent): boo
   if (!(target instanceof Element) || !view.dom.contains(target)) {
     return false;
   }
-  if (target.closest('[data-nested-editable], .column-resize-gutter, .block-handle') !== null) {
+  const nestedField = target.closest('[data-nested-editable]');
+  if (nestedField instanceof HTMLElement) {
+    focusNestedField(nestedField);
+    return true;
+  }
+  if (target.closest('.column-resize-gutter, .block-handle') !== null) {
     return false;
   }
   const host = target.closest('.columns-block');
@@ -456,9 +477,217 @@ export function blockIndexForGapClick(view: EditorView, clientY: number, clickPa
   return index;
 }
 
-function caretPosForBlock(view: EditorView, blockIndex: number, clientY: number): number {
+const VISUAL_LINE_SLACK_PX = 2;
+
+function visualLineRectsForBlockContent(content: HTMLElement): DOMRect[] {
+  const rects: DOMRect[] = [];
+  const doc = content.ownerDocument;
+  const range = doc.createRange();
+  const walker = doc.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const text = walker.currentNode;
+    if (text.textContent === null || text.textContent.length === 0) {
+      continue;
+    }
+    if (text.parentElement?.closest('.page-flow-spacer, .bubble, .drawing-toolbar, .bubble-layer') !== null) {
+      continue;
+    }
+    range.selectNodeContents(text);
+    for (const rect of range.getClientRects()) {
+      if (rect.width <= 0 || rect.height <= 0) {
+        continue;
+      }
+      const previous = rects[rects.length - 1];
+      if (previous !== undefined && Math.abs(previous.top - rect.top) < 1) {
+        const left = Math.min(previous.left, rect.left);
+        const top = Math.min(previous.top, rect.top);
+        const right = Math.max(previous.right, rect.right);
+        const bottom = Math.max(previous.bottom, rect.bottom);
+        rects[rects.length - 1] = new DOMRect(left, top, right - left, bottom - top);
+      } else {
+        rects.push(new DOMRect(rect.left, rect.top, rect.width, rect.height));
+      }
+    }
+  }
+  if (rects.length > 0) {
+    return rects;
+  }
+  const box = content.getBoundingClientRect();
+  if (box.height > 0) {
+    return [new DOMRect(box.left, box.top, box.width, box.height)];
+  }
+  return [];
+}
+
+function posAtCoordsInsideBlock(
+  view: EditorView,
+  blockIndex: number,
+  clientX: number,
+  clientY: number,
+): number | null {
+  try {
+    const hit = view.posAtCoords({ left: clientX, top: clientY });
+    if (hit === null) {
+      return null;
+    }
+    const $pos = view.state.doc.resolve(hit.pos);
+    if ($pos.index(0) !== blockIndex) {
+      return null;
+    }
+    return hit.pos;
+  } catch {
+    return null;
+  }
+}
+
+/** Caret on the visual line nearest clientY, at line end for padding and trailing clicks. */
+export function caretPosForTextblockBlank(
+  view: EditorView,
+  blockIndex: number,
+  clientX: number,
+  clientY: number,
+): number {
   const { doc } = view.state;
   const node = doc.child(blockIndex);
+  const blockPos = blockPosAtIndex(doc, blockIndex);
+  const from = blockPos + 1;
+  const to = blockPos + node.nodeSize - 1;
+  if (!node.isTextblock) {
+    return from;
+  }
+  if (to < from) {
+    return from;
+  }
+
+  const content = blockContentElement(view, blockIndex);
+  const lineRects = content !== null ? visualLineRectsForBlockContent(content) : [];
+  if (lineRects.length === 0) {
+    return from;
+  }
+
+  const first = lineRects[0]!;
+  const last = lineRects[lineRects.length - 1]!;
+  if (clientY < first.top - VISUAL_LINE_SLACK_PX) {
+    return from;
+  }
+  if (clientY > last.bottom + VISUAL_LINE_SLACK_PX) {
+    return to;
+  }
+
+  let bestLine = first;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const rect of lineRects) {
+    const distance = clientY < rect.top
+      ? rect.top - clientY
+      : clientY > rect.bottom
+        ? clientY - rect.bottom
+        : 0;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestLine = rect;
+    }
+  }
+
+  const probeY = Math.min(
+    Math.max(clientY, bestLine.top + VISUAL_LINE_SLACK_PX),
+    bestLine.bottom - VISUAL_LINE_SLACK_PX,
+  );
+  const endX = Math.max(bestLine.left + 1, bestLine.right - VISUAL_LINE_SLACK_PX);
+  const endPos = posAtCoordsInsideBlock(view, blockIndex, endX, probeY);
+  if (endPos !== null) {
+    return endPos;
+  }
+  const startX = Math.min(bestLine.right - 1, bestLine.left + VISUAL_LINE_SLACK_PX);
+  const startPos = posAtCoordsInsideBlock(view, blockIndex, startX, probeY);
+  if (startPos !== null && clientX < bestLine.left + 8) {
+    return startPos;
+  }
+  return clientY > last.bottom ? to : from;
+}
+
+function textblockIndexForPointerClick(
+  view: EditorView,
+  clientX: number,
+  clientY: number,
+  hitPos: number,
+): number {
+  const { doc } = view.state;
+  const clickPage = pagesViewActive(view) ? pageNumberAtClientY(view, clientY) : null;
+  const bandIndex = blockIndexForPointerBand(view, clientX, clientY, clickPage);
+  if (bandIndex !== null && doc.child(bandIndex).isTextblock) {
+    return bandIndex;
+  }
+  return blockIndexAtPos(doc, hitPos);
+}
+
+/** Blank textblock caret for a pointer press, or null when the press is on ink. */
+export function textblockBlankCaretPos(
+  view: EditorView,
+  clientX: number,
+  clientY: number,
+  hitPos: number,
+): number | null {
+  const { doc } = view.state;
+  const index = textblockIndexForPointerClick(view, clientX, clientY, hitPos);
+  const node = doc.child(index);
+  if (!node.isTextblock) {
+    return null;
+  }
+  const blockPos = blockPosAtIndex(doc, index);
+  const innerFrom = blockPos + 1;
+  const innerTo = blockPos + node.nodeSize - 1;
+  const probePos = Math.max(innerFrom, Math.min(hitPos, innerTo));
+  if (pointerHitsTextInk(view, clientX, clientY, probePos)) {
+    return null;
+  }
+  return caretPosForTextblockBlank(view, index, clientX, clientY);
+}
+
+export function dispatchCollapsedTextSelection(view: EditorView, pos: number): boolean {
+  const { doc } = view.state;
+  let selection: TextSelection;
+  try {
+    selection = TextSelection.create(doc, pos);
+  } catch {
+    try {
+      const near = TextSelection.near(doc.resolve(pos), 1);
+      if (!(near instanceof TextSelection)) {
+        return false;
+      }
+      selection = near;
+    } catch {
+      return false;
+    }
+  }
+  view.dispatch(view.state.tr.setSelection(selection).scrollIntoView().setMeta('pointer', true));
+  view.focus();
+  return true;
+}
+
+export function dispatchTextblockBlankCaret(
+  view: EditorView,
+  clientX: number,
+  clientY: number,
+  hitPos: number,
+): boolean {
+  const pos = textblockBlankCaretPos(view, clientX, clientY, hitPos);
+  if (pos === null) {
+    return false;
+  }
+  return dispatchCollapsedTextSelection(view, pos);
+}
+
+function caretPosForBlock(
+  view: EditorView,
+  blockIndex: number,
+  clientY: number,
+  clientX?: number,
+): number {
+  const { doc } = view.state;
+  const node = doc.child(blockIndex);
+  if (node.isTextblock && clientX !== undefined) {
+    return caretPosForTextblockBlank(view, blockIndex, clientX, clientY);
+  }
   const blockPos = blockPosAtIndex(doc, blockIndex);
   const content = blockContentElement(view, blockIndex);
   let clickBelowMid = false;
@@ -515,18 +744,24 @@ export function posAtCoordsForEditor(
   }
   const pages = pagesViewActive(view);
   const clickPage = pages ? pageNumberAtClientY(view, clientY) : null;
+  const bandIndex = blockIndexForPointerBand(view, clientX, clientY, clickPage);
   if (raw !== null) {
-    const index = blockIndexAtPos(view.state.doc, raw.pos);
+    let index = blockIndexAtPos(view.state.doc, raw.pos);
+    if (bandIndex !== null) {
+      index = bandIndex;
+    }
     const node = view.state.doc.child(index);
     const onBox = pointerOverBlockContentBox(view, index, clientX, clientY);
     const onPage = !pages || clickPage === null || blockOverlapsPageFrame(view, index, clickPage);
     if (onPage && onBox && node.isTextblock) {
-      if (pointerHitsTextInk(view, clientX, clientY, raw.pos)) {
-        return raw;
+      const blockPos = blockPosAtIndex(view.state.doc, index);
+      const innerFrom = blockPos + 1;
+      const innerTo = blockPos + node.nodeSize - 1;
+      const probePos = Math.max(innerFrom, Math.min(raw.pos, innerTo));
+      if (pointerHitsTextInk(view, clientX, clientY, probePos)) {
+        return { pos: probePos, inside: raw.inside };
       }
-      const bandIndex = blockIndexForPointerBand(view, clientX, clientY, clickPage);
-      const targetIndex = bandIndex ?? index;
-      return { pos: caretPosForBlock(view, targetIndex, clientY), inside: -1 };
+      return { pos: caretPosForBlock(view, index, clientY, clientX), inside: -1 };
     }
     if (onPage && onBox && pointerPosInListItem(view.state.doc, index, raw.pos)) {
       return raw;
@@ -535,9 +770,8 @@ export function posAtCoordsForEditor(
       return raw;
     }
   }
-  const bandIndex = blockIndexForPointerBand(view, clientX, clientY, clickPage);
   const blockIndex = bandIndex ?? blockIndexForGapClick(view, clientY, clickPage);
-  return { pos: caretPosForBlock(view, blockIndex, clientY), inside: -1 };
+  return { pos: caretPosForBlock(view, blockIndex, clientY, clientX), inside: -1 };
 }
 
 /** Gap clicks below (or above) a list or exit block land beside it, not inside a neighbor. */

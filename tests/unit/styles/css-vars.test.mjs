@@ -34,6 +34,8 @@ const RUNTIME_CUSTOM_PROPERTIES = new Set([
   '--page-stack-height',
   '--page-zoom',
   '--image-draw-toolbar-stack',
+  '--canvas-frame-height',
+  '--canvas-frame-width',
 ]);
 
 function stripComments(css) {

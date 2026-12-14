@@ -196,7 +196,9 @@ export function paragraphDialogInitial(
     blockFormat.indents.first,
     blockFormat.indents.hanging,
   );
-  const scope: ParagraphApplyScope = 'selection';
+  const scope: ParagraphApplyScope = editorState !== null && !editorState.selection.empty
+    ? 'selection'
+    : 'document';
   return {
     align: blockFormat.align,
     indentLeft: snapIndentInches(blockFormat.indents.left, INDENT_LEFT_MAX_IN),

@@ -272,7 +272,7 @@ export async function openFormatParagraphDialog(client) {
   await focusPage(client);
   await pressAltChord(client, 'o', 'KeyO', 79);
   // With an empty selection the first enabled Format item is a submenu, which opens and takes the next key.
-  const submenuOpen = await evaluate(client, `document.querySelectorAll('[role="menu"]').length > 1`);
+  const submenuOpen = await evaluate(client, `[...document.querySelectorAll('[role="menu"]')].filter((node) => !node.hidden && (node.id || '').startsWith('menu-panel')).length > 1`);
   if (submenuOpen) {
     await pressKey(client, 'ArrowLeft', 'ArrowLeft', 37);
   }

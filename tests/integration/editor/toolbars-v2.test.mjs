@@ -51,12 +51,6 @@ const BUBBLES = `(() => {
   });
 })()`;
 
-const DIAGRAM_SOURCE = `(() => {
-  const surface = document.querySelector('.diagram-surface');
-  const placeholder = document.querySelector('.diagram-placeholder');
-  return surface && placeholder && !placeholder.hidden ? 'shape' : '';
-})()`;
-
 const TABLE_CELL_ACTIVE = `document.querySelector('.table-block.table-block--cell-active') !== null`;
 
 const centerOf = (sel, i = 0) => `(() => {
@@ -202,10 +196,10 @@ test('toolbars v2 real clicks', { timeout: 180_000 }, async (t) => {
     'table bubble must hide after click outside the table',
   );
 
-  for (const [cmd, sel, aria, sourceCheck] of [
-    ['insert-drawing', '.drawing-block .drawing-surface', 'Drawing tools', null],
-    ['insert-diagram', '.diagram-block', 'Diagram', DIAGRAM_SOURCE],
-    ['insert-image', '.image-block-img, .image-block', 'Image', null],
+  for (const [cmd, sel, aria] of [
+    ['insert-drawing', '.canvas-block .canvas-objects-stage', 'Graphics'],
+    ['insert-diagram', '.canvas-block .canvas-objects-stage', 'Graphics'],
+    ['insert-image', '.canvas-block .canvas-objects-stage', 'Graphics'],
   ]) {
     await evaluate(c, `(() => {
       const editor = document.querySelector('[data-region="page-editor"]');
@@ -213,18 +207,7 @@ test('toolbars v2 real clicks', { timeout: 180_000 }, async (t) => {
       editor.editorCommands.runMenuCommand('${cmd}');
     })()`);
     await sleep(1500);
-    if (sourceCheck !== null) {
-      const source = await evaluate(c, sourceCheck);
-      assert.equal(source, 'shape', 'new diagram should start as an empty shape canvas');
-      for (let attempt = 0; attempt < 40; attempt += 1) {
-        const painted = await evaluate(c, `document.querySelector('.diagram-block:last-of-type .diagram-surface') !== null`);
-        if (painted) {
-          break;
-        }
-        await sleep(150);
-      }
-    }
-    const pickIndex = cmd === 'insert-diagram' || cmd === 'insert-drawing' || cmd === 'insert-image' ? -1 : 0;
+    const pickIndex = -1;
     const p = await evaluate(c, centerOf(sel, pickIndex));
     assert.ok(p, `block for ${cmd} should exist`);
     await click(c, p);
@@ -237,18 +220,6 @@ test('toolbars v2 real clicks', { timeout: 180_000 }, async (t) => {
       await sleep(100);
     }
     assertBubbleVisible(bubbles, aria);
-    if (cmd === 'insert-image') {
-      assertMoreInside(bubbles, 'Image');
-      await evaluate(c, `(() => {
-        const btn = [...document.querySelectorAll('.bubble [aria-label="Draw on image"]')].find((n) => n.getBoundingClientRect().width > 0);
-        btn?.click();
-      })()`);
-      await sleep(600);
-      const drawBubbles = await evaluate(c, BUBBLES);
-      assertBubbleVisible(drawBubbles, 'Image');
-      assertBubbleVisible(drawBubbles, 'Drawing tools');
-      assertMoreInside(drawBubbles, 'Drawing tools');
-    }
     await away(c);
   }
 });

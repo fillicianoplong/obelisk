@@ -281,7 +281,7 @@ test('the zoom menu, shortcuts, and wheel step through presets and keep the care
     zoom = await waitForZoom(client, '200%');
     near(zoom.frameWidth, 1632, '200% sheet');
     assert.equal(zoom.scrollLeft, 0);
-    near(zoom.frameLeft - zoom.regionLeft, 24, '200% left edge');
+    near(zoom.frameLeft - zoom.regionLeft, 76, '200% left edge');
     await pressKey(client, '+', 'Equal', 187, 2);
     zoom = await waitForZoom(client, '200%');
 

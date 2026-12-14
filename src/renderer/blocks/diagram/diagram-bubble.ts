@@ -320,7 +320,15 @@ export class DiagramBubble {
       this.gridSnapBtn.setAttribute('aria-pressed', grid.snap ? 'true' : 'false');
     }
     if (this.gridSizeSelect !== null) {
-      this.gridSizeSelect.value = String(grid.size);
+      const next = String(grid.size);
+      // linkedom's HTMLSelectElement.value is getter-only. A real select accepts the assignment.
+      try {
+        this.gridSizeSelect.value = next;
+      } catch {
+        for (const option of this.gridSizeSelect.options) {
+          option.selected = option.value === next;
+        }
+      }
     }
     this.gridMenuBtn?.classList.toggle('is-on', grid.visible);
   }
@@ -428,9 +436,13 @@ export class DiagramBubble {
     if (callbacks === null) {
       return;
     }
-    registerSharedTextFormatTools(this.toolbar, this.doc, (menuId) => this.runFormat(menuId), this.view);
-    registerSharedBlockLayoutTools(this.toolbar, this.doc, this.view, { dividerId: 'div-diagram-layout' });
-    this.toolbar.divider('div-diagram', true);
+    if (this.ownsToolbar) {
+      registerSharedTextFormatTools(this.toolbar, this.doc, (menuId) => this.runFormat(menuId), this.view);
+      registerSharedBlockLayoutTools(this.toolbar, this.doc, this.view, { dividerId: 'div-diagram-layout' });
+      this.toolbar.divider('div-diagram', true);
+    } else {
+      this.toolbar.divider('div-canvas-diagram-tools', true);
+    }
 
     const select = bubbleButton(this.doc, {
       label: 'Select',
@@ -470,7 +482,12 @@ export class DiagramBubble {
         this.closeColor();
       });
       this.toolButtons.set(shape.id, button);
-      this.toolbar.register({ id: `tool-${shape.id}`, node: button, pinned: true });
+      this.toolbar.register({
+        id: `tool-${shape.id}`,
+        node: button,
+        pinned: this.ownsToolbar,
+        overflowFirst: !this.ownsToolbar,
+      });
     }
 
     const arrowHost = this.doc.createElement('span');
@@ -551,7 +568,7 @@ export class DiagramBubble {
     });
     arrowHost.append(this.arrowMenuButton, this.arrowMenu);
     this.toolButtons.set('connector', this.arrowMenuButton);
-    this.toolbar.register({ id: 'arrow-menu', node: arrowHost, pinned: true });
+    this.toolbar.register({ id: 'arrow-menu', node: arrowHost, pinned: this.ownsToolbar });
     this.syncConnectorStyle(callbacks.getConnectorStyle());
 
     this.colorHost = this.doc.createElement('span');
@@ -644,8 +661,8 @@ export class DiagramBubble {
         placeMenuInFront(gridMenu, gridBtn);
       }
     });
-    this.toolbar.register({ id: 'diagram-grid', node: gridBtn });
-    this.toolbar.register({ id: 'diagram-grid-menu', node: gridMenu });
+    this.toolbar.register({ id: 'diagram-grid', node: gridBtn, overflowFirst: true });
+    this.toolbar.register({ id: 'diagram-grid-menu', node: gridMenu, overflowFirst: true });
     this.syncGrid(callbacks.getGrid());
 
     const del = bubbleButton(this.doc, { label: 'Delete shape', icon: 'Trash2', title: 'Delete shape' });

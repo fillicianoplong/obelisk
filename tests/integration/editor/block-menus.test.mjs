@@ -469,7 +469,7 @@ test('the controls stay on the block while a right-click menu on its text is ope
   await mouse(client, 'mouseMoved', point);
   await waitState(client, (state) => state.gutterShown && state.gutterBlock === 1, 'gutter on line 2');
   await click(client, point, 'right');
-  await waitState(client, (state) => state.contextKind === 'block', 'unified block context menu');
+  await waitState(client, (state) => state.contextKind === 'text', 'text context menu');
   const panel = await centerOf(client, '[data-region="context-menu"] .menu-panel--root');
   await glide(client, point, panel);
   const open = await evaluate(client, STATE);

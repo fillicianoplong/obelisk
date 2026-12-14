@@ -38,6 +38,10 @@ export function strokeDisplayColor(storedColor: string, darkTheme: boolean): str
   if (Object.hasOwn(PEN_INK_DARK, key)) {
     return PEN_INK_DARK[key]!;
   }
+  // Default diagram ink is #1F2630. On a dark canvas it matches the page, so show the same light ink as black.
+  if (key === '#1f2630') {
+    return PEN_INK_DARK[normalize(DEFAULT_INK)] ?? storedColor;
+  }
   if ((HIGHLIGHTER_COLORS as readonly string[]).some((entry) => normalize(entry) === key)) {
     return HIGHLIGHTER_INK_DARK[key] ?? storedColor;
   }

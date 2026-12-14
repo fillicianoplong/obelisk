@@ -24,7 +24,7 @@ function id(n) {
   return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 }
 
-test('OBL-223: hovering a menubar label does not open or switch menus', async () => {
+test('OBL-223: hovering a closed menubar does nothing and switches an open menu', async () => {
   const { pointerHoverMenu, initialMenuSession } = await loadRenderer(keyboardUrl);
   const closed = initialMenuSession();
   const hovered = pointerHoverMenu(closed, 'file');
@@ -32,11 +32,12 @@ test('OBL-223: hovering a menubar label does not open or switch menus', async ()
   assert.equal(hovered.session.menuId, null);
   const opened = { ...initialMenuSession(), menuId: 'file', panels: [null] };
   const switched = pointerHoverMenu(opened, 'edit');
-  assert.equal(switched.handled, false);
-  assert.equal(switched.session.menuId, 'file');
+  assert.equal(switched.handled, true);
+  assert.equal(switched.session.menuId, 'edit');
+  assert.deepEqual(switched.session.panels, [null]);
 });
 
-test('OBL-280: Ctrl+Enter inserts a newline inside a code block; Enter exits below', async () => {
+test('OBL-280: Enter and Ctrl+Enter insert a newline inside a code block', async () => {
   const { createTabEditorState } = await loadRenderer(stateUrl);
   const { editorDocFromDocument } = await loadRenderer(mappingUrl);
   const { codeBlockKeymap } = await loadRenderer(new URL('../../../src/renderer/editor/keymap/code-tab.ts', import.meta.url));
@@ -59,12 +60,12 @@ test('OBL-280: Ctrl+Enter inserts a newline inside a code block; Enter exits bel
     const newline = codeBlockKeymap()['Mod-Enter'];
     assert.ok(newline(view.state, view.dispatch.bind(view)));
     assert.match(view.state.doc.child(0).textContent, /line\n/);
+    assert.equal(view.state.doc.childCount, 1);
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5, 5)));
-    const exit = codeBlockKeymap().Enter;
-    assert.ok(exit(view.state, view.dispatch.bind(view)));
-    assert.equal(view.state.doc.childCount, 2);
-    assert.match(view.state.doc.child(0).textContent, /^line\n?$/);
-    assert.equal(view.state.doc.child(1).type.name, 'paragraph');
+    const enter = codeBlockKeymap().Enter;
+    assert.ok(enter(view.state, view.dispatch.bind(view)));
+    assert.equal(view.state.doc.childCount, 1);
+    assert.match(view.state.doc.child(0).textContent, /line\n/);
   } finally {
     view.destroy();
     restore();
@@ -120,7 +121,7 @@ test('OBL-338: list nesting uses the same indent step as body text', async () =>
   const css = await readFile(path.join(root, 'src/renderer/editor/editor.css'), 'utf8');
   assert.match(
     css,
-    /li\[data-level='1'\]\s*\{\s*margin-inline-start:\s*calc\(var\(--indent-step\) \* 1 - 1\.5em\)/,
+    /li\[data-level='1'\]\s*\{\s*margin-inline-start:\s*calc\(var\(--indent-step\) \* 1\)/,
   );
   assert.match(css, /li\[data-checklist-item\][\s\S]*text-indent:\s*-1\.5em/);
   assert.doesNotMatch(css, /li\[data-list-item\]\[data-level='0'\][\s\S]*margin-inline-start:\s*calc\(var\(--indent-step\) \* 1 - 1\.5em\)/);

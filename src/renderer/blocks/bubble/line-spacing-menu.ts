@@ -40,20 +40,29 @@ function syncMenuLabels(menu: HTMLElement, state: EditorState | null, doc: Docum
     const selected = snapshot.allSameLineSpacing
       && snapshot.lineSpacingMenuId !== null
       && row.dataset.lineSpacingMenu === snapshot.lineSpacingMenuId;
-    row.setAttribute('aria-checked', selected ? 'true' : 'false');
+    const checked = selected ? 'true' : 'false';
+    if (row.getAttribute('aria-checked') !== checked) {
+      row.setAttribute('aria-checked', checked);
+    }
     row.classList.toggle('is-selected', selected);
   }
   const before = menu.querySelector<HTMLButtonElement>('[data-space-toggle="before"]');
   if (before !== null) {
-    before.textContent = snapshot.showAddSpaceBefore
+    const beforeLabel = snapshot.showAddSpaceBefore
       ? 'Add space before paragraph'
       : 'Remove space before paragraph';
+    if (before.textContent !== beforeLabel) {
+      before.textContent = beforeLabel;
+    }
   }
   const after = menu.querySelector<HTMLButtonElement>('[data-space-toggle="after"]');
   if (after !== null) {
-    after.textContent = snapshot.showAddSpaceAfter
+    const afterLabel = snapshot.showAddSpaceAfter
       ? 'Add space after paragraph'
       : 'Remove space after paragraph';
+    if (after.textContent !== afterLabel) {
+      after.textContent = afterLabel;
+    }
   }
 }
 

@@ -2,7 +2,7 @@
  * Round-2 verification: each test asserts the owner's expected behavior via the real Electron app (CDP).
  */
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -86,13 +86,22 @@ async function menuLabels(client) {
 async function openGripContextMenu(client) {
   await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.replaceText('Grip menu line.')`);
   await sleep(100);
+  const line = await evaluate(client, `(() => {
+    const p = document.querySelector('[data-region="page-editor"] > p');
+    const r = p.getBoundingClientRect();
+    return { x: Math.round(r.left + 40), y: Math.round(r.top + r.height / 2) };
+  })()`);
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: line.x, y: line.y });
+  await sleep(150);
   const grip = await evaluate(client, `(() => {
     const g = document.querySelector('.block-gutter-grip');
-    if (!g) return null;
+    const handle = g?.closest('.block-handle');
+    if (!g || handle?.hidden) return null;
     const r = g.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return null;
     return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
   })()`);
-  assert.ok(grip);
+  assert.ok(grip, 'grip is not visible');
   await click(client, grip, 'right');
   await sleep(200);
 }
@@ -134,15 +143,21 @@ test('OBL-281: insert table selects the table block without a trailing paragraph
   const gap = view.state.plugins
       .map((plugin) => plugin.spec.key?.key)
       .filter(Boolean);
+    const tableSel = view.state.plugins
+      .map((plugin) => plugin.getState(view.state))
+      .find((state) => state && 'active' in state && 'anchor' in state);
+    const last = view.state.doc.child(view.state.doc.childCount - 1);
     return {
       tableIndex,
       childCount: view.state.doc.childCount,
-      nodeSelected: view.state.selection.node?.attrs?.blockType === 'table',
+      lastBlockType: last.attrs?.blockType,
+      activeCell: tableSel?.active ?? null,
     };
   })()`);
   assert.ok(snap.tableIndex >= 0);
   assert.equal(snap.childCount, snap.tableIndex + 1);
-  assert.equal(snap.nodeSelected, true);
+  assert.equal(snap.lastBlockType, 'table');
+  assert.deepEqual(snap.activeCell, { blockIndex: snap.tableIndex, row: 0, col: 0 });
 });
 
 test('OBL-282: gap caret after table then Enter inserts a paragraph below', { timeout: 90_000 }, async (t) => {
@@ -334,11 +349,15 @@ test('OBL-253: grip context menu matches the block right-click menu', { timeout:
   await openTextBlockContextMenu(client);
   const textLabels = await menuLabels(client);
   assert.ok(textLabels && textLabels.length > 5);
+  assert.ok(textLabels.includes('Paste as plain text'));
   await key(client, 'Escape', 'Escape', 27);
   await sleep(100);
   await openGripContextMenu(client);
   const gripLabels = await menuLabels(client);
-  assert.deepEqual(gripLabels, textLabels);
+  const gripKind = await evaluate(client, `document.querySelector('[data-region="context-menu"]')?.getAttribute('data-context-kind') ?? ''`);
+  assert.equal(gripKind, 'block', JSON.stringify({ gripKind, gripLabels }));
+  assert.ok(gripLabels && gripLabels.includes('Cut') && gripLabels.includes('Paste'), JSON.stringify(gripLabels));
+  assert.equal(gripLabels.includes('Paste as plain text'), false);
 });
 
 test('OBL-223: hovering between menubar labels opens menus without clicking', { timeout: 90_000 }, async (t) => {
@@ -470,5 +489,11 @@ test('OBL-226: slash hint starts at the text column, not the gutter', { timeout:
   assert.ok(layout);
   assert.ok(layout.textLeft >= layout.gutterRight - 2);
   const shot = await client.send('Page.captureScreenshot', { format: 'png' });
-  await writeFile('/opt/cursor/artifacts/obl-226-empty-hint-r2.png', Buffer.from(shot.data, 'base64'));
+  const artifactDir = '/opt/cursor/artifacts';
+  try {
+    await access(artifactDir);
+  } catch {
+    return;
+  }
+  await writeFile(path.join(artifactDir, 'obl-226-empty-hint-r2.png'), Buffer.from(shot.data, 'base64'));
 });

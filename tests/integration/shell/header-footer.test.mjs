@@ -240,7 +240,11 @@ test('the same header is on every page and each page shows its own number', { ti
     await client.send('Input.insertText', { text: 'Plong ' });
     await sleep(80);
     await clickSelector(client, '[data-insert-page-number]');
-    await sleep(30);
+    await waitFor(
+      session.child,
+      async () => evaluate(client, `document.querySelector('[data-field-format="decimal"]') ? true : null`),
+      5_000,
+    );
     await clickSelector(client, '[data-field-format="decimal"]');
     await sleep(80);
 

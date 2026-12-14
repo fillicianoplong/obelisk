@@ -179,7 +179,7 @@ export function measureThroughStableBlock(
       layout,
       units,
       throughUnitIndex,
-    );
+    ) && layout.pageCount === previousLayout.pageCount;
     if (blockIndex >= caretIndex && breaksStable) {
       const tail = tailReusable ? tailSegments.slice(blockIndex + 1) : [];
       if (tail.length > 0) {

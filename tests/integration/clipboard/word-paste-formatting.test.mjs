@@ -59,7 +59,15 @@ async function pressKey(client, key, code, virtualKey, modifiers = 0) {
 }
 
 async function readClipboard(client) {
-  for (let attempt = 0; attempt < 25; attempt += 1) {
+  const deadline = Date.now() + 8_000;
+  let phase = '';
+  while (Date.now() < deadline && phase !== 'ready' && phase !== 'failed') {
+    phase = await evaluate(client, `document.documentElement.dataset.clipboardWrite || ''`);
+    if (phase !== 'ready' && phase !== 'failed') {
+      await sleep(40);
+    }
+  }
+  for (let attempt = 0; attempt < 6; attempt += 1) {
     const clip = await evaluate(client, `window.obelisk['clipboard:read']()`);
     if (clip?.status === 'ok' && typeof clip.html === 'string' && clip.html.length > 20) {
       return clip;

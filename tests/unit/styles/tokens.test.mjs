@@ -145,16 +145,22 @@ test('every theme token is defined for light and both dark blocks, and the dark 
   sameNames(light, contrastTokens, 'light and contrast');
 
   assert.equal(light.get('--color-surface-chrome'), '#E6EAF0');
-  assert.equal(darkSystem.get('--color-surface-chrome'), '#232323');
+  assert.equal(darkSystem.get('--color-surface-chrome'), '#242424');
   assert.equal(light.get('--color-surface-canvas'), '#D9DBE0');
+  assert.equal(light.get('--color-surface-tabstrip'), '#E6EAF0');
+  assert.equal(light.get('--color-surface-tab-active'), '#D9DBE0');
+  assert.equal(light.get('--color-tab-active-accent'), 'transparent');
   assert.equal(light.get('--color-border-control'), '#737D8D');
   assert.equal(light.get('--color-scrollbar-thumb'), '#7C7C7C');
   assert.equal(light.get('--color-scrollbar-thumb-hover'), '#767676');
-  assert.equal(darkSystem.get('--color-surface-canvas'), '#1F1F1F');
+  assert.equal(darkSystem.get('--color-surface-canvas'), '#101010');
+  assert.equal(darkSystem.get('--color-surface-tabstrip'), '#1A1A1A');
+  assert.equal(darkSystem.get('--color-surface-tab-active'), '#101010');
+  assert.equal(darkSystem.get('--color-tab-active-accent'), 'transparent');
   assert.equal(light.get('--color-surface-page'), '#FFFFFF');
   assert.equal(light.get('--color-surface-pageless'), '#F5F6F8');
-  assert.equal(darkSystem.get('--color-surface-page'), '#292929');
-  assert.equal(darkSystem.get('--color-surface-pageless'), '#292929');
+  assert.equal(darkSystem.get('--color-surface-page'), '#2B2B2B');
+  assert.equal(darkSystem.get('--color-surface-pageless'), '#2B2B2B');
   assert.equal(
     light.get('--shadow-page'),
     '0 2px 4px rgba(31, 38, 48, 0.12), 0 8px 20px rgba(31, 38, 48, 0.14)',
@@ -229,7 +235,7 @@ test('the active tab is canvas and semibold, with a border only under forced col
   const contrast = takeMedia(css, '@media (forced-colors: active)');
   const rules = topLevelRules(contrast.rest);
   const active = declarations(ruleBody(rules, ".tab[aria-selected='true']"));
-  assert.equal(active.get('background'), 'var(--color-surface-canvas)');
+  assert.equal(active.get('background'), 'var(--color-surface-tab-active)');
   const pageless = declarations(ruleBody(
     rules,
     ".shell:has(.page-region[data-page-view='pageless']) .tab[aria-selected='true']",

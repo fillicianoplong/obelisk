@@ -1,5 +1,6 @@
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { selectedBlockIndices } from '../../editor/block-handle-plugin.js';
 import type { LiveMenuContext } from './apply.js';
 
 type EditorPage = HTMLElement & { editorView?: EditorView };
@@ -46,11 +47,18 @@ export function noteLiveSelection(): void {
   if (view === null || view.composing || view.state.selection instanceof NodeSelection) {
     return;
   }
+  // A grip selection is the selection the menu should keep. Syncing the DOM
+  // range here dispatches selectionSet and drops those blocks.
+  if (selectedBlockIndices(view.state).length > 0) {
+    return;
+  }
   const live = selectionFromEditorDom(view);
   if (live === null || live.eq(view.state.selection)) {
     return;
   }
-  view.dispatch(view.state.tr.setSelection(live).setMeta('addToHistory', false));
+  view.dispatch(
+    view.state.tr.setSelection(live).setMeta('addToHistory', false).setMeta('blockHandleKeep', true),
+  );
 }
 
 /** Menu enablement uses the editor's current selection, not an earlier React snapshot. */

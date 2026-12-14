@@ -3,8 +3,20 @@ import test from 'node:test';
 import { parseHTML } from 'linkedom';
 import { loadRenderer } from '../editor/load-renderer.mjs';
 
-const { document } = parseHTML('<!DOCTYPE html><html><body></body></html>');
+const { document, window } = parseHTML('<!DOCTYPE html><html><body></body></html>');
 globalThis.document = document;
+globalThis.HTMLElement = window.HTMLElement;
+if (typeof globalThis.PointerEvent !== 'function') {
+  globalThis.PointerEvent = class PointerEvent extends window.Event {
+    constructor(type, init = {}) {
+      super(type, init);
+      this.clientX = init.clientX ?? 0;
+      this.clientY = init.clientY ?? 0;
+      this.button = init.button ?? 0;
+      this.pointerId = init.pointerId ?? 1;
+    }
+  };
+}
 
 const strokesUrl = new URL('../../../src/shared/drawing/strokes.ts', import.meta.url);
 const contentWidthUrl = new URL('../../../src/renderer/blocks/structured/content-width.ts', import.meta.url);

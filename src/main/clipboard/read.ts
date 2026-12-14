@@ -8,6 +8,28 @@ const HTML_MAX = 2_000_000;
 const BLOCKS_MAX = 8_000_000;
 const START_FRAGMENT = '<!--StartFragment-->';
 const END_FRAGMENT = '<!--EndFragment-->';
+const BLOCKS_COMMENT = /<!--obelisk-blocks:([A-Za-z0-9+/=]+)-->/;
+
+export function htmlWithBlocksComment(html: string, blocks: string): string {
+  if (blocks.length === 0) {
+    return html;
+  }
+  const encoded = Buffer.from(blocks, 'utf8').toString('base64');
+  return `${html}<!--obelisk-blocks:${encoded}-->`;
+}
+
+export function blocksFromHtmlComment(html: string): string {
+  const match = BLOCKS_COMMENT.exec(html);
+  const encoded = match?.[1];
+  if (encoded === undefined || encoded.length === 0) {
+    return '';
+  }
+  return Buffer.from(encoded, 'base64').toString('utf8');
+}
+
+function stripBlocksComment(html: string): string {
+  return html.replace(BLOCKS_COMMENT, '');
+}
 
 export interface ClipboardItemLike {
   types: readonly string[];
@@ -67,12 +89,27 @@ export function clipboardPayload(
   return { ...payload, blocks: capped(trimmedBlocks, BLOCKS_MAX) };
 }
 
+/** Electron prefixes some OS formats as `format="<mime>"` instead of the mime itself. */
+export function matchingClipboardType(types: readonly string[], mime: string): string | null {
+  if (types.includes(mime)) {
+    return mime;
+  }
+  const marker = `format="${mime}"`;
+  for (const type of types) {
+    if (type.endsWith(marker)) {
+      return type;
+    }
+  }
+  return null;
+}
+
 async function imageBytesFromItem(item: ClipboardItemLike): Promise<Uint8Array | null> {
   for (const type of CLIPBOARD_IMAGE_TYPES) {
-    if (!item.types.includes(type)) {
+    const matched = matchingClipboardType(item.types, type);
+    if (matched === null) {
       continue;
     }
-    const value = await item.getType(type);
+    const value = await item.getType(matched);
     if (typeof Blob !== 'undefined' && value instanceof Blob) {
       return new Uint8Array(await value.arrayBuffer());
     }
@@ -103,6 +140,8 @@ export function clipboardImageFromNativePng(png: Uint8Array): string | null {
 export interface ClipboardReadOptions {
   loadImageSource?: (source: string) => Promise<Uint8Array | null>;
   filePath?: string;
+  htmlText?: string;
+  blocksText?: string;
 }
 
 export async function readClipboardItems(
@@ -116,19 +155,32 @@ export async function readClipboardItems(
   let blocks = '';
   let imageBytes: Uint8Array | null = null;
   for (const item of items) {
-    if (blocks.length === 0 && item.types.includes(OBELISK_BLOCKS_MIME)) {
-      blocks = await asText(await item.getType(OBELISK_BLOCKS_MIME));
+    const blocksType = matchingClipboardType(item.types, OBELISK_BLOCKS_MIME);
+    if (blocks.length === 0 && blocksType !== null) {
+      blocks = await asText(await item.getType(blocksType));
     }
-    if (html.length === 0 && item.types.includes('text/html')) {
-      html = await asText(await item.getType('text/html'));
+    const htmlType = matchingClipboardType(item.types, 'text/html');
+    if (html.length === 0 && htmlType !== null) {
+      html = await asText(await item.getType(htmlType));
     }
-    if (text.length === 0 && item.types.includes('text/plain')) {
-      text = await asText(await item.getType('text/plain'));
+    const plainType = matchingClipboardType(item.types, 'text/plain');
+    if (text.length === 0 && plainType !== null) {
+      text = await asText(await item.getType(plainType));
     }
     if (imageBytes === null) {
       imageBytes = await imageBytesFromItem(item);
     }
   }
+  if (html.length === 0 && typeof options.htmlText === 'string' && options.htmlText.length > 0) {
+    html = options.htmlText;
+  }
+  if (blocks.length === 0 && typeof options.blocksText === 'string' && options.blocksText.length > 0) {
+    blocks = options.blocksText;
+  }
+  if (blocks.length === 0) {
+    blocks = blocksFromHtmlComment(html);
+  }
+  html = stripBlocksComment(html);
   if (imageBytes === null && nativeImage !== null) {
     imageBytes = nativeImage;
   }

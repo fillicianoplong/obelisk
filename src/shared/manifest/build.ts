@@ -1,12 +1,29 @@
 import { FORMAT_NAME, FORMAT_VERSION } from '../schema/limits.js';
 import type { Document, Manifest, ManifestImage } from '../schema/types.js';
-import { manifestEntryFromAsset, type StoredImageAsset } from '../images/asset.js';
+import { isStoredSha256, manifestEntryFromAsset, type StoredImageAsset } from '../images/asset.js';
 
-function imageHashesInBlock(block: { type: string; sha256?: string; columns?: { blocks: unknown[] }[] }): string[] {
+function imageHashesInBlock(block: {
+  type: string;
+  sha256?: string;
+  columns?: { blocks: unknown[] }[];
+  objects?: { kind?: string; sha256?: string }[];
+}): string[] {
   const hashes: string[] = [];
   if (block.type === 'image' || block.type === 'signature') {
     if (typeof block.sha256 === 'string') {
       hashes.push(block.sha256);
+    }
+  }
+  if (block.type === 'canvas' && Array.isArray(block.objects)) {
+    for (const object of block.objects) {
+      if (object === undefined) {
+        continue;
+      }
+      if ((object.kind === 'image' || object.kind === 'signature')
+        && typeof object.sha256 === 'string'
+        && isStoredSha256(object.sha256)) {
+        hashes.push(object.sha256);
+      }
     }
   }
   if (block.type === 'columns' && Array.isArray(block.columns)) {
@@ -16,12 +33,67 @@ function imageHashesInBlock(block: { type: string; sha256?: string; columns?: { 
       }
       for (const nested of column.blocks) {
         if (nested && typeof nested === 'object') {
-          hashes.push(...imageHashesInBlock(nested as { type: string; sha256?: string; columns?: { blocks: unknown[] }[] }));
+          hashes.push(...imageHashesInBlock(nested as {
+            type: string;
+            sha256?: string;
+            columns?: { blocks: unknown[] }[];
+            objects?: { kind?: string; sha256?: string }[];
+          }));
         }
       }
     }
   }
   return hashes;
+}
+
+function canvasObjectKeepsBytes(
+  object: { kind?: string; sha256?: string },
+  available: ReadonlySet<string>,
+): boolean {
+  if (object.kind !== 'image' && object.kind !== 'signature') {
+    return true;
+  }
+  return typeof object.sha256 === 'string' && isStoredSha256(object.sha256) && available.has(object.sha256);
+}
+
+function blockWithoutUnavailableCanvasImages<T>(block: T, available: ReadonlySet<string>): T {
+  if (typeof block !== 'object' || block === null) {
+    return block;
+  }
+  const record = block as {
+    type?: string;
+    objects?: { kind?: string; sha256?: string }[];
+    columns?: { blocks?: unknown[] }[];
+  };
+  if (record.type === 'canvas' && Array.isArray(record.objects)) {
+    return {
+      ...record,
+      objects: record.objects.filter((object) => canvasObjectKeepsBytes(object, available)),
+    } as T;
+  }
+  if (record.type === 'columns' && Array.isArray(record.columns)) {
+    return {
+      ...record,
+      columns: record.columns.map((column) => ({
+        ...column,
+        blocks: Array.isArray(column.blocks)
+          ? column.blocks.map((nested) => blockWithoutUnavailableCanvasImages(nested, available))
+          : column.blocks,
+      })),
+    } as T;
+  }
+  return block;
+}
+
+/** Drop canvas pictures and signatures whose bytes are not in the save, so the file can be written. */
+export function documentWithoutUnavailableCanvasImages<T extends { blocks: readonly unknown[] }>(
+  document: T,
+  available: ReadonlySet<string>,
+): T {
+  return {
+    ...document,
+    blocks: document.blocks.map((block) => blockWithoutUnavailableCanvasImages(block, available)),
+  };
 }
 
 export function imageHashesInDocument(document: Document): Set<string> {

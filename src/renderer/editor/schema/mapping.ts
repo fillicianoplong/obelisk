@@ -21,7 +21,7 @@ import {
 } from '../../blocks/equation/commands.js';
 import { formulaPayloadFromBlock } from '../../blocks/equation/document.js';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
-import { imageBlockJsonFromAttrs } from '../../blocks/image/commands.js';
+import { createImageNode, imageBlockJsonFromAttrs } from '../../blocks/image/commands.js';
 import { diagramBlockJsonFromAttrs, diagramPayloadEqual } from '../../blocks/diagram/commands.js';
 import { diagramPayloadFromBlock } from '../../blocks/diagram/document.js';
 import { createCanvasNode, canvasBlockJsonFromAttrs } from '../../blocks/canvas/commands.js';
@@ -252,10 +252,13 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
   if (type === 'formula') {
     return createEquationNode(schema, block, blockId);
   }
+  if (type === 'image') {
+    return createImageNode(schema, block, blockId);
+  }
   if (type === 'canvas') {
     return createCanvasNode(schema, canvasBodyFromLegacyBlock(block) ?? canvasBlockFromDocument(block), blockId);
   }
-  if (type === 'image' || type === 'diagram' || type === 'drawing' || type === 'signature') {
+  if (type === 'diagram' || type === 'drawing' || type === 'signature') {
     const legacyBody = canvasBodyFromLegacyBlock(block);
     if (legacyBody !== null) {
       return createCanvasNode(schema, legacyBody, blockId);

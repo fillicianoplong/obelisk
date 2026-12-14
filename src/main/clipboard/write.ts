@@ -1,5 +1,6 @@
-import { clipboard } from 'electron';
+import { ClipboardItem, clipboard } from 'electron';
 import { OBELISK_BLOCKS_MIME } from '../../shared/clipboard.js';
+import { htmlWithBlocksComment } from './read.js';
 
 export interface ClipboardWritePayload {
   text: string;
@@ -7,28 +8,34 @@ export interface ClipboardWritePayload {
   blocks?: string;
 }
 
-/** Write menu Copy to the OS clipboard so a later menu Paste can read it in the main process. */
+function textBlob(value: string, mime: string): Blob {
+  return new Blob([value], { type: mime });
+}
+
+async function writeEntries(entries: Record<string, Blob>): Promise<void> {
+  await clipboard.write([new ClipboardItem(entries)]);
+}
+
+/**
+ * Electron 45 rejects a plain object (`clipboard.write` requires a ClipboardItem).
+ * The rejected write leaves the clipboard empty, so a later read returns nothing.
+ * Blocks are also stored in an HTML comment in case the custom type is dropped.
+ */
 export async function writeClipboardPayload(payload: ClipboardWritePayload): Promise<void> {
-  const types = ['text/plain', 'text/html'];
-  if (typeof payload.blocks === 'string' && payload.blocks.length > 0) {
-    types.push(OBELISK_BLOCKS_MIME);
+  const blocks = typeof payload.blocks === 'string' ? payload.blocks : '';
+  const html = htmlWithBlocksComment(payload.html.length > 0 ? payload.html : payload.text, blocks);
+  const entries: Record<string, Blob> = {
+    'text/plain': textBlob(payload.text, 'text/plain'),
+    'text/html': textBlob(html, 'text/html'),
+  };
+  if (blocks.length > 0) {
+    entries[OBELISK_BLOCKS_MIME] = textBlob(blocks, OBELISK_BLOCKS_MIME);
+    try {
+      await writeEntries(entries);
+      return;
+    } catch {
+      delete entries[OBELISK_BLOCKS_MIME];
+    }
   }
-  const html = payload.html.length > 0 ? payload.html : payload.text;
-  const blobFor = (value: string, mime: string): Blob => new Blob([value], { type: mime });
-  const item = {
-    types,
-    getType: async (type: string): Promise<Blob> => {
-      if (type === 'text/plain') {
-        return blobFor(payload.text, 'text/plain');
-      }
-      if (type === 'text/html') {
-        return blobFor(html, 'text/html');
-      }
-      if (type === OBELISK_BLOCKS_MIME && typeof payload.blocks === 'string') {
-        return blobFor(payload.blocks, OBELISK_BLOCKS_MIME);
-      }
-      return blobFor('', 'text/plain');
-    },
-  } as Electron.ClipboardItem;
-  await clipboard.write([item]);
+  await writeEntries(entries);
 }

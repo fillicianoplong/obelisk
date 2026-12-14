@@ -11,6 +11,7 @@ import {
   selectBlockByIndex,
   selectedBlockIndices,
   selectedBlockRange,
+  stashContextMenuBlockIndices,
   textSelectionForEditorPointer,
   textSelectionFromDocumentCoords,
 } from '../../editor/block-handle-plugin.js';
@@ -36,7 +37,8 @@ import {
 } from '../../blocks/table/selection.js';
 import { scheduleFrame } from '../../blocks/bubble/schedule-frame.js';
 import { markPreventEditorScrollToSelection } from '../../editor/selection-scroll.js';
-import { imageBlockIndexFromDom, insertSideForBlock, pointerInTextContent, proseBlockType, resolveContextTarget, resolveMenuKind } from './target.js';
+import { doubleClickedWordRange } from '../../editor/select-word.js';
+import { imageBlockIndexFromDom, insertSideForBlock, pointerInTextContent, pointerOpensBlockMenu, proseBlockType, resolveContextTarget, resolveMenuKind } from './target.js';
 
 function clearNativeTextSelection(view: EditorView): void {
   view.dom.ownerDocument.getSelection()?.removeAllRanges();
@@ -299,8 +301,56 @@ function multiBlockGripIncludes(indices: readonly number[], blockIndex: number):
   return indices.length > 1 && indices.includes(blockIndex);
 }
 
+/** A right-click must not let Chromium collapse the text selection before the menu reads it. */
+let heldTextSelection: { anchor: number; head: number } | null = null;
+
+function rememberTextSelection(view: EditorView, event: MouseEvent): void {
+  const selection = view.state.selection;
+  if (event.button === 2 && !pointerOpensBlockMenu(event.target)) {
+    const word = doubleClickedWordRange();
+    if (word !== null) {
+      heldTextSelection = { anchor: word.from, head: word.to };
+      event.preventDefault();
+      return;
+    }
+    if (selection instanceof TextSelection && !selection.empty) {
+      heldTextSelection = { anchor: selection.anchor, head: selection.head };
+      event.preventDefault();
+      return;
+    }
+  }
+  if (event.button === 0) {
+    heldTextSelection = null;
+  }
+}
+
+function restoreHeldTextSelection(view: EditorView): void {
+  const held = heldTextSelection;
+  if (held === null) {
+    return;
+  }
+  const selection = view.state.selection;
+  if (
+    selection instanceof TextSelection
+    && selection.anchor === held.anchor
+    && selection.head === held.head
+  ) {
+    return;
+  }
+  try {
+    const next = TextSelection.create(view.state.doc, held.anchor, held.head);
+    view.dispatch(
+      markPreventEditorScrollToSelection(view.state.tr.setSelection(next).setMeta('pointer', true))
+        .setMeta('uiEvent', 'contextmenu'),
+    );
+  } catch {
+    heldTextSelection = null;
+  }
+}
+
 function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEvent): void {
   event.preventDefault();
+  restoreHeldTextSelection(view);
   view.dom.ownerDocument.querySelectorAll('.block-gutter-tooltip').forEach((tip) => {
     if (tip instanceof HTMLElement) {
       tip.dataset.open = 'false';
@@ -358,9 +408,11 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
         clearNativeTextSelection(view);
       }
     } else if (
-      gripBeforeOpen.length === 0
+      heldTextSelection === null
+      && gripBeforeOpen.length === 0
       && selectedBlockRange(view.state) === null
       && !pointerInsideTextSelection(view, event)
+      && !(target.blockIndex !== null && multiBlockGripIncludes(gripBeforeOpen, target.blockIndex))
     ) {
       try {
         view.dispatch(textSelectionForEditorPointer(view, event));
@@ -375,6 +427,10 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
     const gripBlockIndices = gripBeforeOpen.length > 1
       ? gripBeforeOpen
       : selectedBlockIndices(view.state);
+    stashContextMenuBlockIndices(
+      view,
+      gripBlockIndices.length > 0 ? gripBlockIndices : undefined,
+    );
     void publishContextMenu(view, {
       tabId,
       ...target,
@@ -412,6 +468,7 @@ export function contextMenuEditorPlugin(tabId: string) {
           return;
         }
         lockBlockMenuGutter(view, null, 'context');
+        heldTextSelection = null;
         restoreEditorAfterContextMenu(view, detail);
       }
       function onOpenGripContextMenu(event: Event) {
@@ -431,9 +488,16 @@ export function contextMenuEditorPlugin(tabId: string) {
         const restoreBeforeBlock = blockGripRestoreSelection(view.state, detail.blockIndex);
         const node = view.state.doc.child(detail.blockIndex);
         const blockType = proseBlockType(node);
-        let kind = resolveMenuKind(view.state, blockType, null, detail.keyboard);
+        // A text selection would otherwise open the text menu, which adds Paste as plain text.
+        const gripDom = detail.keyboard
+          ? null
+          : view.dom.ownerDocument.querySelector('.block-gutter-grip');
+        let kind = resolveMenuKind(view.state, blockType, gripDom, detail.keyboard);
         if (blockType === 'table') {
           kind = 'table-cell';
+        } else if (kind === 'text') {
+          // The grip opens the block menu. A text selection must not add Paste as plain text.
+          kind = 'block';
         }
         if (
           gripBeforeOpen.length <= 1
@@ -451,6 +515,10 @@ export function contextMenuEditorPlugin(tabId: string) {
         const gripBlockIndices = gripBeforeOpen.length > 1
           ? gripBeforeOpen
           : selectedBlockIndices(view.state);
+        stashContextMenuBlockIndices(
+          view,
+          gripBlockIndices.length > 0 ? gripBlockIndices : undefined,
+        );
         dispatchContextMenuRequest({
           tabId,
           kind,
@@ -491,15 +559,23 @@ export function contextMenuEditorPlugin(tabId: string) {
       ): void {
         try {
           const gripBeforeOpen = selectedBlockIndices(view.state);
-          const target = resolveContextTarget(view, clientX, clientY, domTarget, false);
+          // The gray area around the page is outside the editor DOM. Selecting
+          // the block there re-renders the toolbar and the native menu closes.
+          const outsideEditor = domTarget instanceof Node && !view.dom.contains(domTarget);
+          let target = resolveContextTarget(view, clientX, clientY, domTarget, false);
+          if (outsideEditor && view.state.selection instanceof TextSelection) {
+            target = { ...target, kind: 'text' };
+          }
           const inTextContent = pointerInTextContent(domTarget);
-          if (target.kind === 'table-cell') {
+          if (!outsideEditor && target.kind === 'table-cell') {
             armTableCellSelection(view, domTarget, target.blockIndex);
           } else if (
-            gripBeforeOpen.length <= 1
+            !outsideEditor
+            && gripBeforeOpen.length <= 1
             && target.kind === 'block'
             && target.blockIndex !== null
             && !inTextContent
+            && !multiBlockGripIncludes(gripBeforeOpen, target.blockIndex)
             && !multiBlockSelectionIncludes(view.state, target.blockIndex)
           ) {
             const tr = selectBlockByIndex(view.state, target.blockIndex, false);
@@ -508,10 +584,16 @@ export function contextMenuEditorPlugin(tabId: string) {
               clearNativeTextSelection(view);
             }
           }
-          lockGutterForBlockMenu(view, target, false);
+          if (!outsideEditor) {
+            lockGutterForBlockMenu(view, target, false);
+          }
           const gripBlockIndices = gripBeforeOpen.length > 1
             ? gripBeforeOpen
             : selectedBlockIndices(view.state);
+          stashContextMenuBlockIndices(
+            view,
+            gripBlockIndices.length > 0 ? gripBlockIndices : undefined,
+          );
           void publishContextMenu(view, {
             tabId,
             ...target,
@@ -540,16 +622,6 @@ export function contextMenuEditorPlugin(tabId: string) {
         }
         event.preventDefault();
         event.stopPropagation();
-        if (
-          selectedBlockRange(view.state) === null
-          && selectedBlockIndices(view.state).length <= 1
-        ) {
-          try {
-            view.dispatch(textSelectionForEditorPointer(view, event));
-          } catch {
-            // A pointer in the page margin may not map to a text position.
-          }
-        }
         openContextMenuAtPointer(event.clientX, event.clientY, event.target, event.screenX, event.screenY);
       }
       const pageRegion = view.dom.closest('.page-region');
@@ -565,8 +637,26 @@ export function contextMenuEditorPlugin(tabId: string) {
         },
       };
     },
+    filterTransaction(tr, state) {
+      const held = heldTextSelection;
+      if (held === null || tr.docChanged || !tr.selectionSet) {
+        return true;
+      }
+      const selection = state.selection;
+      if (!(selection instanceof TextSelection) || selection.empty) {
+        return true;
+      }
+      if (selection.anchor !== held.anchor || selection.head !== held.head) {
+        return true;
+      }
+      return tr.selection.anchor === held.anchor && tr.selection.head === held.head;
+    },
     props: {
       handleDOMEvents: {
+        mousedown(view, event) {
+          rememberTextSelection(view, event);
+          return false;
+        },
         contextmenu(view, event) {
           if (!(event instanceof MouseEvent)) {
             return false;

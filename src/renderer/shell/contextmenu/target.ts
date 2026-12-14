@@ -1,6 +1,6 @@
 import type { Node as ProseNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
-import { NodeSelection } from 'prosemirror-state';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { blockHandleState, blockIndexAtPos, blockPosAtIndex, dropIndexFromClientY } from '../../editor/block-handle-plugin.js';
 import { posAtCoordsForEditor } from '../../editor/layout/page-pointer.js';
@@ -51,6 +51,16 @@ const FOREIGN_KIND: Record<string, ContextTargetKind> = {
 };
 
 const TEXT_CONTENT_SELECTOR = 'p, h1, h2, h3, h4, h5, h6, blockquote, pre, li';
+
+const TEXT_MENU_BLOCKS = new Set<ContextBlockType>([
+  'paragraph',
+  'heading',
+  'bulleted-list',
+  'numbered-list',
+  'checklist',
+  'quote',
+  'code',
+]);
 
 function elementFromTarget(target: EventTarget | null): HTMLElement | null {
   if (typeof HTMLElement === 'undefined') {
@@ -238,12 +248,38 @@ function kindForBlockType(blockType: ContextBlockType, domTarget: EventTarget | 
   return 'block';
 }
 
+function textSelectionMenu(
+  state: EditorState,
+  blockType: ContextBlockType,
+  domTarget: EventTarget | null,
+): boolean {
+  if (blockSelectionActive(state)) {
+    return false;
+  }
+  if (!(state.selection instanceof TextSelection)) {
+    return false;
+  }
+  if (pointerOpensBlockMenu(domTarget) || inlineKindFromDom(domTarget) !== null) {
+    return false;
+  }
+  if (!TEXT_MENU_BLOCKS.has(blockType)) {
+    return false;
+  }
+  if (!state.selection.empty) {
+    return true;
+  }
+  return pointerInTextContent(domTarget);
+}
+
 export function resolveMenuKind(
   state: EditorState,
   blockType: ContextBlockType,
   domTarget: EventTarget | null,
   keyboard = false,
 ): ContextTargetKind {
+  if (textSelectionMenu(state, blockType, domTarget)) {
+    return 'text';
+  }
   if (keyboard) {
     const link = linkAround(state);
     if (link !== null) {
@@ -270,7 +306,13 @@ export function resolveMenuKind(
 /** The top-level index of the image block under the pointer, read from the DOM so a layout gap can't pick the block above. */
 export function imageBlockIndexFromDom(view: EditorView, domTarget: EventTarget | null): number | null {
   const element = elementFromTarget(domTarget);
-  const host = element?.closest('.image-block');
+  const shell = element?.closest('.canvas-object-shell');
+  const imageEl = element?.closest('.image-block, .canvas-object-image')
+    ?? (shell instanceof HTMLElement && shell.querySelector('.canvas-object-image') !== null ? shell : null);
+  if (!(imageEl instanceof HTMLElement) || !view.dom.contains(imageEl)) {
+    return null;
+  }
+  const host = imageEl.closest('.image-block, .canvas-block');
   if (!(host instanceof HTMLElement) || !view.dom.contains(host)) {
     return null;
   }
@@ -281,7 +323,16 @@ export function imageBlockIndexFromDom(view: EditorView, domTarget: EventTarget 
     }
     const index = view.state.doc.resolve(pos).index(0);
     const node = view.state.doc.maybeChild(index);
-    return node !== null && node.type.name === 'structured_block' && node.attrs.blockType === 'image' ? index : null;
+    if (node === null || node.type.name !== 'structured_block') {
+      return null;
+    }
+    const blockType = String(node.attrs.blockType ?? '');
+    if (blockType === 'image') {
+      return index;
+    }
+    const onCanvasImage = imageEl.classList.contains('canvas-object-image')
+      || imageEl.querySelector('.canvas-object-image') !== null;
+    return blockType === 'canvas' && onCanvasImage ? index : null;
   } catch {
     return null;
   }

@@ -239,7 +239,7 @@ const RETURNED = `(() => {
   return {
     region,
     id: active && active.id ? active.id : null,
-    panels: document.querySelectorAll('[role="menu"]').length,
+    panels: [...document.querySelectorAll('[role="menu"]')].filter((node) => !node.hidden && (node.id || '').startsWith('menu-panel')).length,
     selection,
     source: page.getAttribute('data-focus-source'),
     outlineStyle: style.outlineStyle,

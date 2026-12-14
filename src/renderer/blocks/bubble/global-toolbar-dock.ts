@@ -1,3 +1,5 @@
+import { bubbleLayoutPaused } from './bubble-pointer-lock.js';
+
 const ROW_SELECTOR = '[data-global-toolbar-row]';
 
 export function globalToolbarEnabled(doc: Document): boolean {
@@ -11,6 +13,9 @@ function toolbarRow(doc: Document): HTMLElement | null {
 
 /** Keep a bubble in the document when it leaves the row, so it can dock again. */
 export function parkBubble(root: HTMLElement): void {
+  if (bubbleLayoutPaused()) {
+    return;
+  }
   root.classList.remove('bubble--docked', 'bubble--shown');
   root.classList.add('bubble--parked');
   const doc = root.ownerDocument;
@@ -20,6 +25,9 @@ export function parkBubble(root: HTMLElement): void {
 }
 
 export function dockBubbleRoot(root: HTMLElement, keep: HTMLElement | null = null): boolean {
+  if (bubbleLayoutPaused()) {
+    return false;
+  }
   const doc = root.ownerDocument;
   if (!globalToolbarEnabled(doc)) {
     return false;
@@ -38,17 +46,23 @@ export function dockBubbleRoot(root: HTMLElement, keep: HTMLElement | null = nul
   }
   root.classList.add('bubble--docked');
   root.classList.remove('bubble--dock-left', 'bubble--dock-right', 'bubble--parked');
-  root.style.removeProperty('bottom');
-  root.style.removeProperty('left');
-  root.style.removeProperty('top');
-  root.style.removeProperty('transform');
-  root.style.removeProperty('position');
-  root.style.removeProperty('width');
-  root.style.minWidth = '0';
+  for (const name of ['bottom', 'left', 'top', 'transform', 'position']) {
+    if (root.style.getPropertyValue(name) !== '') {
+      root.style.removeProperty(name);
+    }
+  }
+  if (root.style.width !== '' && root.style.width !== 'max-content') {
+    root.style.removeProperty('width');
+  }
+  if (root.style.minWidth !== '0px' && root.style.minWidth !== '0') {
+    root.style.minWidth = '0';
+  }
   if (root.parentElement !== host) {
     host.append(root);
   }
-  root.hidden = false;
+  if (root.hidden) {
+    root.hidden = false;
+  }
   root.classList.add('bubble--shown');
   return true;
 }

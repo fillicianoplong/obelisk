@@ -5,6 +5,7 @@ import { imageDrawModeBlockId } from '../blocks/image/draw-mode.js';
 import { tableBubbleSuppressedByOutsideClick, tableSelectionState } from '../blocks/table/selection.js';
 import { syncPortaledBubbles } from '../blocks/bubble/bubble-portal.js';
 import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
+import { bubbleLayoutPaused } from '../blocks/bubble/bubble-pointer-lock.js';
 import { createViewFrameScheduler } from '../blocks/bubble/view-frame-scheduler.js';
 import { blockGapCaretAfterBlock, blockGapCaretState } from './block-gap-caret.js';
 import { editorViewLive } from './editor-view-live.js';
@@ -15,6 +16,7 @@ const TOOLBAR_PRIORITY = [
   'Table',
   'Image',
   'Diagram',
+  'Graphics',
   'Drawing tools',
   'Signature',
   'Equation',
@@ -163,6 +165,9 @@ export function preferredToolbarLabel(view: EditorView): string | null {
     }
   }
   if (isNodeSelection(selection)) {
+    if (selection.node.type.spec.code === true) {
+      return 'Code';
+    }
     if (selection.node.type.name === 'horizontal_rule' || selection.node.type.name === 'page_break') {
       return 'Block';
     }
@@ -173,6 +178,9 @@ export function preferredToolbarLabel(view: EditorView): string | null {
   if (isTextSelection(selection)) {
     for (let depth = selection.$from.depth; depth > 0; depth -= 1) {
       const name = selection.$from.node(depth).type.name;
+      if (name === 'code_block') {
+        return 'Code';
+      }
       if (name === 'paragraph' || name === 'heading' || name === 'blockquote') {
         return 'Document formatting';
       }
@@ -270,15 +278,25 @@ function syncBlockToolbarDock(view: EditorView): void {
   }
   active.classList.toggle('text-format-bubble', active.getAttribute('aria-label') === 'Document formatting');
   const widthFor = (share: number) => `${Math.floor(row.clientWidth * share)}px`;
-  active.style.maxWidth = withDraw ? widthFor(0.56) : `${row.clientWidth}px`;
-  if (withDraw) {
-    drawRoot.style.maxWidth = widthFor(0.42);
+  const activeMax = withDraw ? widthFor(0.56) : `${row.clientWidth}px`;
+  if (active.style.maxWidth !== activeMax) {
+    active.style.maxWidth = activeMax;
+  }
+  const drawMax = widthFor(0.42);
+  if (withDraw && drawRoot.style.maxWidth !== drawMax) {
+    drawRoot.style.maxWidth = drawMax;
   }
   scheduleFrame(doc, () => {
     if (active.isConnected) {
-      active.style.maxWidth = withDraw ? widthFor(0.56) : `${row.clientWidth}px`;
+      const nextActive = withDraw ? widthFor(0.56) : `${row.clientWidth}px`;
+      if (active.style.maxWidth !== nextActive) {
+        active.style.maxWidth = nextActive;
+      }
       if (withDraw) {
-        drawRoot.style.maxWidth = widthFor(0.42);
+        const nextDraw = widthFor(0.42);
+        if (drawRoot.style.maxWidth !== nextDraw) {
+          drawRoot.style.maxWidth = nextDraw;
+        }
         drawRoot.dispatchEvent(new (doc.defaultView?.Event ?? Event)('obelisk-bubble-layout', { bubbles: false }));
       }
       const EventCtor = doc.defaultView?.Event ?? Event;
@@ -300,6 +318,9 @@ function diagramBlockSelected(view: EditorView): boolean {
       ? active.closest('.diagram-block')
       : active.parentElement?.closest('.diagram-block');
     if (block instanceof HTMLElement && block.contains(active)) {
+      if (block.classList.contains('diagram-shape-embedded') || block.closest('.canvas-block') !== null) {
+        return false;
+      }
       return active.closest('.diagram-surface, .diagram-block-host, .diagram-block') !== null;
     }
   }
@@ -326,7 +347,8 @@ function canvasBlockSelected(view: EditorView): boolean {
   if (active instanceof HTMLElement) {
     const block = active.closest('.canvas-block');
     if (block instanceof HTMLElement && view.dom.contains(block)) {
-      return true;
+      return active.closest('.canvas-objects-stage, .canvas-object-shell, .canvas-ink-surface, .drawing-surface, .canvas-diagram-host') !== null
+        || active.closest('[data-global-toolbar-row] .bubble[aria-label="Graphics"]') !== null;
     }
   }
   return false;
@@ -391,7 +413,7 @@ function parkDrawingToolbarsUnlessSelected(view: EditorView, doc: Document): voi
 }
 
 export function syncGlobalBlockToolbar(view: EditorView): void {
-  if (!editorViewLive(view)) {
+  if (!editorViewLive(view) || bubbleLayoutPaused()) {
     return;
   }
   const doc = view.dom.ownerDocument;
@@ -435,6 +457,11 @@ export function globalBlockToolbarPlugin(): Plugin {
       };
       const afterInteraction = (event?: Event) => {
         if (event !== undefined && bubbleInteractionTarget(event.target)) {
+          return;
+        }
+        // A right-click opens the context menu. Re-docking on that pointerup
+        // rewrites the toolbar and dismisses the native menu.
+        if (event instanceof MouseEvent && event.button === 2) {
           return;
         }
         scheduleRun();

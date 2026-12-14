@@ -57,6 +57,8 @@ function pageEditor(): HTMLElement | null {
 
 function keepsEditedSelection(id: string): boolean {
   return id === 'edit-cut'
+    || id === 'edit-copy'
+    || id === 'insert-link'
     || id === 'block-delete'
     || id.startsWith('spell-replace:');
 }

@@ -50,12 +50,12 @@ export async function sanitizePaste(
     }
   }
   if (!input.plain && input.image && input.image.byteLength > 0 && blocks.length < BLOCK_MAX) {
-    const hasImage = blocks.some((block) => block.type === 'image');
-    if (!hasImage) {
-      const block = await imageBlockFromBytes(input.image, input.alt ?? '', { ids, assets });
-      if (block) {
-        blocks.push(block);
-      }
+    const block = await imageBlockFromBytes(input.image, input.alt ?? '', { ids, assets });
+    const duplicate = block !== null && blocks.some((existing) => (
+      existing.type === 'image' && existing.sha256 === block.sha256
+    ));
+    if (block && !duplicate) {
+      blocks.push(block);
     }
   }
   return {

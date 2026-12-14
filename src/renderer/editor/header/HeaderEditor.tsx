@@ -33,6 +33,98 @@ function sameParagraph(left: JsonObject, right: JsonObject): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
+/**
+ * Menu commands focus this editor before Chromium has applied the focus, so
+ * ProseMirror's own focus() leaves the DOM selection in the page. Put a
+ * collapsed caret in the header once the editor actually owns focus.
+ */
+let placingHeaderCaret = false;
+
+function placeHeaderCaret(view: EditorView): void {
+  if (view.isDestroyed || placingHeaderCaret) {
+    return;
+  }
+  placingHeaderCaret = true;
+  try {
+    placeHeaderCaretNow(view);
+  } finally {
+    placingHeaderCaret = false;
+  }
+}
+
+function headerCaretIsPlaced(view: EditorView): boolean {
+  if (view.dom.ownerDocument.activeElement !== view.dom) {
+    return false;
+  }
+  const domSelection = view.dom.ownerDocument.getSelection();
+  if (domSelection === null || !domSelection.isCollapsed || domSelection.rangeCount === 0) {
+    return false;
+  }
+  const anchor = domSelection.anchorNode;
+  if (anchor === null || !view.dom.contains(anchor)) {
+    return false;
+  }
+  // Chromium paints this caret but reports an empty client rect for an empty
+  // paragraph. Stop retrying once focus and the selection are in the header
+  // and the band is on screen.
+  const region = view.dom.closest('.page-region');
+  if (!(region instanceof HTMLElement)) {
+    return true;
+  }
+  const rect = view.dom.getBoundingClientRect();
+  const regionBox = region.getBoundingClientRect();
+  return rect.height >= 8 && rect.bottom > regionBox.top + 4 && rect.top < regionBox.bottom - 4;
+}
+
+function placeHeaderCaretNow(view: EditorView): void {
+  if (view.isDestroyed || headerCaretIsPlaced(view)) {
+    return;
+  }
+  const { doc, selection } = view.state;
+  if (!(selection instanceof TextSelection) || !selection.empty) {
+    const pos = Math.max(1, doc.content.size - 1);
+    try {
+      const next = TextSelection.create(doc, pos);
+      view.dispatch(view.state.tr.setSelection(next).setMeta('addToHistory', false));
+    } catch {
+      // An unplaced caret still gets another try on the next frame.
+    }
+  }
+  if (view.dom.ownerDocument.activeElement !== view.dom) {
+    view.dom.focus({ preventScroll: true });
+  }
+  if (view.isDestroyed || view.dom.ownerDocument.activeElement !== view.dom) {
+    return;
+  }
+  view.dom.classList.remove('ProseMirror-hideselection');
+  try {
+    const point = view.domAtPos(view.state.selection.head);
+    const domSelection = view.dom.ownerDocument.getSelection();
+    domSelection?.setBaseAndExtent(point.node, point.offset, point.node, point.offset);
+  } catch {
+    // The line is not in the DOM yet. A later focus retry paints it.
+  }
+  const region = view.dom.closest('.page-region');
+  if (!(region instanceof HTMLElement)) {
+    return;
+  }
+  let top = 0;
+  let bottom = 0;
+  try {
+    const coords = view.coordsAtPos(view.state.selection.head);
+    top = coords.top;
+    bottom = coords.bottom;
+  } catch {
+    const rect = view.dom.getBoundingClientRect();
+    top = rect.top;
+    bottom = rect.bottom;
+  }
+  const regionBox = region.getBoundingClientRect();
+  if (bottom < regionBox.top + 8 || top > regionBox.bottom - 8) {
+    view.dom.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+}
+
 export function HeaderEditor({
   paragraph,
   page,
@@ -213,7 +305,7 @@ export function HeaderEditor({
         return format === 'roman' || format === 'page-of-n' ? format : 'decimal';
       },
       focus() {
-        view.focus();
+        placeHeaderCaret(view);
       },
     };
     apiRef.current = api;
@@ -241,13 +333,36 @@ export function HeaderEditor({
         },
       },
     });
-    view.focus();
     paintFields(view);
+    const place = () => {
+      placeHeaderCaret(view);
+    };
+    view.dom.addEventListener('focus', place);
+    // A menu click applies DOM focus after this layout pass. Retry until the
+    // header owns the caret, then once more so a late focus restore cannot win.
+    place();
+    queueMicrotask(place);
+    const timer = window.setTimeout(place, 0);
+    const later = window.setTimeout(place, 50);
+    let frame = 0;
+    let nested = 0;
+    const win = view.dom.ownerDocument.defaultView;
+    if (win !== null) {
+      frame = win.requestAnimationFrame(() => {
+        place();
+        nested = win.requestAnimationFrame(place);
+      });
+    }
     const onSelectionChange = () => {
       wordClicks.onSelectionChange(view);
     };
     view.dom.ownerDocument.addEventListener('selectionchange', onSelectionChange);
     return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(later);
+      win?.cancelAnimationFrame(frame);
+      win?.cancelAnimationFrame(nested);
+      view.dom.removeEventListener('focus', place);
       view.dom.ownerDocument.removeEventListener('selectionchange', onSelectionChange);
       apiRef.current = null;
       view.destroy();

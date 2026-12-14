@@ -46,6 +46,31 @@ test('readClipboard returns text and HTML and caps a huge payload', async () => 
   assert.equal(huge.html.length, 2_000_000);
 });
 
+test('readClipboard keeps blocks stored in the HTML comment', async () => {
+  const body = '{"blocks":[{"type":"paragraph"}]}';
+  const html = `<p>Hi</p><!--obelisk-blocks:${Buffer.from(body, 'utf8').toString('base64')}-->`;
+  const read = await readClipboardItems([], 'Hi', null, { htmlText: html });
+  assert.equal(read.blocks, body);
+  assert.equal(read.html.includes('obelisk-blocks'), false);
+  assert.match(read.html, /<p>Hi<\/p>/);
+});
+
+test('readClipboard accepts the Electron OS format name for HTML and blocks', async () => {
+  const html = '<p>Word</p>';
+  const blocks = '{"blocks":[]}';
+  const read = await readClipboardItems([
+    {
+      types: [
+        'electron application/osclipboard;format="text/html"',
+        `electron application/osclipboard;format="${OBELISK_BLOCKS_MIME}"`,
+      ],
+      getType: async (type) => (type.includes('text/html') ? html : blocks),
+    },
+  ], '');
+  assert.equal(read.html, html);
+  assert.equal(read.blocks, blocks);
+});
+
 test('readClipboard returns Obelisk blocks when the MIME type is present', async () => {
   const body = JSON.stringify({ format: 'obelisk', formatVersion: 1, blocks: [{ type: 'divider', id: '00000000-0000-4000-8000-000000000099' }] });
   const read = await readClipboardItems([

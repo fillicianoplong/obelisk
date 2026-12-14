@@ -243,6 +243,58 @@ function preservesWhiteSpace(element: Element, inherited: boolean): boolean {
   return inherited;
 }
 
+function wordHeadingLevel(element: Element): number | null {
+  const outline = styleValue(element, 'mso-outline-level');
+  if (outline !== null && /^[1-6]$/.test(outline)) {
+    return Number(outline);
+  }
+  const styleName = styleValue(element, 'mso-style-name');
+  const named = styleName === null ? null : /^heading\s*([1-6])\b/.exec(styleName);
+  if (named !== null) {
+    return Number(named[1]);
+  }
+  const className = element.getAttribute('class') ?? '';
+  const fromClass = /(?:^|\s)MsoHeading([1-6])\b/i.exec(className);
+  if (fromClass !== null) {
+    return Number(fromClass[1]);
+  }
+  return null;
+}
+
+function codeLanguageFrom(element: Element): string {
+  const data = element.getAttribute('data-language') ?? '';
+  if (/^[a-z0-9+-]{1,32}$/i.test(data)) {
+    return data.toLowerCase();
+  }
+  const className = element.getAttribute('class') ?? '';
+  const fromClass = /(?:^|\s)language-([a-z0-9+-]{1,32})\b/i.exec(className);
+  return fromClass === null ? '' : fromClass[1].toLowerCase();
+}
+
+function looksLikeWordCode(element: Element): boolean {
+  const space = styleValue(element, 'white-space') ?? '';
+  if (!/^(pre|pre-wrap|break-spaces)\b/.test(space)) {
+    return false;
+  }
+  const family = styleValue(element, 'font-family') ?? '';
+  const className = element.getAttribute('class') ?? '';
+  return /consolas|courier|monospace/i.test(family) || /(?:^|\s)obelisk-code(?:\s|$)/.test(className);
+}
+
+function codeBlockFromElement(element: Element, ctx: BuildCtx): Block[] {
+  const text = preText(element, ctx);
+  if (text.length === 0) {
+    return [];
+  }
+  const language = codeLanguageFrom(element);
+  return [{
+    type: 'code',
+    id: ctx.ids(),
+    text,
+    ...(language.length > 0 ? { language } : {}),
+  }];
+}
+
 function headingLevelFromRole(element: Element): number | null {
   if ((element.getAttribute('role') ?? '').toLowerCase() !== 'heading') {
     return null;
@@ -843,7 +895,42 @@ interface CellSlot {
   header: boolean;
 }
 
+function soleCodeCell(table: Element): Element | null {
+  const rows: Element[] = [];
+  for (const child of nodesOf(table)) {
+    if (child.nodeType !== 1) {
+      continue;
+    }
+    const element = child as Element;
+    const tag = tagName(element);
+    if (tag === 'tr') {
+      rows.push(element);
+    } else if (tag === 'thead' || tag === 'tbody' || tag === 'tfoot') {
+      for (const row of nodesOf(element)) {
+        if (row.nodeType === 1 && tagName(row) === 'tr') {
+          rows.push(row as Element);
+        }
+      }
+    }
+  }
+  if (rows.length !== 1) {
+    return null;
+  }
+  const cells = nodesOf(rows[0]).filter((node): node is Element => (
+    node.nodeType === 1 && (tagName(node) === 'td' || tagName(node) === 'th')
+  ));
+  if (cells.length !== 1) {
+    return null;
+  }
+  const cell = cells[0];
+  return looksLikeWordCode(cell) ? cell : null;
+}
+
 async function fromTable(table: Element, ctx: BuildCtx): Promise<Block[]> {
+  const codeCell = soleCodeCell(table);
+  if (codeCell !== null) {
+    return codeBlockFromElement(codeCell, ctx);
+  }
   const before: Block[] = [];
   const rows: Element[] = [];
   for (const child of nodesOf(table)) {
@@ -961,11 +1048,14 @@ async function fromTag(element: Element, ctx: BuildCtx): Promise<Block[]> {
     return fromQuote(element, ctx);
   }
   if (tag === 'pre') {
-    const text = preText(element, ctx);
-    if (text.length === 0) {
-      return [];
-    }
-    return [{ type: 'code', id: ctx.ids(), text }];
+    return codeBlockFromElement(element, ctx);
+  }
+  if ((tag === 'p' || tag === 'div') && looksLikeWordCode(element)) {
+    return codeBlockFromElement(element, ctx);
+  }
+  const wordLevel = wordHeadingLevel(element);
+  if (wordLevel !== null && (tag === 'p' || tag === 'div')) {
+    return fromHeading(element, wordLevel, ctx);
   }
   if (tag === 'hr') {
     return [{ type: 'divider', id: ctx.ids() }];

@@ -5,11 +5,11 @@ export const PRINT_FONT_SIZE_PT = 12;
 export const PRINT_LINE_HEIGHT_PX = Math.round((PRINT_FONT_SIZE_PT * CSS_PX_PER_INCH) / 72 * 1.5);
 /**
  * Per-row body height for page-count simulation (line box + borders/padding).
- * Slightly under measured editor/print rows (~28–33px) so trailing text fits the last page.
+ * Matches flowing print table cells (3px vertical padding, 1.25 line-height at 12pt).
  */
-export const PRINT_TABLE_ROW_HEIGHT_PX = 26;
+export const PRINT_TABLE_ROW_HEIGHT_PX = 27;
 /** Each additional line inside a multiline table cell (beyond the first). */
-export const PRINT_TABLE_CELL_EXTRA_LINE_PX = 16;
+export const PRINT_TABLE_CELL_EXTRA_LINE_PX = 17;
 /** Block margin once per table in paginate simulation, not per row. */
 export const PRINT_TABLE_BLOCK_MARGIN_PX = 8;
 export const PRINT_HEADER_BAND_PX = Math.round(HEADER_OFFSET_IN * CSS_PX_PER_INCH);

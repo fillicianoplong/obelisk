@@ -3,14 +3,15 @@ import {
   DEFAULT_HIGHLIGHTER_SIZE,
   DEFAULT_INK,
   DEFAULT_PEN_SIZE,
+  HIGHLIGHTER_COLORS,
   HIGHLIGHTER_SIZE_PRESETS,
   HIGHLIGHTER_SIZE_RANGE,
+  PEN_COLORS,
   PEN_SIZE_PRESETS,
   PEN_SIZE_RANGE,
   type DrawingTool,
   type PenWidthKey,
 } from '../../../shared/drawing/strokes.js';
-import { FONT_HIGHLIGHT_COLORS, FONT_TEXT_COLORS } from '../../editor/font-dialog.js';
 import { BubbleToolbar } from '../bubble/bubble-toolbar.js';
 import { createLucideIcon } from '../bubble/lucide.js';
 import { setBubbleColorButtonValue, trackNativeColorPicker } from '../bubble/color-swatch-menu.js';
@@ -177,7 +178,7 @@ export class DrawingToolbar {
     }
     menu.replaceChildren();
     const current = this.settings[tool];
-    const palette = tool === 'highlighter' ? FONT_HIGHLIGHT_COLORS : FONT_TEXT_COLORS;
+    const palette = tool === 'highlighter' ? HIGHLIGHTER_COLORS : PEN_COLORS;
     const fallback = tool === 'highlighter' ? DEFAULT_HIGHLIGHTER_COLOR : DEFAULT_INK;
 
     const body = doc.createElement('div');
@@ -318,6 +319,12 @@ export class DrawingToolbar {
         return;
       }
       if (this.root.contains(target)) {
+        const onInk = [...this.hosts.values()].some((host) => host.contains(target))
+          || [...this.menus.values()].some((menu) => menu.contains(target));
+        if (onInk) {
+          return;
+        }
+        this.setPopover(null);
         return;
       }
       for (const menu of this.menus.values()) {
@@ -371,7 +378,7 @@ export class DrawingToolbar {
       this.toolButtons.set(tool, button);
       this.hosts.set(tool, host);
       this.menus.set(tool, menu);
-      this.bubble.register({ id: `tool-${tool}`, node: host, pinned: true });
+      this.bubble.register({ id: `tool-${tool}`, node: host, pinned: this.ownsBubble });
     };
 
     buildInk('pen');
@@ -391,7 +398,7 @@ export class DrawingToolbar {
       this.setPopover(ink);
       this.sync();
     });
-    this.bubble.register({ id: 'ink-size', node: sizeBtn, pinned: true });
+    this.bubble.register({ id: 'ink-size', node: sizeBtn, pinned: this.ownsBubble });
 
     for (const tool of [
       { id: 'line' as const, tooltip: 'Line' },

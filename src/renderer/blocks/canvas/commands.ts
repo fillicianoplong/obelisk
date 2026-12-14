@@ -1,7 +1,6 @@
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import type { JsonObject } from '../../../shared/ipc/types.js';
-import type { CanvasBlockBody, CanvasObjectKind } from '../../../shared/canvas/model.js';
-import { emptyDiagramCanvas } from '../../../shared/diagram/shape-model.js';
+import type { CanvasBlockBody } from '../../../shared/canvas/model.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
 import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
@@ -15,7 +14,8 @@ import { parseCanvasPayload } from './document.js';
 import { NodeSelection } from 'prosemirror-state';
 import type { StoredImageAsset } from '../image/assets.js';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
-import { addCanvasObject } from './stage.js';
+import { addCanvasObject, canvasImageObject, canvasSignatureObject, type CanvasPoint } from './placement.js';
+import { canvasObjectSelection, clearArmedCanvas, peekArmedCanvas } from './selection.js';
 
 function insertAfterIndex(tr: Transaction, after: number | undefined): number {
   if (after === undefined || after < 0 || after >= tr.doc.childCount) {
@@ -32,27 +32,9 @@ function insertAfterIndex(tr: Transaction, after: number | undefined): number {
   return pos;
 }
 
-export function canvasBodyForKind(kind: CanvasObjectKind, width = DEFAULT_DRAWING_WIDTH): CanvasBlockBody {
+export function canvasBodyForKind(kind: 'image' | 'signature' | 'scene' = 'scene', width = DEFAULT_DRAWING_WIDTH): CanvasBlockBody {
   const base = defaultCanvasBody(width, Math.round(width * 0.45));
   const id = newBlockId();
-  if (kind === 'ink') {
-    return base;
-  }
-  if (kind === 'diagram') {
-    const canvas = emptyDiagramCanvas();
-    return {
-      ...base,
-      objects: [{
-        kind: 'diagram',
-        id,
-        x: 0,
-        y: 0,
-        width: canvas.width,
-        height: canvas.height,
-        canvas,
-      }],
-    };
-  }
   if (kind === 'image') {
     return {
       ...base,
@@ -68,18 +50,21 @@ export function canvasBodyForKind(kind: CanvasObjectKind, width = DEFAULT_DRAWIN
       }],
     };
   }
-  return {
-    ...base,
-    objects: [{
-      kind: 'signature',
-      id,
-      x: 0,
-      y: 0,
-      width: DEFAULT_SIGNATURE_WIDTH * 96,
-      height: Math.round(DEFAULT_SIGNATURE_WIDTH * 96 * 0.35),
-      sha256: '',
-    }],
-  };
+  if (kind === 'signature') {
+    return {
+      ...base,
+      objects: [{
+        kind: 'signature',
+        id,
+        x: 0,
+        y: 0,
+        width: Math.round(DEFAULT_SIGNATURE_WIDTH * 96),
+        height: Math.round(DEFAULT_SIGNATURE_WIDTH * 96 * 0.35),
+        sha256: '',
+      }],
+    };
+  }
+  return base;
 }
 
 export function createCanvasNode(
@@ -99,28 +84,27 @@ const CANVAS_MENU_INSERT_IDS = new Set([
   'insert-canvas',
   'insert-drawing',
   'insert-diagram',
-  'insert-image',
   'insert-signature',
 ]);
 
 export function canvasMenuCommand(menuId: string): Command | null {
   if (CANVAS_MENU_INSERT_IDS.has(menuId)) {
-    return insertCanvasCommand('ink');
+    return insertCanvasCommand();
   }
   return null;
 }
 
 export function canvasCommandEnabled(state: EditorState, menuId: string): boolean {
   if (CANVAS_MENU_INSERT_IDS.has(menuId)) {
-    return insertCanvasCommand('ink')(state);
+    return insertCanvasCommand()(state);
   }
   return false;
 }
 
-export function insertCanvasCommand(kind: CanvasObjectKind = 'ink'): Command {
+export function insertCanvasCommand(): Command {
   return (state, dispatch) => {
     const blockId = newBlockId();
-    const body = canvasBodyForKind(kind);
+    const body = canvasBodyForKind('scene');
     const node = createCanvasNode(state.schema, body, blockId);
     const after = caretBlockIndex(state);
     const pos = insertAfterIndex(state.tr, after);
@@ -137,8 +121,8 @@ export function canvasBlockJsonFromAttrs(blockId: string, attrs: Record<string, 
   const json: JsonObject = {
     type: 'canvas',
     id: blockId,
-    width: body?.width ?? DEFAULT_DRAWING_WIDTH,
-    height: body?.height ?? DEFAULT_DRAWING_HEIGHT,
+    width: Math.round(body?.width ?? DEFAULT_DRAWING_WIDTH),
+    height: Math.round(body?.height ?? DEFAULT_DRAWING_HEIGHT),
     grid: {
       size: body?.grid.size ?? 8,
       visible: body?.grid.visible ?? false,
@@ -172,24 +156,49 @@ export function selectedCanvasBlockIndex(state: EditorState): number | null {
   return null;
 }
 
-export function insertCanvasImageAssetCommand(asset: StoredImageAsset, after?: number): Command {
+function canvasIndexByBlockId(state: EditorState, blockId: string): number | null {
+  for (let index = 0; index < state.doc.childCount; index += 1) {
+    const node = state.doc.child(index);
+    if (node.type.name === 'structured_block'
+      && node.attrs.blockType === 'canvas'
+      && node.attrs.blockId === blockId) {
+      return index;
+    }
+  }
+  return null;
+}
+
+/** The selected canvas, or the one whose toolbar button opened the dialog. */
+export function canvasBlockIndexForInsert(state: EditorState, consume = false): number | null {
+  const selected = selectedCanvasBlockIndex(state);
+  if (selected !== null) {
+    if (consume) {
+      clearArmedCanvas();
+    }
+    return selected;
+  }
+  const armed = peekArmedCanvas();
+  if (armed === null) {
+    return null;
+  }
+  const index = canvasIndexByBlockId(state, armed);
+  if (index !== null && consume) {
+    clearArmedCanvas();
+  }
+  return index;
+}
+
+export function insertCanvasImageAssetCommand(
+  asset: StoredImageAsset,
+  after?: number,
+  at?: CanvasPoint,
+): Command {
   return (state, dispatch) => {
-    const blockIndex = selectedCanvasBlockIndex(state);
-    const blockId = newBlockId();
-    const imageObject = {
-      kind: 'image' as const,
-      id: newBlockId(),
-      x: 0,
-      y: 0,
-      width: Math.min(800, Math.max(120, Math.round(asset.pixelWidth))),
-      height: Math.min(800, Math.max(80, Math.round(asset.pixelHeight))),
-      sha256: asset.sha256,
-      alt: '',
-    };
+    const blockIndex = canvasBlockIndexForInsert(state, true);
     if (blockIndex === null) {
-      const body = canvasBodyForKind('image');
-      body.objects = [imageObject];
-      const node = createCanvasNode(state.schema, body, blockId);
+      const body = canvasBodyForKind('scene');
+      const imageObject = canvasImageObject(body, asset, at);
+      const node = createCanvasNode(state.schema, { ...body, objects: [imageObject] }, newBlockId());
       const pos = insertAfterIndex(state.tr, after ?? caretBlockIndex(state));
       const tr = finishStructuredBlockInsert(state.tr.insert(pos, node), pos, newBlockId);
       if (dispatch) {
@@ -197,13 +206,21 @@ export function insertCanvasImageAssetCommand(asset: StoredImageAsset, after?: n
       }
       return true;
     }
-    const attrs = state.doc.child(blockIndex).attrs;
-    const body = parseCanvasPayload(attrs);
+    const body = parseCanvasPayload(state.doc.child(blockIndex).attrs);
     if (body === null) {
       return false;
     }
-    const next = addCanvasObject(body, imageObject);
-    const tr = replaceCanvasPayload(state.tr, blockIndex, next);
+    const imageObject = canvasImageObject(body, asset, at);
+    const next = at === undefined ? addCanvasObject(body, imageObject) : {
+      ...body,
+      objects: [...body.objects, imageObject],
+    };
+    const tr = replaceCanvasPayload(state.tr, blockIndex, {
+      width: next.width,
+      height: next.height,
+      grid: body.grid,
+      objects: next.objects,
+    });
     if (dispatch) {
       dispatch(tr);
     }
@@ -213,7 +230,7 @@ export function insertCanvasImageAssetCommand(asset: StoredImageAsset, after?: n
 
 export function applyCanvasSignatureAssetCommand(asset: StoredImageAsset): Command {
   return (state, dispatch) => {
-    const blockIndex = selectedCanvasBlockIndex(state);
+    const blockIndex = canvasBlockIndexForInsert(state, true);
     if (blockIndex === null) {
       return false;
     }
@@ -221,25 +238,32 @@ export function applyCanvasSignatureAssetCommand(asset: StoredImageAsset): Comma
     if (body === null) {
       return false;
     }
-    let pendingId: string | null = null;
-    for (const object of body.objects) {
-      if (object.kind === 'signature' && !isStoredSha256(object.sha256)) {
-        pendingId = object.id;
-        break;
-      }
+    const selected = new Set(canvasObjectSelection(body.id));
+    const target = body.objects.find((object) => object.kind === 'signature' && selected.has(object.id));
+    let next = body;
+    if (target !== undefined) {
+      next = {
+        ...body,
+        objects: body.objects.map((object) => (
+          object.kind === 'signature' && object.id === target.id
+            ? { ...object, sha256: asset.sha256 }
+            : object
+        )),
+      };
+    } else {
+      const pending = body.objects.find((object) => object.kind === 'signature' && !isStoredSha256(object.sha256));
+      const room = pending === undefined
+        ? body
+        : { ...body, objects: body.objects.filter((object) => object.id !== pending.id) };
+      const created = canvasSignatureObject(room, asset);
+      next = addCanvasObject(room, pending === undefined ? created : { ...created, id: pending.id });
     }
-    const targetId = pendingId
-      ?? body.objects.find((object) => object.kind === 'signature')?.id
-      ?? null;
-    if (targetId === null) {
-      return false;
-    }
-    const objects = body.objects.map((object) => (
-      object.kind === 'signature' && object.id === targetId
-        ? { ...object, sha256: asset.sha256 }
-        : object
-    ));
-    const tr = replaceCanvasPayload(state.tr, blockIndex, { ...body, objects });
+    const tr = replaceCanvasPayload(state.tr, blockIndex, {
+      width: next.width,
+      height: next.height,
+      grid: body.grid,
+      objects: next.objects,
+    });
     if (dispatch) {
       dispatch(tr);
     }

@@ -225,46 +225,59 @@ export function installIpc(
   });
   registry.setHandler('clipboard:read', async () => {
     try {
-      const [plain, items, native] = await Promise.all([
-        clipboard.readText().catch(() => ''),
-        clipboard.read().catch(() => []),
-        Promise.resolve().then(() => {
-          const clipboardEx = clipboard as {
-            availableFormats?: () => string[];
-            readBuffer?: (type: string) => Buffer;
-            readImage?: () => Electron.NativeImage;
-          };
-          const formats = typeof clipboardEx.availableFormats === 'function'
-            ? clipboardEx.availableFormats()
-            : [];
-          const readBuffer = clipboardEx.readBuffer;
-          if (typeof readBuffer === 'function') {
-            for (const type of ['image/gif', 'image/webp']) {
-              if (!formats.includes(type)) {
-                continue;
-              }
-              const buffer = readBuffer.call(clipboard, type);
-              if (buffer !== undefined && buffer.byteLength > 0) {
-                return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-              }
+      const readNative = (): Uint8Array | null => {
+        const clipboardEx = clipboard as {
+          availableFormats?: () => string[];
+          readBuffer?: (type: string) => Buffer;
+          readImage?: () => Electron.NativeImage;
+        };
+        const formats = typeof clipboardEx.availableFormats === 'function'
+          ? clipboardEx.availableFormats()
+          : [];
+        if (typeof clipboardEx.readBuffer === 'function') {
+          for (const type of ['image/gif', 'image/webp']) {
+            if (!formats.includes(type)) {
+              continue;
+            }
+            const buffer = clipboardEx.readBuffer(type);
+            if (buffer.byteLength > 0) {
+              return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
             }
           }
-          const readBitmap = (clipboard as { readImage?: () => Electron.NativeImage }).readImage;
-          if (typeof readBitmap !== 'function') {
-            return null;
+        }
+        if (typeof clipboardEx.readImage === 'function') {
+          const image = clipboardEx.readImage();
+          if (!image.isEmpty()) {
+            const png = image.toPNG();
+            return new Uint8Array(png.buffer, png.byteOffset, png.byteLength);
           }
-          const image = readBitmap.call(clipboard);
-          if (image.isEmpty()) {
-            return null;
-          }
-          const png = image.toPNG();
-          return new Uint8Array(png.buffer, png.byteOffset, png.byteLength);
-        }).catch(() => null),
-      ]);
-      return { status: 'ok', ...(await readClipboardItems(items, plain, native, {
-        loadImageSource: loadClipboardImageSource,
-        filePath: clipboardFilePath(),
-      })) };
+        }
+        return null;
+      };
+      const readOnce = async () => {
+        const [plain, items] = await Promise.all([
+          clipboard.readText().catch(() => ''),
+          clipboard.read().catch(() => [] as Electron.ClipboardItem[]),
+        ]);
+        let native: Uint8Array | null = null;
+        try {
+          native = readNative();
+        } catch {
+          native = null;
+        }
+        return readClipboardItems(items, plain, native, {
+          loadImageSource: loadClipboardImageSource,
+          filePath: clipboardFilePath(),
+        });
+      };
+      let payload = await readOnce();
+      for (let attempt = 0; attempt < 6 && payload.text.length === 0 && payload.html.length === 0; attempt += 1) {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 80);
+        });
+        payload = await readOnce();
+      }
+      return { status: 'ok', ...payload };
     } catch {
       return ipcError('EACCES', 'The clipboard could not be read.');
     }
