@@ -208,6 +208,49 @@ test('a table whose first row starts past the content bottom moves to the next p
   assert.equal(layout.spacers[0].pos, 8);
 });
 
+test('a long split table and a trailing paragraph do not report an empty extra page', async () => {
+  const { paginateFlow, contentHighPage } = await loadRenderer(paginateUrl);
+  const page = box();
+  const paraHeight = 28;
+  const rowHeight = 28;
+  const units = [];
+  let pos = 1;
+  for (let index = 0; index < 12; index += 1) {
+    units.push({
+      pos,
+      blockPos: pos,
+      height: paraHeight,
+      kind: 'line',
+      startsBlock: index === 0,
+    });
+    pos += 1;
+  }
+  const tablePos = pos;
+  pos += 1;
+  for (let row = 0; row < 30; row += 1) {
+    units.push({
+      pos: tablePos,
+      blockPos: tablePos,
+      height: rowHeight,
+      kind: 'line',
+      startsBlock: row === 0,
+      tableInternal: true,
+      tableRowIndex: row,
+    });
+  }
+  units.push({
+    pos,
+    blockPos: pos,
+    height: 24,
+    kind: 'line',
+    startsBlock: true,
+  });
+  const layout = paginateFlow(units, page);
+  assert.equal(contentHighPage(units, layout.unitPage), 1);
+  assert.equal(layout.pageCount, 2);
+  assert.equal(layout.unitPage.at(-1), 1, 'trailing paragraph stays on the last content page');
+});
+
 test('a multi-row table breaks between rows before the bottom margin', async () => {
   const { paginateFlow, textAreaHeight } = await loadRenderer(paginateUrl);
   const page = box();

@@ -30,6 +30,21 @@ function blockHasPageGapWidget(layout: PageLayout, blockPos: number): boolean {
   );
 }
 
+/** True when the editor has a table body that can split across pages. */
+export function viewHasSplittableTable(view: EditorView): boolean {
+  const tables = view.dom.querySelectorAll('.obelisk-table');
+  for (const table of tables) {
+    if (!(table instanceof HTMLElement)) {
+      continue;
+    }
+    const rows = table.querySelectorAll('tr:not(.table-page-spacer-row)');
+    if (rows.length > 1) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Remove row spacers inserted on the previous layout pass. */
 export function clearTablePageFlow(view: EditorView): void {
   view.dom.querySelectorAll('.table-page-spacer-row').forEach((row) => {
