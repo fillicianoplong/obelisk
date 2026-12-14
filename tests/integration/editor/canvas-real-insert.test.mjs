@@ -372,6 +372,46 @@ test('migrated sample canvas inserts from the toolbar and lightens default conne
     throw new Error(`Signature dialog missing ${JSON.stringify(probe)}`);
   }
   assert.equal(dialog, true, 'Signature toolbar button did not open the signature dialog');
+  const typeTab = await evaluate(client, `(() => {
+    const button = [...document.querySelectorAll('.signature-dialog button')].find((node) => node.textContent?.trim() === 'Type');
+    const rect = button?.getBoundingClientRect();
+    if (!rect) return null;
+    return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+  })()`);
+  assert.ok(typeTab, 'signature dialog has no Type tab');
+  await click(client, typeTab);
+  await sleep(100);
+  const field = await evaluate(client, `(() => {
+    const input = document.querySelector('#signature-type-text');
+    const rect = input?.getBoundingClientRect();
+    if (!rect) return null;
+    return { x: Math.round(rect.left + 12), y: Math.round(rect.top + rect.height / 2) };
+  })()`);
+  assert.ok(field, 'signature type field missing');
+  await click(client, field);
+  await client.send('Input.insertText', { text: 'Ada' });
+  await sleep(100);
+  const ok = await evaluate(client, `(() => {
+    const button = document.querySelector('.signature-dialog-button-primary');
+    const rect = button?.getBoundingClientRect();
+    if (!rect || button.textContent?.trim() !== 'OK') return null;
+    return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+  })()`);
+  assert.ok(ok, 'signature dialog has no OK button');
+  await click(client, ok);
+  const placed = await waitFor(session.child, async () => {
+    const canvases = await evaluate(client, CANVASES);
+    const signature = canvases?.[emptyAt]?.objects?.find((object) => object.kind === 'signature');
+    return signature ? canvases[emptyAt] : null;
+  }, 8_000);
+  const image = placed.objects.find((object) => object.kind === 'image');
+  const signature = placed.objects.find((object) => object.kind === 'signature');
+  assert.ok(image && signature, JSON.stringify(placed.kinds));
+  const overlaps = signature.x < image.x + image.width
+    && signature.x + signature.width > image.x
+    && signature.y < image.y + image.height
+    && signature.y + signature.height > image.y;
+  assert.equal(overlaps, false, JSON.stringify({ image, signature }));
 });
 
 function boundsOf(object) {

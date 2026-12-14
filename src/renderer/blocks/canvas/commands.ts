@@ -1,5 +1,4 @@
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
 import type { JsonObject } from '../../../shared/ipc/types.js';
 import type { CanvasBlockBody } from '../../../shared/canvas/model.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
@@ -15,7 +14,7 @@ import { parseCanvasPayload } from './document.js';
 import { NodeSelection } from 'prosemirror-state';
 import type { StoredImageAsset } from '../image/assets.js';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
-import { addCanvasObject, canvasImageObject, canvasSignatureObject, visibleCanvasCenter, type CanvasPoint } from './placement.js';
+import { addCanvasObject, canvasImageObject, canvasSignatureObject, type CanvasPoint } from './placement.js';
 import { canvasObjectSelection, clearArmedCanvas, peekArmedCanvas } from './selection.js';
 
 function insertAfterIndex(tr: Transaction, after: number | undefined): number {
@@ -189,27 +188,6 @@ export function canvasBlockIndexForInsert(state: EditorState, consume = false): 
   return index;
 }
 
-function canvasCenter(canvas: { width: number; height: number }): CanvasPoint {
-  return { x: canvas.width / 2, y: canvas.height / 2 };
-}
-
-/** Centre of the selected canvas that is inside the page scroller. */
-export function canvasViewportCenter(view: EditorView, blockIndex: number, canvas: { width: number; height: number }): CanvasPoint {
-  const pos = blockStartPos(view.state.doc, blockIndex);
-  const dom = view.nodeDOM(pos);
-  if (!(dom instanceof HTMLElement)) {
-    return canvasCenter(canvas);
-  }
-  const stage = dom.querySelector('.canvas-objects-stage');
-  const scroller = stage?.closest('.page-region');
-  if (!(stage instanceof HTMLElement) || !(scroller instanceof HTMLElement)) {
-    return canvasCenter(canvas);
-  }
-  const stageRect = stage.getBoundingClientRect();
-  const viewRect = scroller.getBoundingClientRect();
-  return visibleCanvasCenter(stageRect, viewRect, canvas);
-}
-
 export function insertCanvasImageAssetCommand(
   asset: StoredImageAsset,
   after?: number,
@@ -251,7 +229,7 @@ export function insertCanvasImageAssetCommand(
 }
 
 export function applyCanvasSignatureAssetCommand(asset: StoredImageAsset): Command {
-  return (state, dispatch, view) => {
+  return (state, dispatch) => {
     const blockIndex = canvasBlockIndexForInsert(state, true);
     if (blockIndex === null) {
       return false;
@@ -262,30 +240,29 @@ export function applyCanvasSignatureAssetCommand(asset: StoredImageAsset): Comma
     }
     const selected = new Set(canvasObjectSelection(body.id));
     const target = body.objects.find((object) => object.kind === 'signature' && selected.has(object.id));
-    const center = view === undefined ? canvasCenter(body) : canvasViewportCenter(view, blockIndex, body);
-    let objects = body.objects;
+    let next = body;
     if (target !== undefined) {
-      objects = body.objects.map((object) => (
-        object.kind === 'signature' && object.id === target.id
-          ? { ...object, sha256: asset.sha256 }
-          : object
-      ));
-    } else {
-      const created = canvasSignatureObject(body, asset, center);
-      const pending = body.objects.find((object) => object.kind === 'signature' && !isStoredSha256(object.sha256));
-      objects = pending === undefined
-        ? [...body.objects, created]
-        : body.objects.map((object) => (
-          object.kind === 'signature' && object.id === pending.id
-            ? { ...created, id: pending.id }
+      next = {
+        ...body,
+        objects: body.objects.map((object) => (
+          object.kind === 'signature' && object.id === target.id
+            ? { ...object, sha256: asset.sha256 }
             : object
-        ));
+        )),
+      };
+    } else {
+      const pending = body.objects.find((object) => object.kind === 'signature' && !isStoredSha256(object.sha256));
+      const room = pending === undefined
+        ? body
+        : { ...body, objects: body.objects.filter((object) => object.id !== pending.id) };
+      const created = canvasSignatureObject(room, asset);
+      next = addCanvasObject(room, pending === undefined ? created : { ...created, id: pending.id });
     }
     const tr = replaceCanvasPayload(state.tr, blockIndex, {
-      ...body,
-      width: body.width,
-      height: body.height,
-      objects,
+      width: next.width,
+      height: next.height,
+      grid: body.grid,
+      objects: next.objects,
     });
     if (dispatch) {
       dispatch(tr);
