@@ -57,6 +57,13 @@ function hexToBytes(hex) {
   return Buffer.from(padded, 'hex');
 }
 
+function decodeUtf16Be(bytes) {
+  if (bytes.length === 0) {
+    return '';
+  }
+  return new TextDecoder('utf-16be').decode(bytes);
+}
+
 function bytesToAscii(bytes) {
   let printable = 0;
   let out = '';
@@ -75,7 +82,7 @@ function parseToUnicodeMaps(text) {
     for (const pair of block[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
       const from = Number.parseInt(pair[1], 16);
       const toBytes = hexToBytes(pair[2]);
-      const decoded = toBytes.toString('utf16be');
+      const decoded = decodeUtf16Be(toBytes);
       if (decoded.length > 0) {
         map.set(from, decoded);
       }
