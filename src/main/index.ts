@@ -45,6 +45,11 @@ function reportSecurity(line: string): void {
   }
 }
 
+function integrationTestWindow(): boolean {
+  return process.env.OBELISK_E2E_DOCUMENT === '1'
+    || process.argv.some((arg) => arg.startsWith('--remote-debugging-port='));
+}
+
 const WINDOW_ICON_FILE = 'obelisk.ico';
 
 let mainWindow: BrowserWindow | null = null;
@@ -132,6 +137,9 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
     minHeight: minimum.height,
     title: APP_NAME,
     backgroundColor: frame.backgroundColor,
+  ...(integrationTestWindow()
+    ? { show: false, skipTaskbar: true, x: -4096, y: -4096 }
+    : {}),
     ...windowsFrame,
     ...(windowIcon ? { icon: windowIcon } : {}),
     preloadPath,
