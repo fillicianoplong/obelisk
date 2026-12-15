@@ -1,7 +1,5 @@
 import { Plugin, TextSelection } from 'prosemirror-state';
-import { colorPickerOpen } from '../blocks/bubble/color-swatch-menu.js';
 import type { EditorState } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
 import { BubbleToolbar } from '../blocks/bubble/bubble-toolbar.js';
 import { registerSharedTextFormatTools, syncSharedTextFormatTools } from '../blocks/bubble/shared-text-format-tools.js';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
@@ -9,9 +7,8 @@ import { CODE_LANGUAGE_OPTIONS } from './code-highlight.js';
 import { formatMenuCommand } from './format-commands.js';
 import { codeArrowMove } from './keymap/code-tab.js';
 import { isNodeSelection, isTextSelection } from './selection-kind.js';
-import { preferredToolbarLabel } from './global-block-toolbar-plugin.js';
-
-const CODE_BUBBLE_LABEL = 'Code';
+import { bubbleToolbarVisible, CODE_BUBBLE_LABEL } from './editor-chrome-state.js';
+import { editorChromeState } from './editor-chrome-plugin.js';
 
 interface CodeBlockHit {
   pos: number;
@@ -63,32 +60,6 @@ function setSelectValue(select: HTMLSelectElement, value: string): void {
   } catch {
     // Some DOM stubs expose value as a getter until an option is selected.
   }
-}
-
-function documentFocused(doc: Document, view: EditorView, toolbar: HTMLElement): boolean {
-  if (colorPickerOpen(doc)) {
-    return true;
-  }
-  if (typeof doc.hasFocus === 'function' && doc.hasFocus()) {
-    return true;
-  }
-  const active = doc.activeElement;
-  if (active !== null && (view.dom.contains(active) || toolbar.contains(active))) {
-    return true;
-  }
-  return view.hasFocus();
-}
-
-// Table cells and column fields are focusable elements inside the editor. The
-// selection stays in the code block while one of them has focus, so the
-// toolbar must go by where focus is, not only by the selection.
-function focusLeftCodeBlock(doc: Document, view: EditorView, toolbar: HTMLElement): boolean {
-  const active = doc.activeElement;
-  if (active === null || active === doc.body || active === view.dom || toolbar.contains(active)) {
-    return false;
-  }
-  const inside = view.dom.contains(active);
-  return inside && active.closest('pre[data-code-block]') === null;
 }
 
 export function codeBlockToolbarPlugin(): Plugin {
@@ -190,17 +161,13 @@ export function codeBlockToolbarPlugin(): Plugin {
       toolbar.register({ id: 'code-language', node: wrap, pinned: true });
       doc.body.append(toolbar.root);
 
-      let syncGeneration = 0;
       const sync = () => {
         if (!view.dom.isConnected) {
           return;
         }
         const hit = codeBlockHit(view.state);
-        const owner = preferredToolbarLabel(view);
-        const show = hit !== null
-          && owner === 'Code'
-          && documentFocused(doc, view, toolbar.root)
-          && !focusLeftCodeBlock(doc, view, toolbar.root);
+        const chrome = editorChromeState(view);
+        const show = hit !== null && bubbleToolbarVisible(chrome, CODE_BUBBLE_LABEL);
         toolbar.setPortaledVisible(show);
         if (!show) {
           if (toolbar.root.classList.contains('bubble--docked')) {
@@ -227,24 +194,12 @@ export function codeBlockToolbarPlugin(): Plugin {
         syncSharedTextFormatTools(toolbar.root, view.state);
       };
 
-      const onFocusIn = () => {
-        const generation = ++syncGeneration;
-        queueMicrotask(() => {
-          if (generation !== syncGeneration || !view.dom.isConnected) {
-            return;
-          }
-          sync();
-        });
-      };
-      doc.addEventListener('focusin', onFocusIn);
       sync();
       return {
         update() {
           sync();
         },
         destroy() {
-          syncGeneration += 1;
-          doc.removeEventListener('focusin', onFocusIn);
           select.removeEventListener('keydown', forwardArrowToCode);
           doc.removeEventListener('keydown', forwardArrowToCode, true);
           win?.removeEventListener('keydown', forwardArrowToCode, true);

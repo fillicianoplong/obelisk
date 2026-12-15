@@ -1,29 +1,12 @@
 import { Plugin } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
 import { BubbleToolbar, bubbleButton } from '../blocks/bubble/bubble-toolbar.js';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
-import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
+import { bubbleToolbarVisible } from './editor-chrome-state.js';
+import { editorChromeState } from './editor-chrome-plugin.js';
 import { dateChipAt } from './date-time/commands.js';
 import { editorMenuCommand } from './menu-commands.js';
 
 const DATE_TIME_BUBBLE_LABEL = 'Date and time';
-
-function documentFocused(doc: Document, view: EditorView): boolean {
-  const active = doc.activeElement;
-  if (active !== null) {
-    const row = doc.querySelector('[data-global-toolbar-row]');
-    if (row instanceof HTMLElement && row.contains(active)) {
-      return true;
-    }
-    if (view.dom.contains(active)) {
-      return true;
-    }
-  }
-  if (typeof doc.hasFocus === 'function' && doc.hasFocus()) {
-    return true;
-  }
-  return view.hasFocus();
-}
 
 export function dateTimeBubblePlugin(): Plugin {
   return new Plugin({
@@ -51,7 +34,7 @@ export function dateTimeBubblePlugin(): Plugin {
 
       const sync = () => {
         const chip = dateChipAt(view.state);
-        const show = chip !== null && documentFocused(doc, view);
+        const show = chip !== null && bubbleToolbarVisible(editorChromeState(view), 'Date and time');
         toolbar.setPortaledVisible(show);
         if (!show) {
           if (toolbar.root.classList.contains('bubble--docked')) {
@@ -74,14 +57,6 @@ export function dateTimeBubblePlugin(): Plugin {
         toolbar.layout();
       };
 
-      const afterInteraction = (event?: Event) => {
-        if (event !== undefined && bubbleInteractionTarget(event.target)) {
-          return;
-        }
-        queueMicrotask(sync);
-      };
-      doc.addEventListener('focusin', afterInteraction);
-      doc.addEventListener('pointerup', afterInteraction, true);
       sync();
 
       return {
@@ -89,8 +64,6 @@ export function dateTimeBubblePlugin(): Plugin {
           sync();
         },
         destroy() {
-          doc.removeEventListener('focusin', afterInteraction);
-          doc.removeEventListener('pointerup', afterInteraction, true);
           toolbar.destroy();
           toolbar.root.remove();
         },
