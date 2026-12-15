@@ -1,6 +1,8 @@
 export const FRAME_CORNERS = ['nw', 'ne', 'se', 'sw'] as const;
 export type FrameCorner = (typeof FRAME_CORNERS)[number];
 
+import { snapWidthToColumn } from './frame-resize-bounds.js';
+
 export const FRAME_EDGES = ['n', 's', 'e', 'w'] as const;
 export type FrameEdge = (typeof FRAME_EDGES)[number];
 
@@ -23,8 +25,10 @@ export interface StructuredFrameResizeOptions {
   readSize: () => StructuredFrameSize;
   onPreview: (size: StructuredFrameSize) => void;
   onCommit: (size: StructuredFrameSize) => void;
-  /** When true, corner handles scale width and height together. */
+  /** When true, corner handles scale width and height together. When false, hold Shift on a corner to lock aspect. */
   cornerLocksAspect?: boolean;
+  /** When set, width clamps to this column width and snaps to full column near the max. */
+  columnMaxWidthPx?: () => number;
 }
 
 function horizontalFactor(handle: FrameHandle): number {
@@ -61,7 +65,11 @@ export function attachStructuredFrameResize(options: StructuredFrameResizeOption
   let liveOffsetTop = 0;
   let liveOffsetLeft = 0;
 
-  const clampW = (width: number) => Math.min(options.maxWidth, Math.max(options.minWidth, Math.round(width)));
+  const clampW = (width: number) => {
+    const columnMax = options.columnMaxWidthPx?.() ?? options.maxWidth;
+    const capped = Math.min(Math.min(options.maxWidth, columnMax), Math.max(options.minWidth, width));
+  return snapWidthToColumn(capped, columnMax);
+  };
   const clampH = (height: number) => Math.min(options.maxHeight, Math.max(options.minHeight, Math.round(height)));
 
   const allHandles: FrameHandle[] = [...FRAME_CORNERS, ...FRAME_EDGES];
@@ -96,6 +104,7 @@ export function attachStructuredFrameResize(options: StructuredFrameResizeOption
       liveHeight = startHeight;
       liveOffsetTop = startOffsetTop;
       liveOffsetLeft = startOffsetLeft;
+      options.host.classList.add('structured-frame-resizing');
       try {
         handle.setPointerCapture(event.pointerId);
       } catch {
@@ -126,7 +135,11 @@ export function attachStructuredFrameResize(options: StructuredFrameResizeOption
       }
 
       const isCorner = FRAME_CORNERS.includes(handleId as FrameCorner);
-      if (isCorner && options.cornerLocksAspect !== false && startWidth > 0 && startHeight > 0) {
+      const lockCornerAspect = isCorner && startWidth > 0 && startHeight > 0 && (
+        options.cornerLocksAspect === true
+        || (options.cornerLocksAspect === false && event.shiftKey)
+      );
+      if (lockCornerAspect) {
         const aspect = startHeight / startWidth;
         if (hx !== 0 && hy !== 0) {
           const wFromPointer = hx === -1 ? rect.right - event.clientX : event.clientX - rect.left;
@@ -157,7 +170,7 @@ export function attachStructuredFrameResize(options: StructuredFrameResizeOption
       });
     });
 
-    const finish = (event: PointerEvent) => {
+    const endDrag = (event: PointerEvent) => {
       if (active !== handleId) {
         return;
       }
@@ -168,6 +181,10 @@ export function attachStructuredFrameResize(options: StructuredFrameResizeOption
       }
       active = null;
       startRect = null;
+      options.host.classList.remove('structured-frame-resizing');
+    };
+    const finish = (event: PointerEvent) => {
+      endDrag(event);
       options.onCommit({
         width: liveWidth,
         height: liveHeight,
@@ -175,8 +192,17 @@ export function attachStructuredFrameResize(options: StructuredFrameResizeOption
         offsetLeft: liveOffsetLeft,
       });
     };
+    const cancel = (event: PointerEvent) => {
+      endDrag(event);
+      options.onPreview({
+        width: startWidth,
+        height: startHeight,
+        offsetTop: startOffsetTop,
+        offsetLeft: startOffsetLeft,
+      });
+    };
     handle.addEventListener('pointerup', finish);
-    handle.addEventListener('pointercancel', finish);
+    handle.addEventListener('pointercancel', cancel);
   }
 
   return () => {

@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { announceFocusRegion } from '../focus/bind.js';
 import { onMenuRegionLeave } from '../focus/menu-leave.js';
 import { MENU_BAR_LABEL, PAGE_REGION } from '../focus/regions.js';
+import { scheduleHeaderBandFocus } from '../../editor/header/focus-band.js';
 import { commitPageKeyboardFocus } from '../page-focus.js';
 import { watchOutsidePress } from '../outside-press.js';
 import {
@@ -67,6 +68,7 @@ function returnToPage(page: HTMLElement): void {
     return;
   }
   if (shouldSkipPageFocusRestore()) {
+    scheduleHeaderBandFocus();
     return;
   }
   commitPageKeyboardFocus(page);

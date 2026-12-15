@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import { editorUpdatesAreSynchronous } from '../editor/flush.js';
 import { setSpellcheckEnabled } from '../editor/spellcheck-mode.js';
 import type { BandEdit } from '../editor/header/PageBands.js';
+import { scheduleHeaderBandFocus } from '../editor/header/focus-band.js';
 import { pageSetupFromUnknown, type PageSetupValue } from './page-setup/model.js';
 import { holdAnchorForZoom, holdCaretAnchor } from '../editor/layout/paginate-plugin.js';
 import { editorText } from '../editor/state.js';
@@ -1244,6 +1245,7 @@ export function Shell() {
         const next = { part: 'header' as const, page: caretPage };
         setBandSelection(next);
         setBandEdit(next);
+        queueMicrotask(() => scheduleHeaderBandFocus());
         return;
       }
       if (

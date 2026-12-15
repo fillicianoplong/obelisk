@@ -247,12 +247,12 @@ test('OBL-88: drawing pad focus shows pen tools without text formatting tools', 
   await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('insert-drawing')`);
   await sleep(800);
   const point = await evaluate(client, `(() => {
-    const canvas = document.querySelector('.drawing-block canvas, .drawing-block .drawing-surface');
-    if (!canvas) return null;
-    const r = canvas.getBoundingClientRect();
+    const pad = document.querySelector('.drawing-block .drawing-pad-host');
+    if (!pad) return null;
+    const r = pad.getBoundingClientRect();
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   })()`);
-  assert.ok(point);
+  assert.ok(point, 'drawing pad host');
   await clickAt(client, point);
   const bar = await evaluate(client, `${DOCKED_TOOLBAR}('Drawing tools')`);
   assert.equal(bar.ok, true);

@@ -197,27 +197,47 @@ test('toolbars v2 real clicks', { timeout: 180_000 }, async (t) => {
   );
 
   for (const [cmd, sel, aria] of [
-    ['insert-drawing', '.canvas-block .canvas-objects-stage', 'Graphics'],
-    ['insert-diagram', '.canvas-block .canvas-objects-stage', 'Graphics'],
-    ['insert-image', '.canvas-block .canvas-objects-stage', 'Graphics'],
+    ['insert-drawing', '.drawing-block', 'Drawing tools'],
+    ['insert-diagram', '.diagram-block', 'Diagram'],
+    ['insert-image', '.image-block .image-block-frame', 'Image'],
   ]) {
     await evaluate(c, `(() => {
       const editor = document.querySelector('[data-region="page-editor"]');
       editor.focus();
+      editor.editorCommands.replaceText('');
       editor.editorCommands.runMenuCommand('${cmd}');
     })()`);
-    await sleep(1500);
+    if (cmd === 'insert-image') {
+      const deadline = Date.now() + 20_000;
+      while (Date.now() < deadline) {
+        const ready = await evaluate(c, `document.querySelector('.image-block .image-block-img[src]') !== null`);
+        if (ready) {
+          break;
+        }
+        await sleep(200);
+      }
+    } else {
+      const deadline = Date.now() + 15_000;
+      while (Date.now() < deadline) {
+        const ready = await evaluate(c, `!!document.querySelector(${JSON.stringify(sel)})`);
+        if (ready) {
+          break;
+        }
+        await sleep(200);
+      }
+    }
+    await sleep(500);
     const pickIndex = -1;
     const p = await evaluate(c, centerOf(sel, pickIndex));
     assert.ok(p, `block for ${cmd} should exist`);
     await click(c, p);
     let bubbles = [];
-    for (let attempt = 0; attempt < 25; attempt += 1) {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
       bubbles = await evaluate(c, BUBBLES);
-      if (bubbles.some((row) => row.aria === aria)) {
+      if (bubbles.some((row) => row.aria === aria && row.reallyVisible.every(Boolean))) {
         break;
       }
-      await sleep(100);
+      await sleep(150);
     }
     assertBubbleVisible(bubbles, aria);
     await away(c);

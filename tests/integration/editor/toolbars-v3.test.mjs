@@ -86,7 +86,7 @@ function assertGate(name, bubbles) {
       );
       break;
     case 'drawing-1-click':
-      assert.ok(visible('Drawing tools'), 'drawing bubble visible after block click');
+      assert.ok(visible('Drawing tools'), 'drawing bubble visible after drawing block click');
       assert.ok(!labels('Drawing tools').includes('Bold'), 'drawing toolbar omits text formatting tools');
       assert.ok(labels('Drawing tools').includes('Pen'), 'drawing toolbar shows ink tools');
       break;
@@ -191,13 +191,22 @@ test('toolbars v3 real clicks', { timeout: 180_000 }, async (t) => {
   }
   await report(c, 'table-5-click-outside', outDir);
 
-  for (const [cmd, sel, name] of [['insert-drawing', '.canvas-block .canvas-objects-stage', 'drawing'], ['insert-diagram', '.canvas-block .canvas-objects-stage', 'diagram'], ['insert-image', '.canvas-block .canvas-objects-stage', 'image']]) {
+  for (const [cmd, sel, name] of [['insert-drawing', '.drawing-block .drawing-pad-host', 'drawing'], ['insert-diagram', '.diagram-block .diagram-content-frame', 'diagram'], ['insert-image', '.image-block .image-block-frame', 'image']]) {
     await evaluate(c, `(() => { const e = document.querySelector('[data-region="page-editor"]'); e.focus(); e.editorCommands.replaceText(''); e.editorCommands.runMenuCommand('${cmd}'); })()`);
     await sleep(1500);
-    if (name === 'image' || name === 'diagram' || name === 'drawing') {
+    if (name === 'image') {
+      const deadline = Date.now() + 20_000;
+      while (Date.now() < deadline) {
+        const ready = await evaluate(c, `document.querySelector('.image-block .image-block-img[src]') !== null`);
+        if (ready) {
+          break;
+        }
+        await sleep(200);
+      }
+    } else if (name === 'diagram' || name === 'drawing') {
       const deadline = Date.now() + 15_000;
       while (Date.now() < deadline) {
-        const ready = await evaluate(c, `!!document.querySelector('.canvas-block .canvas-objects-stage')`);
+        const ready = await evaluate(c, `!!document.querySelector('${sel}')`);
         if (ready) {
           break;
         }

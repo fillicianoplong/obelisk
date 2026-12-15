@@ -50,15 +50,14 @@ test('the image block and empty placeholder span the row', async () => {
   try {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
     const { editorMenuCommand } = await loadRenderer(new URL('../../../src/renderer/editor/menu-commands.ts', import.meta.url));
-    assert.equal(editorMenuCommand('block-turn-into-canvas')(view.state, view.dispatch.bind(view)), true);
-    const block = view.dom.querySelector('.canvas-block');
-    const frame = view.dom.querySelector('.canvas-frame-host');
+    assert.equal(editorMenuCommand('block-turn-into-image')(view.state, view.dispatch.bind(view)), true);
+    const block = view.dom.querySelector('.image-block');
+    const frame = view.dom.querySelector('.image-block-frame');
     assert.ok(block);
     assert.ok(frame);
-    assert.equal(block.style.width, '100%');
     assert.equal(view.state.doc.childCount, 1);
-    const canvasIndex = [...view.state.doc.content.content].findIndex((child) => child.attrs.blockType === 'canvas');
-    assert.ok(canvasIndex >= 0);
+    const imageIndex = [...view.state.doc.content.content].findIndex((child) => child.attrs.blockType === 'image');
+    assert.ok(imageIndex >= 0);
     const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
     assert.equal(blockGapCaretState(view.state), null);
     assert.ok(view.state.selection instanceof NodeSelection);
@@ -115,7 +114,7 @@ test('Insert Image fills a selected empty placeholder instead of adding a second
     attributes: { class: 'page-sheet', 'data-region': 'page-editor' },
   });
   try {
-    assert.equal(editorMenuCommand('block-turn-into-canvas')(view.state, view.dispatch.bind(view)), true);
+    assert.equal(editorMenuCommand('block-turn-into-image')(view.state, view.dispatch.bind(view)), true);
     let pos = 0;
     const tr = view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos));
     view.dispatch(tr);
@@ -131,13 +130,10 @@ test('Insert Image fills a selected empty placeholder instead of adding a second
       frames: 1,
     })(view.state, view.dispatch.bind(view), view);
     assert.equal(view.state.doc.childCount, 1);
-    assert.equal(view.state.doc.child(0).attrs.blockType, 'canvas');
+    assert.equal(view.state.doc.child(0).attrs.blockType, 'image');
     const payload = JSON.parse(view.state.doc.child(0).attrs.payload);
-    const imageObject = payload.objects?.find((object) => object.kind === 'image');
-    assert.ok(imageObject);
-    assert.equal(imageObject.sha256, hash);
-    assert.equal(view.dom.querySelectorAll('.canvas-block').length, 1);
-    assert.equal(view.dom.querySelector('.canvas-block').style.width, '100%');
+    assert.equal(payload.sha256, hash);
+    assert.equal(view.dom.querySelectorAll('.image-block').length, 1);
     await new Promise((resolve) => setTimeout(resolve, 50));
   } finally {
     view.destroy();

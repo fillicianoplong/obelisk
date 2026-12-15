@@ -72,7 +72,7 @@ test('OBL-336: image node views keep the same img element while typing nearby', 
   });
   try {
     await new Promise((resolve) => {
-      const img = host.querySelector('.canvas-object-image');
+      const img = host.querySelector('.image-block-img');
       if (img instanceof window.HTMLImageElement && img.src.length > 0) {
         resolve(undefined);
         return;
@@ -80,7 +80,7 @@ test('OBL-336: image node views keep the same img element while typing nearby', 
       img?.addEventListener('load', () => resolve(undefined), { once: true });
       setTimeout(resolve, 50);
     });
-    const imgBefore = host.querySelector('.canvas-object-image');
+    const imgBefore = host.querySelector('.image-block-img');
     assert.ok(imgBefore, 'image element');
     const srcBefore = imgBefore.getAttribute('src');
     const caret = view.state.doc.content.size - 3;
@@ -88,7 +88,7 @@ test('OBL-336: image node views keep the same img element while typing nearby', 
     for (let step = 0; step < 24; step += 1) {
       dispatchEditorTextInput(view, 'x');
     }
-    const imgAfter = host.querySelector('.canvas-object-image');
+    const imgAfter = host.querySelector('.image-block-img');
     assert.equal(imgAfter, imgBefore, 'typing recreated the image element');
     assert.equal(imgAfter?.getAttribute('src'), srcBefore, 'typing replaced the object URL');
   } finally {
