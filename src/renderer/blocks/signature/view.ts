@@ -12,7 +12,8 @@ import { isStoredSha256 } from '../../../shared/images/asset.js';
 import { activeImageStore } from '../image/assets.js';
 import { DEFAULT_SIGNATURE_WIDTH, parseSignaturePayload } from './document.js';
 import { SignatureBubble } from './signature-bubble.js';
-import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { presentFloatingBlockBubble } from '../bubble/floating-block-bubble.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { blockGapCaretAfterBlock } from '../../editor/block-gap-caret.js';
@@ -293,12 +294,7 @@ export class SignatureBlockView implements NodeView {
     this.bubble.toolbar.root.classList.add('bubble--portaled');
     this.bubble.toolbar.setPortaledVisible(true);
     if (globalToolbarEnabled(doc)) {
-      dockBubbleRoot(this.bubble.toolbar.root);
-      const row = doc.querySelector('[data-global-toolbar-row]');
-      if (row instanceof HTMLElement) {
-        this.bubble.toolbar.root.style.maxWidth = `${row.clientWidth}px`;
-      }
-      this.bubble.toolbar.layout();
+      presentFloatingBlockBubble(this.bubble.toolbar, this.dom);
       syncGlobalBlockToolbar(this.view);
     }
   }

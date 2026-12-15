@@ -2,7 +2,8 @@ import type { EditorView } from 'prosemirror-view';
 import { blockGapCaretAfterBlock } from '../../editor/block-gap-caret-key.js';
 import { isNodeSelection } from '../../editor/selection-kind.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
-import { dockBubbleRoot, globalToolbarEnabled } from './global-toolbar-dock.js';
+import { globalToolbarEnabled } from './global-toolbar-dock.js';
+import { presentFloatingBlockBubble, repositionFloatingBlockBubbles } from './floating-block-bubble.js';
 import { syncBlockFocusRing } from './block-focus.js';
 import { installBubblePointerLock } from './bubble-pointer-lock.js';
 import type { BubbleToolbar } from './bubble-toolbar.js';
@@ -35,7 +36,15 @@ function columnForHost(host: HTMLElement): HTMLElement | null {
 
 function portalMountForHost(host: HTMLElement): HTMLElement | null {
   const mount = host.closest('.page-canvas, .pageless-canvas, .editor-host, [data-region="page"]');
-  return mount instanceof HTMLElement ? mount : columnForHost(host);
+  if (mount instanceof HTMLElement) {
+    return mount;
+  }
+  const column = columnForHost(host);
+  if (column instanceof HTMLElement) {
+    return column;
+  }
+  const editor = host.closest('[data-region="page-editor"], .ProseMirror');
+  return editor instanceof HTMLElement ? editor : host.ownerDocument.body;
 }
 
 function ensureBubbleLayer(mount: HTMLElement): HTMLElement {
@@ -150,12 +159,7 @@ export function syncPortaledBubbles(view: EditorView): void {
     registration.onShow?.(view);
     const doc = view.dom.ownerDocument;
     if (globalToolbarEnabled(doc)) {
-      dockBubbleRoot(registration.toolbar.root);
-      const row = doc.querySelector('[data-global-toolbar-row]');
-      if (row instanceof HTMLElement) {
-        registration.toolbar.bindHost(row);
-      }
-      registration.toolbar.layout();
+      presentFloatingBlockBubble(registration.toolbar, registration.host);
       return;
     }
     registration.toolbar.layout();
@@ -179,7 +183,10 @@ export function bindBubblePortalListeners(view: EditorView): void {
   }
   const doc = view.dom.ownerDocument;
   pointerLockTeardown.set(view, installBubblePointerLock(doc));
-  const refresh = () => syncPortaledBubbles(view);
+  const refresh = () => {
+    syncPortaledBubbles(view);
+    repositionFloatingBlockBubbles(doc);
+  };
   const scrollRoot = view.dom.closest('.page-canvas, .pageless-canvas, [data-region="page"]');
   scrollRoot?.addEventListener('scroll', refresh, { passive: true, capture: true });
   doc.defaultView?.addEventListener('resize', refresh, { passive: true });

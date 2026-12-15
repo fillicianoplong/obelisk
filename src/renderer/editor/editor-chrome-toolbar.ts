@@ -119,10 +119,8 @@ export function diagramBlockSelected(view: EditorView): boolean {
     return true;
   }
   const active = view.dom.ownerDocument.activeElement;
-  if (active !== null) {
-    const block = active instanceof HTMLElement
-      ? active.closest('.diagram-block')
-      : active.parentElement?.closest('.diagram-block');
+  if (active instanceof Element) {
+    const block = active.closest('.diagram-block');
     if (block instanceof HTMLElement && block.contains(active)) {
       if (block.classList.contains('diagram-shape-embedded') || block.closest('.canvas-block') !== null) {
         return false;
@@ -159,14 +157,12 @@ export function drawingBlockSelected(view: EditorView): boolean {
     return true;
   }
   const active = view.dom.ownerDocument.activeElement;
-  if (active !== null) {
-    const block = active instanceof HTMLElement
-      ? active.closest('.drawing-block')
-      : active.parentElement?.closest('.drawing-block');
-    if (block instanceof HTMLElement) {
-      if (block.contains(active) && active.closest('.drawing-surface, .drawing-resize-handle') !== null) {
-        return true;
-      }
+  if (active instanceof Element) {
+    const block = active.closest('.drawing-block');
+    if (block instanceof HTMLElement
+      && block.contains(active)
+      && active.closest('.drawing-surface, .drawing-resize-handle') !== null) {
+      return true;
     }
   }
   return false;

@@ -2,7 +2,6 @@ import { Plugin } from 'prosemirror-state';
 import { BubbleToolbar } from '../blocks/bubble/bubble-toolbar.js';
 import { registerSharedTextFormatTools, syncSharedTextFormatTools } from '../blocks/bubble/shared-text-format-tools.js';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
-import { syncGlobalBlockToolbar } from './global-block-toolbar-plugin.js';
 import { caretBlockIndex } from './block-handle-plugin.js';
 import { editorMenuCommand } from './menu-commands.js';
 import { runWithSynchronousEditorUpdate } from './flush.js';
@@ -86,7 +85,12 @@ export function textFormatBubblePlugin(): Plugin {
           if (!toolbar.root.isConnected) {
             doc.body.append(toolbar.root);
           }
-          syncGlobalBlockToolbar(view);
+          if (!toolbar.root.classList.contains('bubble--docked')) {
+            dockBubbleRoot(toolbar.root);
+          }
+          if (row instanceof HTMLElement) {
+            toolbar.root.style.maxWidth = `${row.clientWidth}px`;
+          }
         } else {
           dockBubbleRoot(toolbar.root);
           if (row instanceof HTMLElement) {

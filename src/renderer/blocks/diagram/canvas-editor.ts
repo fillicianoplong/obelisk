@@ -56,7 +56,8 @@ import '../structured/structured-frame.css';
 import { blockStartPos } from '../table/position.js';
 import { bubbleInteractionTarget, syncBlockFocusRing } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
-import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { presentFloatingBlockBubble } from '../bubble/floating-block-bubble.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
@@ -1241,13 +1242,7 @@ export class ShapeDiagramSession {
     if (!globalToolbarEnabled(doc)) {
       return;
     }
-    dockBubbleRoot(this.bubble.toolbar.root);
-    const row = doc.querySelector('[data-global-toolbar-row]');
-    if (row instanceof HTMLElement) {
-      this.bubble.bindHost(row);
-      this.bubble.toolbar.root.style.maxWidth = `${row.clientWidth}px`;
-    }
-    this.bubble.toolbar.layout();
+    presentFloatingBlockBubble(this.bubble.toolbar, this.dom);
     this.bubble.syncTool(this.tool);
     this.bubble.syncColors(this.colors);
     syncGlobalBlockToolbar(this.view);

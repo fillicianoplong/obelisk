@@ -49,6 +49,28 @@ async function launchEditor(t) {
   return session.client;
 }
 
+async function clickInEditor(client, selector) {
+  const point = await evaluate(client, `(() => {
+    const nodes = document.querySelectorAll('[data-region="page-editor"] ${selector}');
+    const el = nodes[nodes.length - 1];
+    if (!el) {
+      return null;
+    }
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect();
+    return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + Math.min(r.height / 2, 24)) };
+  })()`);
+  if (point === null) {
+    return false;
+  }
+  await focusPage(client);
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y, button: 'none' });
+  await client.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+  await sleep(60);
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+  return true;
+}
+
 function toolbarLabel(client) {
   return evaluate(client, `(() => {
     const row = document.querySelector('[data-global-toolbar-row]');
@@ -82,7 +104,57 @@ test('OBL-379: body caret keeps document formatting toolbar without a flash on g
   assert.equal(after, before, `toolbar changed after context menu: ${JSON.stringify({ before, after })}`);
 });
 
-test('OBL-379: switching to a code block updates the docked toolbar label', { timeout: 90_000 }, async (t) => {
+const FORMAT_ORDER = `(() => {
+  const bubble = document.querySelector('[data-global-toolbar-row] .text-format-bubble.bubble--shown');
+  if (!bubble) return null;
+  return [...bubble.querySelectorAll('.bubble-slot')].map((slot) => slot.dataset.toolId).filter(Boolean);
+})()`;
+
+test('OBL-379: top toolbar order is stable across block types; block tools float above blocks', { timeout: 120_000 }, async (t) => {
+  const client = await launchEditor(t);
+  const steps = [
+    { cmd: null, click: null, expectTop: 'Document formatting', floatAria: null },
+    { cmd: 'insert-heading-1', click: 'h1, [data-heading-level]', expectTop: 'Document formatting', floatAria: null },
+    { cmd: 'insert-numbered', click: 'ol', expectTop: 'Document formatting', floatAria: null },
+    { cmd: 'insert-equation', click: '.equation-block', expectTop: 'Document formatting', floatAria: null },
+    { cmd: 'insert-text', click: 'p', expectTop: 'Document formatting', floatAria: null },
+    { cmd: 'insert-code', click: 'pre[data-code-block]', expectTop: 'Document formatting', floatAria: 'Code' },
+    { cmd: 'insert-table', click: '.table-block', expectTop: 'Document formatting', floatAria: 'Table' },
+    { cmd: 'insert-canvas', click: '.canvas-block', expectTop: 'Document formatting', floatAria: null },
+  ];
+  let baseline = null;
+  for (const step of steps) {
+    await evaluate(client, `(() => {
+      const editor = document.querySelector('[data-region="page-editor"]');
+      editor.focus();
+      ${step.cmd ? `editor.editorCommands.runMenuCommand(${JSON.stringify(step.cmd)});` : "editor.editorCommands.replaceText('Toolbar architecture');"}
+    })()`);
+    if (step.cmd === 'insert-equation') {
+      await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await sleep(120);
+    }
+    if (step.click) {
+      if (step.click === '.table-block') {
+        await clickInEditor(client, '.table-block .table-cell-input, .table-block td');
+      } else {
+        await clickInEditor(client, step.click);
+      }
+    }
+    await sleep(550);
+    const top = await toolbarLabel(client);
+    assert.equal(top, step.expectTop, `step ${step.cmd ?? 'paragraph'}`);
+    const order = await evaluate(client, FORMAT_ORDER);
+    assert.ok(order, 'format toolbar slots');
+    if (baseline === null) {
+      baseline = order.join('|');
+    } else {
+      assert.equal(order.join('|'), baseline, `toolbar order shifted at ${step.cmd ?? 'paragraph'}`);
+    }
+  }
+});
+
+test('OBL-379: code block keeps document formatting in the top row', { timeout: 90_000 }, async (t) => {
   const client = await launchEditor(t);
   await evaluate(client, `(() => {
     const editor = document.querySelector('[data-region="page-editor"]');
@@ -91,5 +163,10 @@ test('OBL-379: switching to a code block updates the docked toolbar label', { ti
   })()`);
   await sleep(350);
   const label = await toolbarLabel(client);
-  assert.equal(label, 'Code');
+  assert.equal(label, 'Document formatting');
+  const codeFloating = await evaluate(client, `(() => {
+    const b = document.querySelector('.bubble-layer .bubble[aria-label="Code"].bubble--shown');
+    return !!(b && b.classList.contains('bubble--portaled'));
+  })()`);
+  assert.equal(codeFloating, true);
 });

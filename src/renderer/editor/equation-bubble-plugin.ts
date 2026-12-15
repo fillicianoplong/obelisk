@@ -2,7 +2,7 @@ import { Plugin } from 'prosemirror-state';
 import { BubbleToolbar, bubbleButton } from '../blocks/bubble/bubble-toolbar.js';
 import { bubbleToolbarVisible } from './editor-chrome-state.js';
 import { editorChromeState } from './editor-chrome-plugin.js';
-import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
+import { syncBlockBubbleChrome, blockHostForToolbar } from '../blocks/bubble/floating-block-bubble.js';
 import { deleteSelectedBlocksCommand } from './block-move-commands.js';
 import { beginEquationEditCommand } from '../blocks/equation/commands.js';
 import { isNodeSelection } from './selection-kind.js';
@@ -14,6 +14,17 @@ function equationNodeSelected(state: import('prosemirror-state').EditorState): b
   return isNodeSelection(selection)
     && selection.node.type.name === 'structured_block'
     && selection.node.attrs.blockType === 'formula';
+}
+
+function equationBlockActive(view: import('prosemirror-view').EditorView): boolean {
+  if (equationNodeSelected(view.state)) {
+    return true;
+  }
+  if (view.dom.querySelector('.equation-block.ProseMirror-selectednode') !== null) {
+    return true;
+  }
+  const active = view.dom.ownerDocument.activeElement;
+  return active instanceof HTMLElement && view.dom.contains(active.closest('.equation-block'));
 }
 
 export function equationBubblePlugin(): Plugin {
@@ -39,26 +50,19 @@ export function equationBubblePlugin(): Plugin {
         if (!view.dom.isConnected) {
           return;
         }
-        const show = equationNodeSelected(view.state) && bubbleToolbarVisible(editorChromeState(view), 'Equation');
-        toolbar.setPortaledVisible(show);
-        if (!show) {
-          if (toolbar.root.classList.contains('bubble--docked')) {
-            parkBubble(toolbar.root);
-          }
-          return;
-        }
-        const row = doc.querySelector('[data-global-toolbar-row]');
-        toolbar.bindHost(row instanceof HTMLElement ? row : view.dom);
-        if (globalToolbarEnabled(doc)) {
-          if (!toolbar.root.isConnected) {
-            doc.body.append(toolbar.root);
-          }
-          dockBubbleRoot(toolbar.root);
-          if (row instanceof HTMLElement) {
-            toolbar.root.style.maxWidth = `${row.clientWidth}px`;
-          }
-        }
-        toolbar.layout();
+        const chrome = editorChromeState(view);
+        const host = view.dom.querySelector('.equation-block.ProseMirror-selectednode')
+          ?? view.dom.querySelector('.equation-block');
+        const show = equationBlockActive(view)
+          && bubbleToolbarVisible(chrome, 'Equation')
+          && host instanceof HTMLElement;
+        syncBlockBubbleChrome(view, toolbar, show, {
+          blockHost: host instanceof HTMLElement ? host : blockHostForToolbar(view),
+          onLegacyLayout: () => {
+            toolbar.bindHost(view.dom);
+            toolbar.layout();
+          },
+        });
       };
 
       sync();
