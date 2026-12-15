@@ -332,6 +332,17 @@
   display: flex;
 }
 
+.image-block-frame.image-block-frame--resize-preview {
+  outline: 1px solid var(--color-text-primary);
+  outline-offset: -1px;
+}
+
+.image-block-frame.image-block-frame--resize-preview .image-block-figure,
+.image-block-frame.image-block-frame--resize-preview .image-toolbar,
+.image-block-frame.image-block-frame--resize-preview .image-drawing-toolbar {
+  visibility: hidden;
+}
+
 .image-block--empty .image-block-frame {
   display: flex;
   min-height: calc(1.75in * var(--page-zoom, 1));

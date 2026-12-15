@@ -20,7 +20,6 @@ import {
 } from './document.js';
 import { SIGNATURE_WIDTH_MAX_IN, SIGNATURE_WIDTH_MIN_IN } from '../../../shared/schema/limits.js';
 import { NodeSelection } from 'prosemirror-state';
-import { canvasBodyForKind, createCanvasNode } from '../canvas/commands.js';
 
 function insertSignaturePos(tr: Transaction, after: number | undefined): number {
   if (after === undefined || after < 0 || after >= tr.doc.childCount) {
@@ -87,7 +86,17 @@ function placeSignatureNode(
 export function insertSignaturePlaceholderCommand(): Command {
   return (state, dispatch, view) => {
     const blockId = newBlockId();
-    const node = createCanvasNode(state.schema, canvasBodyForKind('signature'), blockId);
+    const block: SignatureBlock = {
+      type: 'signature',
+      id: blockId,
+      sha256: '',
+      line: true,
+      width: DEFAULT_SIGNATURE_WIDTH,
+      labels: [],
+      align: 'left',
+      blank: true,
+    };
+    const node = signatureStructuredNode(state.schema, blockId, block);
     const index = caretBlockIndex(state);
     const placed = placeSignatureNode(state.tr, index, node);
     const structuredPos = blockPosAtIndex(placed.tr.doc, placed.structuredIndex);
@@ -214,6 +223,9 @@ export function updateSignatureSizeCommand(widthIn: number, heightIn: number | u
 }
 
 export function signatureMenuCommand(menuId: string): Command | null {
+  if (menuId === 'insert-signature') {
+    return insertSignaturePlaceholderCommand();
+  }
   if (menuId === 'signature-change') {
     return (_state, _dispatch, view) => {
       if (view) {
@@ -295,6 +307,9 @@ export function signatureMenuCommand(menuId: string): Command | null {
 }
 
 export function signatureCommandEnabled(state: EditorState, menuId: string): boolean {
+  if (menuId === 'insert-signature') {
+    return insertSignaturePlaceholderCommand()(state);
+  }
   if (
     menuId === 'signature-change'
     || menuId === 'signature-edit-labels'

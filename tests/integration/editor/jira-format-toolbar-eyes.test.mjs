@@ -142,11 +142,12 @@ test('OBL-332: drawing toolbar exposes one pen-size control, not duplicate chevr
   await evaluate(client, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('insert-drawing')`);
   await sleep(600);
   const point = await evaluate(client, `(() => {
-    const canvas = document.querySelector('.drawing-block canvas, .drawing-block .drawing-surface');
-    if (!canvas) return null;
-    const r = canvas.getBoundingClientRect();
+    const pad = document.querySelector('.drawing-block .drawing-pad-host');
+    if (!pad) return null;
+    const r = pad.getBoundingClientRect();
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   })()`);
+  assert.ok(point, 'drawing pad host');
   await clickAt(client, point);
   const counts = await evaluate(client, `(() => {
     const row = document.querySelector('[data-global-toolbar-row]');

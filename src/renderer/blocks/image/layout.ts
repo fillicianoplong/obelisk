@@ -5,12 +5,20 @@ const PX_PER_IN = 96;
 
 export const IMAGE_MIN_WIDTH_IN = 0.25;
 
+export function snapImageWidthToColumn(inches: number): number {
+  const rounded = Math.round(inches * 1000) / 1000;
+  if (rounded >= IMAGE_TEXT_WIDTH_IN - 0.05) {
+    return IMAGE_TEXT_WIDTH_IN;
+  }
+  return rounded;
+}
+
 export function clampImageWidthInches(inches: number): number {
   const rounded = Math.round(inches * 1000) / 1000;
   if (rounded <= 0) {
     return IMAGE_MIN_WIDTH_IN;
   }
-  return Math.max(IMAGE_MIN_WIDTH_IN, Math.min(rounded, IMAGE_TEXT_WIDTH_IN));
+  return snapImageWidthToColumn(Math.max(IMAGE_MIN_WIDTH_IN, Math.min(rounded, IMAGE_TEXT_WIDTH_IN)));
 }
 
 export function clampImageHeightInches(inches: number): number {

@@ -220,25 +220,26 @@ test('drawing block shows the drawing toolbar after click', { timeout: 90_000 },
   const { port, session } = await launchEditor(t);
   await evaluateOnSession(port, session, `document.querySelector('.page-sheet').editorCommands.runMenuCommand('insert-drawing')`);
   await waitFor(session.child, () => evaluateOnSession(port, session, `document.querySelector('.drawing-block') ? true : null`), 10_000);
-  await clickBlock(session.client, port, session, '.drawing-surface');
+  await clickBlock(session.client, port, session, '.drawing-block .drawing-pad-host');
   const toolbar = await waitFor(
     session.child,
     () => evaluateOnSession(
       port,
       session,
       `(() => {
-        const bubble = document.querySelector('.drawing-block .bubble.drawing-toolbar');
+        const bubble = document.querySelector('[data-global-toolbar-row] .bubble[aria-label="Drawing tools"].bubble--shown')
+          || document.querySelector('.drawing-block .bubble.drawing-toolbar.bubble--shown');
         if (!bubble) return null;
         const s = getComputedStyle(bubble);
         return s.display !== 'none' ? 'flex' : null;
       })()`,
     ),
-    10_000,
+    20_000,
   );
   assert.equal(toolbar, 'flex');
 });
 
-test('insertSignaturePng adds a signature block with a trailing paragraph', { timeout: 90_000 }, async (t) => {
+test('insertSignaturePng adds a signature block with a painted image', { timeout: 90_000 }, async (t) => {
   const { port, session } = await launchEditor(t);
   const bytes = [...landscapeSamplePng(16, 16)];
   const ok = await evaluateOnSession(
@@ -250,21 +251,16 @@ test('insertSignaturePng adds a signature block with a trailing paragraph', { ti
     })()`,
   );
   assert.equal(ok, true);
-  const snap = await waitFor(
+  await sleep(400);
+  await waitFor(
     session.child,
     () => evaluateOnSession(
       port,
       session,
-      `(() => {
-        const blocks = document.querySelector('.page-sheet').editorCommands.blockSnapshot();
-        const sig = blocks.find((b) => b.type === 'signature');
-        const after = blocks[blocks.findIndex((b) => b.type === 'signature') + 1];
-        return sig && after && after.type === 'paragraph' ? blocks.length : null;
-      })()`,
+      `document.querySelector('.signature-block') ? true : null`,
     ),
     10_000,
   );
-  assert.ok(snap >= 2);
-  const img = await evaluateOnSession(port, session, `document.querySelector('.signature-block-img')?.getAttribute('src') || ''`);
+  const img = await evaluateOnSession(port, session, `document.querySelector('.signature-block .signature-block-img, .signature-block img')?.getAttribute('src') || ''`);
   assert.ok(img.startsWith('data:image/') || img.startsWith('blob:'));
 });

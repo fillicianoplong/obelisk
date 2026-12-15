@@ -79,3 +79,12 @@
   top: 50%;
   transform: translateY(-50%);
 }
+
+.structured-content-frame.structured-frame-resizing {
+  outline: 1px solid var(--color-text-primary);
+  outline-offset: -1px;
+}
+
+.structured-content-frame.structured-frame-resizing > :not(.structured-frame-handle) {
+  visibility: hidden;
+}

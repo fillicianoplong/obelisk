@@ -125,7 +125,7 @@ import {
 } from '../blocks/signature/commands.js';
 import {
   applyCanvasSignatureAssetCommand,
-  canvasBlockIndexForInsert,
+  selectedCanvasBlockIndex,
 } from '../blocks/canvas/commands.js';
 import { parseSignaturePayload } from '../blocks/signature/document.js';
 import { structuredNodeViews } from '../blocks/image/view.js';
@@ -632,7 +632,7 @@ function installEditorCommands(
       activeImageStore().put(asset);
       let applied = false;
       runWithSynchronousEditorUpdate(() => {
-        if (!replace && canvasBlockIndexForInsert(view.state) !== null) {
+        if (!replace && selectedCanvasBlockIndex(view.state) !== null) {
           applied = applyCanvasSignatureAssetCommand(asset)(view.state, dispatch, view);
           return;
         }

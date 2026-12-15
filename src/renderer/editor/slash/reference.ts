@@ -12,6 +12,10 @@ export type SlashMenuBlockRef =
   | { kind: 'page-break' }
   | { kind: 'table' }
   | { kind: 'equation' }
+  | { kind: 'image' }
+  | { kind: 'diagram' }
+  | { kind: 'drawing' }
+  | { kind: 'signature' }
   | { kind: 'canvas' }
   | { kind: 'columns'; count?: number };
 
@@ -20,7 +24,7 @@ export interface SlashMenuItem {
   label: string;
   block: SlashMenuBlockRef | null;
   /** A shell command the item runs instead of inserting a block, such as the Link dialog. */
-  command?: 'insert-link' | 'insert-date-time';
+  command?: 'insert-link' | 'insert-date-time' | 'insert-image-dialog';
 }
 
 export interface SlashMenuRow {
@@ -48,6 +52,10 @@ const EXISTING: SlashMenuItem[] = [
   { id: 'columns', label: 'Columns', block: { kind: 'columns', count: 2 } },
   { id: 'table', label: 'Table', block: { kind: 'table' } },
   { id: 'equation', label: 'Equation', block: { kind: 'equation' } },
+  { id: 'image', label: 'Image', block: null, command: 'insert-image-dialog' },
+  { id: 'diagram', label: 'Diagram', block: { kind: 'diagram' } },
+  { id: 'drawing', label: 'Drawing', block: { kind: 'drawing' } },
+  { id: 'signature', label: 'Signature', block: { kind: 'signature' } },
   { id: 'canvas', label: 'Canvas', block: { kind: 'canvas' } },
   { id: 'date', label: 'Date', block: null, command: 'insert-date-time' },
   { id: 'link', label: 'Link', block: null, command: 'insert-link' },
@@ -73,9 +81,11 @@ export const SLASH_MENU_ENTRIES: readonly SlashMenuEntry[] = [
   { type: 'separator' },
   ...group(EXISTING.slice(9, 10)),
   { type: 'separator' },
-  ...group(EXISTING.slice(10, 15)),
+  ...group(EXISTING.slice(10, 17)),
   { type: 'separator' },
-  ...group(EXISTING.slice(15, 17)),
+  ...group(EXISTING.slice(17, 19)),
+  { type: 'separator' },
+  ...group(EXISTING.slice(19, 21)),
 ];
 
 export const SLASH_MENU_ITEM_LABELS: readonly string[] = EXISTING.map((item) => item.label);
@@ -102,6 +112,10 @@ export const BLOCK_KIND_CHOICES: readonly BlockKindChoice[] = [
   { id: 'page-break', label: 'Page break', accessKey: 'p', ref: { kind: 'page-break' } },
   { id: 'table', label: 'Table', accessKey: 't', ref: { kind: 'table' } },
   { id: 'equation', label: 'Equation', accessKey: 'e', ref: { kind: 'equation' } },
+  { id: 'image', label: 'Image', accessKey: 'g', ref: { kind: 'image' } },
+  { id: 'diagram', label: 'Diagram', accessKey: 'd', ref: { kind: 'diagram' } },
+  { id: 'drawing', label: 'Drawing', accessKey: 'w', ref: { kind: 'drawing' } },
+  { id: 'signature', label: 'Signature', accessKey: 's', ref: { kind: 'signature' } },
   { id: 'canvas', label: 'Canvas', accessKey: 'v', ref: { kind: 'canvas' } },
   { id: 'columns', label: 'Columns', accessKey: 'o', ref: { kind: 'columns', count: 2 } },
 ];
@@ -120,23 +134,11 @@ export const SLASH_ITEM_SEARCH_WORDS: Readonly<Record<string, readonly string[]>
   columns: ['column', 'side by side'],
   table: ['grid', 'tab'],
   equation: ['equation', 'math', 'latex', 'formula'],
-  canvas: [
-    'graphics',
-    'draw',
-    'drawing',
-    'sketch',
-    'pad',
-    'diagram',
-    'mermaid',
-    'flowchart',
-    'chart',
-    'image',
-    'picture',
-    'photo',
-    'img',
-    'sign',
-    'signature',
-  ],
+  image: ['picture', 'photo', 'img'],
+  diagram: ['mermaid', 'flowchart', 'chart'],
+  drawing: ['draw', 'sketch', 'pad'],
+  signature: ['sign'],
+  canvas: ['graphics'],
   date: ['date', 'time', 'today', 'now'],
   link: ['url', 'hyperlink', 'web', 'address'],
   'horizontal-line': ['hr', 'line', 'divider'],

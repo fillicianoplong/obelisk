@@ -27,6 +27,10 @@ test('Turn into lists every block type and converts a paragraph', async () => {
     'Page break',
     'Table',
     'Equation',
+    'Image',
+    'Diagram',
+    'Drawing',
+    'Signature',
     'Canvas',
     'Columns',
   ]) {

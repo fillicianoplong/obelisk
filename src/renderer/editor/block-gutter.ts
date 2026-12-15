@@ -194,6 +194,10 @@ function textTurnKind(ref: SlashMenuBlockRef): { kind: TextBlockKind; level?: nu
     case 'page-break':
     case 'table':
     case 'equation':
+    case 'image':
+    case 'diagram':
+    case 'drawing':
+    case 'signature':
     case 'canvas':
     case 'columns':
       return null;

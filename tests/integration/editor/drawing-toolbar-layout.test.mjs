@@ -26,13 +26,13 @@ const READY = `(() => {
 })()`;
 
 const CANVAS_TOP = `(() => {
-  const block = document.querySelector('.canvas-block');
-  const surface = block?.querySelector('.canvas-objects-stage');
+  const block = document.querySelector('.drawing-block');
+  const surface = block?.querySelector('.drawing-pad-host');
   const globalOn = document.querySelector('.shell[data-global-toolbar="on"]') !== null;
   const rowToolbar = globalOn
-    ? document.querySelector('[data-global-toolbar-row] .bubble[aria-label="Graphics"]')
+    ? document.querySelector('[data-global-toolbar-row] .bubble[aria-label="Drawing tools"]')
     : null;
-  const inlineToolbar = block?.querySelector(':scope > .canvas-toolbar-row .bubble, :scope .bubble[aria-label="Graphics"]');
+  const inlineToolbar = block?.querySelector(':scope > .drawing-toolbar.bubble, :scope .bubble[aria-label="Drawing tools"]');
   const selected = block.classList.contains('ProseMirror-selectednode');
   const rowActive = rowToolbar instanceof HTMLElement && rowToolbar.classList.contains('bubble--shown');
   const toolbar = rowActive
@@ -167,7 +167,7 @@ test(
     const surfacePoint = await evaluate(
       client,
       `(() => {
-      const surface = document.querySelector('.canvas-block .canvas-objects-stage');
+      const surface = document.querySelector('.drawing-block .drawing-pad-host');
       if (!surface) return null;
       surface.scrollIntoView({ block: 'center', inline: 'nearest' });
       const rect = surface.getBoundingClientRect();
