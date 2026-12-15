@@ -661,6 +661,10 @@ export function dispatchCollapsedTextSelection(view: EditorView, pos: number): b
   }
   view.dispatch(view.state.tr.setSelection(selection).scrollIntoView().setMeta('pointer', true));
   view.focus();
+  const commands = (view.dom as HTMLElement & {
+    editorCommands?: { setSelection: (anchor: number, head: number) => void };
+  }).editorCommands;
+  commands?.setSelection(selection.anchor, selection.head);
   return true;
 }
 

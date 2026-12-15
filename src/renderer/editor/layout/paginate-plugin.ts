@@ -876,6 +876,18 @@ function measureFlow(
     };
   } finally {
     sheet.classList.remove('page-measuring');
+    view.state.doc.forEach((node, offset, index) => {
+      if (node.type.name !== 'paragraph') {
+        return;
+      }
+      const dom = view.nodeDOM(offset);
+      if (!(dom instanceof HTMLElement)) {
+        return;
+      }
+      if (!emptyParagraphBetweenStructured(view.state.doc, index, node)) {
+        delete dom.dataset.caretOnly;
+      }
+    });
   }
 }
 

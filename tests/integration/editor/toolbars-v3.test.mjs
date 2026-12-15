@@ -86,9 +86,9 @@ function assertGate(name, bubbles) {
       );
       break;
     case 'drawing-1-click':
-      assert.ok(visible('Drawing tools'), 'drawing bubble visible after block click');
-      assert.ok(!labels('Drawing tools').includes('Bold'), 'drawing toolbar omits text formatting tools');
-      assert.ok(labels('Drawing tools').includes('Pen'), 'drawing toolbar shows ink tools');
+      assert.ok(visible('Graphics'), 'graphics bubble visible after canvas drawing click');
+      assert.ok(!labels('Graphics').includes('Bold'), 'graphics toolbar omits text formatting tools');
+      assert.ok(labels('Graphics').includes('Pen'), 'graphics toolbar shows ink tools');
       break;
     case 'diagram-1-click':
       assert.ok(visible('Diagram'), 'diagram bubble visible after block click');
