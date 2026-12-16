@@ -59,6 +59,13 @@ function shouldSkipPageFocusRestore(): boolean {
 }
 
 function returnToPage(page: HTMLElement): void {
+  // Closing the Insert or View menu used to hand focus back to the page,
+  // which dropped the header caret before the first keystroke.
+  const header = page.ownerDocument.querySelector<HTMLElement>('[data-header-editor="true"]');
+  if (header !== null) {
+    header.focus({ preventScroll: true });
+    return;
+  }
   if (shouldSkipPageFocusRestore()) {
     return;
   }

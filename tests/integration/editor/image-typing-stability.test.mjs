@@ -14,7 +14,7 @@ import {
 } from '../electron-launch.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const fullTestObk = path.join(root, 'assets', 'sample-document', 'full-test.obk');
+const fullTestObk = path.join(root, 'tests', 'fixtures', 'layered-sample.obk');
 
 const READY = `(() => {
   if (document.documentElement.dataset.shellCommands !== 'ready') return null;
@@ -50,7 +50,7 @@ const TYPE_AND_SAMPLE = `(() => {
   };
 })()`;
 
-test('OBL-336: typing in full-test.obk keeps image elements and blob URLs stable', { timeout: 180_000 }, async (t) => {
+test('OBL-336: typing in the layered sample keeps image elements and blob URLs stable', { timeout: 180_000 }, async (t) => {
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-image-type-'));
   const session = { child: undefined, client: undefined, userDataDir };
   const finish = bindLaunchedApp(t, session);

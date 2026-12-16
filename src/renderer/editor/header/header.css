@@ -199,7 +199,14 @@
 }
 
 .page-band-editor {
+  caret-color: var(--color-text-primary);
+  color: var(--color-text-primary);
   outline: none;
+  user-select: text;
+}
+
+.page-band-editor p {
+  min-height: 1.2em;
 }
 
 .page-canvas[data-band-editing='true'] .editor-host {

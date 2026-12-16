@@ -7,7 +7,7 @@ import { decodeObk } from '../../../dist/main/codec/decode.js';
 import { checkDocument } from '../../../dist/shared/schema/check.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const fullTestObk = path.join(root, 'assets', 'sample-document', 'full-test.obk');
+const fullTestObk = path.join(root, 'tests', 'fixtures', 'layered-sample.obk');
 
 function blockTypes(document) {
   return document.blocks.map((block) => block.type);
@@ -43,9 +43,9 @@ function headingLevels(document) {
     .map((block) => block.level);
 }
 
-test('full-test.obk decodes and contains every manual-test block type', async () => {
+test('layered-sample.obk decodes and contains every manual-test block type', async () => {
   const bytes = await readFile(fullTestObk);
-  assert.ok(bytes.byteLength > 10_000, 'full-test.obk should be a real package');
+  assert.ok(bytes.byteLength > 10_000, 'layered-sample.obk should be a real package');
   const decoded = await decodeObk(fullTestObk);
   assert.equal(decoded.ok, true, JSON.stringify(decoded));
   const checked = checkDocument(decoded.document);
