@@ -2,7 +2,7 @@
  * Round-2 verification: each test asserts the owner's expected behavior via the real Electron app (CDP).
  */
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -478,5 +478,11 @@ test('OBL-226: slash hint starts at the text column, not the gutter', { timeout:
   assert.ok(layout);
   assert.ok(layout.textLeft >= layout.gutterRight - 2);
   const shot = await client.send('Page.captureScreenshot', { format: 'png' });
-  await writeFile('/opt/cursor/artifacts/obl-226-empty-hint-r2.png', Buffer.from(shot.data, 'base64'));
+  const artifactDir = '/opt/cursor/artifacts';
+  try {
+    await access(artifactDir);
+  } catch {
+    return;
+  }
+  await writeFile(path.join(artifactDir, 'obl-226-empty-hint-r2.png'), Buffer.from(shot.data, 'base64'));
 });
