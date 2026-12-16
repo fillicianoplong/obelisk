@@ -27,11 +27,23 @@ export function textPointerDragPlugin(): Plugin {
           if (event.button !== 0 || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
             return false;
           }
+          // Double-click and triple-click own the drag. A character drag here
+          // would replace a whole-line extension.
+          if (event.detail >= 2) {
+            return false;
+          }
           if (!(event.target instanceof HTMLElement)) {
             return false;
           }
           if (event.target.closest(IGNORE_SELECTOR) !== null) {
             return false;
+          }
+          const nestedField = event.target.closest('[data-nested-editable]');
+          if (nestedField instanceof HTMLElement && view.dom.contains(nestedField)) {
+            // The browser has to place the caret. preventDefault would leave
+            // the page sheet as the editing host.
+            nestedField.focus();
+            return true;
           }
           if (placeCaretAroundColumn(view, event)) {
             event.preventDefault();
