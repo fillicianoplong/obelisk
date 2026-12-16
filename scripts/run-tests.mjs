@@ -54,6 +54,7 @@ const electronTestFiles = [
   path.join('tests', 'integration', 'shell', 'tab-drag.test.mjs'),
   path.join('tests', 'integration', 'shell', 'start-page.test.mjs'),
   path.join('tests', 'integration', 'shell', 'tab-edge.test.mjs'),
+  path.join('tests', 'integration', 'shell', 'dark-tab-flat.test.mjs'),
   path.join('tests', 'integration', 'shell', 'shell-frame.test.mjs'),
   path.join('tests', 'integration', 'shell', 'shortcuts-dialog-layout.test.mjs'),
   path.join('tests', 'integration', 'shell', 'menu-keys.test.mjs'),
