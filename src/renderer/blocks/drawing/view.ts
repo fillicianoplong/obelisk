@@ -27,7 +27,8 @@ import { DrawingToolbar } from './toolbar.js';
 import { bindStrokeSurface } from './stroke-surface.js';
 import './drawing.css';
 import '../bubble/bubble.css';
-import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { presentFloatingBlockBubble } from '../bubble/floating-block-bubble.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
@@ -544,12 +545,7 @@ export class DrawingBlockView implements NodeView {
     this.toolbar.classList.add('bubble--shown', 'bubble--portaled');
     const doc = this.view.dom.ownerDocument;
     if (globalToolbarEnabled(doc)) {
-      dockBubbleRoot(this.toolbar);
-      const row = doc.querySelector('[data-global-toolbar-row]');
-      if (row instanceof HTMLElement) {
-        this.toolbar.style.maxWidth = `${row.clientWidth}px`;
-      }
-      this.toolbar.dispatchEvent(new Event('obelisk-bubble-layout', { bubbles: false }));
+      presentFloatingBlockBubble(this.drawingToolbar.bubble, this.dom);
       syncGlobalBlockToolbar(this.view);
     }
     this.scheduleToolbarSync();

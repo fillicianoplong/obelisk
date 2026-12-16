@@ -19,7 +19,8 @@ import { DiagramBubble } from './diagram-bubble.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
 import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
 import { structuredColumnWidthPx } from '../structured/content-width.js';
-import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { presentFloatingBlockBubble } from '../bubble/floating-block-bubble.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
@@ -293,13 +294,7 @@ class MermaidDiagramView implements NodeView {
     if (!globalToolbarEnabled(doc)) {
       return;
     }
-    dockBubbleRoot(this.bubble.toolbar.root);
-    const row = doc.querySelector('[data-global-toolbar-row]');
-    if (row instanceof HTMLElement) {
-      this.bubble.bindHost(row);
-      this.bubble.toolbar.root.style.maxWidth = `${row.clientWidth}px`;
-    }
-    this.bubble.toolbar.layout();
+    presentFloatingBlockBubble(this.bubble.toolbar, this.dom);
   }
 
   private blockIndex(): number | null {

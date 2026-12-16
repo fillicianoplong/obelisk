@@ -21,7 +21,8 @@ import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { bubbleLayoutPaused } from '../bubble/bubble-pointer-lock.js';
-import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { presentFloatingBlockBubble } from '../bubble/floating-block-bubble.js';
 import { scheduleFrame } from '../bubble/schedule-frame.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { CanvasGraphicsToolbar } from './toolbar.js';
@@ -365,14 +366,8 @@ export class CanvasBlockView implements NodeView {
     this.toolbar.root.classList.add('bubble--shown');
     const doc = this.view.dom.ownerDocument;
     if (globalToolbarEnabled(doc)) {
-      dockBubbleRoot(this.toolbar.root);
-      const row = doc.querySelector('[data-global-toolbar-row]');
-      if (row instanceof HTMLElement) {
-        this.toolbar.bindLayoutHost(row);
-        this.toolbar.root.style.maxWidth = `${row.clientWidth}px`;
-      }
-      this.toolbar.layout();
-      scheduleFrame(doc, () => this.toolbar.layout());
+      presentFloatingBlockBubble(this.toolbar.bubble, this.dom);
+      scheduleFrame(doc, () => this.toolbar.bubble.layout());
     }
     syncGlobalBlockToolbar(this.view);
   }

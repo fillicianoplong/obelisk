@@ -40,6 +40,7 @@ import { enterAfterSelectedBlockCommand, structuredBlockCaretKeymap } from './st
 import { structuredBlockCaretPlugin } from './structured-block-caret-plugin.js';
 import { textFormatBubblePlugin } from './text-format-bubble-plugin.js';
 import { dateTimeBubblePlugin } from './date-time-bubble-plugin.js';
+import { editorChromePlugin } from './editor-chrome-plugin.js';
 import { globalBlockToolbarPlugin } from './global-block-toolbar-plugin.js';
 import { equationBubblePlugin } from './equation-bubble-plugin.js';
 import { columnsBubblePlugin } from './columns-bubble-plugin.js';
@@ -131,6 +132,7 @@ export function createTabEditorState(doc?: Node): EditorState {
       blockGapCaretPlugin(),
       textPointerDragPlugin(),
       checklistClickPlugin(),
+      editorChromePlugin(),
       textFormatBubblePlugin(),
       dateTimeBubblePlugin(),
       codeHighlightPlugin(),
