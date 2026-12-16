@@ -584,22 +584,46 @@ export function caretPosForTextblockBlank(
   return clientY > last.bottom ? to : from;
 }
 
-export function dispatchTextblockBlankCaret(
+function textblockIndexForPointerClick(
   view: EditorView,
   clientX: number,
   clientY: number,
   hitPos: number,
-): boolean {
+): number {
   const { doc } = view.state;
-  const index = blockIndexAtPos(doc, hitPos);
+  const clickPage = pagesViewActive(view) ? pageNumberAtClientY(view, clientY) : null;
+  const bandIndex = blockIndexForPointerBand(view, clientX, clientY, clickPage);
+  if (bandIndex !== null && doc.child(bandIndex).isTextblock) {
+    return bandIndex;
+  }
+  return blockIndexAtPos(doc, hitPos);
+}
+
+/** Blank textblock caret for a pointer press, or null when the press is on ink. */
+export function textblockBlankCaretPos(
+  view: EditorView,
+  clientX: number,
+  clientY: number,
+  hitPos: number,
+): number | null {
+  const { doc } = view.state;
+  const index = textblockIndexForPointerClick(view, clientX, clientY, hitPos);
   const node = doc.child(index);
   if (!node.isTextblock) {
-    return false;
+    return null;
   }
-  if (pointerHitsTextInk(view, clientX, clientY, hitPos)) {
-    return false;
+  const blockPos = blockPosAtIndex(doc, index);
+  const innerFrom = blockPos + 1;
+  const innerTo = blockPos + node.nodeSize - 1;
+  const probePos = Math.max(innerFrom, Math.min(hitPos, innerTo));
+  if (pointerHitsTextInk(view, clientX, clientY, probePos)) {
+    return null;
   }
-  const pos = caretPosForTextblockBlank(view, index, clientX, clientY);
+  return caretPosForTextblockBlank(view, index, clientX, clientY);
+}
+
+export function dispatchCollapsedTextSelection(view: EditorView, pos: number): boolean {
+  const { doc } = view.state;
   let selection: TextSelection;
   try {
     selection = TextSelection.create(doc, pos);
@@ -617,6 +641,19 @@ export function dispatchTextblockBlankCaret(
   view.dispatch(view.state.tr.setSelection(selection).scrollIntoView().setMeta('pointer', true));
   view.focus();
   return true;
+}
+
+export function dispatchTextblockBlankCaret(
+  view: EditorView,
+  clientX: number,
+  clientY: number,
+  hitPos: number,
+): boolean {
+  const pos = textblockBlankCaretPos(view, clientX, clientY, hitPos);
+  if (pos === null) {
+    return false;
+  }
+  return dispatchCollapsedTextSelection(view, pos);
 }
 
 function caretPosForBlock(
@@ -686,18 +723,24 @@ export function posAtCoordsForEditor(
   }
   const pages = pagesViewActive(view);
   const clickPage = pages ? pageNumberAtClientY(view, clientY) : null;
+  const bandIndex = blockIndexForPointerBand(view, clientX, clientY, clickPage);
   if (raw !== null) {
-    const index = blockIndexAtPos(view.state.doc, raw.pos);
+    let index = blockIndexAtPos(view.state.doc, raw.pos);
+    if (bandIndex !== null) {
+      index = bandIndex;
+    }
     const node = view.state.doc.child(index);
     const onBox = pointerOverBlockContentBox(view, index, clientX, clientY);
     const onPage = !pages || clickPage === null || blockOverlapsPageFrame(view, index, clickPage);
     if (onPage && onBox && node.isTextblock) {
-      if (pointerHitsTextInk(view, clientX, clientY, raw.pos)) {
-        return raw;
+      const blockPos = blockPosAtIndex(view.state.doc, index);
+      const innerFrom = blockPos + 1;
+      const innerTo = blockPos + node.nodeSize - 1;
+      const probePos = Math.max(innerFrom, Math.min(raw.pos, innerTo));
+      if (pointerHitsTextInk(view, clientX, clientY, probePos)) {
+        return { pos: probePos, inside: raw.inside };
       }
-      const bandIndex = blockIndexForPointerBand(view, clientX, clientY, clickPage);
-      const targetIndex = bandIndex ?? index;
-      return { pos: caretPosForBlock(view, targetIndex, clientY, clientX), inside: -1 };
+      return { pos: caretPosForBlock(view, index, clientY, clientX), inside: -1 };
     }
     if (onPage && onBox && pointerPosInListItem(view.state.doc, index, raw.pos)) {
       return raw;
@@ -706,7 +749,6 @@ export function posAtCoordsForEditor(
       return raw;
     }
   }
-  const bandIndex = blockIndexForPointerBand(view, clientX, clientY, clickPage);
   const blockIndex = bandIndex ?? blockIndexForGapClick(view, clientY, clickPage);
   return { pos: caretPosForBlock(view, blockIndex, clientY, clientX), inside: -1 };
 }
