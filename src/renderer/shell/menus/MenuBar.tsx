@@ -11,11 +11,12 @@ import {
   pointerActivate,
   pointerDismiss,
   pointerHoverItem,
+  pointerHoverMenu,
   pointerToggleMenu,
   reduceMenuKey,
 } from './keyboard.js';
 import type { MenuResult, MenuSession } from './keyboard.js';
-import { focusMenuItemId, MenuItems } from './MenuTree.js';
+import { focusMenuItemId, MenuItems, MenuText } from './MenuTree.js';
 import { liveMenus, type LiveMenuContext } from './apply.js';
 import { noteLiveSelection, pageEditorView, withLiveEditor } from './live-editor.js';
 import { tableProgrammaticFocusKey } from '../../blocks/table/selection.js';
@@ -260,8 +261,11 @@ export function MenuBar({ menuContext, onCommand }: MenuBarProps) {
                 noteLiveSelection();
                 applyResult(pointerToggleMenu(sessionRef.current, menu.id));
               }}
+              onPointerEnter={() => {
+                applyResult(pointerHoverMenu(sessionRef.current, menu.id));
+              }}
             >
-              {menu.label}
+              <MenuText label={menu.label} accessKey={menu.accessKey} />
             </button>
             {open ? (
               <MenuItems
