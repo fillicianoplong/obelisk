@@ -25,9 +25,6 @@ function onKeyDown(event: KeyboardEvent): void {
   if (event.key === 'Tab' || event.key === 'F6' || event.key === 'Enter') {
     modality = 'keyboard';
   }
-  if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-    modality = 'keyboard';
-  }
   if (event.key === 'Escape') {
     const target = elementFromTarget(event.target);
     if (target?.closest('[data-region="context-menu"]') === null) {
