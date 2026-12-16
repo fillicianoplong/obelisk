@@ -122,7 +122,10 @@ export function blockPngDataUrlFromDom(doc: Document, blockId: string): string |
   if (blockId.length === 0) {
     return null;
   }
-  const selector = `[data-block-id="${CSS.escape(blockId)}"]`;
+  const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+    ? CSS.escape(blockId)
+    : blockId.replace(/[^a-zA-Z0-9_-]/g, (char) => `\\${char}`);
+  const selector = `[data-block-id="${escaped}"]`;
   for (const node of doc.querySelectorAll(selector)) {
     const drawingSvg = node.querySelector('.drawing-surface svg, .drawing-pad-cell svg');
     if (drawingSvg instanceof SVGSVGElement) {
