@@ -35,10 +35,14 @@
   left: var(--block-handle-left, 0);
   margin: 0;
   padding: 0;
-  pointer-events: auto;
+  pointer-events: none;
   position: absolute;
   top: var(--block-handle-top, 0);
   width: var(--size-block-gutter);
+}
+
+.block-handle .block-gutter-button {
+  pointer-events: auto;
 }
 
 .page-region .block-handle {
@@ -412,6 +416,7 @@
 .page-sheet ol[data-list-style] {
   list-style-position: outside;
   margin-block: 0.5em;
+  margin-inline-start: -1.5em;
   padding-inline-start: 1.5em;
 }
 
@@ -422,29 +427,29 @@
 }
 
 .page-sheet li[data-level='1'] {
-  margin-inline-start: calc(var(--indent-step) * 1 - var(--space-xs) * var(--page-zoom, 1));
+  margin-inline-start: calc(var(--indent-step) * 1);
 }
 
 .page-sheet li[data-level='2'] {
-  margin-inline-start: calc(var(--indent-step) * 2 - var(--space-xs) * var(--page-zoom, 1));
+  margin-inline-start: calc(var(--indent-step) * 2);
 }
 
 .page-sheet li[data-level='3'] {
-  margin-inline-start: calc(var(--indent-step) * 3 - var(--space-xs) * var(--page-zoom, 1));
+  margin-inline-start: calc(var(--indent-step) * 3);
 }
 
 .page-sheet li[data-level='4'] {
-  margin-inline-start: calc(var(--indent-step) * 4 - var(--space-xs) * var(--page-zoom, 1));
+  margin-inline-start: calc(var(--indent-step) * 4);
 }
 
 .page-sheet li[data-level='5'] {
-  margin-inline-start: calc(var(--indent-step) * 5 - var(--space-xs) * var(--page-zoom, 1));
+  margin-inline-start: calc(var(--indent-step) * 5);
 }
 
 .page-sheet ol[data-list-style='numbered'] {
   counter-reset: obl-num-0;
   list-style: none;
-  padding-inline-start: 0;
+  padding-inline-start: 1.5em;
 }
 
 .page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='0'] {
