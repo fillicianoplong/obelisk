@@ -104,7 +104,7 @@ async function launchEditor(t) {
 
 async function waitForMultiPage(client, maxAttempts = 40) {
   let snap = await evaluate(client, SNAPSHOT);
-  for (let attempt = 0; attempt < maxAttempts && snap.report.pageCount < 2; attempt += 1) {
+  for (let attempt = 0; attempt < maxAttempts && (snap.report.pageCount < 2 || snap.frames < 2); attempt += 1) {
     await sleep(100);
     snap = await evaluate(client, SNAPSHOT);
   }
@@ -147,4 +147,6 @@ test('growing the last block paginates on the async layout pass', { timeout: 120
   t.diagnostic(JSON.stringify(snap));
   assert.ok(snap.report.pageCount > 1, JSON.stringify(snap));
   assert.ok(Number(snap.sheetPageCount) > 1, JSON.stringify(snap));
+  assert.ok(snap.frames >= 2, JSON.stringify(snap));
+  assert.match(snap.status, /of [2-9]/, JSON.stringify(snap));
 });

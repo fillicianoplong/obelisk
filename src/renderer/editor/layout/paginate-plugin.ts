@@ -747,7 +747,7 @@ function contentOverflowsSinglePageArea(
 
 function blockPosForIndex(doc: ProseNode, blockIndex: number): number {
   let pos = 0;
-  doc.forEach((child, offset, index) => {
+  doc.forEach((_child, offset, index) => {
     if (index === blockIndex) {
       pos = offset;
     }
