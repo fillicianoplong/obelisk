@@ -189,6 +189,12 @@ export function selectDoubleClickedWord(view: EditorView, pos: number): boolean 
 }
 
 let stopDrag: (() => void) | null = null;
+let lastDoubleClickWord: { from: number; to: number } | null = null;
+
+/** The word from the latest double-click, until the next primary click. */
+export function doubleClickedWordRange(): { from: number; to: number } | null {
+  return lastDoubleClickWord;
+}
 
 export interface WordClickSession {
   onPointerDown(event: MouseEvent): void;
@@ -218,8 +224,13 @@ export function createWordClickSession(): WordClickSession {
   };
   return {
     onPointerDown(event) {
+      // A right-click must not cancel the double-click word restore.
+      if (event.button !== 0) {
+        return;
+      }
       restoreToken += 1;
-      if (event.button !== 0 || event.detail !== 2 || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
+      lastDoubleClickWord = null;
+      if (event.detail !== 2 || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
         gesture = null;
         return;
       }
@@ -233,6 +244,7 @@ export function createWordClickSession(): WordClickSession {
       if (range === null || !selectDoubleClickedWord(view, pos)) {
         return false;
       }
+      lastDoubleClickWord = range;
       if (gesture !== null) {
         gesture.range = range;
       }

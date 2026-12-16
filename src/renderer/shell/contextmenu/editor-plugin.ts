@@ -37,7 +37,8 @@ import {
 } from '../../blocks/table/selection.js';
 import { scheduleFrame } from '../../blocks/bubble/schedule-frame.js';
 import { markPreventEditorScrollToSelection } from '../../editor/selection-scroll.js';
-import { imageBlockIndexFromDom, insertSideForBlock, pointerInTextContent, proseBlockType, resolveContextTarget, resolveMenuKind } from './target.js';
+import { doubleClickedWordRange } from '../../editor/select-word.js';
+import { imageBlockIndexFromDom, insertSideForBlock, pointerInTextContent, pointerOpensBlockMenu, proseBlockType, resolveContextTarget, resolveMenuKind } from './target.js';
 
 function clearNativeTextSelection(view: EditorView): void {
   view.dom.ownerDocument.getSelection()?.removeAllRanges();
@@ -300,8 +301,56 @@ function multiBlockGripIncludes(indices: readonly number[], blockIndex: number):
   return indices.length > 1 && indices.includes(blockIndex);
 }
 
+/** A right-click must not let Chromium collapse the text selection before the menu reads it. */
+let heldTextSelection: { anchor: number; head: number } | null = null;
+
+function rememberTextSelection(view: EditorView, event: MouseEvent): void {
+  const selection = view.state.selection;
+  if (event.button === 2 && !pointerOpensBlockMenu(event.target)) {
+    const word = doubleClickedWordRange();
+    if (word !== null) {
+      heldTextSelection = { anchor: word.from, head: word.to };
+      event.preventDefault();
+      return;
+    }
+    if (selection instanceof TextSelection && !selection.empty) {
+      heldTextSelection = { anchor: selection.anchor, head: selection.head };
+      event.preventDefault();
+      return;
+    }
+  }
+  if (event.button === 0) {
+    heldTextSelection = null;
+  }
+}
+
+function restoreHeldTextSelection(view: EditorView): void {
+  const held = heldTextSelection;
+  if (held === null) {
+    return;
+  }
+  const selection = view.state.selection;
+  if (
+    selection instanceof TextSelection
+    && selection.anchor === held.anchor
+    && selection.head === held.head
+  ) {
+    return;
+  }
+  try {
+    const next = TextSelection.create(view.state.doc, held.anchor, held.head);
+    view.dispatch(
+      markPreventEditorScrollToSelection(view.state.tr.setSelection(next).setMeta('pointer', true))
+        .setMeta('uiEvent', 'contextmenu'),
+    );
+  } catch {
+    heldTextSelection = null;
+  }
+}
+
 function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEvent): void {
   event.preventDefault();
+  restoreHeldTextSelection(view);
   view.dom.ownerDocument.querySelectorAll('.block-gutter-tooltip').forEach((tip) => {
     if (tip instanceof HTMLElement) {
       tip.dataset.open = 'false';
@@ -359,7 +408,8 @@ function openEditorContextMenu(view: EditorView, tabId: string, event: MouseEven
         clearNativeTextSelection(view);
       }
     } else if (
-      gripBeforeOpen.length === 0
+      heldTextSelection === null
+      && gripBeforeOpen.length === 0
       && selectedBlockRange(view.state) === null
       && !pointerInsideTextSelection(view, event)
       && !(target.blockIndex !== null && multiBlockGripIncludes(gripBeforeOpen, target.blockIndex))
@@ -418,6 +468,7 @@ export function contextMenuEditorPlugin(tabId: string) {
           return;
         }
         lockBlockMenuGutter(view, null, 'context');
+        heldTextSelection = null;
         restoreEditorAfterContextMenu(view, detail);
       }
       function onOpenGripContextMenu(event: Event) {
@@ -580,8 +631,26 @@ export function contextMenuEditorPlugin(tabId: string) {
         },
       };
     },
+    filterTransaction(tr, state) {
+      const held = heldTextSelection;
+      if (held === null || tr.docChanged || !tr.selectionSet) {
+        return true;
+      }
+      const selection = state.selection;
+      if (!(selection instanceof TextSelection) || selection.empty) {
+        return true;
+      }
+      if (selection.anchor !== held.anchor || selection.head !== held.head) {
+        return true;
+      }
+      return tr.selection.anchor === held.anchor && tr.selection.head === held.head;
+    },
     props: {
       handleDOMEvents: {
+        mousedown(view, event) {
+          rememberTextSelection(view, event);
+          return false;
+        },
         contextmenu(view, event) {
           if (!(event instanceof MouseEvent)) {
             return false;
