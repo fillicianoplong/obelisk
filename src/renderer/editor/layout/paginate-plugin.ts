@@ -1093,8 +1093,9 @@ function measureBlock(
     && node.type.name !== 'checklist_item'
     && listRootPos === null;
   const exceedsOnePage = blockHeight > limit + 1;
+  const paragraphBandSplit = exceedsOnePage && dom.closest('.obelisk-table') === null;
   let rects = caretOnly ? [] : lineRects(dom);
-  if (exceedsOnePage && rects.length > 0) {
+  if (paragraphBandSplit && rects.length > 0) {
     rects = segmentTallLineRects(rects, limit, heightScale, dom);
   }
   if (rects.length === 0) {
@@ -1114,7 +1115,7 @@ function measureBlock(
       applySheetChildMargins(view, blockIndex, raw, unitBlockPos, dom);
       return;
     }
-    const tallBands = exceedsOnePage
+    const tallBands = paragraphBandSplit
       ? segmentTallLineRects([rect], limit, heightScale, dom)
       : [rect];
     tallBands.forEach((band, index) => {
