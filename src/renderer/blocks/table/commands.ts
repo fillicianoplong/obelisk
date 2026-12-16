@@ -5,7 +5,7 @@ import type { TableBlock } from '../../../shared/schema/types.js';
 import { deleteBlockRange } from '../../editor/block-move-commands.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
-import { clearBlockGapCaret } from '../../editor/block-gap-caret.js';
+import { clearBlockGapCaret, insertParagraphAfterGapBlock } from '../../editor/block-gap-caret.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { parsePayload, stringifyPayload } from '../structured/payload.js';
 import {
@@ -115,6 +115,20 @@ function activeTableAddress(state: EditorState): { blockIndex: number; row: numb
     }
   }
   return null;
+}
+
+/** Enter while a table cell is active inserts a paragraph under the table. */
+export function enterBelowActiveTableCommand(): Command {
+  return (state, dispatch) => {
+    const active = tableSelectionState(state).active;
+    if (active === null || !tableAt(state, active.blockIndex)) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(insertParagraphAfterGapBlock(state, active.blockIndex));
+    }
+    return true;
+  };
 }
 
 export function insertTableCommand(): Command {
