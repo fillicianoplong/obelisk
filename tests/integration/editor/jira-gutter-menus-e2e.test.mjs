@@ -134,15 +134,21 @@ test('OBL-281: insert table selects the table block without a trailing paragraph
   const gap = view.state.plugins
       .map((plugin) => plugin.spec.key?.key)
       .filter(Boolean);
+    const tableSel = view.state.plugins
+      .map((plugin) => plugin.getState(view.state))
+      .find((state) => state && 'active' in state && 'anchor' in state);
+    const last = view.state.doc.child(view.state.doc.childCount - 1);
     return {
       tableIndex,
       childCount: view.state.doc.childCount,
-      nodeSelected: view.state.selection.node?.attrs?.blockType === 'table',
+      lastBlockType: last.attrs?.blockType,
+      activeCell: tableSel?.active ?? null,
     };
   })()`);
   assert.ok(snap.tableIndex >= 0);
   assert.equal(snap.childCount, snap.tableIndex + 1);
-  assert.equal(snap.nodeSelected, true);
+  assert.equal(snap.lastBlockType, 'table');
+  assert.deepEqual(snap.activeCell, { blockIndex: snap.tableIndex, row: 0, col: 0 });
 });
 
 test('OBL-282: gap caret after table then Enter inserts a paragraph below', { timeout: 90_000 }, async (t) => {
