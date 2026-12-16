@@ -1,7 +1,7 @@
 import type { JsonObject, JsonValue } from '../ipc/types.js';
 import { escapeHtml } from './escape.js';
 import { PRINT_COLORS } from './colors.js';
-import { pageFieldText, type PageFieldFormat, type PageFieldKind } from './page-field.js';
+import { pageFieldText, textEndsWithPagePrefix, type PageFieldFormat, type PageFieldKind } from './page-field.js';
 
 function isRecord(value: unknown): value is JsonObject {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -82,6 +82,7 @@ export function headerRunsHtml(
 ): string {
   const items = Array.isArray(paragraph.content) ? paragraph.content : [];
   let html = '';
+  let leadingText = '';
   for (const raw of items) {
     if (!isRecord(raw)) {
       continue;
@@ -91,11 +92,14 @@ export function headerRunsHtml(
       const format: PageFieldFormat = raw.format === 'roman' || raw.format === 'page-of-n'
         ? raw.format
         : 'decimal';
-      html += escapeHtml(pageFieldText(kind, format, page, pageCount));
+      const suppressPagePrefix = format === 'page-of-n' && textEndsWithPagePrefix(leadingText);
+      html += escapeHtml(pageFieldText(kind, format, page, pageCount, { suppressPagePrefix }));
+      leadingText = '';
       continue;
     }
     if (raw.type === 'text' && typeof raw.text === 'string') {
       html += wrapMarks(raw.text, isRecord(raw.marks) ? raw.marks : undefined);
+      leadingText += raw.text;
     }
   }
   const align = typeof paragraph.align === 'string' ? paragraph.align : 'left';

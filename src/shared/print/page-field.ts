@@ -29,11 +29,16 @@ export function romanNumeral(value: number): string {
   return text;
 }
 
+export function textEndsWithPagePrefix(text: string): boolean {
+  return /(?:^|\s)Page\s*$/i.test(text);
+}
+
 export function pageFieldText(
   kind: PageFieldKind,
   format: PageFieldFormat,
   page: number,
   total: number,
+  options?: { suppressPagePrefix?: boolean },
 ): string {
   const pages = Math.max(1, Math.floor(total));
   const current = Math.min(pages, Math.max(1, Math.floor(page)));
@@ -44,6 +49,9 @@ export function pageFieldText(
     return romanNumeral(current);
   }
   if (format === 'page-of-n') {
+    if (options?.suppressPagePrefix === true) {
+      return `${current} of ${pages}`;
+    }
     return `Page ${current} of ${pages}`;
   }
   return String(current);

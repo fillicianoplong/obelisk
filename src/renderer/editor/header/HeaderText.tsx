@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { JsonObject } from '../../../shared/ipc/types.js';
-import { pageFieldText, type PageFieldFormat, type PageFieldKind } from './page-field.js';
+import { pageFieldText, textEndsWithPagePrefix, type PageFieldFormat, type PageFieldKind } from './page-field.js';
 
 function isRecord(value: unknown): value is JsonObject {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -63,6 +63,7 @@ export function HeaderText({
   total: number;
 }) {
   const items = Array.isArray(paragraph.content) ? paragraph.content : [];
+  let textBeforeNextField = '';
   return (
     <p
       data-align={typeof paragraph.align === 'string' ? paragraph.align : 'left'}
@@ -75,6 +76,8 @@ export function HeaderText({
         if (raw.type === 'pageField') {
           const kind: PageFieldKind = raw.kind === 'pages' ? 'pages' : 'page';
           const format: PageFieldFormat = raw.format === 'roman' || raw.format === 'page-of-n' ? raw.format : 'decimal';
+          const suppressPagePrefix = format === 'page-of-n' && textEndsWithPagePrefix(textBeforeNextField);
+          textBeforeNextField = '';
           return (
             <span
               key={index}
@@ -82,11 +85,12 @@ export function HeaderText({
               data-page-field={kind}
               data-page-format={format}
             >
-              {pageFieldText(kind, format, page, total)}
+              {pageFieldText(kind, format, page, total, { suppressPagePrefix })}
             </span>
           );
         }
         if (raw.type === 'text' && typeof raw.text === 'string') {
+          textBeforeNextField += raw.text;
           return markWrap(raw.text, isRecord(raw.marks) ? raw.marks : undefined, String(index));
         }
         return null;

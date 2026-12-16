@@ -28,6 +28,11 @@ export interface RawFlowUnit {
   spacerAtBlock?: boolean;
   blockFitsOnePage?: boolean;
   blockHeight?: number;
+  listItemInternal?: boolean;
+  listItemFirstLine?: boolean;
+  listItemPos?: number;
+  listItemFitsOnePage?: boolean;
+  listItemHeight?: number;
 }
 
 export function topLevelBlockKind(node: ProseNode): string {
