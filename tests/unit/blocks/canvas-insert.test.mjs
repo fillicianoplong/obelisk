@@ -49,7 +49,7 @@ function apply(state, command) {
   return next;
 }
 
-test('a signature with nothing selected is created at the canvas centre', () => {
+test('a signature with nothing selected uses the first free spot', () => {
   let state = canvasState();
   const before = bodyOf(state);
   state = apply(state, commands.applyCanvasSignatureAssetCommand(asset(800, 280)));
@@ -61,11 +61,25 @@ test('a signature with nothing selected is created at the canvas centre', () => 
   assert.equal(signature.kind, 'signature');
   assert.equal(signature.sha256, HASH);
   assert.ok(signature.width <= before.width * 0.5 + 1);
-  assert.ok(signature.x >= 0 && signature.y >= 0);
+  assert.equal(signature.x, placement.CANVAS_PLACE_MARGIN);
+  assert.equal(signature.y, placement.CANVAS_PLACE_MARGIN);
   assert.ok(signature.x + signature.width <= before.width + 0.5);
   assert.ok(signature.y + signature.height <= before.height + 0.5);
-  assert.ok(Math.abs(signature.x + signature.width / 2 - before.width / 2) <= 1);
-  assert.ok(Math.abs(signature.y + signature.height / 2 - before.height / 2) <= 1);
+});
+
+test('a new signature avoids an image that already occupies the free spot', () => {
+  let state = canvasState();
+  state = apply(state, commands.insertCanvasImageAssetCommand(asset(200, 120)));
+  const image = bodyOf(state).objects[0];
+  state = apply(state, commands.applyCanvasSignatureAssetCommand(asset(800, 280)));
+  const body = bodyOf(state);
+  const signature = body.objects.find((object) => object.kind === 'signature');
+  assert.ok(signature, JSON.stringify(body.objects));
+  const overlaps = signature.x < image.x + image.width
+    && signature.x + signature.width > image.x
+    && signature.y < image.y + image.height
+    && signature.y + signature.height > image.y;
+  assert.equal(overlaps, false, JSON.stringify({ image, signature }));
 });
 
 test('a selected signature keeps its place and receives the new ink', () => {

@@ -157,9 +157,9 @@ export function canvasImageObject(
 }
 
 export function canvasSignatureObject(
-  canvas: { width: number; height: number },
+  canvas: { width: number; height: number; objects?: readonly CanvasObject[] },
   asset: CanvasPixelSize,
-  center: CanvasPoint,
+  center?: CanvasPoint,
 ): CanvasSignatureObject {
   const aspect = asset.pixelWidth > 0 && asset.pixelHeight > 0
     ? asset.pixelHeight / asset.pixelWidth
@@ -177,7 +177,9 @@ export function canvasSignatureObject(
     width = Math.max(1, Math.round(canvas.width));
     height = Math.max(1, Math.round(width * aspect));
   }
-  const origin = placeBox(canvas, width, height, center);
+  const origin = center === undefined
+    ? firstFreeCanvasOrigin(canvas, width, height, canvas.objects ?? [])
+    : placeBox(canvas, width, height, center);
   return {
     kind: 'signature',
     id: newBlockId(),

@@ -42,7 +42,7 @@ const PAYLOAD = `(() => {
   return null;
 })()`;
 
-async function launchEditor(t, extraArgs = []) {
+async function launchEditor(t, extraArgs = [], env = {}) {
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'obelisk-canvas-scene-'));
   const session = { child: undefined, client: undefined, userDataDir };
   bindLaunchedApp(t, session);
@@ -50,7 +50,7 @@ async function launchEditor(t, extraArgs = []) {
   session.child = await launchWithSandboxFallback({
     binary: electronBinary(),
     args: ['.', ...extraArgs, `--remote-debugging-port=${port}`, `--user-data-dir=${userDataDir}`, '--force-device-scale-factor=1'],
-    env: { ELECTRON_DISABLE_GPU: '1' },
+    env: { ELECTRON_DISABLE_GPU: '1', ...env },
     ready(running) {
       return waitFor(running, async () => {
         const page = (await debuggerTargets(port)).find((target) => target.type === 'page' && target.webSocketDebuggerUrl);
@@ -332,9 +332,11 @@ test('a layered canvas reopens as one scene and keeps its image in the obk', { t
   assert.equal(encoded.ok, true, JSON.stringify(encoded));
   const dir = await mkdtemp(path.join(tmpdir(), 'obelisk-canvas-scene-obk-'));
   const file = path.join(dir, 'scene.obk');
+  const pickPath = path.join(dir, 'pick.png');
   await writeFile(file, encoded.bytes);
+  await writeFile(pickPath, PNG);
 
-  const session = await launchEditor(t, [file]);
+  const session = await launchEditor(t, [file], { OBELISK_IMAGE_PICK_PATH: pickPath });
   let painted = null;
   const deadline = Date.now() + 15_000;
   while (Date.now() < deadline) {
@@ -379,16 +381,19 @@ test('a layered canvas reopens as one scene and keeps its image in the obk', { t
   assert.ok(stage, 'migrated canvas has no stage');
   await click(session.client, stage);
   await sleep(200);
+  const imagesBefore = flat.objects.filter((object) => object.kind === 'image').length;
   await evaluate(session.client, `document.querySelector('[data-global-toolbar-row] button[aria-label="Image"], .canvas-graphics-toolbar button[aria-label="Image"]')?.click()`);
-  await sleep(250);
-  const imageDialog = await evaluate(session.client, `document.querySelector('.dir-dialog--image-insert')?.getAttribute('role') ?? null`);
-  assert.equal(imageDialog, 'dialog', 'Image button did not open the insert dialog');
-  await evaluate(session.client, `(() => {
-    const cancel = [...document.querySelectorAll('.dir-dialog--image-insert button')]
-      .find((button) => (button.textContent || '').trim() === 'Cancel');
-    cancel?.click();
-  })()`);
-  await sleep(100);
+  let imagesAfter = imagesBefore;
+  const imageDeadline = Date.now() + 8_000;
+  while (Date.now() < imageDeadline) {
+    const payload = await evaluate(session.client, PAYLOAD);
+    imagesAfter = payload?.objects?.filter((object) => object.kind === 'image').length ?? imagesBefore;
+    if (imagesAfter > imagesBefore) {
+      break;
+    }
+    await sleep(150);
+  }
+  assert.ok(imagesAfter > imagesBefore, 'Image toolbar button did not insert the picked image');
   await evaluate(session.client, `document.querySelector('[data-global-toolbar-row] button[aria-label="Signature"], .canvas-graphics-toolbar button[aria-label="Signature"]')?.click()`);
   await sleep(250);
   const signatureDialog = await evaluate(session.client, `[...document.querySelectorAll('h2')].some((node) => (node.textContent || '').trim() === 'Signature')`);
