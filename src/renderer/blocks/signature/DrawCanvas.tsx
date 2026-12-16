@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { pageThemeIsDark } from '../../../shared/drawing/colors.js';
 import {
   paintSignatureStrokes,
   signatureStrokeForTool,
@@ -17,6 +18,23 @@ export function DrawCanvas({ strokesRef, padSizeRef, inkState }: DrawCanvasProps
   const activeStroke = useRef<SignatureStroke | null>(null);
   const inkStateRef = useRef(inkState);
   inkStateRef.current = inkState;
+  const [darkTheme, setDarkTheme] = useState(() => pageThemeIsDark(document));
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const syncTheme = (): void => {
+      setDarkTheme(pageThemeIsDark(document));
+    };
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    media.addEventListener('change', syncTheme);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener('change', syncTheme);
+    };
+  }, []);
 
   function syncPadSize(canvas: HTMLCanvasElement): void {
     const rect = canvas.getBoundingClientRect();
@@ -46,7 +64,7 @@ export function DrawCanvas({ strokesRef, padSizeRef, inkState }: DrawCanvasProps
     }
     const preview = activeStroke.current;
     const list = preview ? [...strokesRef.current, preview] : strokesRef.current;
-    paintSignatureStrokes(ctx, list, width, height);
+    paintSignatureStrokes(ctx, list, width, height, { darkTheme });
   }
 
   useEffect(() => {
