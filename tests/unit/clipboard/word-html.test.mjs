@@ -49,12 +49,12 @@ test('Word HTML keeps syntax colors, quotes, checklists, and columns', async () 
       ],
     },
   ]);
-  assert.match(html, /<font color="#8A5A00"><span style="font-family: Consolas/);
+  assert.match(html, /<span style="color: #8A5A00; font-family: Consolas/);
   assert.match(html, /#include/);
   assert.match(html, /background-color: #F4F6F9/);
   assert.match(html, /font-family: Consolas, 'Courier New', monospace/);
   assert.match(html, /<br>/);
-  assert.match(html, /<pre[^>]*background-color: #F4F6F9/);
+  assert.match(html, /<td[^>]*background-color: #F4F6F9/);
   assert.match(html, /<blockquote[^>]*border-left: 3px solid/);
   assert.match(html, /<input type="checkbox" checked disabled[^>]*style="/);
   assert.match(html, /<input type="checkbox" disabled[^>]*style="/);
@@ -102,10 +102,10 @@ test('OBL-304: clipboard HTML keeps code syntax colours with inline font and lin
       text: 'const a = 1;\nreturn a;\n',
     },
   ]);
-  assert.match(html, /<font color="#8F1FB0"><span style="font-family: Consolas/);
-  assert.match(html, /<font color="[^"]+"><span style="[^"]*font-family: Consolas, 'Courier New', monospace[^"]*">return/);
+  assert.match(html, /<span style="color: #8F1FB0; font-family: Consolas/);
+  assert.match(html, /<span style="color: #[0-9A-Fa-f]+; font-family: Consolas, 'Courier New', monospace[^"]*">return/);
   assert.match(html, /<br>/);
-  assert.match(html, /<pre[^>]*style="[^"]*background-color: #F4F6F9/);
+  assert.match(html, /<td[^>]*style="[^"]*background-color: #F4F6F9/);
   assert.match(html, /white-space:\s*pre-wrap/);
 });
 

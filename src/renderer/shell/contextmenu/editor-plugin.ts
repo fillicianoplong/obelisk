@@ -488,9 +488,16 @@ export function contextMenuEditorPlugin(tabId: string) {
         const restoreBeforeBlock = blockGripRestoreSelection(view.state, detail.blockIndex);
         const node = view.state.doc.child(detail.blockIndex);
         const blockType = proseBlockType(node);
-        let kind = resolveMenuKind(view.state, blockType, null, detail.keyboard);
+        // A text selection would otherwise open the text menu, which adds Paste as plain text.
+        const gripDom = detail.keyboard
+          ? null
+          : view.dom.ownerDocument.querySelector('.block-gutter-grip');
+        let kind = resolveMenuKind(view.state, blockType, gripDom, detail.keyboard);
         if (blockType === 'table') {
           kind = 'table-cell';
+        } else if (kind === 'text') {
+          // The grip opens the block menu. A text selection must not add Paste as plain text.
+          kind = 'block';
         }
         if (
           gripBeforeOpen.length <= 1

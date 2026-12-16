@@ -231,7 +231,7 @@ function highlightedLineHtml(line: string, language: string): string {
       html += plainCodeSpan(line.slice(cursor, token.from));
     }
     const slice = escapeHtml(line.slice(token.from, token.to));
-    html += `<font color="${CODE_COLORS[token.kind]}"><span style="font-family: ${CODE_FONT}; font-size: ${CODE_FONT_SIZE}">${slice}</span></font>`;
+    html += `<span style="color: ${CODE_COLORS[token.kind]}; font-family: ${CODE_FONT}; font-size: ${CODE_FONT_SIZE}">${slice}</span>`;
     cursor = token.to;
   }
   if (cursor < line.length) {
@@ -251,18 +251,20 @@ function codeToHtml(text: string, language: string): string {
   const normalized = text.replace(/\r\n/g, '\n');
   const lines = normalized.split('\n');
   const body = lines.map((line) => highlightedLineHtml(line.replace(/\t/g, '    '), language)).join('<br>');
-  const languageClass = language.length > 0 ? ` class="obelisk-code language-${language}"` : ' class="obelisk-code"';
+  const languageClass = language.length > 0 ? `obelisk-code language-${language}` : 'obelisk-code';
   const languageAttr = language.length > 0 ? ` data-language="${escapeAttr(language)}"` : '';
-  return `<pre${languageClass}${languageAttr}${styleAttr({
+  const cell = styleAttr({
     'background-color': CODE_BG,
     color: TEXT_COLOR,
     'font-family': CODE_FONT,
     'font-size': CODE_FONT_SIZE,
-  padding: '8px 12px',
+    padding: '8px 12px',
     margin: '0',
     border: '1px solid #D7DEE8',
+    'vertical-align': 'top',
     'white-space': 'pre-wrap',
-  })}>${body}</pre>`;
+  });
+  return `<table style="border-collapse: collapse; border: none; margin: 0"><tr><td class="${languageClass}"${languageAttr}${cell}>${body}</td></tr></table>`;
 }
 
 function columnsToHtml(block: ColumnsBlock, context?: BlocksRichHtmlContext): string {
@@ -283,6 +285,50 @@ function mediaImgHtml(alt: string, src: string | null): string {
     return `<p style="margin: 0"><img alt="${escapeAttr(alt)}" src="${escapeAttr(src)}" style="max-width: 100%"></p>`;
   }
   return `<p style="margin: 0"><img alt="${escapeAttr(alt)}" style="max-width: 100%"></p>`;
+}
+
+function canvasInkSvg(block: { width?: unknown; height?: unknown; objects?: unknown }): string | null {
+  if (!Array.isArray(block.objects) || block.objects.length === 0) {
+    return null;
+  }
+  const strokes: Stroke[] = [];
+  for (const object of block.objects) {
+    if (object === null || typeof object !== 'object' || !('kind' in object) || object.kind !== 'stroke') {
+      return null;
+    }
+    if (!('points' in object) || !Array.isArray(object.points)) {
+      return null;
+    }
+    if (!('width' in object) || typeof object.width !== 'number') {
+      return null;
+    }
+    if (!('color' in object) || typeof object.color !== 'string') {
+      return null;
+    }
+    const points: Stroke['points'] = [];
+    for (const point of object.points) {
+      if (point === null || typeof point !== 'object' || !('x' in point) || !('y' in point)) {
+        return null;
+      }
+      if (typeof point.x !== 'number' || typeof point.y !== 'number') {
+        return null;
+      }
+      points.push({ x: point.x, y: point.y });
+    }
+    strokes.push({
+      points,
+      width: object.width,
+      color: object.color as Stroke['color'],
+      ...('highlighter' in object && object.highlighter === true ? { highlighter: true } : {}),
+    });
+  }
+  const width = typeof block.width === 'number' ? block.width : 0;
+  const height = typeof block.height === 'number' ? block.height : 0;
+  if (width < 1 || height < 1) {
+    return null;
+  }
+  const svg = drawingBlockToSvg({ width, height, strokes });
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 function drawingToHtml(block: JsonObject, context?: BlocksRichHtmlContext): string {
@@ -381,6 +427,10 @@ function blockToHtml(block: Block | JsonObject, context?: BlocksRichHtmlContext)
     return placeholder('Diagram');
   }
   if (type === 'canvas') {
+    const ink = canvasInkSvg(block);
+    if (ink !== null) {
+      return mediaImgHtml('Drawing', ink);
+    }
     const raster = context?.blockPngDataUrl?.(block);
     if (typeof raster === 'string' && raster.length > 0) {
       return mediaImgHtml('Canvas', raster);

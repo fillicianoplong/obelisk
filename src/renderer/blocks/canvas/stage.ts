@@ -13,13 +13,16 @@ import { shapeOutline, type DiagramShape, type ShapeKind } from '../../../shared
 import { DEFAULT_INK, DEFAULT_PEN_SIZE, isHighlighterStroke } from '../../../shared/drawing/strokes.js';
 import { pageThemeIsDark } from '../../../shared/drawing/colors.js';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
-import { activeImageStore } from '../image/assets.js';
+import { activeImageStore, assetFromRawBytes } from '../image/assets.js';
 import { newBlockId } from '../../editor/block-id.js';
 import type { CanvasInteractionMode } from './toolbar.js';
 import type { DrawingToolbarToolState } from '../drawing/toolbar.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import type { DiagramTool, ShapeDiagramBubbleCallbacks } from '../diagram/diagram-bubble.js';
 import { DIAGRAM_FILL, DIAGRAM_STROKE, DIAGRAM_TEXT } from '../../../shared/diagram/shape-model.js';
+import { imageBytesFromTransfer, transferHasImage } from '../image/placeholder-ui.js';
+import { addCanvasObject, canvasImageObject, moveCanvasObject } from './placement.js';
+import { rememberCanvasSelection } from './selection.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MIN_SHAPE = 8;
@@ -109,6 +112,7 @@ export class CanvasStage {
     this.options.frameHost.append(this.stage);
     this.stage.addEventListener('pointerdown', (event) => this.onPointerDown(event));
     this.stage.addEventListener('dblclick', (event) => this.onDoubleClick(event));
+    this.bindImageDrop();
   }
 
   getSelectedObjectId(): string | null {
@@ -340,6 +344,7 @@ export class CanvasStage {
     if (body === null) {
       return;
     }
+    rememberCanvasSelection(body.id, this.selectedIds);
     const selected = new Set(this.selectedIds);
     for (const object of body.objects) {
       if (!selected.has(object.id)) {
@@ -356,7 +361,45 @@ export class CanvasStage {
     }
   }
 
-  private pointer(event: PointerEvent): CanvasPoint {
+  private bindImageDrop(): void {
+    this.stage.addEventListener('dragover', (event) => {
+      if (!transferHasImage(event.dataTransfer)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    this.stage.addEventListener('drop', (event) => {
+      if (!transferHasImage(event.dataTransfer)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      const point = this.pointer(event);
+      void this.insertDroppedImage(event.dataTransfer, point);
+    });
+  }
+
+  private async insertDroppedImage(data: DataTransfer | null, point: CanvasPoint): Promise<void> {
+    const bytes = await imageBytesFromTransfer(data);
+    if (bytes === null) {
+      return;
+    }
+    const asset = await assetFromRawBytes(bytes);
+    const body = this.options.readBody();
+    if (asset === null || body === null) {
+      return;
+    }
+    activeImageStore().put(asset);
+    this.options.onCommit({
+      ...body,
+      width: body.width,
+      height: body.height,
+      objects: [...body.objects, canvasImageObject(body, asset, point)],
+    });
+  }
+
+  private pointer(event: { clientX: number; clientY: number }): CanvasPoint {
     const rect = this.stage.getBoundingClientRect();
     const x = rect.width > 0 ? ((event.clientX - rect.left) / rect.width) * this.canvasW : 0;
     const y = rect.height > 0 ? ((event.clientY - rect.top) / rect.height) * this.canvasH : 0;
@@ -684,7 +727,7 @@ export class CanvasStage {
   }
 
   private previewMove(_id: string, origin: CanvasObject, dx: number, dy: number): void {
-    const moved = translate(origin, dx, dy);
+    const moved = moveCanvasObject(origin, dx, dy, { width: this.canvasW, height: this.canvasH });
     const bounds = canvasItemBounds(moved);
     const frame = this.selectionLayer.querySelector('.canvas-select-frame');
     if (frame instanceof HTMLElement && this.selectedIds.length === 1) {
@@ -698,9 +741,9 @@ export class CanvasStage {
     if (body === null) {
       return;
     }
-    const moved = translate(origin, dx, dy);
+    const moved = moveCanvasObject(origin, dx, dy, body);
     const objects = body.objects.map((object) => (object.id === id ? moved : object));
-    this.options.onCommit({ ...body, objects });
+    this.options.onCommit({ ...body, width: body.width, height: body.height, objects });
   }
 
   private reorderSelected(delta: number): void {
@@ -846,35 +889,3 @@ function snapshot(object: CanvasObject): CanvasObject {
   return { ...object };
 }
 
-function translate(object: CanvasObject, dx: number, dy: number): CanvasObject {
-  if (object.kind === 'stroke') {
-    return {
-      ...object,
-      points: object.points.map((point) => ({ x: round(point.x + dx), y: round(point.y + dy) })),
-    };
-  }
-  if (object.kind === 'connector') {
-    return {
-      ...object,
-      x1: round(object.x1 + dx),
-      y1: round(object.y1 + dy),
-      x2: round(object.x2 + dx),
-      y2: round(object.y2 + dy),
-    };
-  }
-  return {
-    ...object,
-    x: Math.max(0, round(object.x + dx)),
-    y: Math.max(0, round(object.y + dy)),
-  };
-}
-
-export function addCanvasObject(body: Body, object: CanvasObject): Body {
-  const bounds = canvasItemBounds(object);
-  return {
-    ...body,
-    width: Math.max(body.width, Math.ceil(bounds.x + bounds.width)),
-    height: Math.max(body.height, Math.ceil(bounds.y + bounds.height)),
-    objects: [...body.objects, object],
-  };
-}

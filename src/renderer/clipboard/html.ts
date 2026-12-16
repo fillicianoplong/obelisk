@@ -895,7 +895,42 @@ interface CellSlot {
   header: boolean;
 }
 
+function soleCodeCell(table: Element): Element | null {
+  const rows: Element[] = [];
+  for (const child of nodesOf(table)) {
+    if (child.nodeType !== 1) {
+      continue;
+    }
+    const element = child as Element;
+    const tag = tagName(element);
+    if (tag === 'tr') {
+      rows.push(element);
+    } else if (tag === 'thead' || tag === 'tbody' || tag === 'tfoot') {
+      for (const row of nodesOf(element)) {
+        if (row.nodeType === 1 && tagName(row) === 'tr') {
+          rows.push(row as Element);
+        }
+      }
+    }
+  }
+  if (rows.length !== 1) {
+    return null;
+  }
+  const cells = nodesOf(rows[0]).filter((node): node is Element => (
+    node.nodeType === 1 && (tagName(node) === 'td' || tagName(node) === 'th')
+  ));
+  if (cells.length !== 1) {
+    return null;
+  }
+  const cell = cells[0];
+  return looksLikeWordCode(cell) ? cell : null;
+}
+
 async function fromTable(table: Element, ctx: BuildCtx): Promise<Block[]> {
+  const codeCell = soleCodeCell(table);
+  if (codeCell !== null) {
+    return codeBlockFromElement(codeCell, ctx);
+  }
   const before: Block[] = [];
   const rows: Element[] = [];
   for (const child of nodesOf(table)) {

@@ -127,22 +127,25 @@ test('the dark active tab is flat and joins the canvas under the strip', { timeo
   await evaluate(client, `document.documentElement.setAttribute('data-theme', 'dark')`);
   await showView(client, 'pages');
   await clickSelector(client, '.tab-new');
-  await sleep(80);
+  await sleep(200);
   const darkPages = await evaluate(client, COLORS);
   assert.equal(darkPages.theme, 'dark');
   assert.equal(darkPages.view, 'pages');
-  assert.equal(darkPages.idle, 'rgba(0, 0, 0, 0)');
+  assert.equal(darkPages.idle, 'rgb(26, 26, 26)');
   assertFlat(darkPages, 'rgb(16, 16, 16)', 'rgb(26, 26, 26)', 'rgb(16, 16, 16)');
 
   await showView(client, 'pageless');
   const darkPageless = await evaluate(client, COLORS);
   assert.equal(darkPageless.view, 'pageless');
+  assert.equal(darkPageless.idle, 'rgb(26, 26, 26)');
   assertFlat(darkPageless, 'rgb(43, 43, 43)', 'rgb(26, 26, 26)', 'rgb(43, 43, 43)');
 
   await evaluate(client, `document.documentElement.setAttribute('data-theme', 'light')`);
+  await sleep(200);
   await showView(client, 'pages');
   const lightPages = await evaluate(client, COLORS);
   assert.equal(lightPages.theme, 'light');
+  assert.equal(lightPages.idle, 'rgb(230, 234, 240)');
   assertFlat(lightPages, 'rgb(217, 219, 224)', 'rgb(230, 234, 240)', 'rgb(217, 219, 224)');
   await launched.finish();
 });

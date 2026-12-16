@@ -442,7 +442,7 @@
 .tab {
   -webkit-app-region: no-drag;
   align-items: center;
-  background: transparent;
+  background: var(--color-surface-tabstrip);
   border: 0;
   border-radius: var(--radius-tab) var(--radius-tab) 0 0;
   /* Square bottom. A border, outline, or shadow cannot paint past the tab into the page. */
