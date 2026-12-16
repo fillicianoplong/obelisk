@@ -341,6 +341,35 @@ test('a layered canvas reopens as one scene and keeps its image in the obk', { t
   assert.equal(kinds.has('connector'), true);
   assert.equal(kinds.has('image'), true);
 
+  const stage = await evaluate(session.client, `(() => {
+    const node = document.querySelector('.canvas-block .canvas-objects-stage');
+    const rect = node?.getBoundingClientRect();
+    if (!rect) return null;
+    return { x: Math.round(rect.left + 12), y: Math.round(rect.top + 12) };
+  })()`);
+  assert.ok(stage, 'migrated canvas has no stage');
+  await click(session.client, stage);
+  await sleep(200);
+  await evaluate(session.client, `document.querySelector('[data-global-toolbar-row] button[aria-label="Image"], .canvas-graphics-toolbar button[aria-label="Image"]')?.click()`);
+  await sleep(250);
+  const imageDialog = await evaluate(session.client, `document.querySelector('.dir-dialog--image-insert')?.getAttribute('role') ?? null`);
+  assert.equal(imageDialog, 'dialog', 'Image button did not open the insert dialog');
+  await evaluate(session.client, `(() => {
+    const cancel = [...document.querySelectorAll('.dir-dialog--image-insert button')]
+      .find((button) => (button.textContent || '').trim() === 'Cancel');
+    cancel?.click();
+  })()`);
+  await sleep(100);
+  await evaluate(session.client, `document.querySelector('[data-global-toolbar-row] button[aria-label="Signature"], .canvas-graphics-toolbar button[aria-label="Signature"]')?.click()`);
+  await sleep(250);
+  const signatureDialog = await evaluate(session.client, `[...document.querySelectorAll('h2')].some((node) => (node.textContent || '').trim() === 'Signature')`);
+  assert.equal(signatureDialog, true, 'Signature button did not open the signature dialog');
+  await evaluate(session.client, `(() => {
+    const buttons = [...document.querySelectorAll('button')];
+    buttons.find((button) => button.textContent?.trim() === 'Cancel')?.click();
+  })()`);
+  await sleep(100);
+
   await evaluate(session.client, `window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }))`);
   await sleep(800);
   const decoded = await decodeObk(file);

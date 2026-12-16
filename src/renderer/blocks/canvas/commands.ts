@@ -16,7 +16,7 @@ import { NodeSelection } from 'prosemirror-state';
 import type { StoredImageAsset } from '../image/assets.js';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
 import { canvasImageObject, canvasSignatureObject, visibleCanvasCenter, type CanvasPoint } from './placement.js';
-import { canvasObjectSelection } from './selection.js';
+import { canvasObjectSelection, clearArmedCanvas, peekArmedCanvas } from './selection.js';
 
 function insertAfterIndex(tr: Transaction, after: number | undefined): number {
   if (after === undefined || after < 0 || after >= tr.doc.childCount) {
@@ -122,8 +122,8 @@ export function canvasBlockJsonFromAttrs(blockId: string, attrs: Record<string, 
   const json: JsonObject = {
     type: 'canvas',
     id: blockId,
-    width: body?.width ?? DEFAULT_DRAWING_WIDTH,
-    height: body?.height ?? DEFAULT_DRAWING_HEIGHT,
+    width: Math.round(body?.width ?? DEFAULT_DRAWING_WIDTH),
+    height: Math.round(body?.height ?? DEFAULT_DRAWING_HEIGHT),
     grid: {
       size: body?.grid.size ?? 8,
       visible: body?.grid.visible ?? false,
@@ -157,6 +157,38 @@ export function selectedCanvasBlockIndex(state: EditorState): number | null {
   return null;
 }
 
+function canvasIndexByBlockId(state: EditorState, blockId: string): number | null {
+  for (let index = 0; index < state.doc.childCount; index += 1) {
+    const node = state.doc.child(index);
+    if (node.type.name === 'structured_block'
+      && node.attrs.blockType === 'canvas'
+      && node.attrs.blockId === blockId) {
+      return index;
+    }
+  }
+  return null;
+}
+
+/** The selected canvas, or the one whose toolbar button opened the dialog. */
+export function canvasBlockIndexForInsert(state: EditorState, consume = false): number | null {
+  const selected = selectedCanvasBlockIndex(state);
+  if (selected !== null) {
+    if (consume) {
+      clearArmedCanvas();
+    }
+    return selected;
+  }
+  const armed = peekArmedCanvas();
+  if (armed === null) {
+    return null;
+  }
+  const index = canvasIndexByBlockId(state, armed);
+  if (index !== null && consume) {
+    clearArmedCanvas();
+  }
+  return index;
+}
+
 function canvasCenter(canvas: { width: number; height: number }): CanvasPoint {
   return { x: canvas.width / 2, y: canvas.height / 2 };
 }
@@ -184,7 +216,7 @@ export function insertCanvasImageAssetCommand(
   at?: CanvasPoint,
 ): Command {
   return (state, dispatch) => {
-    const blockIndex = selectedCanvasBlockIndex(state);
+    const blockIndex = canvasBlockIndexForInsert(state, true);
     if (blockIndex === null) {
       const body = canvasBodyForKind('scene');
       const imageObject = canvasImageObject(body, asset, at);
@@ -216,7 +248,7 @@ export function insertCanvasImageAssetCommand(
 
 export function applyCanvasSignatureAssetCommand(asset: StoredImageAsset): Command {
   return (state, dispatch, view) => {
-    const blockIndex = selectedCanvasBlockIndex(state);
+    const blockIndex = canvasBlockIndexForInsert(state, true);
     if (blockIndex === null) {
       return false;
     }

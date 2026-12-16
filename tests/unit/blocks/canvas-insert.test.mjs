@@ -12,7 +12,8 @@ const { createTabEditorState } = await loadRenderer(stateUrl);
 const commands = await loadRenderer(commandsUrl);
 const { parseCanvasPayload } = await loadRenderer(documentUrl);
 const placement = await loadRenderer(placementUrl);
-const { rememberCanvasSelection } = await loadRenderer(selectionUrl);
+const { armCanvasForInsert, rememberCanvasSelection } = await loadRenderer(selectionUrl);
+const { TextSelection } = await import('prosemirror-state');
 
 const HASH = 'ab'.repeat(32);
 const OTHER = 'cd'.repeat(32);
@@ -111,8 +112,16 @@ test('an inserted image keeps its natural size, stays on top, and does not resiz
   assert.equal(image.height, fitted.height);
   assert.ok(image.width <= before.width * 0.5 + 1);
   assert.ok(image.width < before.width);
-  assert.ok(Math.abs(image.x + image.width / 2 - before.width / 2) <= 1);
-  assert.ok(Math.abs(image.y + image.height / 2 - before.height / 2) <= 1);
+  assert.ok(image.x >= 0 && image.y >= 0);
+  assert.ok(image.x + image.width <= before.width + 0.5);
+  const strokeRight = 80 + 3;
+  const strokeBottom = 90 + 3;
+  const gap = placement.CANVAS_PLACE_MARGIN;
+  const clear = image.x >= strokeRight + gap
+    || 20 - 3 >= image.x + image.width + gap
+    || image.y >= strokeBottom + gap
+    || 30 - 3 >= image.y + image.height + gap;
+  assert.equal(clear, true, JSON.stringify(image));
 });
 
 test('a small image stays at its natural pixel size', () => {
@@ -122,8 +131,73 @@ test('a small image stays at its natural pixel size', () => {
   const image = bodyOf(state).objects[0];
   assert.equal(image.width, 40);
   assert.equal(image.height, 20);
+  assert.equal(image.x, placement.CANVAS_PLACE_MARGIN);
+  assert.equal(image.y, placement.CANVAS_PLACE_MARGIN);
   assert.equal(bodyOf(state).width, before.width);
   assert.equal(bodyOf(state).height, before.height);
+});
+
+test('a new image uses the first free spot instead of covering a signature and a shape', () => {
+  let state = canvasState();
+  const before = bodyOf(state);
+  const centre = {
+    ...before,
+    objects: [
+      {
+        kind: 'signature',
+        id: 'sig',
+        x: Math.round(before.width / 2 - 80),
+        y: Math.round(before.height / 2 - 40),
+        width: 160,
+        height: 80,
+        sha256: HASH,
+      },
+      {
+        kind: 'shape',
+        id: 'shape',
+        shape: 'rectangle',
+        x: Math.round(before.width / 2 - 40),
+        y: Math.round(before.height / 2 - 24),
+        width: 80,
+        height: 48,
+        text: '',
+        fill: '#FFFFFF',
+        stroke: '#111111',
+        textColor: '#111111',
+      },
+    ],
+  };
+  state = state.apply(commands.replaceCanvasPayload(state.tr, 1, centre));
+  state = apply(state, commands.insertCanvasImageAssetCommand(asset(120, 80)));
+  const body = bodyOf(state);
+  assert.equal(body.width, before.width);
+  assert.equal(body.height, before.height);
+  const image = body.objects[body.objects.length - 1];
+  assert.equal(image.kind, 'image');
+  assert.equal(image.width, 120);
+  assert.equal(image.height, 80);
+  const gap = placement.CANVAS_PLACE_MARGIN;
+  for (const object of centre.objects) {
+    const overlaps = image.x < object.x + object.width + gap
+      && image.x + image.width + gap > object.x
+      && image.y < object.y + object.height + gap
+      && image.y + image.height + gap > object.y;
+    assert.equal(overlaps, false, JSON.stringify({ image, object }));
+  }
+  assert.ok(image.x <= gap + 8);
+  assert.ok(image.y <= gap + 8);
+});
+
+test('the canvas toolbar still inserts when the caret has left that canvas', () => {
+  let state = canvasState();
+  const blockId = state.doc.child(1).attrs.blockId;
+  armCanvasForInsert(blockId);
+  state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 1)));
+  state = apply(state, commands.insertCanvasImageAssetCommand(asset(40, 20)));
+  assert.equal(state.doc.childCount, 2);
+  const image = bodyOf(state).objects[0];
+  assert.equal(image.kind, 'image');
+  assert.equal(image.sha256, HASH);
 });
 
 test('a dropped image is placed at the drop point and clamped inside the canvas', () => {

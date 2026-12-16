@@ -9,9 +9,12 @@ import { clearBlockGapCaret } from '../../editor/block-gap-caret.js';
 import { blockStartPos } from '../table/position.js';
 import { markCloseHistoryGroup } from '../../editor/history/groups.js';
 import { canvasObjectsUseLayers } from '../../../shared/canvas/scene.js';
+import { isStoredSha256 } from '../../../shared/images/asset.js';
 import { parsePayload } from '../structured/payload.js';
+import { activeImageStore } from '../image/assets.js';
 import { parseCanvasPayload, defaultCanvasBody } from './document.js';
 import { replaceCanvasPayload, selectedCanvasBlockIndex } from './commands.js';
+import { armCanvasForInsert } from './selection.js';
 import { DEFAULT_DRAWING_WIDTH } from '../../../shared/drawing/pad-size.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
@@ -50,6 +53,10 @@ export class CanvasBlockView implements NodeView {
 
   private detachFrameResize: (() => void) | null = null;
 
+  private destroyed = false;
+
+  private repairQueued = false;
+
   private liveW = 0;
 
   private liveH = 0;
@@ -83,6 +90,14 @@ export class CanvasBlockView implements NodeView {
     const callbacks = this.stage.createToolbarCallbacks(view);
     this.toolbar = new CanvasGraphicsToolbar(view, {
       ...callbacks,
+      onInsertImage: () => {
+        this.armForInsert();
+        callbacks.onInsertImage();
+      },
+      onInsertSignature: () => {
+        this.armForInsert();
+        callbacks.onInsertSignature();
+      },
       setMode: (mode) => {
         callbacks.setMode(mode);
         this.toolbar.syncMode();
@@ -226,10 +241,53 @@ export class CanvasBlockView implements NodeView {
     }
     this.stage.sync(body, node);
     this.toolbar.syncMode();
-    const raw = parsePayload(node.attrs.payload);
-    if (raw !== null && canvasObjectsUseLayers(raw.objects)) {
-      this.commitBody(body);
+    this.scheduleRepair();
+  }
+
+  private armForInsert(): void {
+    const blockId = typeof this.node.attrs.blockId === 'string' ? this.node.attrs.blockId : '';
+    if (blockId.length > 0) {
+      armCanvasForInsert(blockId);
     }
+    this.activateBlock();
+  }
+
+  private missingCanvasBytes(object: Body['objects'][number]): boolean {
+    if (object.kind !== 'image' && object.kind !== 'signature') {
+      return false;
+    }
+    return !isStoredSha256(object.sha256) || activeImageStore().get(object.sha256) === undefined;
+  }
+
+  private scheduleRepair(): void {
+    const current = this.bodyFromNode();
+    const raw = parsePayload(this.node.attrs.payload);
+    const layered = raw !== null && canvasObjectsUseLayers(raw.objects);
+    const missing = current?.objects.some((object) => this.missingCanvasBytes(object)) === true;
+    if (!layered && !missing) {
+      return;
+    }
+    if (this.repairQueued) {
+      return;
+    }
+    this.repairQueued = true;
+    queueMicrotask(() => {
+      this.repairQueued = false;
+      if (this.destroyed) {
+        return;
+      }
+      const latest = this.bodyFromNode();
+      const latestRaw = parsePayload(this.node.attrs.payload);
+      if (latest === null) {
+        return;
+      }
+      const stillLayered = latestRaw !== null && canvasObjectsUseLayers(latestRaw.objects);
+      const objects = latest.objects.filter((object) => !this.missingCanvasBytes(object));
+      if (!stillLayered && objects.length === latest.objects.length) {
+        return;
+      }
+      this.commitBody({ ...latest, objects });
+    });
   }
 
   private bindSelect(): void {
@@ -330,6 +388,7 @@ export class CanvasBlockView implements NodeView {
   }
 
   destroy(): void {
+    this.destroyed = true;
     this.stage.destroy();
     this.toolbar.destroy();
     this.detachFrameResize?.();

@@ -28,7 +28,7 @@ import { clampImageHeightInches, clampImageWidthInches, naturalWidthInches } fro
 import { runImagePick, runImageReplace } from './pick.js';
 import { requestShellCommand } from '../../editor/editor-command-event.js';
 import { selectedImageBlock, selectedImageBlockIndex } from './selection.js';
-import { insertCanvasImageAssetCommand, selectedCanvasBlockIndex } from '../canvas/commands.js';
+import { canvasBlockIndexForInsert, insertCanvasImageAssetCommand } from '../canvas/commands.js';
 
 export function resolvedImageBlockIndex(state: EditorState): number | null {
   const selected = selectedImageBlockIndex(state);
@@ -195,7 +195,7 @@ export function applyPickedImage(image: {
       return true;
     }
     activeImageStore().put(asset);
-    if (selectedCanvasBlockIndex(state) !== null) {
+    if (canvasBlockIndexForInsert(state) !== null) {
       return insertCanvasImageAssetCommand(asset)(state, dispatch, view);
     }
     return insertImageAssetCommand(asset)(state, dispatch, view);
@@ -295,7 +295,7 @@ export async function insertPastedImageBytes(
     return true;
   }
   activeImageStore().put(asset);
-  const onCanvas = selectedCanvasBlockIndex(view.state) !== null;
+  const onCanvas = canvasBlockIndexForInsert(view.state) !== null;
   const command = onCanvas
     ? insertCanvasImageAssetCommand(asset, afterBlockIndex ?? undefined)
     : insertImageAssetCommand(asset, afterBlockIndex ?? undefined);
