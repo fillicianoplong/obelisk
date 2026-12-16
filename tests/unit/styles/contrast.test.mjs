@@ -50,8 +50,9 @@ const PAIRS = [
   text('Chrome text on the chrome', '--color-text-chrome', '--color-surface-chrome'),
   text('Chrome text on chrome hover', '--color-text-chrome', '--color-surface-chrome-hover'),
   text('Chrome text on chrome pressed', '--color-text-chrome', '--color-surface-chrome-pressed'),
-  text('Inactive tab text', '--color-text-tab', '--color-surface-chrome'),
-  text('Inactive tab text on hover', '--color-text-tab', '--color-surface-chrome-hover'),
+  text('Inactive tab text', '--color-text-tab', '--color-surface-tabstrip'),
+  text('Inactive tab text on hover', '--color-text-tab', '--color-surface-tabstrip-hover'),
+  text('Active tab title', '--color-text-heading', '--color-surface-tab-active'),
   text('Status bar text', '--color-text-status', '--color-surface-chrome'),
   text('Primary button text', '--color-text-on-accent', '--color-accent'),
   text('Primary button text on hover', '--color-text-on-accent', '--color-accent-hover'),
@@ -81,7 +82,7 @@ const PAIRS = [
   text(
     'Tab close text over the active tab',
     '--color-text-chrome',
-    over('--color-tab-close-hover', '--color-surface-canvas'),
+    over('--color-tab-close-hover', '--color-surface-tab-active'),
   ),
   text(
     'Tab close text over the Pageless tab',
@@ -96,7 +97,7 @@ const PAIRS = [
   text(
     'Tab close text pressed on the active tab',
     '--color-text-chrome',
-    over('--color-tab-close-pressed', '--color-surface-canvas'),
+    over('--color-tab-close-pressed', '--color-surface-tab-active'),
   ),
   text(
     'Tab close text pressed on the Pageless tab',
