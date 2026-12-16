@@ -198,7 +198,7 @@ test('toolbars v2 real clicks', { timeout: 180_000 }, async (t) => {
 
   for (const [cmd, sel, aria] of [
     ['insert-drawing', '.canvas-block .canvas-objects-stage', 'Graphics'],
-    ['insert-diagram', '.canvas-block .canvas-objects-stage', 'Graphics'],
+    ['insert-diagram', '.diagram-block .diagram-surface', 'Diagram'],
     ['insert-image', '.canvas-block .canvas-objects-stage', 'Graphics'],
   ]) {
     await evaluate(c, `(() => {

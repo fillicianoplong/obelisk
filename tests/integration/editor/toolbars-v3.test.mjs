@@ -191,7 +191,7 @@ test('toolbars v3 real clicks', { timeout: 180_000 }, async (t) => {
   }
   await report(c, 'table-5-click-outside', outDir);
 
-  for (const [cmd, sel, name] of [['insert-drawing', '.canvas-block .canvas-objects-stage', 'drawing'], ['insert-diagram', '.canvas-block .canvas-objects-stage', 'diagram'], ['insert-image', '.canvas-block .canvas-objects-stage', 'image']]) {
+  for (const [cmd, sel, name] of [['insert-drawing', '.canvas-block .canvas-objects-stage', 'drawing'], ['insert-diagram', '.diagram-block .diagram-surface', 'diagram'], ['insert-image', '.canvas-block .canvas-objects-stage', 'image']]) {
     await evaluate(c, `(() => { const e = document.querySelector('[data-region="page-editor"]'); e.focus(); e.editorCommands.replaceText(''); e.editorCommands.runMenuCommand('${cmd}'); })()`);
     await sleep(1500);
     if (name === 'image' || name === 'diagram' || name === 'drawing') {

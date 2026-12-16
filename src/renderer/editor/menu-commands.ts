@@ -26,6 +26,7 @@ import { linkMenuCommand } from './link/commands.js';
 import { copyMenuCommand } from '../clipboard/editor-copy.js';
 import { pasteMenuCommand } from '../clipboard/editor-paste.js';
 import { canvasCommandEnabled, canvasMenuCommand } from '../blocks/canvas/commands.js';
+import { insertDiagramCommand } from '../blocks/diagram/commands.js';
 import { insertEquationCommand } from '../blocks/equation/commands.js';
 import { imageCommandEnabled, imageMenuCommand } from '../blocks/image/commands.js';
 import { drawingCommandEnabled, drawingMenuCommand } from '../blocks/drawing/commands.js';
@@ -165,6 +166,9 @@ export function editorMenuCommand(menuId: string): Command | null {
   }
   if (menuId === 'insert-equation') {
     return insertEquationCommand();
+  }
+  if (menuId === 'insert-diagram') {
+    return insertDiagramCommand();
   }
   if (menuId === 'insert-columns') {
     return columnsMenuCommand('insert-columns');
