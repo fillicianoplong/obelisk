@@ -346,11 +346,64 @@ export interface CanvasSignatureObject {
   sha256: Sha256;
 }
 
+export interface CanvasStrokeObject {
+  kind: "stroke";
+  id: string;
+  points: Point[];
+  width: number;
+  color: Color;
+  highlighter?: boolean;
+}
+
+export interface CanvasShapeObject {
+  kind: "shape";
+  id: string;
+  shape: "rectangle" | "rounded-rect" | "ellipse" | "diamond" | "parallelogram" | "cylinder" | "text";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  text: string;
+  fill: Color;
+  stroke: Color;
+  textColor: Color;
+}
+
+export interface CanvasConnectorObject {
+  kind: "connector";
+  id: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  label: string;
+  stroke: Color;
+  strokeWidth: number;
+  arrow: "end" | "start" | "both" | "none";
+}
+
+export interface CanvasTextObject {
+  kind: "text";
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  text: string;
+  fill: Color;
+  stroke?: Color;
+  textColor: Color;
+}
+
 export type CanvasObject =
-  | CanvasInkObject
-  | CanvasDiagramObject
+  | CanvasStrokeObject
+  | CanvasShapeObject
+  | CanvasConnectorObject
   | CanvasImageObject
-  | CanvasSignatureObject;
+  | CanvasTextObject
+  | CanvasSignatureObject
+  | CanvasInkObject
+  | CanvasDiagramObject;
 
 export interface CanvasBlock {
   type: "canvas";

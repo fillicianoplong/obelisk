@@ -317,6 +317,9 @@ function diagramBlockSelected(view: EditorView): boolean {
       ? active.closest('.diagram-block')
       : active.parentElement?.closest('.diagram-block');
     if (block instanceof HTMLElement && block.contains(active)) {
+      if (block.classList.contains('diagram-shape-embedded') || block.closest('.canvas-block') !== null) {
+        return false;
+      }
       return active.closest('.diagram-surface, .diagram-block-host, .diagram-block') !== null;
     }
   }

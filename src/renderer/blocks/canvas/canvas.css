@@ -33,7 +33,41 @@
 }
 
 .canvas-surface {
+  display: block;
+  height: 100%;
+  pointer-events: none;
   touch-action: none;
+  width: 100%;
+}
+
+.canvas-selection-layer,
+.canvas-select-frame,
+.canvas-marquee {
+  box-sizing: border-box;
+  pointer-events: none;
+  position: absolute;
+}
+
+.canvas-selection-layer {
+  inset: 0;
+}
+
+.canvas-select-frame {
+  outline: var(--size-focus-ring) solid var(--color-accent);
+  outline-offset: 0;
+}
+
+.canvas-marquee {
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  border: 1px dashed var(--color-accent);
+}
+
+.canvas-inline-text {
+  box-sizing: border-box;
+  margin: 0;
+  position: absolute;
+  resize: none;
+  z-index: 2;
 }
 
 .canvas-objects-stage {

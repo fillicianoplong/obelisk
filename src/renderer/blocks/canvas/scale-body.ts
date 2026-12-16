@@ -1,33 +1,32 @@
-import type { CanvasBlockBody, CanvasObject } from '../../../shared/canvas/model.js';
-import { scaleDiagramCanvasBox } from '../../../shared/diagram/shape-model.js';
-import { scaleStrokes } from '../../../shared/drawing/strokes.js';
+import { canvasItemBounds, type CanvasBlockBody, type CanvasObject } from '../../../shared/canvas/model.js';
 
 function scaleObject(object: CanvasObject, sx: number, sy: number): CanvasObject {
-  const x = Math.round(object.x * sx);
-  const y = Math.round(object.y * sy);
-  const width = Math.max(8, Math.round(object.width * sx));
-  const height = Math.max(8, Math.round(object.height * sy));
-  if (object.kind === 'ink') {
+  if (object.kind === 'stroke') {
     return {
       ...object,
-      x,
-      y,
-      width,
-      height,
-      strokes: scaleStrokes(object.strokes, object.width, object.height, width, height),
+      points: object.points.map((point) => ({
+        x: point.x * sx,
+        y: point.y * sy,
+      })),
+      width: Math.max(0.5, object.width * ((sx + sy) / 2)),
     };
   }
-  if (object.kind === 'diagram') {
+  if (object.kind === 'connector') {
     return {
       ...object,
-      x,
-      y,
-      width,
-      height,
-      canvas: scaleDiagramCanvasBox(object.canvas, width, height),
+      x1: object.x1 * sx,
+      y1: object.y1 * sy,
+      x2: object.x2 * sx,
+      y2: object.y2 * sy,
     };
   }
-  return { ...object, x, y, width, height };
+  return {
+    ...object,
+    x: Math.round(object.x * sx),
+    y: Math.round(object.y * sy),
+    width: Math.max(8, Math.round(object.width * sx)),
+    height: Math.max(8, Math.round(object.height * sy)),
+  };
 }
 
 export function scaleCanvasBody(body: CanvasBlockBody, nextWidth: number, nextHeight: number): CanvasBlockBody {
@@ -42,4 +41,15 @@ export function scaleCanvasBody(body: CanvasBlockBody, nextWidth: number, nextHe
     height: nextHeight,
     objects: body.objects.map((object) => scaleObject(object, sx, sy)),
   };
+}
+
+export function canvasContentSize(body: CanvasBlockBody): { width: number; height: number } {
+  let width = body.width;
+  let height = body.height;
+  for (const object of body.objects) {
+    const bounds = canvasItemBounds(object);
+    width = Math.max(width, bounds.x + bounds.width);
+    height = Math.max(height, bounds.y + bounds.height);
+  }
+  return { width, height };
 }

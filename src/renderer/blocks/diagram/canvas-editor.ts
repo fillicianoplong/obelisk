@@ -370,6 +370,9 @@ export class ShapeDiagramSession {
       syncBlockFocusRing(this.dom, { selected: true });
     }
     this.dom.classList.add('ProseMirror-selectednode');
+    if (this.embedded !== null) {
+      return;
+    }
     this.bubble.toolbar.root.classList.add('bubble--portaled');
     this.dock();
   }
@@ -382,6 +385,11 @@ export class ShapeDiagramSession {
       this.commitTextEdit();
     }
     this.bubble.closeColor();
+    if (this.embedded !== null) {
+      syncBlockFocusRing(this.dom, { selected: false });
+      this.dom.classList.remove('ProseMirror-selectednode');
+      return;
+    }
     const root = this.bubble.toolbar.root;
     root.classList.remove('bubble--shown', 'bubble--docked', 'bubble--portaled');
     if (root.parentElement !== this.dom) {
@@ -1225,6 +1233,9 @@ export class ShapeDiagramSession {
   }
 
   private dock(): void {
+    if (this.embedded !== null) {
+      return;
+    }
     const doc = this.view.dom.ownerDocument;
     this.bubble.toolbar.root.classList.add('bubble--shown', 'bubble--portaled');
     if (!globalToolbarEnabled(doc)) {

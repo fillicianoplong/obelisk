@@ -188,7 +188,7 @@ test(
     assert.equal(rectClicked, true, 'rectangle tool missing from graphics toolbar');
     await sleep(300);
     const surface = await evaluate(client, `(() => {
-      const svg = document.querySelector('.canvas-block .diagram-surface');
+      const svg = document.querySelector('.canvas-block .canvas-surface');
       if (!svg) return null;
       const rect = svg.getBoundingClientRect();
       return {
@@ -196,7 +196,7 @@ test(
         y: Math.round(rect.top + rect.height * 0.5),
       };
     })()`);
-    assert.ok(surface, 'diagram surface missing after rectangle tool');
+    assert.ok(surface, 'canvas surface missing after rectangle tool');
     await dragAt(
       client,
       { x: surface.x - 40, y: surface.y - 30 },
@@ -205,8 +205,7 @@ test(
     await sleep(400);
     const shapes = await evaluate(client, `(() => {
       const payload = (${CANVAS_PAYLOAD});
-      const diagram = payload?.objects?.find((object) => object.kind === 'diagram');
-      return diagram?.canvas?.shapes?.length ?? 0;
+      return payload?.objects?.filter((object) => object.kind === 'shape').length ?? 0;
     })()`);
     assert.ok(shapes >= 1, `expected at least one shape on the canvas diagram, got ${shapes}`);
   },
@@ -231,42 +230,37 @@ test(
     }
     const before = await evaluate(client, `(() => {
       const payload = (${CANVAS_PAYLOAD});
-      const ink = payload?.objects?.find((object) => object.kind === 'ink');
       const stage = document.querySelector('.canvas-block .canvas-objects-stage');
       const frame = document.querySelector('.canvas-block .canvas-frame-host');
-      if (!ink || !stage || !frame) return null;
+      if (!stage || !frame) return null;
       const stageRect = stage.getBoundingClientRect();
       const frameRect = frame.getBoundingClientRect();
       return {
-        inkX: ink.x,
-        inkY: ink.y,
+        count: payload?.objects?.length ?? -1,
         offsetLeft: Math.round((stageRect.left - frameRect.left) * 10) / 10,
         offsetTop: Math.round((stageRect.top - frameRect.top) * 10) / 10,
       };
     })()`);
-    assert.ok(before, 'canvas ink snapshot missing');
+    assert.ok(before, 'canvas snapshot missing');
     const center = await stageCenter(client);
     assert.ok(center, 'stage center missing');
     await dragAt(client, center, { x: center.x + 120, y: center.y + 80 });
     await sleep(350);
     const after = await evaluate(client, `(() => {
       const payload = (${CANVAS_PAYLOAD});
-      const ink = payload?.objects?.find((object) => object.kind === 'ink');
       const stage = document.querySelector('.canvas-block .canvas-objects-stage');
       const frame = document.querySelector('.canvas-block .canvas-frame-host');
-      if (!ink || !stage || !frame) return null;
+      if (!stage || !frame) return null;
       const stageRect = stage.getBoundingClientRect();
       const frameRect = frame.getBoundingClientRect();
       return {
-        inkX: ink.x,
-        inkY: ink.y,
+        count: payload?.objects?.length ?? -1,
         offsetLeft: Math.round((stageRect.left - frameRect.left) * 10) / 10,
         offsetTop: Math.round((stageRect.top - frameRect.top) * 10) / 10,
       };
     })()`);
-    assert.ok(after, 'canvas ink snapshot after drag missing');
-    assert.equal(after.inkX, before.inkX, 'ink object X should not move when panning empty canvas');
-    assert.equal(after.inkY, before.inkY, 'ink object Y should not move when panning empty canvas');
+    assert.ok(after, 'canvas snapshot after drag missing');
+    assert.equal(after.count, before.count, 'select-drag should not add objects');
     assert.equal(after.offsetLeft, before.offsetLeft, 'stage should stay aligned with the frame');
     assert.equal(after.offsetTop, before.offsetTop, 'stage should stay aligned with the frame');
   },

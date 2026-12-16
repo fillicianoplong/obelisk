@@ -1,7 +1,6 @@
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import type { JsonObject } from '../../../shared/ipc/types.js';
-import type { CanvasBlockBody, CanvasObjectKind } from '../../../shared/canvas/model.js';
-import { emptyDiagramCanvas } from '../../../shared/diagram/shape-model.js';
+import type { CanvasBlockBody } from '../../../shared/canvas/model.js';
 import { caretBlockIndex } from '../../editor/block-handle-plugin.js';
 import { newBlockId } from '../../editor/block-id.js';
 import { finishStructuredBlockInsert } from '../../editor/structured-block-trailing.js';
@@ -32,27 +31,9 @@ function insertAfterIndex(tr: Transaction, after: number | undefined): number {
   return pos;
 }
 
-export function canvasBodyForKind(kind: CanvasObjectKind, width = DEFAULT_DRAWING_WIDTH): CanvasBlockBody {
+export function canvasBodyForKind(kind: 'image' | 'signature' | 'scene' = 'scene', width = DEFAULT_DRAWING_WIDTH): CanvasBlockBody {
   const base = defaultCanvasBody(width, Math.round(width * 0.45));
   const id = newBlockId();
-  if (kind === 'ink') {
-    return base;
-  }
-  if (kind === 'diagram') {
-    const canvas = emptyDiagramCanvas();
-    return {
-      ...base,
-      objects: [{
-        kind: 'diagram',
-        id,
-        x: 0,
-        y: 0,
-        width: canvas.width,
-        height: canvas.height,
-        canvas,
-      }],
-    };
-  }
   if (kind === 'image') {
     return {
       ...base,
@@ -68,18 +49,21 @@ export function canvasBodyForKind(kind: CanvasObjectKind, width = DEFAULT_DRAWIN
       }],
     };
   }
-  return {
-    ...base,
-    objects: [{
-      kind: 'signature',
-      id,
-      x: 0,
-      y: 0,
-      width: DEFAULT_SIGNATURE_WIDTH * 96,
-      height: Math.round(DEFAULT_SIGNATURE_WIDTH * 96 * 0.35),
-      sha256: '',
-    }],
-  };
+  if (kind === 'signature') {
+    return {
+      ...base,
+      objects: [{
+        kind: 'signature',
+        id,
+        x: 0,
+        y: 0,
+        width: Math.round(DEFAULT_SIGNATURE_WIDTH * 96),
+        height: Math.round(DEFAULT_SIGNATURE_WIDTH * 96 * 0.35),
+        sha256: '',
+      }],
+    };
+  }
+  return base;
 }
 
 export function createCanvasNode(
@@ -105,22 +89,22 @@ const CANVAS_MENU_INSERT_IDS = new Set([
 
 export function canvasMenuCommand(menuId: string): Command | null {
   if (CANVAS_MENU_INSERT_IDS.has(menuId)) {
-    return insertCanvasCommand('ink');
+    return insertCanvasCommand();
   }
   return null;
 }
 
 export function canvasCommandEnabled(state: EditorState, menuId: string): boolean {
   if (CANVAS_MENU_INSERT_IDS.has(menuId)) {
-    return insertCanvasCommand('ink')(state);
+    return insertCanvasCommand()(state);
   }
   return false;
 }
 
-export function insertCanvasCommand(kind: CanvasObjectKind = 'ink'): Command {
+export function insertCanvasCommand(): Command {
   return (state, dispatch) => {
     const blockId = newBlockId();
-    const body = canvasBodyForKind(kind);
+    const body = canvasBodyForKind('scene');
     const node = createCanvasNode(state.schema, body, blockId);
     const after = caretBlockIndex(state);
     const pos = insertAfterIndex(state.tr, after);

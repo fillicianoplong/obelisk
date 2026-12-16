@@ -83,6 +83,8 @@ const electronTestFiles = [
   path.join('tests', 'integration', 'editor', 'tab-editor.test.mjs'),
   path.join('tests', 'integration', 'editor', 'page-click.test.mjs'),
   path.join('tests', 'integration', 'editor', 'outside-page-context-menu.test.mjs'),
+  path.join('tests', 'integration', 'editor', 'canvas-toolbar-mode.test.mjs'),
+  path.join('tests', 'integration', 'editor', 'canvas-scene.test.mjs'),
   path.join('tests', 'integration', 'editor', 'text-blocks.test.mjs'),
   path.join('tests', 'integration', 'editor', 'image-insert.test.mjs'),
   path.join('tests', 'integration', 'editor', 'image-tools.test.mjs'),

@@ -4,7 +4,8 @@ import { DEFAULT_DRAWING_HEIGHT, DEFAULT_DRAWING_WIDTH } from '../../../shared/d
 import { DEFAULT_SIGNATURE_WIDTH } from '../signature/document.js';
 import { newBlockId } from '../../editor/block-id.js';
 import type { CanvasBlockBody, CanvasObject } from '../../../shared/canvas/model.js';
-import { DEFAULT_CANVAS_GRID } from '../../../shared/canvas/model.js';
+import { canvasItemBounds, DEFAULT_CANVAS_GRID } from '../../../shared/canvas/model.js';
+import { flattenCanvasObjects } from '../../../shared/canvas/scene.js';
 import type { Stroke } from '../../../shared/schema/types.js';
 
 function strokesFromBlock(block: JsonObject): Stroke[] {
@@ -21,7 +22,7 @@ export function canvasBodyFromLegacyDrawing(block: JsonObject): CanvasBlockBody 
     width,
     height,
     grid: { ...DEFAULT_CANVAS_GRID },
-    objects: [{
+    objects: flattenCanvasObjects([{
       kind: 'ink',
       id: newBlockId(),
       x: 0,
@@ -29,7 +30,7 @@ export function canvasBodyFromLegacyDrawing(block: JsonObject): CanvasBlockBody 
       width,
       height,
       strokes: strokesFromBlock(block),
-    }],
+    }], newBlockId),
   };
 }
 
@@ -45,7 +46,7 @@ export function canvasBodyFromLegacyDiagram(block: JsonObject): CanvasBlockBody 
     width: Math.max(frameW, canvas.width),
     height: Math.max(frameH, canvas.height),
     grid: { ...DEFAULT_CANVAS_GRID },
-    objects: [{
+    objects: flattenCanvasObjects([{
       kind: 'diagram',
       id: newBlockId(),
       x: 0,
@@ -54,7 +55,7 @@ export function canvasBodyFromLegacyDiagram(block: JsonObject): CanvasBlockBody 
       height: canvas.height,
       canvas,
       source: typeof block.source === 'string' ? block.source : undefined,
-    }],
+    }], newBlockId),
   };
 }
 
@@ -125,8 +126,9 @@ export function mergeLegacyIntoCanvas(body: CanvasBlockBody, object: CanvasObjec
   let width = body.width;
   let height = body.height;
   for (const entry of objects) {
-    width = Math.max(width, entry.x + entry.width);
-    height = Math.max(height, entry.y + entry.height);
+    const bounds = canvasItemBounds(entry);
+    width = Math.max(width, Math.ceil(bounds.x + bounds.width));
+    height = Math.max(height, Math.ceil(bounds.y + bounds.height));
   }
   return { ...body, width, height, objects };
 }

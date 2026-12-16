@@ -78,9 +78,7 @@ test('slash drawing replaces the slash line with a canvas block', () => {
   assert.equal(built.document.blocks[0].type, 'canvas');
   const objects = built.document.blocks[0].objects;
   assert.ok(Array.isArray(objects));
-  const ink = objects.find((object) => object.kind === 'ink');
-  assert.ok(ink !== undefined);
-  assert.deepEqual(ink.strokes, []);
+  assert.equal(objects.length, 0);
 });
 
 test('drawing strokes round-trip through encode and decode', async () => {
