@@ -89,6 +89,13 @@ export function commitPageKeyboardFocus(page: HTMLElement): void {
   if (!page.isConnected) {
     return;
   }
+  const header = page.ownerDocument.querySelector<HTMLElement>('[data-header-editor="true"]');
+  if (header !== null && page.ownerDocument.querySelector('[data-band-editing="true"]') !== null) {
+    if (page.ownerDocument.activeElement !== header && !header.contains(page.ownerDocument.activeElement)) {
+      header.focus({ preventScroll: true });
+    }
+    return;
+  }
   if (page.ownerDocument.activeElement !== page) {
     page.focus({ preventScroll: true });
   }

@@ -50,6 +50,10 @@ function integrationTestWindow(): boolean {
     || process.argv.some((arg) => arg.startsWith('--remote-debugging-port='));
 }
 
+function integrationTestWindowOnScreen(): boolean {
+  return process.env.OBELISK_E2E_ON_SCREEN === '1';
+}
+
 const WINDOW_ICON_FILE = 'obelisk.ico';
 
 let mainWindow: BrowserWindow | null = null;
@@ -138,7 +142,13 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
     title: APP_NAME,
     backgroundColor: frame.backgroundColor,
   ...(integrationTestWindow()
-    ? { show: false, skipTaskbar: true, x: -4096, y: -4096 }
+    ? {
+      show: false,
+      paintWhenInitiallyHidden: true,
+      skipTaskbar: true,
+      x: integrationTestWindowOnScreen() ? 0 : -8192,
+      y: integrationTestWindowOnScreen() ? 0 : -8192,
+    }
     : {}),
     ...windowsFrame,
     ...(windowIcon ? { icon: windowIcon } : {}),
@@ -233,6 +243,16 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
       window.webContents.send(THEME_CHANGED_CHANNEL, message);
     },
   });
+
+  if (integrationTestWindow()) {
+    window.once('ready-to-show', () => {
+      if (window.isDestroyed()) {
+        return;
+      }
+      window.setPosition(-8192, -8192);
+      window.showInactive();
+    });
+  }
 
   void window.loadURL(APP_START_URL);
 }
