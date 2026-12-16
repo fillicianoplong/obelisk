@@ -175,6 +175,10 @@
   min-width: 10rem;
 }
 
+.diagram-grid-menu[hidden] {
+  display: none !important;
+}
+
 .diagram-grid-size {
   display: flex;
   align-items: center;

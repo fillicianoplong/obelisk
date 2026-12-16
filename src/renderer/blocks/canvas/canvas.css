@@ -5,6 +5,13 @@
   align-items: flex-start;
 }
 
+.shell[data-global-toolbar='on'] [data-global-toolbar-row] .bubble.canvas-graphics-toolbar.bubble--docked.bubble--shown {
+  flex: 1 1 auto;
+  max-width: 100%;
+  min-width: 0;
+  width: min(100%, max-content);
+}
+
 .canvas-block {
   margin: var(--space-s) 0;
   width: 100%;

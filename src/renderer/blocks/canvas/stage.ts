@@ -8,9 +8,14 @@ import type {
   CanvasObject,
   CanvasSignatureObject,
 } from '../../../shared/canvas/model.js';
-import { SHAPE_DIAGRAM_SOURCE, scaleDiagramCanvasBox } from '../../../shared/diagram/shape-model.js';
+import {
+  SHAPE_DIAGRAM_SOURCE,
+  emptyDiagramCanvas,
+  scaleDiagramCanvasBox,
+} from '../../../shared/diagram/shape-model.js';
 import { diagramCanvasToSvg } from '../../../shared/diagram/shape-svg.js';
 import { DEFAULT_INK, DEFAULT_PEN_SIZE, isHighlighterStroke, scaleStrokes } from '../../../shared/drawing/strokes.js';
+import { pageThemeIsDark } from '../../../shared/drawing/colors.js';
 import { renderStrokeElement } from '../../../shared/drawing/render.js';
 import { bindStrokeSurface } from '../drawing/stroke-surface.js';
 import { isStoredSha256 } from '../../../shared/images/asset.js';
@@ -30,7 +35,6 @@ import { DEFAULT_SIGNATURE_WIDTH } from '../signature/document.js';
 import type { ShapeDiagramBubbleCallbacks } from '../diagram/diagram-bubble.js';
 
 const MIN_OBJECT = 24;
-const STROKE_OPTIONS = { useDocumentColors: true } as const;
 
 type Body = CanvasBlockBody & { id: string };
 
@@ -40,6 +44,8 @@ export interface CanvasStageOptions {
   frameHost: HTMLElement;
   onCommit: (body: Body) => void;
   readBody: () => Body | null;
+  readNode: () => ProseNode;
+  onActivate?: () => void;
 }
 
 interface ObjectSlot {
@@ -153,11 +159,7 @@ export class CanvasStage {
           }
           this.selectObject(ink.id);
         } else if (mode === 'diagram') {
-          const diagram = this.selectedDiagram()
-            ?? body.objects.find((object) => object.kind === 'diagram');
-          if (diagram !== undefined) {
-            this.selectObject(diagram.id);
-          }
+          this.ensureDiagramEditing(body);
         }
       },
       getInkState: () => this.inkState,
@@ -198,6 +200,22 @@ export class CanvasStage {
     };
   }
 
+  private ensureDiagramEditing(body: Body): void {
+    this.mode = 'diagram';
+    let diagram = this.selectedDiagram()
+      ?? body.objects.find((object) => object.kind === 'diagram');
+    if (diagram === undefined) {
+      diagram = defaultDiagramObject(body.width, body.height);
+      this.options.onCommit(addCanvasObject(body, diagram));
+      diagram = this.options.readBody()?.objects.find((object) => object.kind === 'diagram') ?? diagram;
+    }
+    this.selectObject(diagram.id);
+    const fresh = this.options.readBody();
+    if (fresh !== null) {
+      this.sync(fresh, this.options.readNode());
+    }
+  }
+
   private diagramCallbacks(): ShapeDiagramBubbleCallbacks {
     const session = () => {
       const id = this.selectedId;
@@ -216,6 +234,10 @@ export class CanvasStage {
     return {
       getTool: () => session()?.getDiagramTool() ?? 'select',
       setTool: (tool) => {
+        const body = this.options.readBody();
+        if (body !== null) {
+          this.ensureDiagramEditing(body);
+        }
         session()?.setDiagramTool(tool);
       },
       getColors: () => session()?.diagramHostToolbarCallbacks().getColors() ?? fallbackColors,
@@ -346,8 +368,13 @@ export class CanvasStage {
         return;
       }
       event.stopPropagation();
+      const wasSelected = this.selectedId === object.id;
+      this.options.onActivate?.();
       this.selectObject(object.id);
-      if (this.mode === 'select' && !(event.target instanceof HTMLElement && event.target.closest('.structured-frame-handle'))) {
+      const onResizeHandle = event.target instanceof HTMLElement
+        && event.target.closest('.structured-frame-handle') !== null;
+      const allowBodyDrag = object.kind !== 'ink' && !onResizeHandle;
+      if (this.mode === 'select' && wasSelected && (onResizeHandle || allowBodyDrag)) {
         this.startMove(object.id, event);
       }
     });
@@ -388,8 +415,9 @@ export class CanvasStage {
       if (this.moveDrag === null || this.moveDrag.id !== id) {
         return;
       }
-      const dx = moveEvent.clientX - this.moveDrag.startX;
-      const dy = moveEvent.clientY - this.moveDrag.startY;
+      const zoom = pageZoom(this.options.frameHost);
+      const dx = (moveEvent.clientX - this.moveDrag.startX) / zoom;
+      const dy = (moveEvent.clientY - this.moveDrag.startY) / zoom;
       const box: CanvasObjectBox = {
         x: Math.max(0, Math.round(this.moveDrag.originX + dx)),
         y: Math.max(0, Math.round(this.moveDrag.originY + dy)),
@@ -531,7 +559,7 @@ export class CanvasStage {
       ...strokes.map((stroke, index) => ({ stroke, index })).filter((item) => !isHighlighterStroke(item.stroke)),
     ];
     for (const item of ordered) {
-      layer.append(renderStrokeElement(document, item.stroke, item.index, STROKE_OPTIONS));
+      layer.append(renderStrokeElement(document, item.stroke, item.index, this.strokeRenderOptions()));
     }
     svg.insertBefore(layer, live ?? null);
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
@@ -622,8 +650,14 @@ export class CanvasStage {
   }
 
   private syncSelectionChrome(): void {
+    const body = this.options.readBody();
     for (const [id, slot] of this.slots) {
       slot.shell.classList.toggle('canvas-object-selected', id === this.selectedId);
+      const object = body?.objects.find((entry) => entry.id === id);
+      const passThroughInk = object?.kind === 'ink'
+        && this.mode === 'select'
+        && id !== this.selectedId;
+      slot.shell.style.pointerEvents = passThroughInk ? 'none' : '';
       const handles = slot.shell.querySelectorAll('.structured-frame-handle');
       for (const handle of handles) {
         (handle as HTMLElement).hidden = id !== this.selectedId;
@@ -659,11 +693,24 @@ export class CanvasStage {
 
   private bindStagePointer(): void {
     this.stage.addEventListener('mousedown', (event) => {
-      if (event.target === this.stage) {
-        this.selectObject(null);
+      if (event.target !== this.stage || event.button !== 0) {
+        return;
       }
+      this.options.onActivate?.();
+      this.selectObject(null);
     });
   }
+
+  private strokeRenderOptions(): { darkTheme: boolean } {
+    const doc = this.options.view.dom.ownerDocument;
+    return { darkTheme: pageThemeIsDark(doc) };
+  }
+}
+
+function pageZoom(host: HTMLElement): number {
+  const raw = host.ownerDocument.defaultView?.getComputedStyle(host).getPropertyValue('--page-zoom').trim() ?? '';
+  const value = Number.parseFloat(raw);
+  return Number.isFinite(value) && value > 0 ? value : 1;
 }
 
 export function addCanvasObject(body: Body, object: CanvasObject): Body {
@@ -672,6 +719,20 @@ export function addCanvasObject(body: Body, object: CanvasObject): Body {
     width: Math.max(body.width, object.x + object.width),
     height: Math.max(body.height, object.y + object.height),
     objects: [...body.objects, object],
+  };
+}
+
+export function defaultDiagramObject(frameWidth: number, frameHeight: number): CanvasDiagramObject {
+  const width = Math.max(MIN_OBJECT, Math.round(frameWidth));
+  const height = Math.max(MIN_OBJECT, Math.round(frameHeight));
+  return {
+    kind: 'diagram',
+    id: newBlockId(),
+    x: 0,
+    y: 0,
+    width,
+    height,
+    canvas: scaleDiagramCanvasBox(emptyDiagramCanvas(), width, height),
   };
 }
 
