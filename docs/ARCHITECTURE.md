@@ -267,6 +267,7 @@ Spike S-05 also tried an existing `.obk` name with a Word `.docx` filter. Window
 | `file:saveAs` | R to M | Handle or none, document, revision | Main shows the Save dialog, owned by the app window. On Windows that dialog is the replace prompt (spike S-05). Main sets replaceConfirmed when it returns an existing path, then saves: file:save results with a new handle and name, or cancelled |
 | `file:activated` | M to R | One file:open result per file: double-click, second instance, or session restore | None |
 | `session:set` | R to M | Handles in tab order, active handle | ok; main stores paths only while Restore tabs is on |
+| `session:launchPlan` | R to M | None | ok with the tabs to restore on launch, or an empty plan |
 | `export:run` | R to M | Format, handle or none, document, assets: MathML, formula PNGs, first-frame PNGs | ok with name and formulasAsImages; cancelled; error; timeout after 60 s |
 | `print:run` | R to M | Document, assets | ok; cancelled; error |
 | `prefs:get, prefs:set` | R to M | Key, value | Values; refused for an unknown key or bad value |

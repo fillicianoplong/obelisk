@@ -197,8 +197,13 @@ const CHROMIUM_PROFILE_DIRECTORIES = new Set([
 
 const APP_OWNED_DIRECTORIES = new Set(['recovery', 'documents', 'temp-save']);
 
+const SOURCE_ROOTS = new Set(['assets', 'src', 'tests', 'docs', 'scripts', 'dist', 'node_modules']);
+
 function isDocumentWrite(relativePath) {
   const segments = relativePath.split(/[\\/]/);
+  if (SOURCE_ROOTS.has((segments[0] ?? '').toLowerCase())) {
+    return false;
+  }
   const name = segments[segments.length - 1] ?? '';
   const lower = name.toLowerCase();
   if (lower.endsWith('.obk') || lower.endsWith('.obk.tmp') || name.includes('.~obk-')) {
@@ -449,11 +454,12 @@ test('File > New adds a never-saved tab and writes no file', { timeout: 45_000 }
     assert.equal(secondTab.status.characters, '11 characters');
     assert.equal(secondTab.status.save, 'Unsaved changes');
 
-    const afterDocuments = [
-      ...(await listDocumentWrites(userDataDir)),
-      ...(await listDocumentWrites(repoRoot)),
-    ];
-    assert.deepEqual(afterDocuments, [], JSON.stringify(afterDocuments));
+    const afterUser = await listDocumentWrites(userDataDir);
+    const afterRepo = await listDocumentWrites(repoRoot);
+    assert.deepEqual(afterRepo, [], JSON.stringify(afterRepo));
+    for (const relative of afterUser) {
+      assert.match(relative, /^recovery[/\\]/, relative);
+    }
     assert.doesNotMatch(session.child.output, /OBELISK_IPC file:save(?:As)?(?:\s|$)/);
   } finally {
     await finish();
