@@ -11,10 +11,12 @@ import { layoutFieldsToJson } from '../structured/block-layout-payload.js';
 import { stringifyPayload } from '../structured/payload.js';
 import { blockStartPos } from '../table/position.js';
 import {
+  resizeDiagramCanvasFrame,
   scaleDiagramCanvasBox,
   DIAGRAM_CANVAS_MAX,
   DIAGRAM_CANVAS_MIN,
 } from '../../../shared/diagram/shape-model.js';
+import { clampComplexBlockHeightPx } from '../structured/block-resize.js';
 import {
   diagramPayloadEqual,
   diagramPayloadFromBlock,
@@ -162,6 +164,35 @@ function clampDiagramFramePx(value: number): number {
 
 export function updateDiagramFrameWidthCommand(widthPx: number): Command {
   return updateDiagramFrameSizeCommand(widthPx, undefined);
+}
+
+/** Full-column diagram block: set height only without scaling shape geometry. */
+export function updateDiagramComplexHeightCommand(heightPx: number, columnWidthPx: number): Command {
+  return (state, dispatch) => {
+    const index = selectedDiagramIndex(state);
+    if (index === null) {
+      return false;
+    }
+    const clampedW = clampDiagramFramePx(columnWidthPx);
+    const nextH = clampComplexBlockHeightPx(clampDiagramFramePx(heightPx));
+    const tr = withDiagramAt(state, index, (payload) => {
+      if (diagramFrameWidthPx(payload) === clampedW && diagramFrameHeightPx(payload) === nextH) {
+        return null;
+      }
+      if (payload.canvas !== null) {
+        const canvas = resizeDiagramCanvasFrame(payload.canvas, clampedW, nextH);
+        return { ...payload, canvas, frameWidth: canvas.width, frameHeight: canvas.height };
+      }
+      return { ...payload, frameWidth: clampedW, frameHeight: nextH };
+    });
+    if (tr === null) {
+      return false;
+    }
+    if (dispatch) {
+      dispatch(markCloseHistoryGroup(tr));
+    }
+    return true;
+  };
 }
 
 export function updateDiagramFrameSizeCommand(widthPx: number, heightPx: number | undefined): Command {
