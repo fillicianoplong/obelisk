@@ -441,6 +441,73 @@
   margin-inline-start: calc(var(--indent-step) * 5);
 }
 
+.page-sheet ol[data-list-style='numbered'] {
+  counter-reset: obl-num-0;
+  list-style: none;
+  padding-inline-start: 0;
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='0'] {
+  counter-increment: obl-num-0;
+  counter-reset: obl-num-1 obl-num-2 obl-num-3 obl-num-4 obl-num-5;
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='0']::before {
+  content: counter(obl-num-0) ". ";
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='1'] {
+  counter-increment: obl-num-1;
+  counter-reset: obl-num-2 obl-num-3 obl-num-4 obl-num-5;
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='1']::before {
+  content: counter(obl-num-1, lower-alpha) ". ";
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='2'] {
+  counter-increment: obl-num-2;
+  counter-reset: obl-num-3 obl-num-4 obl-num-5;
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='2']::before {
+  content: counter(obl-num-2, lower-roman) ". ";
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='3'] {
+  counter-increment: obl-num-3;
+  counter-reset: obl-num-4 obl-num-5;
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='3']::before {
+  content: counter(obl-num-3) ". ";
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='4'] {
+  counter-increment: obl-num-4;
+  counter-reset: obl-num-5;
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='4']::before {
+  content: counter(obl-num-4, lower-alpha) ". ";
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='5'] {
+  counter-increment: obl-num-5;
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='5']::before {
+  content: counter(obl-num-5, lower-roman) ". ";
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item]::before {
+  display: inline-block;
+  margin-inline-start: -1.5em;
+  min-width: 1.5em;
+  text-align: end;
+  white-space: nowrap;
+}
+
 .page-sheet ul[data-list-style] + ul[data-list-style],
 .page-sheet ul[data-list-style] + ol[data-list-style],
 .page-sheet ol[data-list-style] + ul[data-list-style],
