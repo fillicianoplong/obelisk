@@ -13,6 +13,7 @@ import {
   pointerPosInListItem,
   textCaretBesideExitBlock,
 } from '../structured-block-caret.js';
+import { insertParagraphAfterGapBlock } from '../block-gap-caret.js';
 import { clickTargetsChecklistMarker } from '../checklist-click-plugin.js';
 import { pointerOverBlockPointerBand } from '../page-break-pointer.js';
 import { pointerHitsTextInk } from './text-ink-pointer.js';
@@ -20,6 +21,21 @@ import { pointerHitsTextInk } from './text-ink-pointer.js';
 const LIST_ITEM_SELECTOR = 'li[data-list-item], li[data-checklist-item]';
 
 function landAfterBlock(view: EditorView, blockIndex: number): boolean {
+  const doc = view.state.doc;
+  let followingText = false;
+  for (let index = blockIndex + 1; index < doc.childCount; index += 1) {
+    if (doc.child(index).isTextblock) {
+      followingText = true;
+      break;
+    }
+  }
+  // A click under a column at the end of the page needs a paragraph caret.
+  // The gap-caret command would node-select the column instead.
+  if (!followingText) {
+    view.dispatch(insertParagraphAfterGapBlock(view.state, blockIndex).setMeta('pointer', true));
+    view.focus();
+    return true;
+  }
   return landCaretBesideExitBlockCommand(blockIndex, 'after')(view.state, (tr) => {
     view.dispatch(tr.setMeta('pointer', true));
     view.focus();
@@ -179,7 +195,12 @@ export function placeCaretAroundColumn(view: EditorView, event: MouseEvent): boo
   if (!(target instanceof Element) || !view.dom.contains(target)) {
     return false;
   }
-  if (target.closest('[data-nested-editable], .column-resize-gutter, .block-handle') !== null) {
+  const nestedField = target.closest('[data-nested-editable]');
+  if (nestedField instanceof HTMLElement) {
+    focusNestedField(nestedField);
+    return true;
+  }
+  if (target.closest('.column-resize-gutter, .block-handle') !== null) {
     return false;
   }
   const host = target.closest('.columns-block');

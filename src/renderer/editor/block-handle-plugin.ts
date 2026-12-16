@@ -2440,6 +2440,22 @@ export function blockHandlePlugin(): Plugin {
                   'p, h1, h2, h3, h4, h5, h6, blockquote, pre, li, .table-cell-input, [data-nested-editable]',
                 ) !== null;
                 if (!inText) {
+                  // Column padding and the gap under a column keep a text caret.
+                  // Selecting the column here would steal that click.
+                  if (event.target.closest('.columns-block') !== null) {
+                    return false;
+                  }
+                  const columnsNode = view.state.doc.child(chromeIndex);
+                  if (
+                    columnsNode.type.name === 'structured_block'
+                    && columnsNode.attrs.blockType === 'columns'
+                  ) {
+                    const columnContent = blockContentElement(view, chromeIndex);
+                    const columnRect = columnContent?.getBoundingClientRect();
+                    if (columnRect !== undefined && event.clientY > columnRect.bottom + 2) {
+                      return false;
+                    }
+                  }
                   blockHandleMouseDown(view, event, chromeIndex, null);
                   return true;
                 }
