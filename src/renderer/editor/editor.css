@@ -508,6 +508,12 @@
   white-space: nowrap;
 }
 
+.page-canvas[data-page-view='pages'] :is(p, h1, h2, h3, h4, h5, h6, blockquote, li).block-is-selected,
+.page-canvas[data-page-view='pages'] :is(p, h1, h2, h3, h4, h5, h6, blockquote, li).block-is-hovered {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
 .page-sheet ul[data-list-style] + ul[data-list-style],
 .page-sheet ul[data-list-style] + ol[data-list-style],
 .page-sheet ol[data-list-style] + ul[data-list-style],
