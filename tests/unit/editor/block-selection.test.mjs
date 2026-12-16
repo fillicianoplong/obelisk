@@ -420,6 +420,57 @@ test('the first block in the document keeps block-is-selected when it ends an up
   }
 });
 
+test('Ctrl+click on block text toggles multi-select without clearing other blocks', async () => {
+  const { selectedBlockIndices } = await loadRenderer(blockHandleUrl);
+  const { view, restore } = await editorViewFromBlocks([
+    paragraph('One'),
+    paragraph('Two'),
+    paragraph('Three'),
+  ]);
+  try {
+    const blockHeight = 28;
+    const top = 80;
+    const left = 120;
+    const width = 400;
+    stubParagraphRects(view, [0, 1, 2].map((index) => ({
+      top: top + index * (blockHeight + 8),
+      left,
+      right: left + width,
+      bottom: top + index * (blockHeight + 8) + blockHeight,
+      width,
+      height: blockHeight,
+      x: left,
+      y: top + index * (blockHeight + 8),
+    })));
+
+    dispatchHandleMouseDown(view, 0);
+    dispatchHandleMouseDown(view, 2, { ctrlKey: true });
+    assert.deepEqual(selectedBlockIndices(view.state), [0, 2]);
+
+    const middle = view.dom.querySelectorAll('p')[1];
+    assert.ok(middle instanceof view.dom.ownerDocument.defaultView.HTMLElement);
+    const rect = middle.getBoundingClientRect();
+    dispatchEditorMouseDown(view, {
+      target: middle,
+      ctrlKey: true,
+      clientX: Math.round(rect.left + rect.width / 2),
+      clientY: Math.round(rect.top + rect.height / 2),
+    });
+    assert.deepEqual(selectedBlockIndices(view.state), [0, 1, 2]);
+
+    dispatchEditorMouseDown(view, {
+      target: middle,
+      ctrlKey: true,
+      clientX: Math.round(rect.left + rect.width / 2),
+      clientY: Math.round(rect.top + rect.height / 2),
+    });
+    assert.deepEqual(selectedBlockIndices(view.state), [0, 2]);
+  } finally {
+    view.destroy();
+    restore();
+  }
+});
+
 test('Ctrl+click on handles toggles disjoint block selection', async () => {
   const { selectedBlockIndices, selectedBlockRange, selectedBlockCount } = await loadRenderer(blockHandleUrl);
   const { view, restore } = await editorViewFromBlocks([
@@ -631,6 +682,33 @@ test('hover handle and highlight styles live in the editor stylesheet', async ()
 function dispatchEditorMouseMove(view, extra) {
   const event = syntheticMouseMove(extra);
   view.someProp('handleDOMEvents', (handlers) => handlers.mousemove?.(view, event));
+}
+
+function dispatchEditorMouseDown(view, extra) {
+  const event = syntheticMouseDown(extra);
+  view.someProp('handleDOMEvents', (handlers) => handlers.mousedown?.(view, event));
+}
+
+function stubParagraphRects(view, paragraphRects) {
+  const { blockPosAtIndex } = blockHandleModule;
+  const paragraphs = [...view.dom.querySelectorAll('p')];
+  assert.equal(paragraphs.length, paragraphRects.length);
+  paragraphRects.forEach((rect, index) => {
+    assert.ok(paragraphs[index] instanceof view.dom.ownerDocument.defaultView.HTMLElement);
+    paragraphs[index].getBoundingClientRect = () => rect;
+  });
+  const nodeDom = view.nodeDOM.bind(view);
+  view.nodeDOM = (p) => {
+    const { doc } = view.state;
+    for (let index = 0; index < paragraphRects.length; index += 1) {
+      const blockPos = blockPosAtIndex(doc, index);
+      const size = doc.child(index).nodeSize;
+      if (p >= blockPos && p < blockPos + size) {
+        return paragraphs[index];
+      }
+    }
+    return nodeDom(p);
+  };
 }
 
 test('block hover stays on the content box, not sheet margins', async () => {

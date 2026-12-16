@@ -145,6 +145,7 @@ export function installDomGlobals(document, window) {
   if (window.NodeFilter !== undefined) {
     globalThis.NodeFilter = window.NodeFilter;
   }
+  globalThis.Element = window.Element;
   globalThis.HTMLElement = window.HTMLElement;
   globalThis.innerHeight = window.innerHeight;
   globalThis.innerWidth = window.innerWidth;
@@ -235,13 +236,23 @@ export function syntheticKeyDown(key, extra = {}) {
 /** Minimal MouseEvent shape for block-handle clicks in linkedom. */
 export function syntheticMouseDown(extra = {}) {
   const Ctor = globalThis.MouseEvent ?? Event;
-  return new Ctor('mousedown', {
+  const event = new Ctor('mousedown', {
     bubbles: true,
     cancelable: true,
     button: 0,
     shiftKey: false,
     ...extra,
   });
+  if (Number.isFinite(extra.clientX)) {
+    Object.defineProperty(event, 'clientX', { value: extra.clientX });
+  }
+  if (Number.isFinite(extra.clientY)) {
+    Object.defineProperty(event, 'clientY', { value: extra.clientY });
+  }
+  if (extra.target !== undefined) {
+    Object.defineProperty(event, 'target', { value: extra.target });
+  }
+  return event;
 }
 
 export function syntheticMouseMove(extra = {}) {

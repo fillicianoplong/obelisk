@@ -2299,21 +2299,34 @@ export function blockHandlePlugin(): Plugin {
               blockHandleMouseDown(view, event, breakIndex, null);
               return true;
             }
+            const modKey = event.ctrlKey || event.metaKey;
+            const rangeKey = event.shiftKey;
             const chromeIndex = blockIndexAtClientPoint(view, event.clientX, event.clientY);
-            if (chromeIndex !== null && event.target instanceof HTMLElement) {
-              const inText = event.target.closest(
-                'p, h1, h2, h3, h4, h5, h6, blockquote, pre, li, .table-cell-input, [data-nested-editable]',
-              ) !== null;
-              if (!inText) {
+            if (chromeIndex !== null) {
+              if (modKey || rangeKey) {
                 blockHandleMouseDown(view, event, chromeIndex, null);
                 return true;
+              }
+              if (event.target instanceof HTMLElement) {
+                const inText = event.target.closest(
+                  'p, h1, h2, h3, h4, h5, h6, blockquote, pre, li, .table-cell-input, [data-nested-editable]',
+                ) !== null;
+                if (!inText) {
+                  blockHandleMouseDown(view, event, chromeIndex, null);
+                  return true;
+                }
               }
             }
           }
           if (pageBreakIndexAtClientPoint(view, event.clientX, event.clientY) !== null) {
             return false;
           }
-          if (blockSelectionIsActive(view.state)) {
+          if (
+            blockSelectionIsActive(view.state)
+            && !event.ctrlKey
+            && !event.metaKey
+            && !event.shiftKey
+          ) {
             clearBlockSelectionForPointerClick(view, event);
           }
           return false;
