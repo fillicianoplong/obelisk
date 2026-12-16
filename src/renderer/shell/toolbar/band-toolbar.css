@@ -8,6 +8,8 @@
   gap: var(--space-2xs);
   min-height: var(--size-global-toolbar);
   padding: var(--size-find-padding) var(--space-s);
+  position: relative;
+  z-index: var(--z-index-menu);
 }
 
 .band-toolbar-label {
@@ -53,12 +55,10 @@
   box-shadow: var(--shadow-menu);
   display: grid;
   gap: var(--space-3xs);
-  left: 0;
   min-width: 10rem;
   padding: var(--space-2xs);
-  position: absolute;
-  top: calc(100% + var(--space-2xs));
-  z-index: var(--z-index-link-bubble);
+  position: fixed;
+  z-index: 80;
 }
 
 .band-toolbar-menu-item {

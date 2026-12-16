@@ -31,7 +31,7 @@ export const MENU_REFERENCE_BY_MENU: Readonly<Record<string, readonly string[]>>
     'Find',
     'Replace',
   ],
-  View: ['Pages', 'Pageless', 'Narrow', 'Medium', 'Wide', 'Zoom in', 'Zoom out', 'Zoom to 100%'],
+  View: ['Pages', 'Pageless', 'Narrow', 'Medium', 'Wide', 'Header and footer', 'Zoom in', 'Zoom out', 'Zoom to 100%'],
   Insert: [
     'Text',
     'Heading 1',
@@ -49,6 +49,7 @@ export const MENU_REFERENCE_BY_MENU: Readonly<Record<string, readonly string[]>>
     'Date and time…',
     'Link…',
     'Horizontal line',
+    'Header and footer',
     'Page break',
     'Page number',
     'Page count',
