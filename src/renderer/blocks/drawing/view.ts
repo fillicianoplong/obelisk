@@ -6,7 +6,6 @@ import {
   DEFAULT_INK,
   DEFAULT_PEN_SIZE,
   isHighlighterStroke,
-  scaleStrokes,
   type DrawingTool,
   type PenWidthKey,
 } from '../../../shared/drawing/strokes.js';
@@ -138,26 +137,17 @@ export class DrawingBlockView implements NodeView {
           height: height > 0 ? height : MIN_DRAWING_HEIGHT,
         };
       },
-      onPreview: (size) => {
-        this.livePadWidth = size.width;
-        this.livePadHeight = size.height;
-        this.applyPreviewFrame(size.width, size.height);
-      },
       onCommit: (size) => {
         const drawing = this.drawingData();
         if (drawing === null) {
           return;
         }
-        const strokes = scaleStrokes(
-          drawing.strokes,
-          drawing.width,
-          drawing.height,
-          size.width,
-          size.height,
-        );
-        this.commitDrawing({ strokes, width: size.width, height: size.height });
+        this.livePadWidth = size.width;
+        this.livePadHeight = size.height;
+        this.commitDrawing({ width: size.width, height: size.height });
       },
-      cornerLocksAspect: true,
+      aspectMode: 'structured-free',
+      columnSnapHost: this.dom,
     });
     this.bindSelectNode();
     this.bindSurface();
@@ -248,7 +238,7 @@ export class DrawingBlockView implements NodeView {
     this.drawingToolbar.sync();
   }
 
-  private commitDrawing(next: { strokes: Stroke[]; width?: number; height?: number }): void {
+  private commitDrawing(next: { strokes?: Stroke[]; width?: number; height?: number }): void {
     const blockIndex = this.blockIndex();
     const drawing = this.drawingData();
     if (blockIndex === null || drawing === null) {
@@ -256,7 +246,7 @@ export class DrawingBlockView implements NodeView {
     }
     const merged = {
       ...drawing,
-      strokes: next.strokes,
+      strokes: next.strokes ?? drawing.strokes,
       width: next.width ?? drawing.width,
       height: next.height ?? drawing.height,
     };

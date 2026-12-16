@@ -231,10 +231,6 @@ export class ShapeDiagramSession {
           height: diagramFrameHeightPx(payload),
         };
       },
-      onPreview: (size) => {
-        this.contentFrame.style.width = `min(${size.width}px, 100%)`;
-        this.contentFrame.style.height = `${size.height}px`;
-      },
       onCommit: (size) => {
         if (this.embedded !== null) {
           this.embedded.commitFrameSize(size.width, size.height);
@@ -245,7 +241,8 @@ export class ShapeDiagramSession {
           this.view.dispatch.bind(this.view),
         );
       },
-      cornerLocksAspect: false,
+      aspectMode: 'structured-free',
+      columnSnapHost: this.dom,
     });
 
     this.onPointerDown = (event) => this.pointerDown(event);

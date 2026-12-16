@@ -26,7 +26,7 @@ import { scheduleFrame } from '../bubble/schedule-frame.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { CanvasGraphicsToolbar } from './toolbar.js';
 import { CanvasStage } from './stage.js';
-import { scaleCanvasBody } from './scale-body.js';
+import { resizeCanvasFrame, scaleCanvasBody } from './scale-body.js';
 import './canvas.css';
 import '../structured/structured-frame.css';
 import '../bubble/bubble.css';
@@ -126,33 +126,21 @@ export class CanvasBlockView implements NodeView {
           offsetLeft: this.liveOffsetLeft,
         };
       },
-      onPreview: (size) => {
-        this.liveW = size.width;
-        this.liveH = size.height;
-        this.liveOffsetTop = size.offsetTop ?? 0;
-        this.liveOffsetLeft = size.offsetLeft ?? 0;
-        this.frameHost.style.setProperty('--canvas-frame-width', `${size.width}px`);
-        this.frameHost.style.setProperty('--canvas-frame-height', `${size.height}px`);
-        this.frameHost.style.marginTop = this.liveOffsetTop !== 0 ? `${this.liveOffsetTop}px` : '';
-        this.frameHost.style.marginLeft = this.liveOffsetLeft !== 0 ? `${this.liveOffsetLeft}px` : '';
-        const body = this.bodyFromNode();
-        if (body !== null && (body.width !== size.width || body.height !== size.height)) {
-          const scaled = scaleCanvasBody(body, size.width, size.height);
-          this.stage.sync({ ...scaled, id: body.id }, this.node);
-        }
-      },
       onCommit: (size) => {
         const body = this.bodyFromNode();
         if (body === null) {
           return;
         }
+        this.liveW = size.width;
+        this.liveH = size.height;
         this.liveOffsetTop = 0;
         this.liveOffsetLeft = 0;
         this.frameHost.style.marginTop = '';
         this.frameHost.style.marginLeft = '';
-        this.commitBody({ ...scaleCanvasBody(body, size.width, size.height), id: body.id });
+        this.commitBody({ ...resizeCanvasFrame(body, size.width, size.height), id: body.id });
       },
-      cornerLocksAspect: false,
+      aspectMode: 'structured-free',
+      columnSnapHost: this.dom,
     });
 
     this.bindSelect();
