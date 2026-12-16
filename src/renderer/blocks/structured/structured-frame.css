@@ -93,3 +93,7 @@
 .structured-frame--resizing > :not(.structured-resize-outline):not(.structured-frame-handle) {
   visibility: hidden;
 }
+
+.complex-block-resize-handle.structured-frame-s {
+  bottom: calc(var(--space-2xs) * -1);
+}

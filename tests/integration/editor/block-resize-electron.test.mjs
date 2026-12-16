@@ -205,7 +205,7 @@ test('canvas frame resize keeps object coordinates', { timeout: 90_000 }, async 
     })()`);
     const result = await evaluate(client, `(() => {
       const view = document.querySelector('[data-region="page-editor"]').editorView;
-      const handle = document.querySelector('.structured-content-frame .structured-frame-e');
+      const handle = document.querySelector('.structured-content-frame .structured-frame-s');
       const host = document.querySelector('.structured-content-frame');
       if (!handle || !host) {
         return { ok: false, reason: 'canvas resize handle missing' };
@@ -224,28 +224,28 @@ test('canvas frame resize keeps object coordinates', { timeout: 90_000 }, async 
         bubbles: true, button: 0, clientX: x, clientY: y, pointerId: 31,
       }));
       handle.dispatchEvent(new PointerEvent('pointermove', {
-        bubbles: true, clientX: x + 48, clientY: y, pointerId: 31,
+        bubbles: true, clientX: x, clientY: y + 48, pointerId: 31,
       }));
       const outline = host.querySelector('.structured-resize-outline');
       const outlineVisible = outline instanceof HTMLElement && !outline.hidden;
       handle.dispatchEvent(new PointerEvent('pointerup', {
-        bubbles: true, clientX: x + 48, clientY: y, pointerId: 31,
+        bubbles: true, clientX: x, clientY: y + 48, pointerId: 31,
       }));
       let afterPoint = null;
-      let widthAfter = null;
+      let heightAfter = null;
       view.state.doc.forEach((node) => {
         if (node.type.name === 'structured_block' && node.attrs.blockType === 'canvas') {
           const payload = JSON.parse(node.attrs.payload);
           afterPoint = payload.objects?.[0]?.points?.[0] ?? null;
-          widthAfter = payload.width;
+          heightAfter = payload.height;
         }
       });
-      return { ok: true, outlineVisible, beforePoint, afterPoint, widthAfter };
+      return { ok: true, outlineVisible, beforePoint, afterPoint, heightAfter };
     })()`);
     assert.equal(result.ok, true, result.reason);
     assert.equal(result.outlineVisible, true);
     assert.deepEqual(result.afterPoint, result.beforePoint);
-    assert.ok(result.widthAfter > 0);
+    assert.ok(result.heightAfter > 120, JSON.stringify(result));
   } finally {
     await finish();
   }

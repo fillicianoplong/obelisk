@@ -3,6 +3,9 @@ import {
   FRAME_CORNERS,
   FRAME_EDGES,
   applyResizeOutline,
+  COMPLEX_BLOCK_MIN_HEIGHT_PX,
+  clampComplexBlockHeightPx,
+  computeComplexBlockHeightResize,
   computeStructuredFrameResize,
   type BlockResizeAspectMode,
   type FrameCorner,
@@ -12,6 +15,7 @@ import {
 } from './block-resize.js';
 
 export {
+  COMPLEX_BLOCK_MIN_HEIGHT_PX,
   FRAME_CORNERS,
   FRAME_EDGES,
   type FrameCorner,
@@ -192,6 +196,109 @@ export function attachStructuredFrameResize(options: StructuredFrameResizeOption
       handle.remove();
     }
     handles.clear();
+  };
+}
+
+export interface ComplexBlockHeightResizeOptions {
+  host: HTMLElement;
+  columnSnapHost: HTMLElement;
+  columnWidthFallbackPx: number;
+  minHeight: number;
+  maxHeight: number;
+  readHeight: () => number;
+  onPreview?: (height: number, columnWidthPx: number) => void;
+  onCommit: (height: number, columnWidthPx: number) => void;
+}
+
+/** Single bottom handle: complex blocks stay full column width and resize height only. */
+export function attachComplexBlockHeightResize(options: ComplexBlockHeightResizeOptions): () => void {
+  const outline = document.createElement('div');
+  outline.className = 'structured-resize-outline';
+  outline.setAttribute('aria-hidden', 'true');
+  outline.hidden = true;
+  options.host.append(outline);
+
+  const handle = document.createElement('button');
+  handle.type = 'button';
+  handle.className = 'structured-frame-handle structured-frame-edge structured-frame-s complex-block-resize-handle';
+  handle.dataset.handle = 's';
+  handle.setAttribute('aria-label', 'Resize block height');
+  handle.title = 'Resize block height';
+  options.host.append(handle);
+
+  let active = false;
+  let startRect: DOMRect | null = null;
+  let startHeight = 0;
+  let liveHeight = 0;
+  let columnWidthPx = options.columnWidthFallbackPx;
+
+  const columnInnerPx = (): number => structuredColumnWidthPx(
+    options.columnSnapHost,
+    options.columnWidthFallbackPx,
+  );
+
+  const clearResizeChrome = (): void => {
+    outline.hidden = true;
+    options.host.classList.remove('structured-frame--resizing');
+  };
+
+  handle.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    active = true;
+    startRect = options.host.getBoundingClientRect();
+    startHeight = options.readHeight();
+    liveHeight = startHeight;
+    columnWidthPx = columnInnerPx();
+    options.host.classList.add('structured-frame--resizing');
+    outline.hidden = false;
+    applyResizeOutline(outline, { width: columnWidthPx, height: startHeight });
+    try {
+      handle.setPointerCapture(event.pointerId);
+    } catch {
+      // Ignore capture failures in tests.
+    }
+  });
+
+  handle.addEventListener('pointermove', (event) => {
+    if (!active || startRect === null) {
+      return;
+    }
+    liveHeight = computeComplexBlockHeightResize({
+      anchorRect: startRect,
+      clientY: event.clientY,
+      minHeight: options.minHeight,
+      maxHeight: options.maxHeight,
+    });
+    applyResizeOutline(outline, { width: columnWidthPx, height: liveHeight });
+    options.onPreview?.(liveHeight, columnWidthPx);
+  });
+
+  const finish = (event: PointerEvent) => {
+    if (!active) {
+      return;
+    }
+    try {
+      handle.releasePointerCapture(event.pointerId);
+    } catch {
+      // Ignore.
+    }
+    active = false;
+    startRect = null;
+    clearResizeChrome();
+    const committedHeight = clampComplexBlockHeightPx(liveHeight, options.maxHeight);
+    options.onCommit(committedHeight, columnWidthPx);
+  };
+  handle.addEventListener('pointerup', finish);
+  handle.addEventListener('pointercancel', finish);
+
+  return () => {
+    clearResizeChrome();
+    outline.remove();
+    handle.remove();
   };
 }
 
