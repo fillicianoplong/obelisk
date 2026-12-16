@@ -57,6 +57,9 @@ function syncSwatchSelection(menu: HTMLElement, current: string | null): void {
 
 export function setBubbleColorButtonValue(button: HTMLElement, color: string | null, fallback: string): void {
   const normalized = normalizeHex(color) ?? normalizeHex(fallback) ?? '#000000';
+  if (button.dataset.currentColor === normalized && button.querySelector(`.${COLOR_BAR_CLASS}`) !== null) {
+    return;
+  }
   let bar = button.querySelector<HTMLElement>(`.${COLOR_BAR_CLASS}`);
   if (bar === null) {
     bar = button.ownerDocument.createElement('span');
@@ -133,6 +136,9 @@ export function attachColorSwatchMenu(
   button.append(menu);
 
   const close = (): void => {
+    if (menu.hidden && button.getAttribute('aria-expanded') !== 'true') {
+      return;
+    }
     button.setAttribute('aria-expanded', 'false');
     restoreParkedMenu(menu, button);
   };

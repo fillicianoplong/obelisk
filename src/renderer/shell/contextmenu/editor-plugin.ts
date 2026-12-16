@@ -552,12 +552,19 @@ export function contextMenuEditorPlugin(tabId: string) {
       ): void {
         try {
           const gripBeforeOpen = selectedBlockIndices(view.state);
-          const target = resolveContextTarget(view, clientX, clientY, domTarget, false);
+          // The gray area around the page is outside the editor DOM. Selecting
+          // the block there re-renders the toolbar and the native menu closes.
+          const outsideEditor = domTarget instanceof Node && !view.dom.contains(domTarget);
+          let target = resolveContextTarget(view, clientX, clientY, domTarget, false);
+          if (outsideEditor && view.state.selection instanceof TextSelection) {
+            target = { ...target, kind: 'text' };
+          }
           const inTextContent = pointerInTextContent(domTarget);
-          if (target.kind === 'table-cell') {
+          if (!outsideEditor && target.kind === 'table-cell') {
             armTableCellSelection(view, domTarget, target.blockIndex);
           } else if (
-            gripBeforeOpen.length <= 1
+            !outsideEditor
+            && gripBeforeOpen.length <= 1
             && target.kind === 'block'
             && target.blockIndex !== null
             && !inTextContent
@@ -570,7 +577,9 @@ export function contextMenuEditorPlugin(tabId: string) {
               clearNativeTextSelection(view);
             }
           }
-          lockGutterForBlockMenu(view, target, false);
+          if (!outsideEditor) {
+            lockGutterForBlockMenu(view, target, false);
+          }
           const gripBlockIndices = gripBeforeOpen.length > 1
             ? gripBeforeOpen
             : selectedBlockIndices(view.state);
@@ -606,16 +615,6 @@ export function contextMenuEditorPlugin(tabId: string) {
         }
         event.preventDefault();
         event.stopPropagation();
-        if (
-          selectedBlockRange(view.state) === null
-          && selectedBlockIndices(view.state).length <= 1
-        ) {
-          try {
-            view.dispatch(textSelectionForEditorPointer(view, event));
-          } catch {
-            // A pointer in the page margin may not map to a text position.
-          }
-        }
         openContextMenuAtPointer(event.clientX, event.clientY, event.target, event.screenX, event.screenY);
       }
       const pageRegion = view.dom.closest('.page-region');
