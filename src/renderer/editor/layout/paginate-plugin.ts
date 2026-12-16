@@ -320,6 +320,19 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           }
           return true;
         },
+        dblclick(view, event) {
+          if (event.button !== 0 || !pagesViewActive(view)) {
+            return false;
+          }
+          const marginBand = pageBandMarginAtPoint(view, event.clientX, event.clientY);
+          if (marginBand === null) {
+            return false;
+          }
+          event.preventDefault();
+          event.stopPropagation();
+          requestShellBandEdit(marginBand.part, marginBand.page, view.dom.ownerDocument.defaultView);
+          return true;
+        },
       },
     },
     view(editorView) {
