@@ -5,6 +5,7 @@ import { imageDrawModeBlockId } from '../blocks/image/draw-mode.js';
 import { tableBubbleSuppressedByOutsideClick, tableSelectionState } from '../blocks/table/selection.js';
 import { syncPortaledBubbles } from '../blocks/bubble/bubble-portal.js';
 import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
+import { bubbleLayoutPaused } from '../blocks/bubble/bubble-pointer-lock.js';
 import { createViewFrameScheduler } from '../blocks/bubble/view-frame-scheduler.js';
 import { blockGapCaretAfterBlock, blockGapCaretState } from './block-gap-caret.js';
 import { editorViewLive } from './editor-view-live.js';
@@ -412,7 +413,7 @@ function parkDrawingToolbarsUnlessSelected(view: EditorView, doc: Document): voi
 }
 
 export function syncGlobalBlockToolbar(view: EditorView): void {
-  if (!editorViewLive(view)) {
+  if (!editorViewLive(view) || bubbleLayoutPaused()) {
     return;
   }
   const doc = view.dom.ownerDocument;

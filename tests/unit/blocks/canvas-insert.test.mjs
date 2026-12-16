@@ -188,6 +188,69 @@ test('a new image uses the first free spot instead of covering a signature and a
   assert.ok(image.y <= gap + 8);
 });
 
+test('a large image moves below objects that already fill the canvas instead of covering them', () => {
+  let state = canvasState();
+  const before = bodyOf(state);
+  const crowded = {
+    ...before,
+    objects: [
+      {
+        kind: 'stroke',
+        id: 'pen',
+        points: [
+          { x: Math.round(before.width * 0.35), y: Math.round(before.height * 0.4) },
+          { x: Math.round(before.width * 0.62), y: Math.round(before.height * 0.58) },
+        ],
+        width: 4,
+        color: '#000000',
+      },
+      {
+        kind: 'shape',
+        id: 'box',
+        shape: 'rectangle',
+        x: 24,
+        y: 20,
+        width: Math.round(before.width * 0.7),
+        height: Math.round(before.height * 0.55),
+        text: '',
+        fill: '#FFFFFF',
+        stroke: '#1F2630',
+        textColor: '#1F2630',
+      },
+      {
+        kind: 'signature',
+        id: 'sig',
+        x: Math.round(before.width / 2 - 140),
+        y: Math.round(before.height / 2 - 50),
+        width: 280,
+        height: 100,
+        sha256: HASH,
+      },
+    ],
+  };
+  state = state.apply(commands.replaceCanvasPayload(state.tr, 1, crowded));
+  state = apply(state, commands.insertCanvasImageAssetCommand(asset(900, 560)));
+  const body = bodyOf(state);
+  const image = body.objects[body.objects.length - 1];
+  assert.equal(image.kind, 'image');
+  assert.ok(image.width >= 200, JSON.stringify(image));
+  for (const object of crowded.objects) {
+    const bounds = object.kind === 'stroke'
+      ? {
+        x: Math.min(...object.points.map((point) => point.x)) - object.width,
+        y: Math.min(...object.points.map((point) => point.y)) - object.width,
+        width: Math.max(...object.points.map((point) => point.x)) - Math.min(...object.points.map((point) => point.x)) + object.width * 2,
+        height: Math.max(...object.points.map((point) => point.y)) - Math.min(...object.points.map((point) => point.y)) + object.width * 2,
+      }
+      : object;
+    const overlaps = image.x < bounds.x + bounds.width
+      && image.x + image.width > bounds.x
+      && image.y < bounds.y + bounds.height
+      && image.y + image.height > bounds.y;
+    assert.equal(overlaps, false, JSON.stringify({ image, bounds, kind: object.kind }));
+  }
+});
+
 test('the canvas toolbar still inserts when the caret has left that canvas', () => {
   let state = canvasState();
   const blockId = state.doc.child(1).attrs.blockId;

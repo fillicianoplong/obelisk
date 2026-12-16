@@ -92,10 +92,18 @@ export class CanvasGraphicsToolbar {
     this.bubble.divider('div-canvas-media', true);
 
     const imageBtn = bubbleButton(doc, { label: 'Image', title: 'Insert image', icon: 'Image' });
+    imageBtn.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
     imageBtn.addEventListener('click', () => this.callbacks.onInsertImage());
     this.bubble.register({ id: 'canvas-image', node: imageBtn });
 
     const sigBtn = bubbleButton(doc, { label: 'Signature', title: 'Signature', icon: 'PenLine' });
+    sigBtn.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
     sigBtn.addEventListener('click', () => this.callbacks.onInsertSignature());
     this.bubble.register({ id: 'canvas-signature', node: sigBtn });
 

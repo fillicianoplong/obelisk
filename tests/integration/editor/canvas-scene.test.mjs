@@ -196,7 +196,36 @@ test('one canvas surface keeps every tool and selects the top of a shape', { tim
   const marquee = await evaluate(client, `document.querySelectorAll('.canvas-select-frame').length`);
   assert.ok(marquee >= 2, `marquee selected ${marquee}`);
 
-  await click(client, topPoint, { clickCount: 2 });
+  const liveShape = await evaluate(client, `(() => {
+    const rect = document.querySelector('.canvas-block .canvas-surface rect');
+    if (!rect) return null;
+    const box = rect.getBoundingClientRect();
+    return {
+      x: Math.round(box.left + box.width / 2),
+      y: Math.round(box.top + Math.min(box.height / 2, 12)),
+    };
+  })()`);
+  assert.ok(liveShape, 'shape moved before the text edit');
+  await click(client, liveShape);
+  const selectedForEdit = await waitFor(session.child, async () => evaluate(client, `(() => {
+    const frame = document.querySelector('.canvas-select-frame');
+    const shape = document.querySelector('.canvas-block .canvas-surface rect');
+    if (!frame || !shape) return null;
+    const frameBox = frame.getBoundingClientRect();
+    const shapeRect = shape.getBoundingClientRect();
+    return Math.abs(frameBox.top - shapeRect.top) <= 8 ? true : null;
+  })()`), 5_000);
+  assert.equal(selectedForEdit, true, 'shape was not selected before the double-click');
+  const editPoint = await evaluate(client, `(() => {
+    const rect = document.querySelector('.canvas-block .canvas-surface rect');
+    const box = rect.getBoundingClientRect();
+    return {
+      x: Math.round(box.left + box.width / 2),
+      y: Math.round(box.top + Math.min(box.height / 2, 12)),
+    };
+  })()`);
+  await click(client, editPoint);
+  await click(client, editPoint, { clickCount: 2 });
   await sleep(200);
   const editorBox = await evaluate(client, `(() => {
     const field = document.querySelector('.canvas-inline-text');

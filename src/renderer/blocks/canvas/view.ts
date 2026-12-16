@@ -15,10 +15,12 @@ import { activeImageStore } from '../image/assets.js';
 import { parseCanvasPayload, defaultCanvasBody } from './document.js';
 import { replaceCanvasPayload, selectedCanvasBlockIndex } from './commands.js';
 import { armCanvasForInsert } from './selection.js';
+import { runImagePick } from '../image/pick.js';
 import { DEFAULT_DRAWING_WIDTH } from '../../../shared/drawing/pad-size.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
+import { bubbleLayoutPaused } from '../bubble/bubble-pointer-lock.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { scheduleFrame } from '../bubble/schedule-frame.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
@@ -92,7 +94,7 @@ export class CanvasBlockView implements NodeView {
       ...callbacks,
       onInsertImage: () => {
         this.armForInsert();
-        callbacks.onInsertImage();
+        runImagePick(view);
       },
       onInsertSignature: () => {
         this.armForInsert();
@@ -355,6 +357,9 @@ export class CanvasBlockView implements NodeView {
   }
 
   selectNode(): void {
+    if (bubbleLayoutPaused()) {
+      return;
+    }
     if (blockGripSelectionActive(this.view.state)) {
       syncBlockFocusRing(this.dom, { selected: true });
     }
@@ -375,6 +380,9 @@ export class CanvasBlockView implements NodeView {
   }
 
   deselectNode(): void {
+    if (bubbleLayoutPaused()) {
+      return;
+    }
     syncBlockFocusRing(this.dom, { selected: false });
     this.dom.classList.remove('ProseMirror-selectednode');
     this.toolbar.root.classList.remove('bubble--shown');

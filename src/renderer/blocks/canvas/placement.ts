@@ -80,6 +80,19 @@ function boxesSeparated(
     || right.y + right.height + gap <= left.y;
 }
 
+function placementBounds(object: CanvasObject): { x: number; y: number; width: number; height: number } {
+  const bounds = canvasItemBounds(object);
+  if (object.kind === 'signature' && (bounds.width < 8 || bounds.height < 8)) {
+    return {
+      x: bounds.x,
+      y: bounds.y,
+      width: Math.max(bounds.width, 180),
+      height: Math.max(bounds.height, 64),
+    };
+  }
+  return bounds;
+}
+
 /** First spot from the top-left that keeps `gap` clear of existing objects. */
 export function firstFreeCanvasOrigin(
   canvas: { width: number; height: number },
@@ -88,28 +101,38 @@ export function firstFreeCanvasOrigin(
   objects: readonly CanvasObject[],
   gap = CANVAS_PLACE_MARGIN,
 ): { x: number; y: number } {
+  const occupied = objects.map((object) => placementBounds(object));
+  const fits = (x: number, y: number, need: number): boolean => (
+    occupied.every((item) => boxesSeparated({ x, y, width, height }, item, need))
+  );
+  if (occupied.length === 0) {
+    return { x: Math.min(gap, Math.max(0, canvas.width - width)), y: Math.min(gap, Math.max(0, canvas.height - height)) };
+  }
   const maxX = Math.max(0, canvas.width - width);
   const maxY = Math.max(0, canvas.height - height);
   const edge = Math.min(gap, maxX, maxY);
-  const occupied = objects.map((object) => canvasItemBounds(object));
   const step = 8;
   for (let y = edge; y <= maxY; y += step) {
     for (let x = edge; x <= maxX; x += step) {
-      const box = { x, y, width, height };
-      if (occupied.every((item) => boxesSeparated(box, item, gap))) {
+      if (fits(x, y, gap)) {
         return { x, y };
       }
     }
   }
   for (let y = 0; y <= maxY; y += step) {
     for (let x = 0; x <= maxX; x += step) {
-      const box = { x, y, width, height };
-      if (occupied.every((item) => boxesSeparated(box, item, 0))) {
+      if (fits(x, y, 0)) {
         return { x, y };
       }
     }
   }
-  return clampBoxOrigin(edge, edge, width, height, canvas);
+  const bottom = occupied.reduce((max, item) => Math.max(max, item.y + item.height), 0);
+  const below = { x: Math.min(gap, Math.max(0, canvas.width - width)), y: Math.ceil(bottom + gap) };
+  if (fits(below.x, below.y, gap)) {
+    return below;
+  }
+  const right = occupied.reduce((max, item) => Math.max(max, item.x + item.width), 0);
+  return { x: Math.ceil(right + gap), y: Math.min(gap, Math.max(0, canvas.height - height)) };
 }
 
 export function canvasImageObject(

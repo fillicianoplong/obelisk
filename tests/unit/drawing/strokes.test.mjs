@@ -9,6 +9,8 @@ test('default black ink displays light on a dark theme', () => {
   assert.equal(colors.strokeDisplayColor('#000000', true), '#DADADA');
   assert.equal(colors.strokeDisplayColor('#000000', false), '#000000');
   assert.equal(colors.strokeExportColor('#000000'), '#000000');
+  assert.equal(colors.strokeDisplayColor('#1F2630', true), '#DADADA');
+  assert.equal(colors.strokeDisplayColor('#1F2630', false), '#1F2630');
 });
 
 test('the drawing pad renders pen strokes at full opacity in document colour', () => {
