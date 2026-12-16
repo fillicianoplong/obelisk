@@ -13,7 +13,7 @@ import { dispatchTextblockBlankCaret } from './page-pointer.js';
 import { pointerHitsTextInk } from './text-ink-pointer.js';
 import { requestShellBandEdit, requestShellBandSelect } from '../editor-command-event.js';
 import { pageBreakIndexAtClientPoint, pageZoomFactorForView } from '../page-break-pointer.js';
-import { blockContentElement, blockIndexAtPos, selectBlockByIndex } from '../block-handle-plugin.js';
+import { blockContentElement, blockIndexAtPos, pageBreakIndexBesideGap, selectBlockByIndex } from '../block-handle-plugin.js';
 import { selectDrawingBlockAtClientPoint } from '../../blocks/drawing/pointer-selection.js';
 import { pointerPosInListItem } from '../structured-block-caret.js';
 import { caretLineVisible } from '../../../shared/zoom.js';
@@ -251,7 +251,8 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           if (!pagesViewActive(view)) {
             return false;
           }
-          const breakIndex = pageBreakIndexAtClientPoint(view, event.clientX, event.clientY);
+          const breakIndex = pageBreakIndexAtClientPoint(view, event.clientX, event.clientY)
+            ?? pageBreakIndexBesideGap(view, event.target, event.clientX, event.clientY);
           if (breakIndex !== null) {
             event.preventDefault();
             const tr = selectBlockByIndex(view.state, breakIndex, false);

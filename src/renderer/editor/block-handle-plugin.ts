@@ -1181,6 +1181,62 @@ export function textSelectionFromDocumentCoords(doc: ProseNode, anchor: number, 
   }
 }
 
+function pageBreakIndexFromSpacer(view: EditorView, spacer: Element | null): number | null {
+  if (!(spacer instanceof HTMLElement) || !view.dom.contains(spacer)) {
+    return null;
+  }
+  let previous: Element | null = spacer.previousElementSibling;
+  while (previous instanceof HTMLElement && previous.classList.contains('page-flow-spacer')) {
+    previous = previous.previousElementSibling;
+  }
+  if (!(previous instanceof HTMLElement) || !previous.classList.contains('page-break')) {
+    return null;
+  }
+  // posAtDOM on an atom lands after the node, so match the break element itself.
+  for (let index = 0; index < view.state.doc.childCount; index += 1) {
+    if (view.state.doc.child(index).type.name !== 'page_break') {
+      continue;
+    }
+    const nodeDom = view.nodeDOM(blockPosAtIndex(view.state.doc, index));
+    if (nodeDom === previous) {
+      return index;
+    }
+  }
+  return null;
+}
+
+/** A click in the gap drawn after a page break selects that break. */
+export function pageBreakIndexBesideGap(
+  view: EditorView,
+  target: EventTarget | null,
+  clientX = Number.NaN,
+  clientY = Number.NaN,
+): number | null {
+  if (target instanceof Element) {
+    const direct = pageBreakIndexFromSpacer(view, target.closest('.page-flow-spacer'));
+    if (direct !== null) {
+      return direct;
+    }
+  }
+  if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) {
+    return null;
+  }
+  for (const spacer of view.dom.querySelectorAll('.page-break + .page-flow-spacer')) {
+    if (!(spacer instanceof HTMLElement)) {
+      continue;
+    }
+    const rect = spacer.getBoundingClientRect();
+    if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
+      continue;
+    }
+    const index = pageBreakIndexFromSpacer(view, spacer);
+    if (index !== null) {
+      return index;
+    }
+  }
+  return null;
+}
+
 export function clearBlockSelectionForPointerClick(view: EditorView, event: MouseEvent): boolean {
   if (!(event.target instanceof HTMLElement)) {
     return false;
@@ -1188,7 +1244,8 @@ export function clearBlockSelectionForPointerClick(view: EditorView, event: Mous
   if (event.target.closest('.block-handle') !== null) {
     return false;
   }
-  if (pageBreakIndexAtClientPoint(view, event.clientX, event.clientY) !== null) {
+  if (pageBreakIndexAtClientPoint(view, event.clientX, event.clientY) !== null
+    || pageBreakIndexBesideGap(view, event.target, event.clientX, event.clientY) !== null) {
     return false;
   }
   if (!blockSelectionIsActive(view.state)) {
@@ -2422,7 +2479,8 @@ export function blockHandlePlugin(): Plugin {
             return false;
           }
           if (event.button === 0 && !event.altKey) {
-            const breakIndex = pageBreakIndexAtClientPoint(view, event.clientX, event.clientY);
+            const breakIndex = pageBreakIndexAtClientPoint(view, event.clientX, event.clientY)
+              ?? pageBreakIndexBesideGap(view, event.target, event.clientX, event.clientY);
             if (breakIndex !== null) {
               blockHandleMouseDown(view, event, breakIndex, null);
               return true;
@@ -2462,7 +2520,8 @@ export function blockHandlePlugin(): Plugin {
               }
             }
           }
-          if (pageBreakIndexAtClientPoint(view, event.clientX, event.clientY) !== null) {
+          if (pageBreakIndexAtClientPoint(view, event.clientX, event.clientY) !== null
+            || pageBreakIndexBesideGap(view, event.target, event.clientX, event.clientY) !== null) {
             return false;
           }
           if (

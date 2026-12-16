@@ -251,7 +251,9 @@ function codeToHtml(text: string, language: string): string {
   const normalized = text.replace(/\r\n/g, '\n');
   const lines = normalized.split('\n');
   const body = lines.map((line) => highlightedLineHtml(line.replace(/\t/g, '    '), language)).join('<br>');
-  return `<pre${styleAttr({
+  const languageClass = language.length > 0 ? ` class="obelisk-code language-${language}"` : ' class="obelisk-code"';
+  const languageAttr = language.length > 0 ? ` data-language="${escapeAttr(language)}"` : '';
+  return `<pre${languageClass}${languageAttr}${styleAttr({
     'background-color': CODE_BG,
     color: TEXT_COLOR,
     'font-family': CODE_FONT,
