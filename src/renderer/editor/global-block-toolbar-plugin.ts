@@ -164,6 +164,9 @@ export function preferredToolbarLabel(view: EditorView): string | null {
     }
   }
   if (isNodeSelection(selection)) {
+    if (selection.node.type.spec.code === true) {
+      return 'Code';
+    }
     if (selection.node.type.name === 'horizontal_rule' || selection.node.type.name === 'page_break') {
       return 'Block';
     }
@@ -174,6 +177,9 @@ export function preferredToolbarLabel(view: EditorView): string | null {
   if (isTextSelection(selection)) {
     for (let depth = selection.$from.depth; depth > 0; depth -= 1) {
       const name = selection.$from.node(depth).type.name;
+      if (name === 'code_block') {
+        return 'Code';
+      }
       if (name === 'paragraph' || name === 'heading' || name === 'blockquote') {
         return 'Document formatting';
       }
