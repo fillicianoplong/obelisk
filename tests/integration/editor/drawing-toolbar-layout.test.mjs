@@ -26,13 +26,13 @@ const READY = `(() => {
 })()`;
 
 const CANVAS_TOP = `(() => {
-  const block = document.querySelector('.drawing-block');
-  const surface = block?.querySelector('.drawing-surface');
+  const block = document.querySelector('.canvas-block');
+  const surface = block?.querySelector('.canvas-objects-stage');
   const globalOn = document.querySelector('.shell[data-global-toolbar="on"]') !== null;
   const rowToolbar = globalOn
-    ? document.querySelector('[data-global-toolbar-row] .bubble[aria-label="Drawing tools"]')
+    ? document.querySelector('[data-global-toolbar-row] .bubble[aria-label="Graphics"]')
     : null;
-  const inlineToolbar = block?.querySelector(':scope > .bubble.drawing-toolbar, :scope > .bubble');
+  const inlineToolbar = block?.querySelector(':scope > .canvas-toolbar-row .bubble, :scope .bubble[aria-label="Graphics"]');
   const selected = block.classList.contains('ProseMirror-selectednode');
   const rowActive = rowToolbar instanceof HTMLElement && rowToolbar.classList.contains('bubble--shown');
   const toolbar = rowActive
@@ -134,16 +134,48 @@ test(
       return true;
     })()`,
     );
+    const selected = await evaluate(client, CANVAS_TOP);
+    assert.ok(selected, 'graphics canvas is missing');
+    assert.equal(selected.toolbarDisplay, 'flex', 'graphics toolbar should be visible when the canvas is inserted');
+    const paragraphPoint = await evaluate(
+      client,
+      `(() => {
+      const para = document.querySelector('[data-region="page-editor"] p');
+      if (!para) return null;
+      const rect = para.getBoundingClientRect();
+      return { x: Math.round(rect.left + 12), y: Math.round(rect.top + Math.min(12, rect.height / 2)) };
+    })()`,
+    );
+    if (paragraphPoint) {
+      await focusPage(client);
+      await client.send('Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        x: paragraphPoint.x,
+        y: paragraphPoint.y,
+        button: 'left',
+        buttons: 1,
+        clickCount: 1,
+      });
+      await client.send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x: paragraphPoint.x,
+        y: paragraphPoint.y,
+        button: 'left',
+        buttons: 0,
+        clickCount: 1,
+      });
+      await sleep(200);
+    }
     const atRest = await evaluate(client, CANVAS_TOP);
-    assert.ok(atRest, 'drawing block is missing');
-    assert.equal(atRest.toolbarDisplay, 'none', 'toolbar should be hidden at rest');
-    assert.equal(atRest.focusWithin, false);
-    assert.equal(atRest.selectedNode, false, 'drawing block should not be selected at rest');
+    assert.ok(atRest, 'graphics canvas is missing at rest');
+    assert.equal(atRest.selectedNode, false, 'graphics canvas should not stay selected after a text click');
+    assert.equal(atRest.toolbarDisplay, 'none', 'graphics toolbar should hide when the canvas is not selected');
+    assert.equal(atRest.top, selected.top, 'canvas top should not move when the docked toolbar hides');
 
     const surfacePoint = await evaluate(
       client,
       `(() => {
-      const surface = document.querySelector('.drawing-block .drawing-surface');
+      const surface = document.querySelector('.canvas-block .canvas-objects-stage');
       if (!surface) return null;
       surface.scrollIntoView({ block: 'center', inline: 'nearest' });
       const rect = surface.getBoundingClientRect();
