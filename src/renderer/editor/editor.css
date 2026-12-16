@@ -422,23 +422,23 @@
 }
 
 .page-sheet li[data-level='1'] {
-  margin-inline-start: calc(var(--indent-step) * 1);
+  margin-inline-start: calc(var(--indent-step) * 1 - var(--space-xs) * var(--page-zoom, 1));
 }
 
 .page-sheet li[data-level='2'] {
-  margin-inline-start: calc(var(--indent-step) * 2);
+  margin-inline-start: calc(var(--indent-step) * 2 - var(--space-xs) * var(--page-zoom, 1));
 }
 
 .page-sheet li[data-level='3'] {
-  margin-inline-start: calc(var(--indent-step) * 3);
+  margin-inline-start: calc(var(--indent-step) * 3 - var(--space-xs) * var(--page-zoom, 1));
 }
 
 .page-sheet li[data-level='4'] {
-  margin-inline-start: calc(var(--indent-step) * 4);
+  margin-inline-start: calc(var(--indent-step) * 4 - var(--space-xs) * var(--page-zoom, 1));
 }
 
 .page-sheet li[data-level='5'] {
-  margin-inline-start: calc(var(--indent-step) * 5);
+  margin-inline-start: calc(var(--indent-step) * 5 - var(--space-xs) * var(--page-zoom, 1));
 }
 
 .page-sheet ol[data-list-style='numbered'] {

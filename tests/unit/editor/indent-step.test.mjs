@@ -40,14 +40,19 @@ test('the editor uses one indent-step token for list nesting', async () => {
   const format = (await readFile(path.join(root, 'src/renderer/editor/format/csp-format.css'), 'utf8')).replaceAll('\r\n', '\n');
   assert.match(tokens, new RegExp(`--indent-step:\\s*${INDENT_STEP_IN}in;`));
   assert.match(editor, /list-style-position: outside;[^}]*padding-inline-start:\s*1\.5em;/);
+  const bodyPadding = '--space-xs';
   for (let level = 1; level <= LIST_LEVEL_MAX; level += 1) {
     assert.match(
       editor,
       new RegExp(
-        String.raw`li\[data-level='${level}'\]\s*\{\s*margin-inline-start:\s*calc\(var\(--indent-step\)\s*\*\s*${level}\)`,
+        String.raw`li\[data-level='${level}'\]\s*\{\s*margin-inline-start:\s*calc\(var\(--indent-step\)\s*\*\s*${level}\s*-\s*var\(${bodyPadding}\)\s*\*\s*var\(--page-zoom,\s*1\)\)`,
       ),
     );
   }
+  assert.match(
+    editor,
+    /\.ProseMirror\.page-sheet\s*>\s*:is\(p,[\s\S]*padding:\s*calc\(var\(--space-xs\)\s*\*\s*var\(--page-zoom,\s*1\)\)/,
+  );
   assert.match(
     format,
     new RegExp(String.raw`\[data-indent-left="${INDENT_STEP_IN}"\]\[data-indent-first="0"\]\[data-indent-hanging="0"\] \{ padding-inline-start: ${INDENT_STEP_IN}in; \}`),
