@@ -48,6 +48,7 @@ import {
   measureCodeBlockLines,
   measureElementBand,
   measureTableRows,
+  segmentTallLineRects,
   structuredBlockType,
 } from './paginate-measure.js';
 
@@ -1069,7 +1070,6 @@ function measureBlock(
     }
   }
   const unitBlockPos = listRootPos !== null && listItemStartsBlock ? listRootPos : pos;
-  const rects = caretOnly ? [] : lineRects(dom);
   const limit = textAreaHeight(box);
   const blockRect = dom.getBoundingClientRect();
   const margins = blockMarginInsetsPx(dom);
@@ -1079,6 +1079,10 @@ function measureBlock(
     && node.type.name !== 'list_item'
     && node.type.name !== 'checklist_item'
     && listRootPos === null;
+  let rects = caretOnly ? [] : lineRects(dom);
+  if (!fitsOnePage && rects.length > 0) {
+    rects = segmentTallLineRects(rects, limit, heightScale, dom);
+  }
   if (rects.length === 0) {
     const rect = dom.getBoundingClientRect();
     if (caretOnly || rect.height <= 0) {
@@ -1096,16 +1100,21 @@ function measureBlock(
       applySheetChildMargins(view, blockIndex, raw, unitBlockPos, dom);
       return;
     }
-    raw.push({
-      kind: 'line',
-      pos: node.isTextblock ? contentStart : pos,
-      blockPos: unitBlockPos,
-      top: rect.top,
-      bottom: rect.bottom,
-      startsBlock: listRootPos === null ? true : listItemStartsBlock,
-      blockFitsOnePage: fitsOnePage,
-      blockHeight: fitsOnePage ? blockHeight : undefined,
-      spacerAtBlock: fitsOnePage ? true : undefined,
+    const tallBands = !fitsOnePage
+      ? segmentTallLineRects([rect], limit, heightScale, dom)
+      : [rect];
+    tallBands.forEach((band, index) => {
+      raw.push({
+        kind: 'line',
+        pos: node.isTextblock ? contentStart : pos,
+        blockPos: unitBlockPos,
+        top: band.top,
+        bottom: band.bottom,
+        startsBlock: listRootPos === null ? index === 0 : listItemStartsBlock && index === 0,
+        blockFitsOnePage: fitsOnePage && index === 0 ? true : undefined,
+        blockHeight: fitsOnePage && index === 0 ? blockHeight : undefined,
+        spacerAtBlock: fitsOnePage && index === 0 ? true : undefined,
+      });
     });
     applySheetChildMargins(view, blockIndex, raw, unitBlockPos, dom);
     return;
