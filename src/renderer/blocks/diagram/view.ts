@@ -146,17 +146,14 @@ class MermaidDiagramView implements NodeView {
           height: diagramFrameHeightPx(diagram),
         };
       },
-      onPreview: (size) => {
-        this.contentFrame.style.width = `min(${size.width}px, 100%)`;
-        this.contentFrame.style.height = `${size.height}px`;
-      },
       onCommit: (size) => {
         updateDiagramFrameSizeCommand(size.width, size.height)(
           this.view.state,
           this.view.dispatch.bind(this.view),
         );
       },
-      cornerLocksAspect: false,
+      aspectMode: 'structured-free',
+      columnSnapHost: this.dom,
     });
     this.setMode('display');
     this.render(node);

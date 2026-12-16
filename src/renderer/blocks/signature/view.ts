@@ -49,8 +49,6 @@ export class SignatureBlockView implements NodeView {
 
   private detachFrameResize: (() => void) | null = null;
 
-  private liveWidthIn = DEFAULT_SIGNATURE_WIDTH;
-
   private liveHeightIn: number | null = null;
 
   private displayedSha256: string | null = null;
@@ -106,13 +104,6 @@ export class SignatureBlockView implements NodeView {
           height: heightIn * pxPerIn(),
         };
       },
-      onPreview: (size) => {
-        const px = pxPerIn();
-        this.liveWidthIn = size.width / px;
-        this.liveHeightIn = size.height / px;
-        this.wrap.style.width = zoomedInches(this.liveWidthIn);
-        this.figure.style.height = zoomedInches(this.liveHeightIn);
-      },
       onCommit: (size) => {
         const px = pxPerIn();
         this.liveHeightIn = null;
@@ -121,7 +112,8 @@ export class SignatureBlockView implements NodeView {
           this.view.dispatch.bind(this.view),
         );
       },
-      cornerLocksAspect: false,
+      aspectMode: 'media-default',
+      columnSnapHost: this.dom,
     });
     this.dom.addEventListener(
       'mousedown',
@@ -191,7 +183,6 @@ export class SignatureBlockView implements NodeView {
       return;
     }
     applyStructuredBlockLayoutStyles(this.dom, { align: signature.align });
-    this.liveWidthIn = signature.width;
     this.wrap.style.width = zoomedInches(signature.width);
     const asset = activeImageStore().get(signature.sha256);
     const heightIn = signature.height ?? (asset !== undefined && asset.pixelWidth > 0
