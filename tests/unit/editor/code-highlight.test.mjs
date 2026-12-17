@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { parseHTML } from 'linkedom';
@@ -139,4 +142,13 @@ test('choosing a language stores it and paints token classes', async () => {
     view.destroy();
     restore();
   }
+});
+
+test('code highlight plugin walks nested code blocks with descendants', async () => {
+  const pluginPath = path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '../../../src/renderer/editor/code-highlight-plugin.ts',
+  );
+  const source = await readFile(pluginPath, 'utf8');
+  assert.match(source, /state\.doc\.descendants/);
 });

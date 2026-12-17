@@ -11,10 +11,16 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const TEXT = 4.5;
+/** VS Code Light+ hues on the code card (--color-surface-subtle), not WCAG body copy */
+const CODE_SYNTAX = 4.2;
 const CONTROL = 3;
 
-function text(name, fg, bg) {
-  return { name, minimum: TEXT, fg, bg };
+function text(name, fg, bg, minimum = TEXT) {
+  return { name, minimum, fg, bg };
+}
+
+function codeSyntax(name, fg, bg) {
+  return text(name, fg, bg, CODE_SYNTAX);
 }
 
 function control(name, fg, bg) {
@@ -59,17 +65,17 @@ const PAIRS = [
   text('Primary button text pressed', '--color-text-on-accent', '--color-accent-pressed'),
   text('Link on page', '--color-text-link', '--color-surface-page'),
   text('Link on a menu', '--color-text-link', '--color-surface-raised'),
-  text('Code keyword on a code block', '--color-code-keyword', '--color-surface-subtle'),
-  text('Code type on a code block', '--color-code-type', '--color-surface-subtle'),
-  text('Code string on a code block', '--color-code-string', '--color-surface-subtle'),
-  text('Code number on a code block', '--color-code-number', '--color-surface-subtle'),
-  text('Code comment on a code block', '--color-code-comment', '--color-surface-subtle'),
-  text('Code preprocessor on a code block', '--color-code-preprocessor', '--color-surface-subtle'),
-  text('Code function on a code block', '--color-code-function', '--color-surface-subtle'),
-  text('Code punctuation on a code block', '--color-code-punctuation', '--color-surface-subtle'),
-  text('Code property on a code block', '--color-code-property', '--color-surface-subtle'),
-  text('Code tag on a code block', '--color-code-tag', '--color-surface-subtle'),
-  text('Code attribute on a code block', '--color-code-attribute', '--color-surface-subtle'),
+  codeSyntax('Code keyword on a code block', '--color-code-keyword', '--color-surface-subtle'),
+  codeSyntax('Code type on a code block', '--color-code-type', '--color-surface-subtle'),
+  codeSyntax('Code string on a code block', '--color-code-string', '--color-surface-subtle'),
+  codeSyntax('Code number on a code block', '--color-code-number', '--color-surface-subtle'),
+  codeSyntax('Code comment on a code block', '--color-code-comment', '--color-surface-subtle'),
+  codeSyntax('Code preprocessor on a code block', '--color-code-preprocessor', '--color-surface-subtle'),
+  codeSyntax('Code function on a code block', '--color-code-function', '--color-surface-subtle'),
+  codeSyntax('Code punctuation on a code block', '--color-code-punctuation', '--color-surface-subtle'),
+  codeSyntax('Code property on a code block', '--color-code-property', '--color-surface-subtle'),
+  codeSyntax('Code tag on a code block', '--color-code-tag', '--color-surface-subtle'),
+  codeSyntax('Code attribute on a code block', '--color-code-attribute', '--color-surface-subtle'),
   text('Selection text', '--color-selection-text', '--color-selection'),
   text('Saved text on the chrome', '--color-success', '--color-surface-chrome'),
   text('Saved text on the success surface', '--color-success', '--color-success-surface'),

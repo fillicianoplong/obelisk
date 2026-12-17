@@ -1,16 +1,18 @@
 import type { CodeTokenKind } from '../code/highlight.js';
 
 export const EXPORT_CODE_FONT = 'Consolas';
+
+/** VS Code Light+ token hex (no #) for clipboard HTML and Word export */
 export const EXPORT_CODE_COLORS: Record<CodeTokenKind, string> = {
-  keyword: '8F1FB0',
-  type: '116E85',
+  keyword: '0000FF',
+  type: '267F99',
   string: 'A31515',
-  number: '0B6B45',
-  comment: '55754A',
-  preprocessor: '8A5A00',
-  function: '6E551F',
-  punctuation: '5B6574',
-  property: '0B5CAD',
-  tag: '0B4FA8',
-  attribute: '0B6A8A',
+  number: '098658',
+  comment: '008000',
+  preprocessor: 'AF00DB',
+  function: '795E26',
+  punctuation: '3B3B3B',
+  property: '001080',
+  tag: '800000',
+  attribute: 'E50000',
 };
