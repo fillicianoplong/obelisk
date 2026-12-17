@@ -1,7 +1,11 @@
 import type { Node as ProseNode } from 'prosemirror-model';
 import { NodeSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
-import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
+import {
+  attachComplexBlockHeightResize,
+  COMPLEX_BLOCK_MIN_HEIGHT_PX,
+} from '../structured/frame-resize-handles.js';
+import { clampComplexBlockHeightPx } from '../structured/block-resize.js';
 import { structuredColumnWidthPx } from '../structured/content-width.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
 import { enterAfterSelectedBlockCommand } from '../../editor/structured-block-caret.js';
@@ -21,8 +25,7 @@ import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { bubbleLayoutPaused } from '../bubble/bubble-pointer-lock.js';
-import { globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
-import { presentFloatingBlockBubble } from '../bubble/floating-block-bubble.js';
+import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { scheduleFrame } from '../bubble/schedule-frame.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { CanvasGraphicsToolbar } from './toolbar.js';
@@ -32,7 +35,6 @@ import './canvas.css';
 import '../structured/structured-frame.css';
 import '../bubble/bubble.css';
 
-const MIN_SIZE = 120;
 const MAX_SIZE = 8000;
 
 type Body = NonNullable<ReturnType<typeof parseCanvasPayload>>;
@@ -60,13 +62,7 @@ export class CanvasBlockView implements NodeView {
 
   private repairQueued = false;
 
-  private liveW = 0;
-
   private liveH = 0;
-
-  private liveOffsetTop = 0;
-
-  private liveOffsetLeft = 0;
 
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
@@ -112,46 +108,25 @@ export class CanvasBlockView implements NodeView {
     });
     this.toolbarRoot.append(this.toolbar.root);
 
-    this.detachFrameResize = attachStructuredFrameResize({
+    this.detachFrameResize = attachComplexBlockHeightResize({
       host: this.frameHost,
-      minWidth: MIN_SIZE,
-      maxWidth: MAX_SIZE,
-      minHeight: MIN_SIZE,
+      columnSnapHost: this.dom,
+      columnWidthFallbackPx: DEFAULT_DRAWING_WIDTH,
+      minHeight: COMPLEX_BLOCK_MIN_HEIGHT_PX,
       maxHeight: MAX_SIZE,
-      readSize: () => {
+      readHeight: () => {
         const body = this.bodyFromNode();
-        return {
-          width: body?.width ?? this.liveW,
-          height: body?.height ?? this.liveH,
-          offsetTop: this.liveOffsetTop,
-          offsetLeft: this.liveOffsetLeft,
-        };
+        const height = body?.height ?? this.liveH;
+        return clampComplexBlockHeightPx(height > 0 ? height : COMPLEX_BLOCK_MIN_HEIGHT_PX, MAX_SIZE);
       },
-      onPreview: (size) => {
-        this.liveW = size.width;
-        this.liveH = size.height;
-        this.liveOffsetTop = size.offsetTop ?? 0;
-        this.liveOffsetLeft = size.offsetLeft ?? 0;
-        this.frameHost.style.setProperty('--canvas-frame-width', `${size.width}px`);
-        this.frameHost.style.setProperty('--canvas-frame-height', `${size.height}px`);
-        this.frameHost.style.marginTop = this.liveOffsetTop !== 0 ? `${this.liveOffsetTop}px` : '';
-        this.frameHost.style.marginLeft = this.liveOffsetLeft !== 0 ? `${this.liveOffsetLeft}px` : '';
-      },
-      onCommit: (size) => {
+      onCommit: (height, columnWidth) => {
         const body = this.bodyFromNode();
         if (body === null) {
           return;
         }
-        this.liveOffsetTop = 0;
-        this.liveOffsetLeft = 0;
-        this.frameHost.style.marginTop = '';
-        this.frameHost.style.marginLeft = '';
-        const framed = { ...resizeCanvasFrame(body, size.width, size.height), id: body.id };
-        this.commitBody(framed);
-        this.stage.sync(framed, this.node);
+        this.liveH = height;
+        this.commitBody({ ...resizeCanvasFrame(body, columnWidth, height), id: body.id });
       },
-      cornerLocksAspect: false,
-      columnMaxWidthPx: () => structuredColumnWidthPx(this.dom, DEFAULT_DRAWING_WIDTH),
     });
 
     this.bindSelect();
@@ -227,18 +202,15 @@ export class CanvasBlockView implements NodeView {
       return;
     }
     applyStructuredBlockLayoutStyles(this.dom, { align: undefined, indents: undefined });
-    this.liveW = body.width;
     this.liveH = body.height;
-    this.liveOffsetTop = 0;
-    this.liveOffsetLeft = 0;
     this.frameHost.style.setProperty('--canvas-frame-width', `${body.width}px`);
     this.frameHost.style.setProperty('--canvas-frame-height', `${body.height}px`);
     this.frameHost.style.marginTop = '';
     this.frameHost.style.marginLeft = '';
     const columnPx = structuredColumnWidthPx(this.dom, DEFAULT_DRAWING_WIDTH);
-    if (body.width < columnPx - 4 && body.objects.length === 0) {
-      const nextWidth = Math.min(MAX_SIZE, columnPx);
-      body = { ...body, width: nextWidth, id: body.id };
+    const safeHeight = clampComplexBlockHeightPx(body.height, MAX_SIZE);
+    if (body.width !== columnPx || body.height !== safeHeight) {
+      body = { ...resizeCanvasFrame(body, columnPx, safeHeight), id: body.id };
     }
     this.stage.sync(body, node);
     this.toolbar.syncMode();
@@ -366,7 +338,7 @@ export class CanvasBlockView implements NodeView {
     this.toolbar.root.classList.add('bubble--shown');
     const doc = this.view.dom.ownerDocument;
     if (globalToolbarEnabled(doc)) {
-      presentFloatingBlockBubble(this.toolbar.bubble, this.dom);
+      dockBubbleRoot(this.toolbar.bubble.root);
       scheduleFrame(doc, () => this.toolbar.bubble.layout());
     }
     syncGlobalBlockToolbar(this.view);
