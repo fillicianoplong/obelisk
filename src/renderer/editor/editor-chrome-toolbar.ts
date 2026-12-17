@@ -122,6 +122,9 @@ export function diagramBlockSelected(view: EditorView): boolean {
   if (active instanceof Element) {
     const block = active.closest('.diagram-block');
     if (block instanceof HTMLElement && block.contains(active)) {
+      if (active.closest('.diagram-inline-text') !== null) {
+        return true;
+      }
       if (block.classList.contains('diagram-shape-embedded') || block.closest('.canvas-block') !== null) {
         return false;
       }

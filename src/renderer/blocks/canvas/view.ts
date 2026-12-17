@@ -268,6 +268,12 @@ export class CanvasBlockView implements NodeView {
       if (event.button !== 0 || bubbleInteractionTarget(event.target)) {
         return;
       }
+      if (this.stage.isDiagramTextEditing()) {
+        return;
+      }
+      if (event.target instanceof HTMLElement && event.target.closest('.canvas-objects-stage') !== null) {
+        return;
+      }
       if (event.target instanceof HTMLElement && event.target.closest('.structured-frame-handle') !== null) {
         return;
       }
@@ -355,9 +361,34 @@ export class CanvasBlockView implements NodeView {
 
   stopEvent(event: Event): boolean {
     if (event instanceof KeyboardEvent) {
+      if (this.stage.isDiagramTextEditing()) {
+        return true;
+      }
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest('.canvas-inline-text') !== null) {
+        return true;
+      }
+      if (this.dom.classList.contains('ProseMirror-selectednode')) {
+        const key = event.key;
+        if (
+          key === 'Delete'
+          || key === 'Backspace'
+          || (key === 'Enter' && !event.shiftKey)
+          || key === 'ArrowUp'
+          || key === 'ArrowDown'
+          || key === 'ArrowLeft'
+          || key === 'ArrowRight'
+        ) {
+          return true;
+        }
+      }
       return false;
     }
-    return bubbleInteractionTarget(event.target);
+    if (bubbleInteractionTarget(event.target)) {
+      return true;
+    }
+    const target = event.target;
+    return target instanceof Node && this.dom.contains(target);
   }
 
   destroy(): void {

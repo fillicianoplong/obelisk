@@ -40,6 +40,9 @@ export interface CanvasShapeObject {
 export interface CanvasConnectorObject {
   kind: 'connector';
   id: string;
+  /** When set with `to`, endpoints anchor to shape boundaries and move with shapes. */
+  from?: string;
+  to?: string;
   x1: number;
   y1: number;
   x2: number;

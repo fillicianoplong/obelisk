@@ -116,6 +116,11 @@ test('one canvas surface keeps every tool and selects the top of a shape', { tim
     return toolbar?.getAttribute('aria-label') ?? null;
   })()`);
   assert.equal(rectTool, 'Graphics');
+  const selectButtons = await evaluate(client, `(() => {
+    const toolbar = document.querySelector('[data-global-toolbar-row] .bubble[aria-label="Graphics"].bubble--shown');
+    return toolbar ? toolbar.querySelectorAll('button[aria-label="Select"]').length : null;
+  })()`);
+  assert.equal(selectButtons, 1, 'graphics toolbar should expose one Select control');
   const box = (xRatio, yRatio) => ({
     x: Math.round(stage.x + stage.width * xRatio),
     y: Math.round(stage.y + stage.height * yRatio),
