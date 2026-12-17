@@ -4,7 +4,6 @@ import type { EditorView, NodeView } from 'prosemirror-view';
 import { formatDiagramRenderError } from '../../../shared/diagram/error-message.js';
 import {
   DIAGRAM_CANVAS_MAX,
-  DIAGRAM_CANVAS_MIN,
   DIAGRAM_CANVAS_WIDTH,
 } from '../../../shared/diagram/shape-model.js';
 import { screenDiagramRenderTarget } from '../../../shared/diagram/render-target.js';
@@ -12,13 +11,16 @@ import { renderDiagramSource } from './render.js';
 import { registerDiagramRepaint } from './theme-sync.js';
 import { blockStartPos } from '../table/position.js';
 import { stringifyPayload } from '../structured/payload.js';
-import { diagramFrameHeightPx, diagramFrameWidthPx, parseDiagramPayload } from './document.js';
-import { updateDiagramFrameSizeCommand } from './commands.js';
+import { diagramFrameHeightPx, parseDiagramPayload } from './document.js';
+import { updateDiagramComplexHeightCommand } from './commands.js';
 import { ShapeDiagramSession } from './canvas-editor.js';
 import { DiagramBubble } from './diagram-bubble.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
-import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
-import { structuredColumnWidthPx } from '../structured/content-width.js';
+import {
+  attachComplexBlockHeightResize,
+  COMPLEX_BLOCK_MIN_HEIGHT_PX,
+} from '../structured/frame-resize-handles.js';
+import { clampComplexBlockHeightPx } from '../structured/block-resize.js';
 import { globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { presentFloatingBlockBubble } from '../bubble/floating-block-bubble.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
@@ -135,31 +137,22 @@ class MermaidDiagramView implements NodeView {
     this.contentFrame.append(this.preview, this.errorBox);
     this.dom.append(this.bubble.toolbar.root, this.source, this.contentFrame);
     this.bubble.bindHost(this.dom);
-    this.detachFrameResize = attachStructuredFrameResize({
+    this.detachFrameResize = attachComplexBlockHeightResize({
       host: this.contentFrame,
-      minWidth: DIAGRAM_CANVAS_MIN,
-      maxWidth: DIAGRAM_CANVAS_MAX,
-      minHeight: DIAGRAM_CANVAS_MIN,
+      columnSnapHost: this.dom,
+      columnWidthFallbackPx: DIAGRAM_CANVAS_WIDTH,
+      minHeight: COMPLEX_BLOCK_MIN_HEIGHT_PX,
       maxHeight: DIAGRAM_CANVAS_MAX,
-      readSize: () => {
+      readHeight: () => {
         const diagram = parseDiagramPayload(this.node.attrs) ?? { source: '', canvas: null };
-        return {
-          width: diagramFrameWidthPx(diagram),
-          height: diagramFrameHeightPx(diagram),
-        };
+        return clampComplexBlockHeightPx(diagramFrameHeightPx(diagram), DIAGRAM_CANVAS_MAX);
       },
-      onPreview: (size) => {
-        this.contentFrame.style.width = `min(${size.width}px, 100%)`;
-        this.contentFrame.style.height = `${size.height}px`;
-      },
-      onCommit: (size) => {
-        updateDiagramFrameSizeCommand(size.width, size.height)(
+      onCommit: (height, columnWidth) => {
+        updateDiagramComplexHeightCommand(height, columnWidth)(
           this.view.state,
           this.view.dispatch.bind(this.view),
         );
       },
-      cornerLocksAspect: false,
-      columnMaxWidthPx: () => structuredColumnWidthPx(this.dom, DIAGRAM_CANVAS_MAX),
     });
     this.setMode('display');
     this.render(node);
@@ -397,9 +390,10 @@ class MermaidDiagramView implements NodeView {
       align: diagram?.align,
       indents: diagram?.indents,
     });
-    const frameWidth = diagram !== null ? diagramFrameWidthPx(diagram) : DIAGRAM_CANVAS_WIDTH;
-    const frameHeight = diagram !== null ? diagramFrameHeightPx(diagram) : Math.round(DIAGRAM_CANVAS_WIDTH * 0.55);
-    this.contentFrame.style.width = `min(${frameWidth}px, 100%)`;
+    const frameHeight = diagram !== null
+      ? clampComplexBlockHeightPx(diagramFrameHeightPx(diagram), DIAGRAM_CANVAS_MAX)
+      : Math.max(COMPLEX_BLOCK_MIN_HEIGHT_PX, Math.round(DIAGRAM_CANVAS_WIDTH * 0.55));
+    this.contentFrame.style.width = '100%';
     this.contentFrame.style.height = `${frameHeight}px`;
     const source = diagram?.source ?? '';
     if (this.source.value !== source) {

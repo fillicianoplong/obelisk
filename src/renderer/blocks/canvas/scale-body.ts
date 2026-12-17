@@ -29,12 +29,16 @@ function scaleObject(object: CanvasObject, sx: number, sy: number): CanvasObject
   };
 }
 
-/** Frame resize only: objects keep document coordinates (crop or pad like a drawing canvas). */
+/** Change canvas frame dimensions without scaling objects (Word-style crop/expand). */
 export function resizeCanvasFrame(body: CanvasBlockBody, nextWidth: number, nextHeight: number): CanvasBlockBody {
   if (body.width === nextWidth && body.height === nextHeight) {
     return body;
   }
-  return { ...body, width: nextWidth, height: nextHeight };
+  return {
+    ...body,
+    width: nextWidth,
+    height: nextHeight,
+  };
 }
 
 export function scaleCanvasBody(body: CanvasBlockBody, nextWidth: number, nextHeight: number): CanvasBlockBody {

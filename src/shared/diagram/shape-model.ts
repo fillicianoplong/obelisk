@@ -130,6 +130,24 @@ export function emptyDiagramCanvas(): DiagramCanvas {
   };
 }
 
+/** Change diagram canvas dimensions without moving or scaling shapes. */
+export function resizeDiagramCanvasFrame(
+  canvas: DiagramCanvas,
+  nextWidth: number,
+  nextHeight: number,
+): DiagramCanvas {
+  const width = clamp(Math.round(nextWidth), DIAGRAM_CANVAS_MIN, DIAGRAM_CANVAS_MAX);
+  const height = clamp(Math.round(nextHeight), DIAGRAM_CANVAS_MIN, DIAGRAM_CANVAS_MAX);
+  if (width === canvas.width && height === canvas.height) {
+    return canvas;
+  }
+  return {
+    ...canvas,
+    width,
+    height,
+  };
+}
+
 /** Uniform scale of a shape canvas when the block frame is resized. */
 export function scaleDiagramCanvasBox(
   canvas: DiagramCanvas,
