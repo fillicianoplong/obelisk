@@ -36,6 +36,7 @@ import {
   type DiagramShape,
   type ShapeKind,
 } from '../../../shared/diagram/shape-model.js';
+import { appendConnectorLabelPill } from './connector-label-svg.js';
 import { blockGapCaretAfterBlock, clearBlockGapCaret } from '../../editor/block-gap-caret.js';
 import { enterAfterSelectedBlockCommand } from '../../editor/structured-block-caret.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
@@ -309,6 +310,11 @@ export class ShapeDiagramSession {
       }
       this.activate();
     };
+    this.dom.addEventListener('mousedown', (event) => {
+      if (event.button === 0 && event.target instanceof HTMLElement && event.target.closest('.diagram-canvas-host') !== null) {
+        event.stopPropagation();
+      }
+    }, true);
     this.dom.addEventListener('mousedown', onBlockMouse, true);
     view.dom.addEventListener('keydown', this.onKeyDown, true);
     this.render();
@@ -1008,18 +1014,33 @@ export class ShapeDiagramSession {
       line.setAttribute('marker-start', `url(#${this.markerId})`);
     }
     group.append(line);
-    if (connector.label.length > 0) {
-      const text = document.createElementNS(SVG_NS, 'text');
-      text.setAttribute('x', String(geometry.labelX));
-      text.setAttribute('y', String(geometry.labelY));
-      text.setAttribute('fill', connector.stroke);
-      text.setAttribute('font-size', '13');
-      text.setAttribute('text-anchor', 'middle');
-      text.setAttribute('dominant-baseline', 'middle');
-      text.textContent = connector.label;
-      group.append(text);
+    const labelText = this.connectorLabelText(connector);
+    if (labelText.length > 0) {
+      appendConnectorLabelPill(
+        group,
+        geometry.labelX,
+        geometry.labelY,
+        labelText,
+        connector.stroke,
+        this.diagramSurfaceColor(),
+      );
     }
     return group;
+  }
+
+  private connectorLabelText(connector: DiagramConnector): string {
+    if (this.textTarget?.kind === 'connector' && this.textTarget.id === connector.id) {
+      return this.textEditor.value;
+    }
+    return connector.label;
+  }
+
+  private diagramSurfaceColor(): string {
+    const value = this.dom.ownerDocument.defaultView
+      ?.getComputedStyle(this.dom)
+      .getPropertyValue('--color-surface-page');
+    const trimmed = value?.trim();
+    return trimmed !== undefined && trimmed.length > 0 ? trimmed : '#ffffff';
   }
 
   private shapeLabelText(shape: DiagramShape): string {

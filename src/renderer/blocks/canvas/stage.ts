@@ -21,6 +21,14 @@ import { requestShellCommand } from '../../editor/editor-command-event.js';
 import type { DiagramTool, ShapeDiagramBubbleCallbacks } from '../diagram/diagram-bubble.js';
 import { DIAGRAM_FILL, DIAGRAM_STROKE, DIAGRAM_TEXT } from '../../../shared/diagram/shape-model.js';
 import { imageBytesFromTransfer, transferHasImage } from '../image/placeholder-ui.js';
+import {
+  autobindCanvasConnector,
+  connectCanvasShapes,
+  reconcileCanvasConnectors,
+  resolveCanvasConnector,
+  setCanvasConnectorLabel,
+  shapeAtCanvasPoint,
+} from '../../../shared/canvas/connector-geometry.js';
 import { addCanvasObject, canvasImageObject, moveCanvasObject } from './placement.js';
 import { rememberCanvasSelection } from './selection.js';
 import {
@@ -28,9 +36,12 @@ import {
   attachCanvasObjectBox,
   type CanvasObjectBox,
 } from './object-box.js';
+import { appendConnectorLabelPill } from '../diagram/connector-label-svg.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MIN_SHAPE = 8;
+
+type CanvasTextTarget = { kind: 'shape' | 'text' | 'connector'; id: string };
 
 type Body = CanvasBlockBody & { id: string };
 
@@ -77,7 +88,9 @@ export class CanvasStage {
     width: DEFAULT_PEN_SIZE,
   };
 
-  private textTarget: string | null = null;
+  private textTarget: CanvasTextTarget | null = null;
+
+  private readonly objectDragPreview = new Map<string, CanvasObject>();
 
   private canvasW = 0;
 
@@ -121,13 +134,26 @@ export class CanvasStage {
     });
     this.textEditor.addEventListener('beforeinput', (event) => event.stopPropagation());
     this.textEditor.addEventListener('input', () => {
-      if (this.textTarget !== null) {
-        this.repaintShapeLabel(this.textTarget);
+      if (this.textTarget === null) {
+        return;
       }
+      if (this.textTarget.kind === 'connector') {
+        const body = this.options.readBody();
+        if (body !== null) {
+          this.paintScene(body);
+        }
+        return;
+      }
+      this.repaintShapeLabel(this.textTarget.id);
     });
     this.textEditor.addEventListener('blur', () => this.scheduleTextBlurCommit());
     this.stage.append(this.svg, this.selectionLayer, this.marquee, this.textEditor);
     this.options.frameHost.append(this.stage);
+    this.stage.addEventListener('mousedown', (event) => {
+      if (event.button === 0) {
+        event.stopPropagation();
+      }
+    }, true);
     this.stage.addEventListener('pointerdown', (event) => this.onPointerDown(event));
     this.stage.addEventListener('dblclick', (event) => this.onDoubleClick(event));
     this.bindImageDrop();
@@ -267,9 +293,10 @@ export class CanvasStage {
     const doc = this.svg.ownerDocument;
     this.svg.replaceChildren();
     const dark = pageThemeIsDark(doc);
+    const paintedObjects = this.objectsForPaint(body);
     for (const object of body.objects) {
-      const painted = this.objectForPaint(object);
-      const node = this.paintObject(doc, painted, dark);
+      const painted = paintedObjects.find((entry) => entry.id === object.id) ?? object;
+      const node = this.paintObject(doc, painted, dark, body, paintedObjects);
       if (node !== null) {
         node.setAttribute('data-object-id', object.id);
         this.svg.append(node);
@@ -277,7 +304,31 @@ export class CanvasStage {
     }
   }
 
-  private paintObject(doc: Document, object: CanvasObject, dark: boolean): SVGElement | null {
+  private objectsForPaint(body: Body): CanvasObject[] {
+    return body.objects.map((object) => {
+      const dragged = this.objectDragPreview.get(object.id);
+      if (dragged !== undefined) {
+        return dragged;
+      }
+      return this.objectForPaint(object);
+    });
+  }
+
+  private canvasSurfaceColor(): string {
+    const value = this.stage.ownerDocument.defaultView
+      ?.getComputedStyle(this.stage)
+      .getPropertyValue('--color-surface-page');
+    const trimmed = value?.trim();
+    return trimmed !== undefined && trimmed.length > 0 ? trimmed : '#ffffff';
+  }
+
+  private paintObject(
+    doc: Document,
+    object: CanvasObject,
+    dark: boolean,
+    body: Body,
+    paintedObjects: CanvasObject[],
+  ): SVGElement | null {
     if (object.kind === 'stroke') {
       const path = doc.createElementNS(SVG_NS, 'polyline');
       path.setAttribute('points', object.points.map((point) => `${point.x},${point.y}`).join(' '));
@@ -292,24 +343,22 @@ export class CanvasStage {
       return path;
     }
     if (object.kind === 'connector') {
+      const geometry = resolveCanvasConnector(body, object, paintedObjects);
       const group = doc.createElementNS(SVG_NS, 'g');
       const line = doc.createElementNS(SVG_NS, 'line');
-      line.setAttribute('x1', String(object.x1));
-      line.setAttribute('y1', String(object.y1));
-      line.setAttribute('x2', String(object.x2));
-      line.setAttribute('y2', String(object.y2));
+      line.setAttribute('x1', String(geometry.x1));
+      line.setAttribute('y1', String(geometry.y1));
+      line.setAttribute('x2', String(geometry.x2));
+      line.setAttribute('y2', String(geometry.y2));
       const shown = strokeDisplayColor(object.stroke, dark);
       line.setAttribute('stroke', shown);
       line.setAttribute('stroke-width', String(object.strokeWidth));
       group.append(line);
-      if (object.label.length > 0) {
-        const label = doc.createElementNS(SVG_NS, 'text');
-        label.setAttribute('x', String((object.x1 + object.x2) / 2));
-        label.setAttribute('y', String((object.y1 + object.y2) / 2));
-        label.setAttribute('text-anchor', 'middle');
-        label.setAttribute('fill', shown);
-        label.textContent = object.label;
-        group.append(label);
+      const labelText = this.textTarget?.kind === 'connector' && this.textTarget.id === object.id
+        ? this.textEditor.value
+        : object.label;
+      if (labelText.length > 0) {
+        appendConnectorLabelPill(group, geometry.labelX, geometry.labelY, labelText, shown, this.canvasSurfaceColor());
       }
       return group;
     }
@@ -463,7 +512,8 @@ export class CanvasStage {
         height: box.height,
       };
     });
-    this.options.onCommit({ ...body, width: body.width, height: body.height, objects });
+    const next = reconcileCanvasConnectors({ ...body, width: body.width, height: body.height, objects }, objects);
+    this.options.onCommit(next);
     const refreshed = this.options.readBody();
     if (refreshed !== null) {
       this.paintScene(refreshed);
@@ -521,16 +571,25 @@ export class CanvasStage {
     if (body === null) {
       return null;
     }
+    const paintedObjects = this.objectsForPaint(body);
     for (let index = body.objects.length - 1; index >= 0; index -= 1) {
       const object = body.objects[index];
-      if (object !== undefined && this.contains(object, point)) {
-        return object;
+      const painted = object === undefined
+        ? undefined
+        : paintedObjects.find((entry) => entry.id === object.id) ?? object;
+      if (painted !== undefined && this.contains(painted, point, body, paintedObjects)) {
+        return painted;
       }
     }
     return null;
   }
 
-  private contains(object: CanvasObject, point: CanvasPoint): boolean {
+  private contains(
+    object: CanvasObject,
+    point: CanvasPoint,
+    body: Body,
+    paintedObjects: CanvasObject[],
+  ): boolean {
     if (object.kind === 'stroke') {
       const slop = Math.max(6, object.width);
       for (let index = 1; index < object.points.length; index += 1) {
@@ -544,7 +603,12 @@ export class CanvasStage {
       return only !== undefined && Math.hypot(point.x - only.x, point.y - only.y) <= slop;
     }
     if (object.kind === 'connector') {
-      return distanceToSegment(point, { x: object.x1, y: object.y1 }, { x: object.x2, y: object.y2 }) <= 8;
+      const geometry = resolveCanvasConnector(body, object, paintedObjects);
+      return distanceToSegment(
+        point,
+        { x: geometry.x1, y: geometry.y1 },
+        { x: geometry.x2, y: geometry.y2 },
+      ) <= 8;
     }
     return point.x >= object.x && point.x <= object.x + object.width
       && point.y >= object.y && point.y <= object.y + object.height;
@@ -557,6 +621,8 @@ export class CanvasStage {
     if (event.detail > 1) {
       return;
     }
+    event.preventDefault();
+    event.stopPropagation();
     const point = this.pointer(event);
     this.options.onActivate?.();
     if (this.mode === 'ink') {
@@ -599,9 +665,11 @@ export class CanvasStage {
       return;
     }
     if (hit.kind === 'shape' || hit.kind === 'text') {
-      event.preventDefault();
-      event.stopPropagation();
       this.openTextEditor(hit);
+      return;
+    }
+    if (hit.kind === 'connector') {
+      this.openConnectorLabelEditor(hit);
       return;
     }
     if (hit.kind === 'signature') {
@@ -611,7 +679,7 @@ export class CanvasStage {
   }
 
   private openTextEditor(object: CanvasShapeObject | CanvasTextObject): void {
-    this.textTarget = object.id;
+    this.textTarget = { kind: object.kind, id: object.id };
     this.textEditor.hidden = false;
     this.textEditor.style.left = `${object.x}px`;
     this.textEditor.style.top = `${object.y}px`;
@@ -621,6 +689,29 @@ export class CanvasStage {
     this.textEditor.focus();
     const end = this.textEditor.value.length;
     this.textEditor.setSelectionRange(end, end);
+  }
+
+  private openConnectorLabelEditor(connector: CanvasConnectorObject): void {
+    const body = this.options.readBody();
+    if (body === null) {
+      return;
+    }
+    const paintedObjects = this.objectsForPaint(body);
+    const geometry = resolveCanvasConnector(body, connector, paintedObjects);
+    this.textTarget = { kind: 'connector', id: connector.id };
+    this.textEditor.hidden = false;
+    this.textEditor.style.left = `${Math.max(0, geometry.labelX - 48)}px`;
+    this.textEditor.style.top = `${Math.max(0, geometry.labelY - 14)}px`;
+    this.textEditor.style.width = '96px';
+    this.textEditor.style.height = '28px';
+    this.textEditor.value = connector.label;
+    this.textEditor.focus();
+    const end = this.textEditor.value.length;
+    this.textEditor.setSelectionRange(end, end);
+    const refreshed = this.options.readBody();
+    if (refreshed !== null) {
+      this.paintScene(refreshed);
+    }
   }
 
   private scheduleTextBlurCommit(): void {
@@ -649,7 +740,11 @@ export class CanvasStage {
         return { ...object, ...preview.box };
       }
     }
-    if ((object.kind === 'shape' || object.kind === 'text') && this.textTarget === object.id) {
+    if (
+      (object.kind === 'shape' || object.kind === 'text')
+      && this.textTarget?.kind === object.kind
+      && this.textTarget.id === object.id
+    ) {
       return { ...object, text: this.textEditor.value };
     }
     return object;
@@ -675,22 +770,30 @@ export class CanvasStage {
   }
 
   private closeTextEditor(commit: boolean): void {
-    const id = this.textTarget;
-    if (id === null) {
+    const target = this.textTarget;
+    if (target === null) {
       return;
     }
     const value = this.textEditor.value;
     this.textTarget = null;
     this.textEditor.hidden = true;
     if (!commit) {
+      const body = this.options.readBody();
+      if (body !== null) {
+        this.paintScene(body);
+      }
       return;
     }
     const body = this.options.readBody();
     if (body === null) {
       return;
     }
+    if (target.kind === 'connector') {
+      this.options.onCommit(setCanvasConnectorLabel(body, target.id, value));
+      return;
+    }
     const objects = body.objects.map((object) => {
-      if (object.id !== id || (object.kind !== 'shape' && object.kind !== 'text')) {
+      if (object.id !== target.id || object.kind !== target.kind) {
         return object;
       }
       return { ...object, text: value.slice(0, 500) };
@@ -698,14 +801,41 @@ export class CanvasStage {
     this.options.onCommit({ ...body, objects });
   }
 
+  private bindPointerDrag(
+    event: PointerEvent,
+    onMove: (move: PointerEvent) => void,
+    onEnd: (end: PointerEvent) => void,
+  ): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const target = this.stage;
+    const move = (moveEvent: PointerEvent) => onMove(moveEvent);
+    const end = (endEvent: PointerEvent) => {
+      target.removeEventListener('pointermove', move);
+      target.removeEventListener('pointerup', end);
+      target.removeEventListener('pointercancel', end);
+      try {
+        target.releasePointerCapture(endEvent.pointerId);
+      } catch {
+        // ignore
+      }
+      onEnd(endEvent);
+    };
+    target.addEventListener('pointermove', move);
+    target.addEventListener('pointerup', end);
+    target.addEventListener('pointercancel', end);
+    try {
+      target.setPointerCapture(event.pointerId);
+    } catch {
+      // ignore
+    }
+  }
+
   private dragStroke(start: CanvasPoint, event: PointerEvent): void {
     const points = [start];
-    const onMove = (move: PointerEvent) => {
+    this.bindPointerDrag(event, (move) => {
       points.push(this.pointer(move));
-    };
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+    }, () => {
       if (points.length < 2) {
         return;
       }
@@ -723,10 +853,7 @@ export class CanvasStage {
       };
       this.selectedIds = [stroke.id];
       this.options.onCommit(addCanvasObject(body, stroke));
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    event.preventDefault();
+    });
   }
 
   private dragShape(start: CanvasPoint, event: PointerEvent, tool: ShapeKind): void {
@@ -743,13 +870,10 @@ export class CanvasStage {
       preview.setAttribute('width', String(box.width));
       preview.setAttribute('height', String(box.height));
     };
-    const onMove = (move: PointerEvent) => {
+    this.bindPointerDrag(event, (move) => {
       end = this.pointer(move);
       place();
-    };
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+    }, () => {
       preview.remove();
       const box = normalizedBox(start, end);
       if (box.width < MIN_SHAPE || box.height < MIN_SHAPE) {
@@ -786,14 +910,13 @@ export class CanvasStage {
         };
       this.selectedIds = [shape.id];
       this.options.onCommit(addCanvasObject(body, shape));
-    };
+    });
     place();
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    event.preventDefault();
   }
 
   private dragConnector(start: CanvasPoint, event: PointerEvent): void {
+    const bodyAtStart = this.options.readBody();
+    const fromShape = bodyAtStart === null ? null : shapeAtCanvasPoint(bodyAtStart, start);
     let end = start;
     const line = this.svg.ownerDocument.createElementNS(SVG_NS, 'line');
     line.setAttribute('stroke', this.colors.stroke);
@@ -805,19 +928,29 @@ export class CanvasStage {
       line.setAttribute('x2', String(end.x));
       line.setAttribute('y2', String(end.y));
     };
-    const onMove = (move: PointerEvent) => {
+    this.bindPointerDrag(event, (move) => {
       end = this.pointer(move);
       place();
-    };
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+    }, () => {
       line.remove();
       if (Math.hypot(end.x - start.x, end.y - start.y) < MIN_SHAPE) {
         return;
       }
       const body = this.options.readBody();
       if (body === null) {
+        return;
+      }
+      const toShape = shapeAtCanvasPoint(body, end);
+      if (fromShape !== null && toShape !== null && fromShape.id !== toShape.id) {
+        const id = newBlockId();
+        const linked = connectCanvasShapes(body, fromShape.id, toShape.id, {
+          id,
+          stroke: this.colors.stroke,
+          strokeWidth: this.connectorStyle.strokeWidth,
+          arrow: this.connectorStyle.arrow,
+        });
+        this.selectedIds = [id];
+        this.options.onCommit(linked);
         return;
       }
       const connector: CanvasConnectorObject = {
@@ -832,13 +965,11 @@ export class CanvasStage {
         strokeWidth: this.connectorStyle.strokeWidth,
         arrow: this.connectorStyle.arrow,
       };
-      this.selectedIds = [connector.id];
-      this.options.onCommit(addCanvasObject(body, connector));
-    };
+      const bound = autobindCanvasConnector(body, connector);
+      this.selectedIds = [bound.id];
+      this.options.onCommit(addCanvasObject(body, bound));
+    });
     place();
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    event.preventDefault();
   }
 
   private dragMarquee(start: CanvasPoint, event: PointerEvent): void {
@@ -851,13 +982,10 @@ export class CanvasStage {
       this.marquee.style.width = `${box.width}px`;
       this.marquee.style.height = `${box.height}px`;
     };
-    const onMove = (move: PointerEvent) => {
+    this.bindPointerDrag(event, (move) => {
       end = this.pointer(move);
       place();
-    };
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+    }, () => {
       this.marquee.hidden = true;
       const box = normalizedBox(start, end);
       if (box.width < 4 && box.height < 4) {
@@ -870,46 +998,53 @@ export class CanvasStage {
       const hits = body.objects.filter((object) => intersects(canvasItemBounds(object), box)).map((object) => object.id);
       this.selectedIds = event.shiftKey ? [...new Set([...this.selectedIds, ...hits])] : hits;
       this.paintSelection();
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    });
   }
 
   private dragMove(object: CanvasObject, start: CanvasPoint, event: PointerEvent): void {
     const origin = snapshot(object);
-    const onMove = (move: PointerEvent) => {
+    this.bindPointerDrag(event, (move) => {
       const point = this.pointer(move);
       this.previewMove(object.id, origin, point.x - start.x, point.y - start.y);
-    };
-    const onUp = (up: PointerEvent) => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+    }, (up) => {
       const point = this.pointer(up);
       this.commitMove(object.id, origin, point.x - start.x, point.y - start.y);
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    event.preventDefault();
+    });
   }
 
-  private previewMove(_id: string, origin: CanvasObject, dx: number, dy: number): void {
+  private previewMove(id: string, origin: CanvasObject, dx: number, dy: number): void {
     const moved = moveCanvasObject(origin, dx, dy, { width: this.canvasW, height: this.canvasH });
+    this.objectDragPreview.set(id, moved);
+    const body = this.options.readBody();
+    if (body !== null) {
+      this.paintScene(body);
+    }
     const bounds = canvasItemBounds(moved);
     const frame = this.selectionLayer.querySelector('.canvas-select-frame');
     if (frame instanceof HTMLElement && this.selectedIds.length === 1) {
       frame.style.left = `${bounds.x}px`;
       frame.style.top = `${bounds.y}px`;
+      frame.style.width = `${Math.max(bounds.width, 1)}px`;
+      frame.style.height = `${Math.max(bounds.height, 1)}px`;
     }
   }
 
   private commitMove(id: string, origin: CanvasObject, dx: number, dy: number): void {
     const body = this.options.readBody();
     if (body === null) {
+      this.objectDragPreview.clear();
       return;
     }
     const moved = moveCanvasObject(origin, dx, dy, body);
     const objects = body.objects.map((object) => (object.id === id ? moved : object));
-    this.options.onCommit({ ...body, width: body.width, height: body.height, objects });
+    this.objectDragPreview.clear();
+    const next = reconcileCanvasConnectors({ ...body, width: body.width, height: body.height, objects }, objects);
+    this.options.onCommit(next);
+    const refreshed = this.options.readBody();
+    if (refreshed !== null) {
+      this.paintScene(refreshed);
+      this.paintSelection();
+    }
   }
 
   private reorderSelected(delta: number): void {

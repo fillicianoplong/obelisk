@@ -300,6 +300,9 @@ export class CanvasBlockView implements NodeView {
       if (this.stage.isDiagramTextEditing()) {
         return;
       }
+      if (event.target instanceof HTMLElement && event.target.closest('.canvas-objects-stage') !== null) {
+        return;
+      }
       if (event.target instanceof HTMLElement && event.target.closest('.structured-frame-handle') !== null) {
         return;
       }
