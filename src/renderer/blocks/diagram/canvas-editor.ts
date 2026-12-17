@@ -36,6 +36,7 @@ import {
   type DiagramShape,
   type ShapeKind,
 } from '../../../shared/diagram/shape-model.js';
+import { appendConnectorLabelPill } from './connector-label-svg.js';
 import { blockGapCaretAfterBlock, clearBlockGapCaret } from '../../editor/block-gap-caret.js';
 import { enterAfterSelectedBlockCommand } from '../../editor/structured-block-caret.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
@@ -266,7 +267,12 @@ export class ShapeDiagramSession {
     this.textEditor.addEventListener('beforeinput', (event) => {
       event.stopPropagation();
     });
-    this.textEditor.addEventListener('blur', () => this.commitTextEdit());
+    this.textEditor.addEventListener('input', () => {
+      if (this.textTarget !== null) {
+        this.render();
+      }
+    });
+    this.textEditor.addEventListener('blur', () => this.scheduleTextBlurCommit());
     this.onKeyDown = (event) => this.onEditorKey(event);
     host.addEventListener('keydown', this.onKeyDown);
     host.addEventListener('pointerdown', (event) => {
@@ -296,11 +302,17 @@ export class ShapeDiagramSession {
       if (target === this.textEditor || this.textEditor.contains(target)) {
         return;
       }
-      this.view.focus();
+      if (this.view.dom.ownerDocument.activeElement === this.textEditor) {
+        return;
+      }
       this.activate();
     };
+    this.dom.addEventListener('mousedown', (event) => {
+      if (event.button === 0 && event.target instanceof HTMLElement && event.target.closest('.diagram-canvas-host') !== null) {
+        event.stopPropagation();
+      }
+    }, true);
     this.dom.addEventListener('mousedown', onBlockMouse, true);
-    this.dom.addEventListener('mouseup', onBlockMouse, true);
     view.dom.addEventListener('keydown', this.onKeyDown, true);
     this.render();
   }
@@ -314,6 +326,9 @@ export class ShapeDiagramSession {
       return false;
     }
     this.node = node;
+    if (this.textTarget !== null) {
+      return true;
+    }
     const selection = this.view.state.selection;
     const pos = this.selectionPos();
     const blockIndex = this.blockIndex();
@@ -343,6 +358,28 @@ export class ShapeDiagramSession {
 
   stopEvent(event: Event): boolean {
     if (event instanceof KeyboardEvent) {
+      const active = this.view.dom.ownerDocument.activeElement;
+      if (active === this.textEditor || this.textTarget !== null) {
+        return true;
+      }
+      const target = event.target;
+      if (target instanceof Node && (target === this.textEditor || this.textEditor.contains(target))) {
+        return true;
+      }
+      if (this.nodeIsSelected()) {
+        const key = event.key;
+        if (
+          key === 'Delete'
+          || key === 'Backspace'
+          || (key === 'Enter' && !event.shiftKey)
+          || key === 'ArrowUp'
+          || key === 'ArrowDown'
+          || key === 'ArrowLeft'
+          || key === 'ArrowRight'
+        ) {
+          return true;
+        }
+      }
       return false;
     }
     if (bubbleInteractionTarget(event.target)) {
@@ -800,6 +837,25 @@ export class ShapeDiagramSession {
     }
   }
 
+  private scheduleTextBlurCommit(): void {
+    const win = this.view.dom.ownerDocument.defaultView;
+    const run = (): void => {
+      if (this.textTarget === null) {
+        return;
+      }
+      const active = this.view.dom.ownerDocument.activeElement;
+      if (active === this.textEditor) {
+        return;
+      }
+      this.commitTextEdit();
+    };
+    if (win !== null && typeof win.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(run);
+      return;
+    }
+    setTimeout(run, 0);
+  }
+
   private commitTextEdit(): void {
     if (this.skipTextCommit || this.textTarget === null) {
       this.textEditor.hidden = true;
@@ -955,18 +1011,40 @@ export class ShapeDiagramSession {
       line.setAttribute('marker-start', `url(#${this.markerId})`);
     }
     group.append(line);
-    if (connector.label.length > 0) {
-      const text = document.createElementNS(SVG_NS, 'text');
-      text.setAttribute('x', String(geometry.labelX));
-      text.setAttribute('y', String(geometry.labelY));
-      text.setAttribute('fill', connector.stroke);
-      text.setAttribute('font-size', '13');
-      text.setAttribute('text-anchor', 'middle');
-      text.setAttribute('dominant-baseline', 'middle');
-      text.textContent = connector.label;
-      group.append(text);
+    const labelText = this.connectorLabelText(connector);
+    if (labelText.length > 0) {
+      appendConnectorLabelPill(
+        group,
+        geometry.labelX,
+        geometry.labelY,
+        labelText,
+        connector.stroke,
+        this.diagramSurfaceColor(),
+      );
     }
     return group;
+  }
+
+  private connectorLabelText(connector: DiagramConnector): string {
+    if (this.textTarget?.kind === 'connector' && this.textTarget.id === connector.id) {
+      return this.textEditor.value;
+    }
+    return connector.label;
+  }
+
+  private diagramSurfaceColor(): string {
+    const value = this.dom.ownerDocument.defaultView
+      ?.getComputedStyle(this.dom)
+      .getPropertyValue('--color-surface-page');
+    const trimmed = value?.trim();
+    return trimmed !== undefined && trimmed.length > 0 ? trimmed : '#ffffff';
+  }
+
+  private shapeLabelText(shape: DiagramShape): string {
+    if (this.textTarget?.kind === 'shape' && this.textTarget.id === shape.id) {
+      return this.textEditor.value;
+    }
+    return shape.text;
   }
 
   private shapeNode(shape: DiagramShape): SVGGElement {
@@ -1003,7 +1081,8 @@ export class ShapeDiagramSession {
         return unexpected;
       }
     }
-    if (shape.text.length > 0) {
+    const label = this.shapeLabelText(shape);
+    if (label.length > 0) {
       const text = document.createElementNS(SVG_NS, 'text');
       text.setAttribute('x', String(shape.x + shape.width / 2));
       text.setAttribute('y', String(shape.y + shape.height / 2));
@@ -1011,7 +1090,7 @@ export class ShapeDiagramSession {
       text.setAttribute('font-size', '14');
       text.setAttribute('text-anchor', 'middle');
       text.setAttribute('dominant-baseline', 'middle');
-      text.textContent = shape.text;
+      text.textContent = label;
       group.append(text);
     }
     return group;

@@ -444,23 +444,25 @@ export class DiagramBubble {
       this.toolbar.divider('div-canvas-diagram-tools', true);
     }
 
-    const select = bubbleButton(this.doc, {
-      label: 'Select',
-      title: 'Select',
-      icon: 'MousePointer2',
-      pressed: true,
-    });
-    select.addEventListener('mousedown', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    });
-    select.addEventListener('click', () => {
-      callbacks.setTool('select');
-      this.syncTool('select');
-      this.closeColor();
-    });
-    this.toolButtons.set('select', select);
-    this.toolbar.register({ id: 'tool-select', node: select });
+    if (this.ownsToolbar) {
+      const select = bubbleButton(this.doc, {
+        label: 'Select',
+        title: 'Select',
+        icon: 'MousePointer2',
+        pressed: true,
+      });
+      select.addEventListener('mousedown', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      select.addEventListener('click', () => {
+        callbacks.setTool('select');
+        this.syncTool('select');
+        this.closeColor();
+      });
+      this.toolButtons.set('select', select);
+      this.toolbar.register({ id: 'tool-select', node: select });
+    }
 
     for (const shape of SHAPE_DROPDOWN) {
       const button = bubbleButton(this.doc, {
