@@ -39,7 +39,11 @@ import {
 import { blockGapCaretAfterBlock, clearBlockGapCaret } from '../../editor/block-gap-caret.js';
 import { enterAfterSelectedBlockCommand } from '../../editor/structured-block-caret.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
-import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
+import {
+  attachComplexBlockHeightResize,
+  COMPLEX_BLOCK_MIN_HEIGHT_PX,
+} from '../structured/frame-resize-handles.js';
+import { clampComplexBlockHeightPx } from '../structured/block-resize.js';
 import {
   DEFAULT_DIAGRAM_GRID,
   diagramFrameHeightPx,
@@ -47,10 +51,10 @@ import {
   type DiagramBlockPayload,
   type DiagramGridSettings,
 } from './document.js';
-import { updateDiagramFrameSizeCommand } from './commands.js';
+import { updateDiagramComplexHeightCommand } from './commands.js';
 import {
   DIAGRAM_CANVAS_MAX,
-  DIAGRAM_CANVAS_MIN,
+  DIAGRAM_CANVAS_WIDTH,
 } from '../../../shared/diagram/shape-model.js';
 import '../structured/structured-frame.css';
 import { blockStartPos } from '../table/position.js';
@@ -215,34 +219,29 @@ export class ShapeDiagramSession {
       this.dom.append(this.contentFrame);
       this.dom.classList.add('diagram-shape-embedded');
     }
-    this.detachFrameResize = attachStructuredFrameResize({
+    this.detachFrameResize = attachComplexBlockHeightResize({
       host: this.contentFrame,
-      minWidth: DIAGRAM_CANVAS_MIN,
-      maxWidth: DIAGRAM_CANVAS_MAX,
-      minHeight: DIAGRAM_CANVAS_MIN,
+      columnSnapHost: this.dom,
+      columnWidthFallbackPx: DIAGRAM_CANVAS_WIDTH,
+      minHeight: COMPLEX_BLOCK_MIN_HEIGHT_PX,
       maxHeight: DIAGRAM_CANVAS_MAX,
-      readSize: () => {
+      readHeight: () => {
         const payload = parseDiagramPayload(this.node.attrs);
         if (payload === null) {
-          return { width: DIAGRAM_CANVAS_MIN, height: DIAGRAM_CANVAS_MIN };
+          return COMPLEX_BLOCK_MIN_HEIGHT_PX;
         }
-        return {
-          width: diagramFrameWidthPx(payload),
-          height: diagramFrameHeightPx(payload),
-        };
+        return clampComplexBlockHeightPx(diagramFrameHeightPx(payload), DIAGRAM_CANVAS_MAX);
       },
-      onCommit: (size) => {
+      onCommit: (height, columnWidth) => {
         if (this.embedded !== null) {
-          this.embedded.commitFrameSize(size.width, size.height);
+          this.embedded.commitFrameSize(columnWidth, height);
           return;
         }
-        updateDiagramFrameSizeCommand(size.width, size.height)(
+        updateDiagramComplexHeightCommand(height, columnWidth)(
           this.view.state,
           this.view.dispatch.bind(this.view),
         );
       },
-      aspectMode: 'structured-free',
-      columnSnapHost: this.dom,
     });
 
     this.onPointerDown = (event) => this.pointerDown(event);

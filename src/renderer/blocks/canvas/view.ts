@@ -1,7 +1,11 @@
 import type { Node as ProseNode } from 'prosemirror-model';
 import { NodeSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
-import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
+import {
+  attachComplexBlockHeightResize,
+  COMPLEX_BLOCK_MIN_HEIGHT_PX,
+} from '../structured/frame-resize-handles.js';
+import { clampComplexBlockHeightPx } from '../structured/block-resize.js';
 import { structuredColumnWidthPx } from '../structured/content-width.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
 import { enterAfterSelectedBlockCommand } from '../../editor/structured-block-caret.js';
@@ -26,12 +30,11 @@ import { scheduleFrame } from '../bubble/schedule-frame.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { CanvasGraphicsToolbar } from './toolbar.js';
 import { CanvasStage } from './stage.js';
-import { resizeCanvasFrame, scaleCanvasBody } from './scale-body.js';
+import { resizeCanvasFrame } from './scale-body.js';
 import './canvas.css';
 import '../structured/structured-frame.css';
 import '../bubble/bubble.css';
 
-const MIN_SIZE = 120;
 const MAX_SIZE = 8000;
 
 type Body = NonNullable<ReturnType<typeof parseCanvasPayload>>;
@@ -59,13 +62,7 @@ export class CanvasBlockView implements NodeView {
 
   private repairQueued = false;
 
-  private liveW = 0;
-
   private liveH = 0;
-
-  private liveOffsetTop = 0;
-
-  private liveOffsetLeft = 0;
 
   constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
@@ -111,36 +108,25 @@ export class CanvasBlockView implements NodeView {
     });
     this.toolbarRoot.append(this.toolbar.root);
 
-    this.detachFrameResize = attachStructuredFrameResize({
+    this.detachFrameResize = attachComplexBlockHeightResize({
       host: this.frameHost,
-      minWidth: MIN_SIZE,
-      maxWidth: MAX_SIZE,
-      minHeight: MIN_SIZE,
+      columnSnapHost: this.dom,
+      columnWidthFallbackPx: DEFAULT_DRAWING_WIDTH,
+      minHeight: COMPLEX_BLOCK_MIN_HEIGHT_PX,
       maxHeight: MAX_SIZE,
-      readSize: () => {
+      readHeight: () => {
         const body = this.bodyFromNode();
-        return {
-          width: body?.width ?? this.liveW,
-          height: body?.height ?? this.liveH,
-          offsetTop: this.liveOffsetTop,
-          offsetLeft: this.liveOffsetLeft,
-        };
+        const height = body?.height ?? this.liveH;
+        return clampComplexBlockHeightPx(height > 0 ? height : COMPLEX_BLOCK_MIN_HEIGHT_PX, MAX_SIZE);
       },
-      onCommit: (size) => {
+      onCommit: (height, columnWidth) => {
         const body = this.bodyFromNode();
         if (body === null) {
           return;
         }
-        this.liveW = size.width;
-        this.liveH = size.height;
-        this.liveOffsetTop = 0;
-        this.liveOffsetLeft = 0;
-        this.frameHost.style.marginTop = '';
-        this.frameHost.style.marginLeft = '';
-        this.commitBody({ ...resizeCanvasFrame(body, size.width, size.height), id: body.id });
+        this.liveH = height;
+        this.commitBody({ ...resizeCanvasFrame(body, columnWidth, height), id: body.id });
       },
-      aspectMode: 'structured-free',
-      columnSnapHost: this.dom,
     });
 
     this.bindSelect();
@@ -216,18 +202,15 @@ export class CanvasBlockView implements NodeView {
       return;
     }
     applyStructuredBlockLayoutStyles(this.dom, { align: undefined, indents: undefined });
-    this.liveW = body.width;
     this.liveH = body.height;
-    this.liveOffsetTop = 0;
-    this.liveOffsetLeft = 0;
     this.frameHost.style.setProperty('--canvas-frame-width', `${body.width}px`);
     this.frameHost.style.setProperty('--canvas-frame-height', `${body.height}px`);
     this.frameHost.style.marginTop = '';
     this.frameHost.style.marginLeft = '';
     const columnPx = structuredColumnWidthPx(this.dom, DEFAULT_DRAWING_WIDTH);
-    if (body.width < columnPx - 4 && body.objects.length === 0) {
-      const nextWidth = Math.min(MAX_SIZE, columnPx);
-      body = { ...scaleCanvasBody({ ...body, width: nextWidth }, nextWidth, body.height), id: body.id };
+    const safeHeight = clampComplexBlockHeightPx(body.height, MAX_SIZE);
+    if (body.width !== columnPx || body.height !== safeHeight) {
+      body = { ...resizeCanvasFrame(body, columnPx, safeHeight), id: body.id };
     }
     this.stage.sync(body, node);
     this.toolbar.syncMode();

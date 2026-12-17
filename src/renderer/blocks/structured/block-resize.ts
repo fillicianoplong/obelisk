@@ -8,6 +8,20 @@ export type FrameHandle = FrameCorner | FrameEdge;
 
 export const COLUMN_SNAP_THRESHOLD_PX = 12;
 
+/** Minimum visible height for Canvas, Diagram, and Drawing blocks during vertical resize. */
+export const COMPLEX_BLOCK_MIN_HEIGHT_PX = 120;
+
+export function clampComplexBlockHeightPx(
+  heightPx: number,
+  maxHeightPx: number = 8000,
+): number {
+  const rounded = Math.round(heightPx);
+  if (!Number.isFinite(rounded)) {
+    return COMPLEX_BLOCK_MIN_HEIGHT_PX;
+  }
+  return Math.min(maxHeightPx, Math.max(COMPLEX_BLOCK_MIN_HEIGHT_PX, rounded));
+}
+
 export type BlockResizeAspectMode = 'media-default' | 'structured-free';
 
 export interface StructuredFrameSize {
@@ -181,4 +195,20 @@ export function applyResizeOutline(
   outline.style.height = `${size.height}px`;
   outline.style.marginTop = size.offsetTop ? `${size.offsetTop}px` : '';
   outline.style.marginLeft = size.offsetLeft ? `${size.offsetLeft}px` : '';
+}
+
+export interface ComputeComplexBlockHeightInput {
+  anchorRect: DOMRect | Pick<DOMRect, 'top' | 'bottom'>;
+  clientY: number;
+  minHeight: number;
+  maxHeight: number;
+}
+
+/** Bottom-edge drag for full-width complex blocks (height only). */
+export function computeComplexBlockHeightResize(input: ComputeComplexBlockHeightInput): number {
+  const minHeight = Math.max(COMPLEX_BLOCK_MIN_HEIGHT_PX, input.minHeight);
+  return clampComplexBlockHeightPx(
+    clampAxis(input.clientY - input.anchorRect.top, minHeight, input.maxHeight),
+    input.maxHeight,
+  );
 }

@@ -27,9 +27,12 @@ const imageDocUrlFixed = new URL('../../../src/renderer/blocks/image/document.ts
 
 const {
   clampWidthToColumn,
+  clampComplexBlockHeightPx,
+  computeComplexBlockHeightResize,
   computeStructuredFrameResize,
   shouldLockResizeAspect,
   COLUMN_SNAP_THRESHOLD_PX,
+  COMPLEX_BLOCK_MIN_HEIGHT_PX,
 } = await loadRenderer(blockResizeUrl);
 
 test('column snap pulls width to the text column when near full width', () => {
@@ -63,6 +66,58 @@ test('corner resize keeps aspect ratio for media-default mode', () => {
     shiftKey: false,
   });
   assert.ok(Math.abs(size.width / size.height - 2) < 0.05, JSON.stringify(size));
+});
+
+test('complex block vertical resize never goes below 120px', () => {
+  assert.equal(COMPLEX_BLOCK_MIN_HEIGHT_PX, 120);
+  assert.equal(clampComplexBlockHeightPx(0), 120);
+  assert.equal(clampComplexBlockHeightPx(-40), 120);
+  const height = computeComplexBlockHeightResize({
+    anchorRect: { top: 100, bottom: 300 },
+    clientY: 110,
+    minHeight: 80,
+    maxHeight: 800,
+  });
+  assert.equal(height, 120);
+});
+
+test('complex block height resize exposes a single bottom handle', async () => {
+  const { attachComplexBlockHeightResize, COMPLEX_BLOCK_MIN_HEIGHT_PX } = await loadRenderer(frameUrl);
+  const host = document.createElement('div');
+  document.body.append(host);
+  Object.defineProperty(host, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => ({
+      top: 100,
+      left: 0,
+      bottom: 300,
+      right: 400,
+      width: 400,
+      height: 200,
+    }),
+  });
+  let committed = null;
+  const detach = attachComplexBlockHeightResize({
+    host,
+    columnSnapHost: host,
+    columnWidthFallbackPx: 400,
+    minHeight: COMPLEX_BLOCK_MIN_HEIGHT_PX,
+    maxHeight: 800,
+    readHeight: () => 200,
+    onCommit: (height, columnWidth) => {
+      committed = { height, columnWidth };
+    },
+  });
+  assert.equal(host.querySelectorAll('.structured-frame-handle').length, 1);
+  assert.ok(host.querySelector('.complex-block-resize-handle'));
+  const south = host.querySelector('.structured-frame-s');
+  south.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientY: 300 }));
+  south.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientY: 105 }));
+  const outline = host.querySelector('.structured-resize-outline');
+  assert.equal(outline.style.height, '120px');
+  south.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientY: 105 }));
+  assert.deepEqual(committed, { height: 120, columnWidth: 400 });
+  detach();
 });
 
 test('structured frame resize exposes eight handles and outline preview while dragging', async () => {
