@@ -12,8 +12,9 @@ import {
   freePort,
   launchWithSandboxFallback,
   openCdp,
-  sleep,
   waitFor,
+  waitForExpression,
+  captureScreenshot,
   focusPage,
   STEP_TIMEOUT_MS,
 } from '../electron-launch.mjs';
@@ -129,20 +130,28 @@ async function launch(t, pickPath, outDir) {
       }, 25_000);
     },
   });
-  await sleep(300);
   return session;
 }
 async function click(c, p) {
   await c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y, button: 'none' });
   await c.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: p.x, y: p.y, button: 'left', clickCount: 1 });
-  await sleep(80);
   await c.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p.x, y: p.y, button: 'left', clickCount: 1 });
-  await sleep(700);
 }
-async function away(c) { await c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 60, y: 560 }); await sleep(700); }
-async function shot(c, name, outDir) { const s = await c.send('Page.captureScreenshot', { format: 'png' }); await writeFile(path.join(outDir, `${name}.png`), Buffer.from(s.data, 'base64')); }
+async function away(c) { await c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 60, y: 560 }); }
+async function shot(c, name, outDir) {
+  const s = await captureScreenshot(c);
+  await writeFile(path.join(outDir, `${name}.png`), Buffer.from(s.data, 'base64'));
+}
 async function report(c, name, outDir) { const b = await evaluate(c, BUBBLES); console.log(`RESULT ${name} ` + JSON.stringify(b)); assertGate(name, b); await shot(c, name, outDir); }
-const centerOf = (sel, i = 0) => `(() => { const el = document.querySelectorAll(${JSON.stringify(sel)})[${i}]; if (!el) return null; el.scrollIntoView({block:'center'}); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`;
+const centerOf = (sel, i = 0) => `(() => {
+  const all = document.querySelectorAll(${JSON.stringify(sel)});
+  const pick = ${i};
+  const el = all[pick < 0 ? all.length + pick : pick];
+  if (!el) return null;
+  el.scrollIntoView({ block: 'center' });
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+})()`;
 
 test('toolbars v3 real clicks', { timeout: 180_000 }, async (t) => {
   const work = await mkdtemp(path.join(tmpdir(), 'obelisk-toolbars-v3-'));
@@ -151,25 +160,29 @@ test('toolbars v3 real clicks', { timeout: 180_000 }, async (t) => {
   const pngPath = path.join(work, 'sample.png');
   await writeFile(pngPath, pngHeader(48, 48));
 
-  const { client: c } = await launch(t, pngPath, outDir);
+  const session = await launch(t, pngPath, outDir);
+  const c = session.client;
   await evaluate(c, `(() => { const e = document.querySelector('[data-region="page-editor"]');
     e.editorCommands.pasteBlock({ type: 'table', id: '00000000-0000-4000-8000-000000000031', headerRow: true, columnWidths: [1,1],
       rows: [{ cells: [{ kind: 'text', content: [{ type: 'text', text: 'A' }] }, { kind: 'text', content: [{ type: 'text', text: 'B' }] }] },
              { cells: [{ kind: 'text', content: [{ type: 'text', text: '1' }] }, { kind: 'text', content: [{ type: 'text', text: '2' }] }] }] }, 0); })()`);
-  await sleep(400);
   await focusPage(c);
   await click(c, await evaluate(c, centerOf('td, th', 3)));
-  for (let attempt = 0; attempt < 30; attempt += 1) {
+  await waitFor(session.child, async () => {
     const b = await evaluate(c, BUBBLES);
-    if (b.some((row) => row.aria === 'Table' && row.portaled)) {
-      break;
-    }
-    await sleep(100);
-  }
+    return b.some((row) => row.aria === 'Table' && row.portaled) ? true : null;
+  }, 15_000);
   await report(c, 'table-1-cell-click-hover', outDir);
   await away(c);
   await report(c, 'table-2-cell-click-mouse-away', outDir);
-  await c.send('Input.dispatchKeyEvent', { type: 'char', text: 'x' }); await sleep(500);
+  await c.send('Input.dispatchKeyEvent', { type: 'char', text: 'x' });
+  await waitForExpression(
+    session.child,
+    c,
+    `(() => document.querySelector('.table-block')?.textContent?.includes('x'))()`,
+    (ok) => ok === true,
+    4_000,
+  );
   await report(c, 'table-3-after-typing', outDir);
   await click(c, await evaluate(c, `(() => { const h = [...document.querySelectorAll('.block-handle')].find(e => e.getBoundingClientRect().width > 0); if (!h) return null; const r = h.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2 }; })()`) ?? { x: 1, y: 1 });
   await c.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
@@ -179,33 +192,40 @@ test('toolbars v3 real clicks', { timeout: 180_000 }, async (t) => {
   await away(c);
   await c.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 60, y: 560, button: 'left', clickCount: 1 });
   await c.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 60, y: 560, button: 'left', clickCount: 1 });
-  await sleep(200);
   await evaluate(c, `(() => document.querySelector('[data-region="page-editor"]').editorCommands.clearTableSelection())()`);
-  await sleep(200);
-  for (let attempt = 0; attempt < 25; attempt += 1) {
+  await waitFor(session.child, async () => {
     const bubbles = await evaluate(c, BUBBLES);
-    if (!bubbles.some((row) => row.aria === 'Table' && row.portaled)) {
-      break;
-    }
-    await sleep(100);
-  }
+    return bubbles.some((row) => row.aria === 'Table' && row.portaled) ? null : true;
+  }, 8_000);
   await report(c, 'table-5-click-outside', outDir);
 
-  for (const [cmd, sel, name] of [['insert-drawing', '.canvas-block .canvas-objects-stage', 'drawing'], ['insert-diagram', '.diagram-block .diagram-surface', 'diagram'], ['insert-image', '.canvas-block .canvas-objects-stage', 'image']]) {
+  for (const [cmd, sel, name] of [
+    ['insert-drawing', '.canvas-block .canvas-objects-stage', 'drawing'],
+    ['insert-diagram', '.diagram-block .diagram-surface', 'diagram'],
+    ['insert-image', '.image-block-frame', 'image'],
+  ]) {
     await evaluate(c, `(() => { const e = document.querySelector('[data-region="page-editor"]'); e.focus(); e.editorCommands.replaceText(''); e.editorCommands.runMenuCommand('${cmd}'); })()`);
-    await sleep(1500);
-    if (name === 'image' || name === 'diagram' || name === 'drawing') {
-      const deadline = Date.now() + 15_000;
-      while (Date.now() < deadline) {
-        const ready = await evaluate(c, `!!document.querySelector('.canvas-block .canvas-objects-stage')`);
-        if (ready) {
-          break;
-        }
-        await sleep(200);
-      }
+    const blockReady = {
+      drawing: `document.querySelector('[data-region="page-editor"]').editorCommands.blockSnapshot().some((b) => b.type === 'canvas')`,
+      diagram: `document.querySelector('[data-region="page-editor"]').editorCommands.blockSnapshot().some((b) => b.type === 'diagram')`,
+      image: `document.querySelector('[data-region="page-editor"]').editorCommands.blockSnapshot().some((b) => b.type === 'image')`,
+    }[name];
+    if (blockReady) {
+      await waitForExpression(session.child, c, blockReady, (ready) => ready === true, 15_000);
     }
-    const p = await evaluate(c, centerOf(sel));
-    if (!p) { console.log(`RESULT ${name} no-block`); continue; }
+    const p = await waitFor(session.child, async () => {
+      const point = await evaluate(c, centerOf(sel, -1));
+      return point ?? null;
+    }, 15_000);
+    if (name === 'image') {
+      await waitForExpression(
+        session.child,
+        c,
+        `document.querySelector('.image-block-img[src]') !== null`,
+        (ready) => ready === true,
+        15_000,
+      );
+    }
     await click(c, p);
     if (name === 'image') {
       await evaluate(c, `(() => {
@@ -216,17 +236,13 @@ test('toolbars v3 real clicks', { timeout: 180_000 }, async (t) => {
         }
         return idx;
       })()`);
-      await sleep(120);
     }
     if (name === 'diagram' || name === 'image') {
-      for (let attempt = 0; attempt < 25; attempt += 1) {
+      const label = name === 'diagram' ? 'Diagram' : 'Image';
+      await waitFor(session.child, async () => {
         const bubbles = await evaluate(c, BUBBLES);
-        const label = name === 'diagram' ? 'Diagram' : 'Image';
-        if (bubbles.some((row) => row.aria === label)) {
-          break;
-        }
-        await sleep(100);
-      }
+        return bubbles.some((row) => row.aria === label) ? true : null;
+      }, 15_000);
     }
     await report(c, `${name}-1-click`, outDir);
     await away(c);
@@ -240,26 +256,25 @@ test('toolbars v3 real clicks', { timeout: 180_000 }, async (t) => {
         }
         return idx;
       })()`);
-      await sleep(200);
       const d = await evaluate(c, `(() => { const b = [...document.querySelectorAll('.bubble')].find(x => x.getAttribute('aria-label') === 'Image'); const btn = b && [...b.querySelectorAll('button')].find(x => (x.getAttribute('aria-label') || '').startsWith('Draw on image')); if (!btn) return null; const r = btn.getBoundingClientRect(); return r.width > 0 ? { x: r.x + r.width/2, y: r.y + r.height/2 } : { hidden: true }; })()`);
       if (d && d.x) {
         await click(c, d);
-        for (let attempt = 0; attempt < 25; attempt += 1) {
-          const drawReady = await evaluate(
+        await waitForExpression(
+          session.child,
+          c,
+          `document.querySelector('.image-block.image-block--draw-mode') !== null`,
+          (ready) => ready === true,
+          8_000,
+        ).catch(async () => {
+          await evaluate(c, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('image-draw')`);
+          await waitForExpression(
+            session.child,
             c,
             `document.querySelector('.image-block.image-block--draw-mode') !== null`,
+            (ready) => ready === true,
+            8_000,
           );
-          if (drawReady) {
-            break;
-          }
-          await sleep(100);
-        }
-        const inDraw = await evaluate(c, `document.querySelector('.image-block.image-block--draw-mode') !== null`);
-        if (!inDraw) {
-          await evaluate(c, `document.querySelector('[data-region="page-editor"]').editorCommands.runMenuCommand('image-draw')`);
-          await sleep(250);
-        }
-        await sleep(200);
+        });
         await report(c, 'image-3-draw-mode', outDir);
         await away(c);
         await report(c, 'image-4-draw-mode-away', outDir);

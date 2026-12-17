@@ -33,6 +33,11 @@ import { installThemeIpc } from './window/install-theme-ipc.js';
 import { applyMinimumWindowSize, defaultWindowSize, minimumWindowSize } from './window/minimum.js';
 import { activateThemeSource, frameForNativeTheme, watchThemeFrame } from './window/theme.js';
 import {
+  integrationTestWindow,
+  integrationTestWindowOnScreen,
+  INTEGRATION_TEST_OFFSCREEN,
+} from './integration-test-window.js';
+import {
   handleRendererProcessGone,
   installMainProcessLifecycle,
   markProcessQuitting,
@@ -43,15 +48,6 @@ function reportSecurity(line: string): void {
   if (process.env.OBELISK_SECURITY_REPORT === '1') {
     console.log(line);
   }
-}
-
-function integrationTestWindow(): boolean {
-  return process.env.OBELISK_E2E_DOCUMENT === '1'
-    || process.argv.some((arg) => arg.startsWith('--remote-debugging-port='));
-}
-
-function integrationTestWindowOnScreen(): boolean {
-  return process.env.OBELISK_E2E_ON_SCREEN === '1';
 }
 
 const WINDOW_ICON_FILE = 'obelisk.ico';
@@ -146,8 +142,8 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
       show: false,
       paintWhenInitiallyHidden: true,
       skipTaskbar: true,
-      x: integrationTestWindowOnScreen() ? 0 : -8192,
-      y: integrationTestWindowOnScreen() ? 0 : -8192,
+      x: integrationTestWindowOnScreen() ? 0 : INTEGRATION_TEST_OFFSCREEN.x,
+      y: integrationTestWindowOnScreen() ? 0 : INTEGRATION_TEST_OFFSCREEN.y,
     }
     : {}),
     ...windowsFrame,
@@ -249,7 +245,9 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
       if (window.isDestroyed()) {
         return;
       }
-      window.setPosition(-8192, -8192);
+      if (!integrationTestWindowOnScreen()) {
+        window.setPosition(INTEGRATION_TEST_OFFSCREEN.x, INTEGRATION_TEST_OFFSCREEN.y);
+      }
       window.showInactive();
     });
   }

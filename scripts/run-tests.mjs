@@ -74,6 +74,7 @@ const electronTestFiles = [
   path.join('tests', 'integration', 'editor', 'jira-owner-verify.test.mjs'),
   path.join('tests', 'integration', 'editor', 'jira-retest-columns-345.test.mjs'),
   path.join('tests', 'integration', 'editor', 'owner-hand-ui.test.mjs'),
+  path.join('tests', 'integration', 'editor', 'toolbars-v2.test.mjs'),
   path.join('tests', 'integration', 'editor', 'toolbars-v3.test.mjs'),
   path.join('tests', 'integration', 'editor', 'link-bubble.test.mjs'),
   path.join('tests', 'integration', 'editor', 'link-selection.test.mjs'),
