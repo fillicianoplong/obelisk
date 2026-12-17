@@ -1,27 +1,11 @@
 import { Plugin } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
 import { BubbleToolbar } from '../blocks/bubble/bubble-toolbar.js';
-import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
+import { bubbleToolbarVisible } from './editor-chrome-state.js';
+import { editorChromeState } from './editor-chrome-plugin.js';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { editorMenuCommand } from './menu-commands.js';
 
 const COLUMNS_BUBBLE_LABEL = 'Columns';
-
-function caretInColumnsBlock(doc: Document): boolean {
-  const active = doc.activeElement;
-  return active instanceof HTMLElement && active.closest('.columns-block') !== null;
-}
-
-function documentFocused(doc: Document, view: EditorView, toolbar: HTMLElement): boolean {
-  const active = doc.activeElement;
-  if (active !== null && (view.dom.contains(active) || toolbar.contains(active))) {
-    return true;
-  }
-  if (typeof doc.hasFocus === 'function' && doc.hasFocus()) {
-    return true;
-  }
-  return view.hasFocus();
-}
 
 export function columnsBubblePlugin(): Plugin {
   return new Plugin({
@@ -50,7 +34,7 @@ export function columnsBubblePlugin(): Plugin {
       doc.body.append(toolbar.root);
 
       const sync = () => {
-        const show = caretInColumnsBlock(doc) && documentFocused(doc, view, toolbar.root);
+        const show = bubbleToolbarVisible(editorChromeState(view), 'Columns');
         toolbar.setPortaledVisible(show);
         if (!show) {
           if (toolbar.root.classList.contains('bubble--docked')) {
@@ -72,14 +56,6 @@ export function columnsBubblePlugin(): Plugin {
         toolbar.layout();
       };
 
-      const afterInteraction = (event?: Event) => {
-        if (event !== undefined && bubbleInteractionTarget(event.target)) {
-          return;
-        }
-        queueMicrotask(sync);
-      };
-      doc.addEventListener('focusin', afterInteraction);
-      doc.addEventListener('pointerup', afterInteraction, true);
       sync();
 
       return {
@@ -87,8 +63,6 @@ export function columnsBubblePlugin(): Plugin {
           sync();
         },
         destroy() {
-          doc.removeEventListener('focusin', afterInteraction);
-          doc.removeEventListener('pointerup', afterInteraction, true);
           toolbar.destroy();
           toolbar.root.remove();
         },

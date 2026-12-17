@@ -1,7 +1,7 @@
 import { Plugin } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
 import { BubbleToolbar, bubbleButton } from '../blocks/bubble/bubble-toolbar.js';
-import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
+import { bubbleToolbarVisible } from './editor-chrome-state.js';
+import { editorChromeState } from './editor-chrome-plugin.js';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { deleteSelectedBlocksCommand } from './block-move-commands.js';
 import { beginEquationEditCommand } from '../blocks/equation/commands.js';
@@ -14,17 +14,6 @@ function equationNodeSelected(state: import('prosemirror-state').EditorState): b
   return isNodeSelection(selection)
     && selection.node.type.name === 'structured_block'
     && selection.node.attrs.blockType === 'formula';
-}
-
-function documentFocused(doc: Document, view: EditorView, toolbar: HTMLElement): boolean {
-  const active = doc.activeElement;
-  if (active !== null && (view.dom.contains(active) || toolbar.contains(active))) {
-    return true;
-  }
-  if (typeof doc.hasFocus === 'function' && doc.hasFocus()) {
-    return true;
-  }
-  return view.hasFocus();
 }
 
 export function equationBubblePlugin(): Plugin {
@@ -46,12 +35,11 @@ export function equationBubblePlugin(): Plugin {
       toolbar.register({ id: 'delete', node: del, overflowFirst: true });
       doc.body.append(toolbar.root);
 
-      let syncGeneration = 0;
       const sync = () => {
         if (!view.dom.isConnected) {
           return;
         }
-        const show = equationNodeSelected(view.state) && documentFocused(doc, view, toolbar.root);
+        const show = equationNodeSelected(view.state) && bubbleToolbarVisible(editorChromeState(view), 'Equation');
         toolbar.setPortaledVisible(show);
         if (!show) {
           if (toolbar.root.classList.contains('bubble--docked')) {
@@ -73,23 +61,6 @@ export function equationBubblePlugin(): Plugin {
         toolbar.layout();
       };
 
-      const scheduleSync = () => {
-        const generation = ++syncGeneration;
-        queueMicrotask(() => {
-          if (generation !== syncGeneration || !view.dom.isConnected) {
-            return;
-          }
-          sync();
-        });
-      };
-      const afterInteraction = (event?: Event) => {
-        if (event !== undefined && bubbleInteractionTarget(event.target)) {
-          return;
-        }
-        scheduleSync();
-      };
-      doc.addEventListener('focusin', afterInteraction);
-      doc.addEventListener('pointerup', afterInteraction, true);
       sync();
 
       return {
@@ -97,9 +68,6 @@ export function equationBubblePlugin(): Plugin {
           sync();
         },
         destroy() {
-          syncGeneration += 1;
-          doc.removeEventListener('focusin', afterInteraction);
-          doc.removeEventListener('pointerup', afterInteraction, true);
           toolbar.destroy();
           toolbar.root.remove();
         },
