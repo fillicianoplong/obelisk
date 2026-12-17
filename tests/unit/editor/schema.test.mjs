@@ -20,6 +20,7 @@ test('the editor schema includes every text block node', async () => {
       'hard_break',
       'heading',
       'horizontal_rule',
+      'inline_formula',
       'list_item',
       'ordered_list',
       'page_break',

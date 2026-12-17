@@ -38,9 +38,25 @@ export function installExportDom() {
 
   window.HTMLCanvasElement.prototype.getContext = function getContext(type) {
     if (type === '2d') {
-      return { fillStyle: '', fillRect() {}, drawImage() {} };
+      return {
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        lineCap: 'butt',
+        lineJoin: 'miter',
+        globalAlpha: 1,
+        fillRect() {},
+        stroke() {},
+        beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        drawImage() {},
+      };
     }
     return null;
+  };
+  window.HTMLCanvasElement.prototype.toDataURL = function toDataURL(mime) {
+    return `data:${mime ?? 'image/png'};base64,${Buffer.from(SAMPLE_PNG).toString('base64')}`;
   };
   window.HTMLCanvasElement.prototype.toBlob = function toBlob(callback, mime) {
     callback(new window.Blob([SAMPLE_PNG], { type: mime ?? 'image/png' }));

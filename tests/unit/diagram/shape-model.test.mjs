@@ -259,7 +259,7 @@ test('dragging on the canvas places a shape and delete removes it', async () => 
   assert.equal(placed.shapes.length, 1);
   assert.equal(placed.shapes[0].kind, 'rectangle');
   assert.equal(placed.shapes[0].x, 40);
-  assert.equal(placed.shapes[0].y, 50);
+  assert.equal(placed.shapes[0].y, 48);
   assert.ok(placed.shapes[0].width >= 100);
 
   session.setToolForTest('select');

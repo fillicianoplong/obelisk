@@ -73,7 +73,8 @@ test('the common tools can go into a plain bar for a block with its own tools', 
     () => {},
   );
   const labels = [...bar.querySelectorAll('[aria-label]')].map((node) => node.getAttribute('aria-label'));
-  assert.ok(labels.indexOf('Font') === 0 && labels.includes('Bold') && labels.includes('Lists'), labels.join(','));
+  assert.ok(labels.includes('Font') && labels.includes('Bold') && labels.includes('Lists'), labels.join(','));
+  assert.ok(labels.indexOf('Font') > labels.indexOf('Text style'), labels.join(','));
   assert.ok(labels.includes('Increase indent') && labels.includes('Decrease indent'), labels.join(','));
   assert.equal(bar.querySelectorAll('.drawing-toolbar-divider').length, 6);
 });

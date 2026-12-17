@@ -427,8 +427,8 @@
   text-indent: 0;
 }
 
-/* A paragraph's 4px padding is replaced by the first indent step, so that
-   Tab moves the text 44px. Subtract the same padding here so a list Tab matches. */
+/* Paragraph first-line indent replaces inner padding; subtract the same inset
+   so nested list levels stay aligned with body text after Tab. */
 .page-sheet li[data-level='1'] {
   margin-inline-start: calc(var(--indent-step) * 1 - var(--space-xs) * var(--page-zoom, 1));
 }
@@ -452,8 +452,8 @@
 .page-sheet ol[data-list-style='numbered'] {
   counter-reset: obl-num-0;
   list-style: none;
-  margin-inline-start: 0;
-  padding-inline-start: 0;
+  margin-inline-start: -1.5em;
+  padding-inline-start: 1.5em;
 }
 
 .page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='0'] {
@@ -509,7 +509,12 @@
   content: counter(obl-num-5, lower-roman) ".";
 }
 
-.page-sheet ol[data-list-style='numbered'] > li[data-list-item] {
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='0'] {
+  padding-inline-start: 0;
+  position: relative;
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item]:not([data-level='0']) {
   padding-inline-start: var(--list-text-inset);
   position: relative;
 }

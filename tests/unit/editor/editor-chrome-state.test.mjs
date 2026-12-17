@@ -23,11 +23,12 @@ function emptyDoc(blocks = []) {
 
 test('deriveSelectionKind distinguishes caret, range, and table focus', async () => {
   const { deriveSelectionKind } = await loadRenderer(chromeUrl);
-  const { createTabEditorState } = await loadRenderer(stateUrl);
+  const { createTabEditorState, setCaret } = await loadRenderer(stateUrl);
   const { editorDocFromDocument } = await loadRenderer(mappingUrl);
   let state = createTabEditorState(editorDocFromDocument(emptyDoc([
     { type: 'text', id: id(3), style: 'normal', content: [{ type: 'text', text: 'Hello world' }] },
   ])));
+  state = setCaret(state, 2);
   assert.equal(deriveSelectionKind(state), 'caret');
   state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 1, 6)));
   assert.equal(deriveSelectionKind(state), 'text-range');
@@ -42,7 +43,12 @@ test('bubbleToolbarVisible hides table toolbar when suppression flag is set', as
     tableToolbarSuppressed: false,
   };
   assert.equal(bubbleToolbarVisible(focused, 'Table'), true);
-  const suppressed = { ...focused, tableToolbarSuppressed: true, activeToolbar: 'Document formatting' };
+  const suppressed = {
+    ...focused,
+    tableToolbarSuppressed: true,
+    activeToolbar: 'Document formatting',
+    formatToolbarVisible: true,
+  };
   assert.equal(bubbleToolbarVisible(suppressed, 'Table'), false);
   assert.equal(bubbleToolbarVisible(suppressed, 'Document formatting'), true);
 });

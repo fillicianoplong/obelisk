@@ -3,7 +3,6 @@ import { NodeSelection } from 'prosemirror-state';
 import { pageZoomFactor, pixelsPerInch, zoomedInches } from '../image/layout.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
 import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
-import { structuredColumnWidthPx } from '../structured/content-width.js';
 import { updateSignatureSizeCommand } from './commands.js';
 import { SIGNATURE_WIDTH_MAX_IN, SIGNATURE_WIDTH_MIN_IN } from '../../../shared/schema/limits.js';
 import '../structured/structured-frame.css';

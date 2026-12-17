@@ -507,14 +507,8 @@ test('code copied from an editor keeps its lines and tabs', async () => {
     + '<div><span>}</span></div></div>';
   const { blocks } = await paste({ html, text: 'function add(a, b) {\n\treturn a + b;\n\n    // four spaces\n}' });
   assertSchema(blocks);
-  assert.deepEqual(blocks.map((block) => block.type), ['paragraph', 'paragraph', 'paragraph', 'paragraph', 'paragraph']);
-  assert.deepEqual(blocks.map((block) => plainText(block.content)), [
-    'function add(a, b) {',
-    '\treturn a + b;',
-    '',
-    '    // four spaces',
-    '}',
-  ]);
+  assert.deepEqual(blocks.map((block) => block.type), ['code']);
+  assert.equal(blocks[0].text, 'function add(a, b) {\n\treturn a + b;\n\n    // four spaces\n}');
 });
 
 test('pre-wrap text keeps its line breaks and tabs, one paragraph per line', async () => {

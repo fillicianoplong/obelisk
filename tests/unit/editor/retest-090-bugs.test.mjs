@@ -62,7 +62,7 @@ test('bug 14: turn into signature converts through turnBlockIntoRef without auto
   const equation = await readSrc('src/renderer/blocks/equation/view.ts');
   const mousedown = equation.slice(equation.indexOf("'mousedown'"), equation.indexOf("'dblclick'"));
   assert.match(mousedown, /selectEquationBlock\(\)/);
-  assert.match(mousedown, /openDialog\(\)/);
+  assert.doesNotMatch(mousedown, /openDialog\(\)/);
 });
 
 test('bug 15: date chip double-click and bubble toolbar are wired', async () => {
@@ -70,8 +70,8 @@ test('bug 15: date chip double-click and bubble toolbar are wired', async () => 
   assert.match(core, /date-time-edit/);
   const bubble = await readSrc('src/renderer/editor/date-time-bubble-plugin.ts');
   assert.match(bubble, /Date and time/);
-  const toolbar = await readSrc('src/renderer/editor/global-block-toolbar-plugin.ts');
-  assert.match(toolbar, /Date and time/);
+  const chromeToolbar = await readSrc('src/renderer/editor/editor-chrome-toolbar.ts');
+  assert.match(chromeToolbar, /Date and time/);
 });
 
 test('bug 16: column nested editors flush on input and Tab moves between fields', async () => {

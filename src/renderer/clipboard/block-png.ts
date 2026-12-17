@@ -2,6 +2,8 @@ import type { JsonObject } from '../../shared/ipc/types.js';
 import type { Block, DiagramCanvas } from '../../shared/schema/types.js';
 import { renderStrokesSvg } from '../../shared/drawing/render.js';
 import type { Stroke } from '../../shared/schema/types.js';
+import type { CanvasStrokeObject } from '../../shared/canvas/model.js';
+import { strokeExportColor } from '../../shared/drawing/colors.js';
 import { drawShapeDiagram } from '../blocks/diagram/shape-draw.js';
 import { renderFormulaLatex } from '../../shared/formula/render.js';
 import katex from 'katex';
@@ -16,6 +18,30 @@ function bytesToBase64(bytes: Uint8Array): string {
     binary += String.fromCharCode(bytes[index] ?? 0);
   }
   return btoa(binary);
+}
+
+function drawCanvasStrokesOnContext(
+  ctx: CanvasRenderingContext2D,
+  strokes: CanvasStrokeObject[],
+): void {
+  for (const stroke of strokes) {
+    if (stroke.points.length < 2) {
+      continue;
+    }
+    ctx.strokeStyle = strokeExportColor(stroke.color);
+    ctx.lineWidth = stroke.width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha = stroke.highlighter === true ? 0.55 : 1;
+    ctx.beginPath();
+    ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
+    for (let index = 1; index < stroke.points.length; index += 1) {
+      const point = stroke.points[index];
+      ctx.lineTo(point.x, point.y);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
 }
 
 function dataUrlFromCanvas(canvas: HTMLCanvasElement): string | null {
@@ -111,10 +137,31 @@ function drawingPngFromStrokes(doc: Document, block: JsonObject): string | null 
   hidden.append(svg);
   mount.append(hidden);
   try {
-    return rasterSvgElement(svg);
+    const raster = rasterSvgElement(svg);
+    if (raster !== null) {
+      return raster;
+    }
   } finally {
     hidden.remove();
   }
+  const surface = doc.createElement('canvas');
+  surface.width = w;
+  surface.height = h;
+  const ctx = surface.getContext('2d');
+  if (ctx === null) {
+    return null;
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+  drawCanvasStrokesOnContext(ctx, strokes.map((stroke, index) => ({
+    kind: 'stroke',
+    id: String(index),
+    points: stroke.points,
+    width: stroke.width,
+    color: stroke.color,
+    ...(stroke.highlighter === true ? { highlighter: true } : {}),
+  })));
+  return dataUrlFromCanvas(surface);
 }
 
 /** Synchronous PNG data URL for a visible block node, or null when it cannot be rasterized. */
@@ -186,6 +233,8 @@ function canvasPngFromPayload(doc: Document, block: JsonObject): string | null {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, width, height);
   const flat = flattenCanvasObjects(block.objects, () => 'copy');
+  const strokes = flat.filter((object): object is CanvasStrokeObject => object.kind === 'stroke');
+  drawCanvasStrokesOnContext(ctx, strokes);
   const hrefs = new Map<string, string>();
   for (const object of flat) {
     if (object.kind !== 'image' && object.kind !== 'signature') {

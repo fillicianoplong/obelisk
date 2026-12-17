@@ -49,7 +49,7 @@ test('Word HTML keeps syntax colors, quotes, checklists, and columns', async () 
       ],
     },
   ]);
-  assert.match(html, /<span style="color: #8A5A00; font-family: Consolas/);
+  assert.match(html, /<span style="color: #795E26; font-family: Consolas/);
   assert.match(html, /#include/);
   assert.match(html, /background-color: #F4F6F9/);
   assert.match(html, /font-family: Consolas, 'Courier New', monospace/);

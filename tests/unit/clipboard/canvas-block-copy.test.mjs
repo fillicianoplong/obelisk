@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseHTML } from 'linkedom';
 import { loadRenderer } from '../editor/load-renderer.mjs';
+import { installExportDom } from '../export/export-dom-setup.mjs';
 
 const copyHtmlUrl = new URL('../../../src/renderer/clipboard/copy-html.ts', import.meta.url);
 const blockPngUrl = new URL('../../../src/renderer/clipboard/block-png.ts', import.meta.url);
@@ -25,8 +25,7 @@ test('canvas block HTML copy uses rendered PNG instead of muted placeholder', as
 });
 
 test('blockPngDataUrl composites ink strokes inside a canvas block', async () => {
-  const { document } = parseHTML('<!DOCTYPE html><html><body></body></html>');
-  globalThis.document = document;
+  const { document } = installExportDom();
   const { blockPngDataUrl } = await loadRenderer(blockPngUrl);
   const { emptyDiagramCanvas } = await loadRenderer(shapeModelUrl);
   const diagram = emptyDiagramCanvas();
