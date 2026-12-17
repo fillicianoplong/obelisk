@@ -56,6 +56,16 @@ export interface FlowUnit {
   blockFitsOnePage?: boolean;
   /** Total measured height of the block; only on the first unit with blockFitsOnePage. */
   blockHeight?: number;
+  /** Line belongs to a list item body; breaks must not strand markers from the first line. */
+  listItemInternal?: boolean;
+  /** First wrapped line of a list item (marker must stay on the same page). */
+  listItemFirstLine?: boolean;
+  /** Document position before the owning list_item node. */
+  listItemPos?: number;
+  /** Whole list item height when it fits on one page. */
+  listItemFitsOnePage?: boolean;
+  /** Measured list item height including margins. */
+  listItemHeight?: number;
 }
 
 export interface LayoutSpacer {
@@ -227,7 +237,8 @@ function unitAllowsParagraphPageChunking(unit: FlowUnit): boolean {
   return unit.kind === 'line'
     && unit.atomic !== true
     && unit.tableInternal !== true
-    && unit.columnsInternal !== true;
+    && unit.columnsInternal !== true
+    && !(unit.listItemInternal === true && unit.listItemFirstLine === true);
 }
 
 function breakPosForUnit(unit: FlowUnit): number {
@@ -325,6 +336,22 @@ export function paginateFlow(units: readonly FlowUnit[], box: PageBox): PageLayo
       } else if (height > TEXT_SLACK_PX && unitOverflowsPage(used, height, limit)) {
         page += 1;
         used = 0;
+      }
+      unitPage.push(page);
+      used += height;
+      continue;
+    }
+    if (unit.listItemInternal === true) {
+      const itemBreakPos = unit.listItemPos ?? breakPosForUnit(unit);
+      if (unit.listItemFirstLine === true) {
+        const wholeItem = unit.listItemHeight ?? height;
+        if (unit.listItemFitsOnePage === true && unitOverflowsPage(used, wholeItem, limit)) {
+          advance(itemBreakPos);
+        } else if (unitOverflowsPage(used, height, limit)) {
+          advance(itemBreakPos);
+        }
+      } else if (unitOverflowsPage(used, height, limit)) {
+        advance(breakPosForUnit(unit));
       }
       unitPage.push(page);
       used += height;

@@ -110,7 +110,8 @@ const caches = new WeakMap<EditorView, MeasureCache>();
 const layoutRunning = new WeakMap<EditorView, boolean>();
 const typingLayoutTimers = new WeakMap<EditorView, ReturnType<typeof setTimeout>>();
 
-const TYPING_LAYOUT_DEBOUNCE_MS = 48;
+/** Structure-only edits layout on the next animation frame so Enter/typing at a page edge reflows immediately. */
+const TYPING_LAYOUT_DEBOUNCE_MS = 0;
 
 function attrsRecordEqual(left: Record<string, unknown>, right: Record<string, unknown>): boolean {
   const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
@@ -353,15 +354,30 @@ export function paginationPlugin(host: PaginationHost): Plugin<PaginationState> 
           return;
         }
         if (debounceTyping) {
-          const existing = typingLayoutTimers.get(editorView);
-          if (existing !== undefined) {
-            clearTimeout(existing);
+          if (TYPING_LAYOUT_DEBOUNCE_MS > 0) {
+            const existing = typingLayoutTimers.get(editorView);
+            if (existing !== undefined) {
+              clearTimeout(existing);
+            }
+            const timer = setTimeout(() => {
+              typingLayoutTimers.delete(editorView);
+              runLayout();
+            }, TYPING_LAYOUT_DEBOUNCE_MS);
+            typingLayoutTimers.set(editorView, timer);
+            return;
           }
-          const timer = setTimeout(() => {
-            typingLayoutTimers.delete(editorView);
+          if (frame !== 0) {
+            return;
+          }
+          const winTyping = editorView.dom.ownerDocument.defaultView;
+          if (winTyping === null) {
             runLayout();
-          }, TYPING_LAYOUT_DEBOUNCE_MS);
-          typingLayoutTimers.set(editorView, timer);
+            return;
+          }
+          frame = winTyping.requestAnimationFrame(() => {
+            frame = 0;
+            runLayout();
+          });
           return;
         }
         const pending = typingLayoutTimers.get(editorView);
@@ -981,6 +997,11 @@ export function flowUnitsFromRaw(
       tableInternal: item.tableInternal,
       tableRowIndex: item.tableInternal === true ? item.tableRowIndex : undefined,
       tableStartsPastPageContent: item.tableInternal === true ? tableStartsPastPageContent : undefined,
+      listItemInternal: item.listItemInternal,
+      listItemFirstLine: item.listItemFirstLine,
+      listItemPos: item.listItemPos,
+      listItemFitsOnePage: item.listItemFitsOnePage,
+      listItemHeight: item.listItemHeight,
     });
     if (bottom > cursor) {
       cursor = bottom;
@@ -1123,11 +1144,13 @@ function measureBlock(
   const caretOnly = emptyParagraphBetweenStructured(view.state.doc, blockIndex, node);
   const $block = view.state.doc.resolve(pos);
   let listRootPos: number | null = null;
+  let listItemPos: number | null = null;
   let listItemStartsBlock = true;
   for (let depth = $block.depth; depth > 0; depth -= 1) {
     const name = $block.node(depth).type.name;
     if (name === 'list_item' || name === 'checklist_item') {
       listItemStartsBlock = $block.index(depth) === 0;
+      listItemPos = $block.before(depth);
       for (let parent = depth - 1; parent > 0; parent -= 1) {
         const parentName = $block.node(parent).type.name;
         if (parentName === 'bullet_list' || parentName === 'ordered_list' || parentName === 'checklist') {
@@ -1140,6 +1163,30 @@ function measureBlock(
   }
   const unitBlockPos = listRootPos !== null && listItemStartsBlock ? listRootPos : pos;
   const limit = textAreaHeight(box);
+  let listItemHeight: number | undefined;
+  let listItemFitsOnePage: boolean | undefined;
+  if (listItemPos !== null) {
+    const listItemEl = dom.closest('li[data-list-item], li[data-checklist-item]');
+    if (listItemEl instanceof HTMLElement) {
+      const itemRect = listItemEl.getBoundingClientRect();
+      const itemMargins = blockMarginInsetsPx(listItemEl);
+      listItemHeight = itemRect.height / heightScale + itemMargins.top + itemMargins.bottom;
+      listItemFitsOnePage = listItemHeight > 0 && listItemHeight <= limit + 1;
+    }
+  }
+  const listLineMeta = (
+    lineIndex: number,
+  ): Pick<RawUnit, 'listItemInternal' | 'listItemFirstLine' | 'listItemPos' | 'listItemFitsOnePage' | 'listItemHeight'> => (
+    listItemPos === null
+      ? {}
+      : {
+          listItemInternal: true,
+          listItemFirstLine: lineIndex === 0,
+          listItemPos,
+          listItemFitsOnePage: lineIndex === 0 ? listItemFitsOnePage : undefined,
+          listItemHeight: lineIndex === 0 ? listItemHeight : undefined,
+        }
+  );
   const blockRect = dom.getBoundingClientRect();
   const margins = blockMarginInsetsPx(dom);
   const blockHeight = blockRect.height / heightScale + margins.top + margins.bottom;
@@ -1167,6 +1214,7 @@ function measureBlock(
         blockFitsOnePage: fitsOnePage,
         blockHeight: fitsOnePage ? blockHeight : undefined,
         spacerAtBlock: fitsOnePage ? true : undefined,
+        ...listLineMeta(0),
       });
       applySheetChildMargins(view, blockIndex, raw, unitBlockPos, dom);
       return;
@@ -1185,6 +1233,7 @@ function measureBlock(
         blockFitsOnePage: fitsOnePage && index === 0 ? true : undefined,
         blockHeight: fitsOnePage && index === 0 ? blockHeight : undefined,
         spacerAtBlock: fitsOnePage && index === 0 ? true : undefined,
+        ...listLineMeta(index),
       });
     });
     applySheetChildMargins(view, blockIndex, raw, unitBlockPos, dom);
@@ -1204,6 +1253,7 @@ function measureBlock(
       blockFitsOnePage: fitsOnePage ? true : undefined,
       blockHeight: fitsOnePage && index === 0 ? blockHeight : undefined,
       spacerAtBlock: fitsOnePage && index === 0 ? true : undefined,
+      ...listLineMeta(index),
     });
   });
   applySheetChildMargins(view, blockIndex, raw, unitBlockPos, dom);
