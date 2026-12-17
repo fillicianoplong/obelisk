@@ -23,6 +23,11 @@ import { DIAGRAM_FILL, DIAGRAM_STROKE, DIAGRAM_TEXT } from '../../../shared/diag
 import { imageBytesFromTransfer, transferHasImage } from '../image/placeholder-ui.js';
 import { addCanvasObject, canvasImageObject, moveCanvasObject } from './placement.js';
 import { rememberCanvasSelection } from './selection.js';
+import {
+  applyObjectBoxStyle,
+  attachCanvasObjectBox,
+  type CanvasObjectBox,
+} from './object-box.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MIN_SHAPE = 8;
@@ -82,6 +87,10 @@ export class CanvasStage {
 
   private readonly themeObserver: MutationObserver;
 
+  private detachSelectionResize: (() => void) | null = null;
+
+  private objectBoxPreview: { id: string; box: CanvasObjectBox } | null = null;
+
   constructor(options: CanvasStageOptions) {
     this.options = options;
     this.stage = document.createElement('div');
@@ -100,6 +109,7 @@ export class CanvasStage {
     this.textEditor.setAttribute('aria-label', 'Shape text');
     this.textEditor.addEventListener('pointerdown', (event) => event.stopPropagation());
     this.textEditor.addEventListener('keydown', (event) => {
+      event.stopPropagation();
       if (event.key === 'Escape') {
         event.preventDefault();
         this.closeTextEditor(false);
@@ -109,7 +119,13 @@ export class CanvasStage {
         this.closeTextEditor(true);
       }
     });
-    this.textEditor.addEventListener('blur', () => this.closeTextEditor(true));
+    this.textEditor.addEventListener('beforeinput', (event) => event.stopPropagation());
+    this.textEditor.addEventListener('input', () => {
+      if (this.textTarget !== null) {
+        this.repaintShapeLabel(this.textTarget);
+      }
+    });
+    this.textEditor.addEventListener('blur', () => this.scheduleTextBlurCommit());
     this.stage.append(this.svg, this.selectionLayer, this.marquee, this.textEditor);
     this.options.frameHost.append(this.stage);
     this.stage.addEventListener('pointerdown', (event) => this.onPointerDown(event));
@@ -159,6 +175,8 @@ export class CanvasStage {
   }
 
   destroy(): void {
+    this.detachSelectionResize?.();
+    this.detachSelectionResize = null;
     this.themeObserver.disconnect();
     for (const url of this.blobUrls) {
       URL.revokeObjectURL(url);
@@ -250,7 +268,8 @@ export class CanvasStage {
     this.svg.replaceChildren();
     const dark = pageThemeIsDark(doc);
     for (const object of body.objects) {
-      const node = this.paintObject(doc, object, dark);
+      const painted = this.objectForPaint(object);
+      const node = this.paintObject(doc, painted, dark);
       if (node !== null) {
         node.setAttribute('data-object-id', object.id);
         this.svg.append(node);
@@ -352,6 +371,8 @@ export class CanvasStage {
   }
 
   private paintSelection(): void {
+    this.detachSelectionResize?.();
+    this.detachSelectionResize = null;
     const body = this.options.readBody();
     this.selectionLayer.replaceChildren();
     if (body === null) {
@@ -359,6 +380,8 @@ export class CanvasStage {
     }
     rememberCanvasSelection(body.id, this.selectedIds);
     const selected = new Set(this.selectedIds);
+    let resizeTarget: CanvasObject | null = null;
+    let resizeFrame: HTMLElement | null = null;
     for (const object of body.objects) {
       if (!selected.has(object.id)) {
         continue;
@@ -371,6 +394,80 @@ export class CanvasStage {
       frame.style.width = `${Math.max(bounds.width, 1)}px`;
       frame.style.height = `${Math.max(bounds.height, 1)}px`;
       this.selectionLayer.append(frame);
+      if (this.selectedIds.length === 1 && this.selectedIds[0] === object.id && this.canResizeObject(object)) {
+        frame.classList.add('canvas-select-frame--resizable');
+        resizeTarget = object;
+        resizeFrame = frame;
+      }
+    }
+    if (resizeTarget !== null && resizeFrame !== null) {
+      const id = resizeTarget.id;
+      const object = resizeTarget;
+      this.detachSelectionResize = attachCanvasObjectBox({
+        shell: resizeFrame,
+        minWidth: MIN_SHAPE,
+        minHeight: MIN_SHAPE,
+        maxWidth: this.canvasW,
+        maxHeight: this.canvasH,
+        readBox: () => {
+          const live = this.options.readBody()?.objects.find((entry) => entry.id === id);
+          if (live === undefined || !this.canResizeObject(live)) {
+            const bounds = canvasItemBounds(object);
+            return { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
+          }
+          const bounds = canvasItemBounds(live);
+          return { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
+        },
+        onPreview: (box) => {
+          applyObjectBoxStyle(resizeFrame!, box);
+          this.objectBoxPreview = { id, box };
+          const body = this.options.readBody();
+          if (body !== null) {
+            this.paintScene(body);
+          }
+        },
+        onCommit: (box) => {
+          this.objectBoxPreview = null;
+          this.commitObjectBox(id, box);
+        },
+        cornerLocksAspect: object.kind === 'image',
+      });
+    }
+  }
+
+  private canResizeObject(object: CanvasObject): boolean {
+    return object.kind === 'shape'
+      || object.kind === 'text'
+      || object.kind === 'image'
+      || object.kind === 'signature';
+  }
+
+  private commitObjectBox(id: string, box: CanvasObjectBox): void {
+    const body = this.options.readBody();
+    if (body === null) {
+      return;
+    }
+    const object = body.objects.find((entry) => entry.id === id);
+    if (object === undefined || !this.canResizeObject(object)) {
+      return;
+    }
+    const objects = body.objects.map((entry) => {
+      if (entry.id !== id) {
+        return entry;
+      }
+      return {
+        ...entry,
+        x: box.x,
+        y: box.y,
+        width: box.width,
+        height: box.height,
+      };
+    });
+    this.options.onCommit({ ...body, width: body.width, height: body.height, objects });
+    const refreshed = this.options.readBody();
+    if (refreshed !== null) {
+      this.paintScene(refreshed);
+      this.paintSelection();
     }
   }
 
@@ -522,6 +619,59 @@ export class CanvasStage {
     this.textEditor.style.height = `${object.height}px`;
     this.textEditor.value = object.text;
     this.textEditor.focus();
+    const end = this.textEditor.value.length;
+    this.textEditor.setSelectionRange(end, end);
+  }
+
+  private scheduleTextBlurCommit(): void {
+    const win = this.stage.ownerDocument.defaultView;
+    const run = (): void => {
+      if (this.textTarget === null) {
+        return;
+      }
+      const active = this.stage.ownerDocument.activeElement;
+      if (active === this.textEditor) {
+        return;
+      }
+      this.closeTextEditor(true);
+    };
+    if (win !== null && typeof win.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(run);
+      return;
+    }
+    setTimeout(run, 0);
+  }
+
+  private objectForPaint(object: CanvasObject): CanvasObject {
+    const preview = this.objectBoxPreview;
+    if (preview !== null && preview.id === object.id) {
+      if (object.kind === 'shape' || object.kind === 'text' || object.kind === 'image' || object.kind === 'signature') {
+        return { ...object, ...preview.box };
+      }
+    }
+    if ((object.kind === 'shape' || object.kind === 'text') && this.textTarget === object.id) {
+      return { ...object, text: this.textEditor.value };
+    }
+    return object;
+  }
+
+  private repaintShapeLabel(id: string): void {
+    const body = this.options.readBody();
+    if (body === null) {
+      return;
+    }
+    const object = body.objects.find((entry) => entry.id === id);
+    if (object === undefined || (object.kind !== 'shape' && object.kind !== 'text')) {
+      return;
+    }
+    const group = this.svg.querySelector(`[data-object-id="${id}"]`);
+    if (!(group instanceof SVGElement)) {
+      return;
+    }
+    const label = group.querySelector('text');
+    if (label !== null) {
+      label.textContent = this.textEditor.value;
+    }
   }
 
   private closeTextEditor(commit: boolean): void {

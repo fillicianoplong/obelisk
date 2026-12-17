@@ -57,6 +57,10 @@
   outline-offset: 0;
 }
 
+.canvas-select-frame--resizable {
+  pointer-events: auto;
+}
+
 .canvas-marquee {
   background: color-mix(in srgb, var(--color-accent) 16%, transparent);
   border: 1px dashed var(--color-accent);
