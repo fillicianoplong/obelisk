@@ -2,7 +2,7 @@ import { renderFormulaLatex } from '../../../shared/formula/render.js';
 
 export const EQUATION_PLACEHOLDER = 'Equation';
 
-export function paintFormulaPreview(preview: HTMLElement, latex: string): void {
+export function paintFormulaPreview(preview: HTMLElement, latex: string, displayMode = true): void {
   preview.replaceChildren();
   preview.classList.remove('equation-error');
   if (latex.trim().length === 0) {
@@ -14,7 +14,7 @@ export function paintFormulaPreview(preview: HTMLElement, latex: string): void {
     return;
   }
   preview.classList.remove('equation-placeholder');
-  const result = renderFormulaLatex(latex, true);
+  const result = renderFormulaLatex(latex, displayMode);
   if (result.ok) {
     preview.insertAdjacentHTML('afterbegin', result.html);
     return;

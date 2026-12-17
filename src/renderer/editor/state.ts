@@ -154,6 +154,8 @@ function textblockPlainText(node: import('prosemirror-model').Node): string {
         String(child.attrs.dateTime),
         String(child.attrs.format) as DateChipFormat,
       );
+    } else if (child.type.name === 'inline_formula') {
+      text += String(child.attrs.latex ?? '');
     }
   });
   return text;

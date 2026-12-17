@@ -1,5 +1,19 @@
 @import url('/katex/katex.min.css');
 
+.inline-equation {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: baseline;
+}
+
+.inline-equation.equation-placeholder {
+  font-style: italic;
+}
+
+.inline-equation .katex {
+  font-size: 1em;
+}
+
 .equation-block {
   display: flex;
   flex-direction: column;
