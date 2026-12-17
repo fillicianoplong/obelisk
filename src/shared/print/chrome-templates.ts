@@ -4,7 +4,7 @@ import { PRINT_COLORS } from './colors.js';
 import { HEADER_OFFSET_IN } from '../schema/limits.js';
 import type { PageBox } from './pagination.js';
 import { printPageBox } from './page-box.js';
-import type { PageFieldFormat, PageFieldKind } from './page-field.js';
+import { textEndsWithPagePrefix, type PageFieldFormat, type PageFieldKind } from './page-field.js';
 
 const DEFAULT_BAND_FONT = "'Liberation Serif', 'Times New Roman', serif";
 const DEFAULT_BAND_SIZE_PT = 10;
@@ -76,13 +76,17 @@ function pageFieldTemplate(
   format: PageFieldFormat,
   typography: { fontFamily: string; fontSizePt: number },
   marks?: JsonObject,
+  suppressPagePrefix = false,
 ): string {
   const baseStyle = chromeBaseStyle(typography, marks);
   if (kind === 'pages') {
     return pageFieldSpan('totalPages', typography, marks);
   }
   if (format === 'page-of-n') {
-    return `<span style="${baseStyle}">Page </span>${pageFieldSpan('pageNumber', typography, marks)}`
+    const pageWord = suppressPagePrefix
+      ? ''
+      : `<span style="${baseStyle}">Page </span>`;
+    return `${pageWord}${pageFieldSpan('pageNumber', typography, marks)}`
       + `<span style="${baseStyle}"> of </span>${pageFieldSpan('totalPages', typography, marks)}`;
   }
   return pageFieldSpan('pageNumber', typography, marks);
@@ -94,6 +98,7 @@ function chromeRunsHtml(paragraph: JsonObject | undefined, typography: { fontFam
   }
   const items = Array.isArray(paragraph.content) ? paragraph.content : [];
   let html = '';
+  let leadingText = '';
   for (const raw of items) {
     if (!isRecord(raw)) {
       continue;
@@ -105,11 +110,14 @@ function chromeRunsHtml(paragraph: JsonObject | undefined, typography: { fontFam
       const format: PageFieldFormat = raw.format === 'roman' || raw.format === 'page-of-n'
         ? raw.format
         : 'decimal';
-      html += pageFieldTemplate(kind, format, typography, marks);
+      const suppressPagePrefix = format === 'page-of-n' && textEndsWithPagePrefix(leadingText);
+      html += pageFieldTemplate(kind, format, typography, marks, suppressPagePrefix);
+      leadingText = '';
       continue;
     }
     if (raw.type === 'text' && typeof raw.text === 'string') {
       html += `<span style="${baseStyle}">${escapeHtml(raw.text)}</span>`;
+      leadingText += raw.text;
     }
   }
   return html;

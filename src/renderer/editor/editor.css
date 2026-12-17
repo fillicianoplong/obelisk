@@ -190,6 +190,7 @@
   display: block;
 }
 
+/* Token hues: VS Code Light+ / Dark+ via --color-code-* in tokens.css */
 .page-sheet pre[data-code-block] .code-token-keyword {
   color: var(--color-code-keyword);
 }
@@ -451,7 +452,8 @@
 .page-sheet ol[data-list-style='numbered'] {
   counter-reset: obl-num-0;
   list-style: none;
-  padding-inline-start: 1.5em;
+  margin-inline-start: 0;
+  padding-inline-start: 0;
 }
 
 .page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='0'] {
@@ -460,7 +462,7 @@
 }
 
 .page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='0']::before {
-  content: counter(obl-num-0) ". ";
+  content: counter(obl-num-0) ".";
 }
 
 .page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='1'] {
@@ -469,7 +471,7 @@
 }
 
 .page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='1']::before {
-  content: counter(obl-num-1, lower-alpha) ". ";
+  content: counter(obl-num-1, lower-alpha) ".";
 }
 
 .page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='2'] {
@@ -478,7 +480,7 @@
 }
 
 .page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='2']::before {
-  content: counter(obl-num-2, lower-roman) ". ";
+  content: counter(obl-num-2, lower-roman) ".";
 }
 
 .page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='3'] {
@@ -487,7 +489,7 @@
 }
 
 .page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='3']::before {
-  content: counter(obl-num-3) ". ";
+  content: counter(obl-num-3) ".";
 }
 
 .page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='4'] {
@@ -496,7 +498,7 @@
 }
 
 .page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='4']::before {
-  content: counter(obl-num-4, lower-alpha) ". ";
+  content: counter(obl-num-4, lower-alpha) ".";
 }
 
 .page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='5'] {
@@ -504,19 +506,52 @@
 }
 
 .page-sheet ol[data-list-style='numbered'] > li[data-list-item][data-level='5']::before {
-  content: counter(obl-num-5, lower-roman) ". ";
+  content: counter(obl-num-5, lower-roman) ".";
+}
+
+.page-sheet ol[data-list-style='numbered'] > li[data-list-item] {
+  padding-inline-start: var(--list-text-inset);
+  position: relative;
 }
 
 .page-sheet ol[data-list-style='numbered'] > li[data-list-item]::before {
-  display: inline-block;
-  margin-inline-start: -1.5em;
-  min-width: 1.5em;
+  box-sizing: border-box;
+  inset-inline-start: 0;
+  padding-inline-end: var(--list-marker-gap);
+  position: absolute;
   text-align: end;
   white-space: nowrap;
+  width: var(--list-marker-width);
 }
 
 .page-canvas[data-page-view='pages'] :is(p, h1, h2, h3, h4, h5, h6, blockquote, li).block-is-selected,
 .page-canvas[data-page-view='pages'] :is(p, h1, h2, h3, h4, h5, h6, blockquote, li).block-is-hovered {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.page-canvas[data-page-view='pages'] :is(ul, ol)[data-list-style].block-is-hovered,
+.page-canvas[data-page-view='pages'] :is(ul, ol)[data-list-style].block-is-selected {
+  box-shadow: none;
+}
+
+.page-canvas[data-page-view='pages'] :is(ul, ol)[data-list-style].block-is-hovered > li,
+.page-canvas[data-page-view='pages'] :is(ul, ol)[data-list-style].block-is-selected > li {
+  border-radius: var(--radius-control);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.page-canvas[data-page-view='pages'] :is(ul, ol)[data-list-style].block-is-hovered > li {
+  box-shadow: var(--shadow-block-hover-fill);
+}
+
+.page-canvas[data-page-view='pages'] :is(ul, ol)[data-list-style].block-is-selected > li {
+  box-shadow: var(--shadow-block-selected);
+}
+
+.page-canvas[data-page-view='pages'] :is(blockquote, pre[data-code-block], .code-block-host).block-is-hovered,
+.page-canvas[data-page-view='pages'] :is(blockquote, pre[data-code-block], .code-block-host).block-is-selected {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }

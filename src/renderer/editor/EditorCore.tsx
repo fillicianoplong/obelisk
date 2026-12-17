@@ -58,6 +58,7 @@ import {
   watchSelectionDrag,
 } from './select-word.js';
 import {
+  blockGripSelectionActive,
   blockSelectionIsActive,
   blockHandlePluginKey,
   emptyBlockHandleState,
@@ -129,6 +130,7 @@ import {
 } from '../blocks/canvas/commands.js';
 import { parseSignaturePayload } from '../blocks/signature/document.js';
 import { structuredNodeViews } from '../blocks/image/view.js';
+import { InlineFormulaView } from '../blocks/equation/inline-view.js';
 import { codeBlockNodeView } from '../blocks/code/view.js';
 import type { TabViewScroll } from '../shell/tabs/view-scroll.js';
 
@@ -994,6 +996,7 @@ export function EditorCore({
       nodeViews: {
         ...structuredNodeViews(),
         code_block: (node) => codeBlockNodeView(node),
+        inline_formula: (node, view) => new InlineFormulaView(node, view),
       },
       attributes: {
         'aria-label': DOCUMENT_LABEL,
@@ -1009,10 +1012,9 @@ export function EditorCore({
         // that selection would drop the blocks before Ctrl+C or Ctrl+X.
         if (
           !placing
-          && blockSelectionIsActive(view.state)
+          && blockGripSelectionActive(view.state)
           && transaction.selectionSet
           && !transaction.docChanged
-          && !(transaction.selection instanceof NodeSelection && transaction.selection.$anchor.depth === 0)
           && !transaction.getMeta('pointer')
           && transaction.getMeta('uiEvent') == null
           && transaction.getMeta('composition') == null

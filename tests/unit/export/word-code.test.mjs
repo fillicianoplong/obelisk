@@ -21,7 +21,7 @@ test('OBL-334 Word export keeps indented coloured code lines', async () => {
   });
   const zip = await JSZip.loadAsync(bytes);
   const xml = await zip.file('word/document.xml')?.async('string') ?? '';
-  assert.match(xml, /8F1FB0/);
+  assert.match(xml, /0000FF/);
   assert.match(xml, /xml:space="preserve"> {2}<\/w:t>/);
   assert.match(xml, /const<\/w:t>/);
 });
