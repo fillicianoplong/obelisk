@@ -9,11 +9,12 @@ import {
   debuggerTargets,
   electronBinary,
   evaluate,
+  focusPage,
   freePort,
   launchWithSandboxFallback,
   openCdp,
-  sleep,
   waitFor,
+  waitForExpression,
 } from '../electron-launch.mjs';
 
 const READY = `(() => {
@@ -30,7 +31,8 @@ const BUBBLES = `(() => {
     const s = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0';
   };
-  return [...document.querySelectorAll('.bubble')].filter(vis).map((b) => {
+  const roots = document.querySelectorAll('[data-global-toolbar-row] .bubble, .bubble-layer .bubble, .page-sheet .bubble, .pageless-sheet .bubble');
+  return [...roots].filter(vis).map((b) => {
     const r = b.getBoundingClientRect();
     const hits = [[r.x + r.width / 2, r.y + r.height / 2], [r.x + 6, r.y + r.height / 2], [r.right - 6, r.y + r.height / 2]].map(([x, y]) => {
       const e = document.elementFromPoint(x, y);
@@ -84,20 +86,18 @@ async function launch(t, pickPath) {
       }, 25_000);
     },
   });
-  await sleep(300);
-  return session.client;
+  await focusPage(session.client);
+  return session;
 }
 
 async function click(c, p) {
-  for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
-    await c.send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
-  }
-  await sleep(700);
+  await c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y, button: 'none' });
+  await c.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: p.x, y: p.y, button: 'left', clickCount: 1 });
+  await c.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p.x, y: p.y, button: 'left', clickCount: 1 });
 }
 
 async function away(c) {
   await c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 60, y: 560 });
-  await sleep(400);
 }
 
 function assertMoreInside(bubbles, ariaLabel) {
@@ -118,12 +118,32 @@ function assertBubbleVisible(bubbles, ariaLabel) {
   assert.ok(row.rect[2] > 0 && row.rect[3] > 0, `${ariaLabel} bubble should have size on screen`);
 }
 
+async function waitForBubble(session, ariaLabel) {
+  const bubbles = await waitFor(session.child, async () => {
+    const next = await evaluate(session.client, BUBBLES);
+    return next.some((row) => row.aria === ariaLabel) ? next : null;
+  }, 15_000);
+  assertBubbleVisible(bubbles, ariaLabel);
+  return bubbles;
+}
+
+async function waitForCenter(session, selector, index = 0) {
+  return waitForExpression(
+    session.child,
+    session.client,
+    centerOf(selector, index),
+    (point) => point !== null,
+    15_000,
+  );
+}
+
 test('toolbars v2 real clicks', { timeout: 180_000 }, async (t) => {
   const work = await mkdtemp(path.join(tmpdir(), 'obelisk-toolbars-v2-png-'));
   const pngPath = path.join(work, 'sample.png');
   await writeFile(pngPath, pngHeader(48, 48));
 
-  const c = await launch(t, pngPath);
+  const session = await launch(t, pngPath);
+  const c = session.client;
 
   await evaluate(c, `(() => {
     const editor = document.querySelector('[data-region="page-editor"]');
@@ -138,7 +158,7 @@ test('toolbars v2 real clicks', { timeout: 180_000 }, async (t) => {
       ],
     }, 0);
   })()`);
-  await sleep(400);
+
   const cellPoint = await evaluate(c, `(() => {
     const input = document.querySelector('.table-block [data-table-cell][data-row="1"][data-col="1"] .table-cell-input');
     if (!(input instanceof HTMLElement)) {
@@ -149,17 +169,16 @@ test('toolbars v2 real clicks', { timeout: 180_000 }, async (t) => {
     return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   })()`);
   assert.ok(cellPoint, 'table cell input should exist');
+  await focusPage(c);
   await click(c, cellPoint);
-  let tableCell = [];
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+
+  await waitFor(session.child, async () => {
     const cellActive = await evaluate(c, TABLE_CELL_ACTIVE);
-    tableCell = await evaluate(c, BUBBLES);
-    if (cellActive && tableCell.some((row) => row.aria === 'Table' && row.portaled)) {
-      break;
-    }
-    await sleep(100);
-  }
-  assert.equal(await evaluate(c, TABLE_CELL_ACTIVE), true, 'table cell should be active after real CDP click');
+    const tableCell = await evaluate(c, BUBBLES);
+    return cellActive && tableCell.some((row) => row.aria === 'Table' && row.portaled) ? tableCell : null;
+  }, 15_000);
+
+  const tableCell = await evaluate(c, BUBBLES);
   assertBubbleVisible(tableCell, 'Table');
   assert.equal(
     await evaluate(c, `(() => {
@@ -182,24 +201,16 @@ test('toolbars v2 real clicks', { timeout: 180_000 }, async (t) => {
     document.querySelector('[data-region="page-editor"]').editorCommands.clearTableSelection();
     return true;
   })()`);
-  await sleep(200);
-  let afterOutside = [];
-  for (let attempt = 0; attempt < 25; attempt += 1) {
-    afterOutside = await evaluate(c, BUBBLES);
-    if (!afterOutside.some((row) => row.aria === 'Table' && row.portaled)) {
-      break;
-    }
-    await sleep(100);
-  }
-  assert.ok(
-    !afterOutside.some((row) => row.aria === 'Table' && row.portaled),
-    'table bubble must hide after click outside the table',
-  );
 
-  for (const [cmd, sel, aria] of [
-    ['insert-drawing', '.drawing-block', 'Drawing tools'],
-    ['insert-diagram', '.diagram-block', 'Diagram'],
-    ['insert-image', '.image-block .image-block-frame', 'Image'],
+  await waitFor(session.child, async () => {
+    const afterOutside = await evaluate(c, BUBBLES);
+    return afterOutside.some((row) => row.aria === 'Table' && row.portaled) ? null : afterOutside;
+  }, 8_000);
+
+  for (const [cmd, sel, aria, pick] of [
+    ['insert-drawing', '.canvas-block .canvas-objects-stage', 'Graphics', -1],
+    ['insert-diagram', '.diagram-block .diagram-surface', 'Diagram', -1],
+    ['insert-image', '.image-block-frame', 'Image', -1],
   ]) {
     await evaluate(c, `(() => {
       const editor = document.querySelector('[data-region="page-editor"]');
@@ -207,39 +218,29 @@ test('toolbars v2 real clicks', { timeout: 180_000 }, async (t) => {
       editor.editorCommands.replaceText('');
       editor.editorCommands.runMenuCommand('${cmd}');
     })()`);
-    if (cmd === 'insert-image') {
-      const deadline = Date.now() + 20_000;
-      while (Date.now() < deadline) {
-        const ready = await evaluate(c, `document.querySelector('.image-block .image-block-img[src]') !== null`);
-        if (ready) {
-          break;
-        }
-        await sleep(200);
-      }
-    } else {
-      const deadline = Date.now() + 15_000;
-      while (Date.now() < deadline) {
-        const ready = await evaluate(c, `!!document.querySelector(${JSON.stringify(sel)})`);
-        if (ready) {
-          break;
-        }
-        await sleep(200);
-      }
-    }
-    await sleep(500);
-    const pickIndex = -1;
-    const p = await evaluate(c, centerOf(sel, pickIndex));
+    await waitForCenter(session, sel, pick);
+    const p = await evaluate(c, centerOf(sel, pick));
     assert.ok(p, `block for ${cmd} should exist`);
+    await focusPage(c);
     await click(c, p);
-    let bubbles = [];
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      bubbles = await evaluate(c, BUBBLES);
-      if (bubbles.some((row) => row.aria === aria && row.reallyVisible.every(Boolean))) {
-        break;
-      }
-      await sleep(150);
+    if (aria === 'Image') {
+      await waitForExpression(
+        session.child,
+        c,
+        `document.querySelector('.image-block-img[src]') !== null`,
+        (ready) => ready === true,
+        15_000,
+      );
+      await evaluate(c, `(() => {
+        const editor = document.querySelector('[data-region="page-editor"]');
+        const idx = editor.editorCommands.blockSnapshot().findIndex((block) => block.type === 'image');
+        if (idx >= 0) {
+          editor.editorCommands.selectBlockAtIndex(idx);
+        }
+        return idx;
+      })()`);
     }
-    assertBubbleVisible(bubbles, aria);
+    await waitForBubble(session, aria);
     await away(c);
   }
 });

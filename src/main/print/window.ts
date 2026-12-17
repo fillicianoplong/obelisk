@@ -20,6 +20,10 @@ export function ensurePrintWindow(preloadPath: string): BrowserWindow {
   const nonce = generateStyleNonce();
   const window = createHardenedBrowserWindow({
     show: false,
+    paintWhenInitiallyHidden: true,
+    skipTaskbar: true,
+    x: -8192,
+    y: -8192,
     width: 900,
     height: 1100,
     preloadPath,
