@@ -294,12 +294,6 @@ class MermaidDiagramView implements NodeView {
       return;
     }
     dockBubbleRoot(this.bubble.toolbar.root);
-    const row = doc.querySelector('[data-global-toolbar-row]');
-    if (row instanceof HTMLElement) {
-      this.bubble.bindHost(row);
-      this.bubble.toolbar.root.style.maxWidth = `${row.clientWidth}px`;
-    }
-    this.bubble.toolbar.layout();
   }
 
   private blockIndex(): number | null {
