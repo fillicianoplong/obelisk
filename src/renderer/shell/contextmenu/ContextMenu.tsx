@@ -1,7 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { LiveMenuContext } from '../menus/apply.js';
 import { noteLiveSelection } from '../menus/live-editor.js';
-import { clampedMenuPoint, menuPointOrReflip, readMenuViewport, type MenuPoint } from '../menus/place-menu.js';
+import type { MenuPoint } from '../menus/place-menu.js';
+import {
+  applyContextMenuHostPoint,
+  placeContextMenuAtPointer,
+  provisionalContextMenuPoint,
+} from './context-menu-placement.js';
 import { watchWindowDisposition } from '../outside-press.js';
 import {
   keyboardOpenContextMenu,
@@ -37,13 +43,6 @@ interface ContextMenuProps {
 interface OpenState {
   target: ContextMenuRequestDetail;
   session: MenuSession;
-}
-
-function applyMenuPoint(host: HTMLElement, point: MenuPoint, viewport: { width: number; height: number }, margin = 8): void {
-  host.style.setProperty('--context-menu-left', `${point.left}px`);
-  host.style.setProperty('--context-menu-top', `${point.top}px`);
-  host.style.setProperty('--menu-max-width', `${Math.max(0, viewport.width - margin * 2)}px`);
-  host.style.setProperty('--menu-max-height', `${Math.max(0, viewport.height - margin * 2)}px`);
 }
 
 function sessionClosed(session: MenuSession): boolean {
@@ -94,8 +93,7 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
   menuContextRef.current = menuContext;
   const hostRef = useRef<HTMLDivElement>(null);
   const placedPoint = useRef<MenuPoint | null>(null);
-  const flyoutLayerRef = useRef<HTMLDivElement | null>(null);
-  const [flyoutLayerReady, setFlyoutLayerReady] = useState(false);
+  const [flyoutLayerNode, setFlyoutLayerNode] = useState<HTMLDivElement | null>(null);
   const onCommandRef = useRef(onCommand);
   onCommandRef.current = onCommand;
 
@@ -136,7 +134,7 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
         const host = hostRef.current;
         if (
           active instanceof HTMLElement
-          && (host?.contains(active) === true || flyoutLayerRef.current?.contains(active) === true)
+          && (host?.contains(active) === true || flyoutLayerNode?.contains(active) === true)
         ) {
           active.blur();
         }
@@ -273,20 +271,9 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
 
   useEffect(() => {
     if (open === null) {
-      flyoutLayerRef.current = null;
-      setFlyoutLayerReady(false);
+      setFlyoutLayerNode(null);
     }
   }, [open]);
-
-  useLayoutEffect(() => {
-    if (open === null) {
-      return;
-    }
-    const layer = flyoutLayerRef.current;
-    if (layer !== null) {
-      setFlyoutLayerReady(true);
-    }
-  }, [open, entries]);
 
   useLayoutEffect(() => {
     if (open === null) {
@@ -297,49 +284,37 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
     if (host === null) {
       return;
     }
+    applyContextMenuHostPoint(
+      host,
+      provisionalContextMenuPoint(open.target.clientX, open.target.clientY, window),
+      window,
+    );
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (open === null) {
+      return undefined;
+    }
+    const host = hostRef.current;
+    if (host === null || flyoutLayerNode === null) {
+      return undefined;
+    }
     const place = (): void => {
       const current = openRef.current;
       if (current === null) {
         return;
       }
-      const panel = host.querySelector('.menu-panel--root');
-      const box = (panel instanceof HTMLElement ? panel : host).getBoundingClientRect();
-      if (box.height < 8 || box.width < 8) {
-        return;
-      }
-      const viewport = readMenuViewport(window);
-      const margin = 8;
-      host.style.setProperty('--menu-max-width', `${Math.max(0, viewport.width - margin * 2)}px`);
-      host.style.setProperty('--menu-max-height', `${Math.max(0, viewport.height - margin * 2)}px`);
-      const fitted = (panel instanceof HTMLElement ? panel : host).getBoundingClientRect();
-      const width = fitted.width > 0 ? fitted.width : box.width;
-      const height = fitted.height > 0 ? fitted.height : box.height;
-      const pointerClientX = current.target.clientX;
-      const pointerClientY = current.target.clientY;
-      const next = clampedMenuPoint(
-        pointerClientX,
-        pointerClientY,
-        width,
-        height,
-        viewport.width,
-        viewport.height,
-        margin,
-      );
-      const point = menuPointOrReflip(
+      const nextPlaced = placeContextMenuAtPointer(
+        host,
+        current.target.clientX,
+        current.target.clientY,
         placedPoint.current,
-        next,
-        height,
-        viewport.height,
-        margin,
-        width,
-        viewport.width,
+        window,
       );
-      placedPoint.current = point;
-      applyMenuPoint(host, point, viewport, margin);
+      if (nextPlaced !== null) {
+        placedPoint.current = nextPlaced;
+      }
     };
-    if (!flyoutLayerReady) {
-      return undefined;
-    }
     place();
     const frame = window.requestAnimationFrame(() => {
       place();
@@ -353,7 +328,7 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
       window.cancelAnimationFrame(frame);
       window.removeEventListener('resize', onResize);
     };
-  }, [flyoutLayerReady, open, entries]);
+  }, [flyoutLayerNode, open, entries]);
 
   useLayoutEffect(() => {
     if (open === null) {
@@ -424,7 +399,7 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
     return null;
   }
 
-  return (
+  return createPortal(
     <div
       className="context-menu-host"
       data-region="context-menu"
@@ -435,35 +410,36 @@ export function ContextMenu({ tabId, menuContext, onCommand }: ContextMenuProps)
     >
       <div
         className="menu-flyout-layer"
-        ref={flyoutLayerRef}
+        ref={setFlyoutLayerNode}
         data-region="context-menu-flyouts"
       />
-      {flyoutLayerReady && flyoutLayerRef.current !== null ? (
-      <MenuItems
-        ownerId={CONTEXT_MENU_ID}
-        label={CONTEXT_MENU_LABEL}
-        entries={entries}
-        depth={0}
-        panels={open.session.panels}
-        variant="context"
-        flyoutLayer={flyoutLayerRef.current}
-        rootPanel
-        onActivate={(itemId) => {
-          const current = openRef.current;
-          if (current === null) {
-            return;
-          }
-          applyRef.current(pointerActivate(menus, current.session, itemId));
-        }}
-        onHoverItem={(itemId, openSubmenu) => {
-          const current = openRef.current;
-          if (current === null) {
-            return;
-          }
-          applyRef.current(pointerHoverItem(menus, current.session, itemId, openSubmenu !== false));
-        }}
-      />
+      {flyoutLayerNode !== null ? (
+        <MenuItems
+          ownerId={CONTEXT_MENU_ID}
+          label={CONTEXT_MENU_LABEL}
+          entries={entries}
+          depth={0}
+          panels={open.session.panels}
+          variant="context"
+          flyoutLayer={flyoutLayerNode}
+          rootPanel
+          onActivate={(itemId) => {
+            const current = openRef.current;
+            if (current === null) {
+              return;
+            }
+            applyRef.current(pointerActivate(menus, current.session, itemId));
+          }}
+          onHoverItem={(itemId, openSubmenu) => {
+            const current = openRef.current;
+            if (current === null) {
+              return;
+            }
+            applyRef.current(pointerHoverItem(menus, current.session, itemId, openSubmenu !== false));
+          }}
+        />
       ) : null}
-    </div>
+    </div>,
+    document.body,
   );
 }
