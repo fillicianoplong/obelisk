@@ -105,39 +105,24 @@ test('toggling active list kind splits only the selected item (OBL-333)', async 
   assert.equal(state.doc.child(2).textContent, 'Gamma');
 });
 
-test('shared toolbar uses line and paragraph spacing menu, not legacy selects (OBL-310)', async () => {
+test('static docked toolbar exposes link, strikethrough, and clear formatting (OBL-379)', async () => {
   const { BubbleToolbar } = await loadRenderer(toolbarUrl);
   const { registerSharedTextFormatTools } = await loadRenderer(toolsUrl);
-  const { EDITOR_SHELL_COMMAND } = await loadRenderer(shellCmdUrl);
   const { document, window } = parseHTML('<!DOCTYPE html><html><body></body></html>');
   const restore = prepareEditorDom(document, window);
   const toolbar = new BubbleToolbar({ ariaLabel: 'Test', ownerDocument: document });
-  const commands = [];
-  window.addEventListener(EDITOR_SHELL_COMMAND, (event) => {
-    commands.push(event.detail?.command);
-  });
   const run = [];
   registerSharedTextFormatTools(toolbar, document, (menuId) => {
     run.push(menuId);
   }, undefined);
-  assert.ok(toolbar.root.querySelector('[data-tool-id="line-spacing"]'));
-  assert.equal(toolbar.root.querySelector('[data-tool-id="paragraph"]'), null);
-  assert.equal(toolbar.root.querySelector('select[aria-label="Line spacing"]'), null);
-  assert.equal(toolbar.root.querySelector('select[aria-label="Paragraph spacing"]'), null);
-  const menu = toolbar.root.querySelector('.bubble-line-spacing-menu');
-  assert.ok(menu);
-  const labels = [...menu.querySelectorAll('button')].map((btn) => btn.textContent.trim());
-  assert.ok(labels.includes('1.0') && labels.includes('3.0'));
-  assert.ok(labels.some((label) => label.includes('Add space before paragraph')));
-  assert.ok(labels.includes('Line spacing options…'));
-  const more = [...menu.querySelectorAll('button')].find((btn) => btn.textContent.trim() === 'Line spacing options…');
-  assert.ok(more instanceof window.HTMLElement);
-  more.dispatchEvent(new document.defaultView.MouseEvent('click', { bubbles: true }));
-  assert.deepEqual(commands, ['format-paragraph']);
-  const lineBtn = menu.querySelector('[data-line-spacing-menu="format-line-double"]');
-  assert.ok(lineBtn instanceof window.HTMLElement);
-  lineBtn.dispatchEvent(new document.defaultView.MouseEvent('click', { bubbles: true }));
-  assert.deepEqual(run, ['format-line-double']);
+  assert.equal(toolbar.root.querySelector('[data-tool-id="line-spacing"]'), null);
+  assert.ok(toolbar.root.querySelector('[data-tool-id="link"]'));
+  assert.ok(toolbar.root.querySelector('[data-tool-id="strikethrough"]'));
+  assert.ok(toolbar.root.querySelector('[data-tool-id="clear-format"]'));
+  const clear = toolbar.root.querySelector('[aria-label="Clear formatting"]');
+  assert.ok(clear instanceof window.HTMLElement);
+  clear.dispatchEvent(new document.defaultView.MouseEvent('click', { bubbles: true }));
+  assert.deepEqual(run, ['format-clear']);
   restore();
 });
 

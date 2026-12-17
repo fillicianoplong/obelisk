@@ -1,8 +1,8 @@
 import { Plugin } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
 import { BubbleToolbar, bubbleButton } from '../blocks/bubble/bubble-toolbar.js';
-import { bubbleInteractionTarget } from '../blocks/bubble/block-focus.js';
-import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
+import { bubbleToolbarVisible } from './editor-chrome-state.js';
+import { editorChromeState } from './editor-chrome-plugin.js';
+import { syncBlockBubbleChrome, blockHostForToolbar } from '../blocks/bubble/floating-block-bubble.js';
 import { deleteSelectedBlocksCommand } from './block-move-commands.js';
 import { isNodeSelection } from './selection-kind.js';
 
@@ -14,17 +14,6 @@ function atomBlockSelected(state: import('prosemirror-state').EditorState): bool
     return false;
   }
   return selection.node.type.name === 'horizontal_rule' || selection.node.type.name === 'page_break';
-}
-
-function documentFocused(doc: Document, view: EditorView, toolbar: HTMLElement): boolean {
-  const active = doc.activeElement;
-  if (active !== null && (view.dom.contains(active) || toolbar.contains(active))) {
-    return true;
-  }
-  if (typeof doc.hasFocus === 'function' && doc.hasFocus()) {
-    return true;
-  }
-  return view.hasFocus();
 }
 
 export function atomBlockToolbarPlugin(): Plugin {
@@ -40,50 +29,20 @@ export function atomBlockToolbarPlugin(): Plugin {
       toolbar.register({ id: 'delete', node: del });
       doc.body.append(toolbar.root);
 
-      let syncGeneration = 0;
       const sync = () => {
         if (!view.dom.isConnected) {
           return;
         }
-        const show = atomBlockSelected(view.state) && documentFocused(doc, view, toolbar.root);
-        toolbar.setPortaledVisible(show);
-        if (!show) {
-          if (toolbar.root.classList.contains('bubble--docked')) {
-            parkBubble(toolbar.root);
-          }
-          return;
-        }
-        const row = doc.querySelector('[data-global-toolbar-row]');
-        toolbar.bindHost(row instanceof HTMLElement ? row : view.dom);
-        if (globalToolbarEnabled(doc)) {
-          if (!toolbar.root.isConnected) {
-            doc.body.append(toolbar.root);
-          }
-          dockBubbleRoot(toolbar.root);
-          if (row instanceof HTMLElement) {
-            toolbar.root.style.maxWidth = `${row.clientWidth}px`;
-          }
-        }
-        toolbar.layout();
-      };
-
-      const scheduleSync = () => {
-        const generation = ++syncGeneration;
-        queueMicrotask(() => {
-          if (generation !== syncGeneration || !view.dom.isConnected) {
-            return;
-          }
-          sync();
+        const show = atomBlockSelected(view.state) && bubbleToolbarVisible(editorChromeState(view), 'Block');
+        syncBlockBubbleChrome(view, toolbar, show, {
+          blockHost: blockHostForToolbar(view),
+          onLegacyLayout: () => {
+            toolbar.bindHost(view.dom);
+            toolbar.layout();
+          },
         });
       };
-      const afterInteraction = (event?: Event) => {
-        if (event !== undefined && bubbleInteractionTarget(event.target)) {
-          return;
-        }
-        scheduleSync();
-      };
-      doc.addEventListener('focusin', afterInteraction);
-      doc.addEventListener('pointerup', afterInteraction, true);
+
       sync();
 
       return {
@@ -91,9 +50,6 @@ export function atomBlockToolbarPlugin(): Plugin {
           sync();
         },
         destroy() {
-          syncGeneration += 1;
-          doc.removeEventListener('focusin', afterInteraction);
-          doc.removeEventListener('pointerup', afterInteraction, true);
           toolbar.destroy();
           toolbar.root.remove();
         },
