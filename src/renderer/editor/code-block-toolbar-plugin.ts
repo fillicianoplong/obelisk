@@ -1,10 +1,8 @@
 import { Plugin, TextSelection } from 'prosemirror-state';
 import type { EditorState } from 'prosemirror-state';
 import { BubbleToolbar } from '../blocks/bubble/bubble-toolbar.js';
-import { registerSharedTextFormatTools, syncSharedTextFormatTools } from '../blocks/bubble/shared-text-format-tools.js';
-import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
+import { syncBlockBubbleChrome, blockHostForToolbar } from '../blocks/bubble/floating-block-bubble.js';
 import { CODE_LANGUAGE_OPTIONS } from './code-highlight.js';
-import { formatMenuCommand } from './format-commands.js';
 import { codeArrowMove } from './keymap/code-tab.js';
 import { isNodeSelection, isTextSelection } from './selection-kind.js';
 import { bubbleToolbarVisible, CODE_BUBBLE_LABEL } from './editor-chrome-state.js';
@@ -67,12 +65,6 @@ export function codeBlockToolbarPlugin(): Plugin {
     view(view) {
       const doc = view.dom.ownerDocument;
       const toolbar = new BubbleToolbar({ ariaLabel: CODE_BUBBLE_LABEL, ownerDocument: doc });
-      const run = (menuId: string) => {
-        formatMenuCommand(menuId)?.(view.state, view.dispatch.bind(view));
-        view.focus();
-      };
-      registerSharedTextFormatTools(toolbar, doc, run);
-      toolbar.divider('code-tools', true);
       toolbar.section('code-section', 'Code');
 
       const wrap = doc.createElement('span');
@@ -168,30 +160,16 @@ export function codeBlockToolbarPlugin(): Plugin {
         const hit = codeBlockHit(view.state);
         const chrome = editorChromeState(view);
         const show = hit !== null && bubbleToolbarVisible(chrome, CODE_BUBBLE_LABEL);
-        toolbar.setPortaledVisible(show);
-        if (!show) {
-          if (toolbar.root.classList.contains('bubble--docked')) {
-            parkBubble(toolbar.root);
-          }
-          return;
-        }
-        if (doc.activeElement !== select && selectValue(select) !== hit.language) {
+        if (show && doc.activeElement !== select && selectValue(select) !== hit.language) {
           setSelectValue(select, hit.language);
         }
-        const row = doc.querySelector('[data-global-toolbar-row]');
-        const layoutHost = row instanceof HTMLElement ? row : view.dom;
-        toolbar.bindHost(layoutHost);
-        if (globalToolbarEnabled(doc)) {
-          if (!toolbar.root.isConnected) {
-            doc.body.append(toolbar.root);
-          }
-          dockBubbleRoot(toolbar.root);
-          if (row instanceof HTMLElement) {
-            toolbar.root.style.maxWidth = `${row.clientWidth}px`;
-          }
-        }
-        toolbar.layout();
-        syncSharedTextFormatTools(toolbar.root, view.state);
+        syncBlockBubbleChrome(view, toolbar, show, {
+          blockHost: blockHostForToolbar(view),
+          onLegacyLayout: () => {
+            toolbar.bindHost(view.dom);
+            toolbar.layout();
+          },
+        });
       };
 
       sync();

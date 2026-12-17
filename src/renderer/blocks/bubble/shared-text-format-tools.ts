@@ -12,8 +12,7 @@ import {
 } from './color-swatch-menu.js';
 import { DEFAULT_HIGHLIGHT_COLOR, DEFAULT_TEXT_COLOR } from '../../editor/font-dialog.js';
 import { bubbleButton, type BubbleToolRegistration } from './bubble-toolbar.js';
-import { createLineSpacingTool, syncLineSpacingMenuInToolbar } from './line-spacing-menu.js';
-import { requestShellCommand } from '../../editor/editor-command-event.js';
+import { caretInSharedFormatContext } from '../../editor/editor-chrome-state.js';
 
 /** Where the common tools go: a docked toolbar's slots, or a plain bar. */
 export interface CommonToolSink {
@@ -84,6 +83,36 @@ function toolButton(root: HTMLElement, id: string, label: string): HTMLElement |
     return asElement(slot.querySelector('button, .bubble-btn'));
   }
   return null;
+}
+
+export const STATIC_FORMAT_TOOL_ORDER = [
+  'font',
+  'size',
+  'bold',
+  'italic',
+  'underline',
+  'strikethrough',
+  'text-color',
+  'highlight',
+  'link',
+  'align-left',
+  'align-center',
+  'align-right',
+  'align-justify',
+  'lists',
+  'indent',
+  'clear-format',
+] as const;
+
+function setDisabled(control: HTMLElement | null, disabled: boolean): void {
+  if (control === null) {
+    return;
+  }
+  if ('disabled' in control) {
+    (control as HTMLButtonElement).disabled = disabled;
+    control.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+    control.classList.toggle('is-disabled', disabled);
+  }
 }
 
 function setPressed(button: HTMLElement | null, on: boolean): void {
@@ -199,6 +228,7 @@ export function syncSharedTextFormatTools(root: HTMLElement, state: EditorState)
   setPressed(toolButton(root, 'bold', 'Bold'), format.style === 'bold' || format.style === 'bold-italic');
   setPressed(toolButton(root, 'italic', 'Italic'), format.style === 'italic' || format.style === 'bold-italic');
   setPressed(toolButton(root, 'underline', 'Underline'), format.underline);
+  setPressed(toolButton(root, 'strikethrough', 'Strikethrough'), format.strike);
   const align = currentAlign(state);
   setPressed(toolButton(root, 'align-left', 'Align left'), align === 'left');
   setPressed(toolButton(root, 'align-center', 'Align center'), align === 'center');
@@ -217,8 +247,6 @@ export function syncSharedTextFormatTools(root: HTMLElement, state: EditorState)
   if (highlightBtn !== null) {
     setBubbleColorButtonValue(highlightBtn, format.highlight, DEFAULT_HIGHLIGHT_COLOR);
   }
-  syncLineSpacingMenuInToolbar(root, state);
-
   const styleMenu = currentTextStyleMenu(state);
   syncToolbarSelect(root, '[data-tool-id="text-style"] select, select[aria-label="Text style"]', styleMenu);
   const fontMenu = BUNDLED_FONT_FAMILIES.find((row) => row.family === format.family)?.menuId;
@@ -226,6 +254,27 @@ export function syncSharedTextFormatTools(root: HTMLElement, state: EditorState)
     syncToolbarSelect(root, '[data-tool-id="font"] select, select[aria-label="Font"]', fontMenu);
   }
   syncToolbarSelect(root, '[data-tool-id="size"] select, select[aria-label="Size"]', `format-size-${format.sizePt}`);
+  syncSharedTextFormatToolAvailability(root, state);
+}
+
+function slotControls(slot: Element | null): HTMLElement[] {
+  if (slot === null) {
+    return [];
+  }
+  if (slot.matches('button, select')) {
+    return [slot as HTMLElement];
+  }
+  return [...slot.querySelectorAll('button, select')] as HTMLElement[];
+}
+
+/** Keep every universal tool in the row; disable controls that do not apply to the current selection. */
+export function syncSharedTextFormatToolAvailability(root: HTMLElement, state: EditorState): void {
+  const active = caretInSharedFormatContext(state);
+  for (const id of STATIC_FORMAT_TOOL_ORDER) {
+    for (const control of slotControls(root.querySelector(`[data-tool-id="${id}"]`))) {
+      setDisabled(control, !active);
+    }
+  }
 }
 
 function syncToolbarSelect(root: HTMLElement, selector: string, value: string): void {
@@ -343,6 +392,7 @@ export function registerSharedTextFormatTools(
     { id: 'bold', menu: 'format-bold', icon: 'Bold', title: 'Bold', shortcut: 'Ctrl+B' },
     { id: 'italic', menu: 'format-italic', icon: 'Italic', title: 'Italic', shortcut: 'Ctrl+I' },
     { id: 'underline', menu: 'format-underline', icon: 'Underline', title: 'Underline', shortcut: 'Ctrl+U' },
+    { id: 'strikethrough', menu: 'format-strikethrough', icon: 'Strikethrough', title: 'Strikethrough', shortcut: 'Ctrl+Shift+X' },
   ] as const) {
     const btn = bubbleButton(doc, { label: mark.title, icon: mark.icon, title: mark.title, shortcut: mark.shortcut });
     btn.addEventListener('mousedown', (event) => event.preventDefault());
@@ -379,30 +429,12 @@ export function registerSharedTextFormatTools(
   }, DEFAULT_HIGHLIGHT_COLOR);
   toolbar.register({ id: 'highlight', node: highlight });
 
-  toolbar.divider('div-line-spacing');
-  const spacingMemory = view === undefined ? null : rememberSelection(view);
-  const lineSpacingHost = createLineSpacingTool({
-    ownerDocument: doc,
-    getState: () => view?.state ?? null,
-    run: (menuId) => {
-      spacingMemory?.restore();
-      run(menuId);
-    },
-    onMoreOptions: () => {
-      spacingMemory?.restore();
-      const win = view?.dom.ownerDocument.defaultView ?? doc.defaultView;
-      if (win !== null) {
-        requestShellCommand('format-paragraph', win);
-      }
-    },
-  });
-  if (view !== undefined) {
-    const spacingBtn = lineSpacingHost.querySelector('button');
-    spacingBtn?.addEventListener('mousedown', () => {
-      spacingMemory?.capture();
-    });
-  }
-  toolbar.register({ id: 'line-spacing', node: lineSpacingHost });
+  toolbar.divider('div-link');
+
+  const link = bubbleButton(doc, { label: 'Link', icon: 'Link', title: 'Link', shortcut: 'Ctrl+K' });
+  link.addEventListener('mousedown', (event) => event.preventDefault());
+  link.addEventListener('click', () => run('insert-link'));
+  toolbar.register({ id: 'link', node: link });
 
   toolbar.divider('div-align');
 
@@ -455,6 +487,18 @@ export function registerSharedTextFormatTools(
     indent.append(btn);
   }
   toolbar.register({ id: 'indent', node: indent });
+
+  toolbar.divider('div-clear');
+
+  const clearFormat = bubbleButton(doc, {
+    label: 'Clear formatting',
+    icon: 'RemoveFormatting',
+    title: 'Clear formatting',
+    shortcut: 'Ctrl+Space',
+  });
+  clearFormat.addEventListener('mousedown', (event) => event.preventDefault());
+  clearFormat.addEventListener('click', () => run('format-clear'));
+  toolbar.register({ id: 'clear-format', node: clearFormat });
 
   return { fontSelect, sizeSelect };
 }

@@ -32,7 +32,8 @@ import { BubbleToolbar, bubbleButton } from '../bubble/bubble-toolbar.js';
 import { registerSharedBlockLayoutTools } from '../bubble/shared-block-layout-tools.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
-import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../bubble/global-toolbar-dock.js';
+import { globalToolbarEnabled, parkBubble } from '../bubble/global-toolbar-dock.js';
+import { presentFloatingBlockBubble } from '../bubble/floating-block-bubble.js';
 import { scheduleFrame } from '../bubble/schedule-frame.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { blockGripSelectionActive, selectBlockByIndex } from '../../editor/block-handle-plugin.js';
@@ -798,8 +799,10 @@ export class ImageBlockView implements NodeView {
       this.imageBubble.setPortaledVisible(true);
       this.drawingToolbar.root.hidden = false;
       this.drawingToolbar.bubble.setPortaledVisible(true);
-      dockBubbleRoot(this.imageBubble.root, this.drawingToolbar.root);
-      dockBubbleRoot(this.drawingToolbar.root, this.imageBubble.root);
+      presentFloatingBlockBubble(this.imageBubble, this.frame);
+      if (drawMode) {
+        presentFloatingBlockBubble(this.drawingToolbar.bubble, this.frame);
+      }
     } else if (drawMode) {
       this.imageBubble.setPortaledVisible(false);
       this.drawingToolbar.root.hidden = false;

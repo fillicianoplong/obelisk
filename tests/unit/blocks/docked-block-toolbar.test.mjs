@@ -65,8 +65,11 @@ async function editorWith(blocks) {
   const restore = prepareEditorDom(document, window);
   document.hasFocus = () => true;
   const row = mountShell(document);
+  const page = document.createElement('div');
+  page.className = 'page-sheet';
+  document.body.append(page);
   const host = document.createElement('div');
-  document.body.append(host);
+  page.append(host);
   const state = createTabEditorState(editorDocFromDocument(documentWithBlocks(blocks)));
   const view = new EditorView(host, { state });
   return { view, document, row, restore };
@@ -82,8 +85,8 @@ function stubSlotWidths(toolbarRoot, width) {
   }
 }
 
-test('docked row shows shared text tools for a paragraph and a code block', async () => {
-  const { view, row, restore } = await editorWith([
+test('docked row keeps the static format toolbar when the caret moves into a code block', async () => {
+  const { view, row, document, restore } = await editorWith([
     paragraph('Hello'),
     { type: 'code', id: id(4), text: 'const n = 1;' },
   ]);
@@ -91,27 +94,21 @@ test('docked row shows shared text tools for a paragraph and a code block', asyn
     await new Promise((resolve) => {
       setTimeout(resolve, 0);
     });
-    const labels = () => [...row.querySelectorAll('button, select')].map((el) => el.getAttribute('aria-label'));
-    assert.ok(labels().includes('Font'), 'paragraph caret docks the shared text tools');
-    assert.ok(labels().includes('Bold'));
-    assert.equal(labels().indexOf('Font') < labels().indexOf('Bold'), true);
+    const formatLabels = () => [...row.querySelectorAll('.text-format-bubble button, .text-format-bubble select')]
+      .map((el) => el.getAttribute('aria-label'));
+    assert.ok(formatLabels().includes('Font'), 'paragraph caret docks the shared text tools');
+    assert.ok(formatLabels().includes('Bold'));
+    const beforeOrder = formatLabels().join('|');
     const codePos = view.state.doc.child(0).nodeSize;
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, codePos)));
     await new Promise((resolve) => {
       setTimeout(resolve, 0);
     });
-    assert.equal(row.querySelector('[aria-label="Font"]') !== null, true, 'code block keeps the docked text tools');
-    assert.equal(row.querySelector('.bubble')?.isConnected, true);
-    const ordered = [...row.querySelectorAll('.bubble-slot')].map((slot) => (
-      slot.querySelector('[data-bubble-section]')?.getAttribute('data-bubble-section')
-      || slot.querySelector('[aria-label]')?.getAttribute('aria-label')
-    ));
-    const fontAt = ordered.indexOf('Font');
-    const codeAt = ordered.indexOf('Code');
-    const languageAt = ordered.indexOf('Language');
-    assert.ok(codeAt >= 0, 'code block section is in the docked row');
-    assert.ok(languageAt >= 0, 'language picker is in the docked row');
-    assert.ok(fontAt >= 0 && fontAt < codeAt && codeAt < languageAt, ordered.join(','));
+    assert.equal(row.querySelector('[aria-label="Font"]') !== null, true, 'code block keeps the docked format toolbar');
+    assert.equal(formatLabels().join('|'), beforeOrder, 'top toolbar order is unchanged in a code block');
+    const codeBubble = document.querySelector('.bubble-layer .bubble[aria-label="Code"]');
+    assert.ok(codeBubble?.classList.contains('bubble--portaled'), 'code tools float above the block');
+    assert.equal(row.querySelector('[aria-label="Language"]') === null, true, 'language picker stays out of the top row');
   } finally {
     view.destroy();
     restore();
@@ -134,23 +131,23 @@ test('code tools leave the row as soon as focus moves into another block', async
   try {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2, 2)));
     await focusOn(view.dom);
-    assert.equal(row.querySelector('[aria-label="Language"]') !== null, true, 'code tools show while the caret is in the code block');
+    assert.ok(document.querySelector('.bubble[aria-label="Code"]'), 'code bubble shows while the caret is in the code block');
     const cell = document.createElement('input');
     // A table cell or column field lives inside the editor DOM. The editor reverts DOM it did not
     // render, so the stand-in is only reported as being inside it.
     const contains = view.dom.contains.bind(view.dom);
     view.dom.contains = (node) => node === cell || contains(node);
     await focusOn(cell);
-    assert.equal(row.querySelector('[aria-label="Language"]') === null, true, 'code tools leave on the first focus elsewhere');
+    assert.equal(document.querySelector('.bubble[aria-label="Code"].bubble--shown') === null, true, 'code bubble hides on the first focus elsewhere');
     await focusOn(view.dom);
-    assert.equal(row.querySelector('[aria-label="Language"]') !== null, true, 'code tools return when focus is back in the code block');
+    assert.ok(document.querySelector('.bubble[aria-label="Code"].bubble--shown'), 'code bubble returns when focus is back in the code block');
   } finally {
     view.destroy();
     restore();
   }
 });
 
-test('table row leads with shared text tools, then a divider, and opens overflow', async () => {
+test('table bubble keeps structure tools and opens overflow', async () => {
   const { TableBubble } = await loadRenderer(tableBubbleUrl);
   const { view, document, restore } = await editorWith([paragraph('x')]);
   try {
@@ -169,18 +166,13 @@ test('table row leads with shared text tools, then a divider, and opens overflow
     bubble.toolbar.bindHost(host);
     bubble.toolbar.layout();
     const ids = toolIds(bubble.toolbar.root);
-    assert.deepEqual(ids.slice(0, 5), ['div-structure', 'rows-menu', 'cols-menu', 'div-format', 'font']);
-    const formatAt = ids.indexOf('div-format');
+    assert.deepEqual(ids.slice(0, 4), ['div-structure', 'rows-menu', 'cols-menu', 'div-extra']);
     const rowsAt = ids.indexOf('rows-menu');
     const colsAt = ids.indexOf('cols-menu');
-    assert.ok(formatAt > colsAt);
-    assert.ok(ids.indexOf('font') > formatAt);
+    assert.ok(rowsAt >= 0 && colsAt >= 0);
+    assert.equal(ids.includes('font'), false, 'table bubble omits shared format tools');
     assert.equal(bubble.toolbar.root.querySelector('[data-bubble-section="Table"]'), null);
     assert.ok(bubble.toolbar.root.querySelector('[data-tool-id="div-structure"] .bubble-divider'));
-    assert.equal(
-      bubble.toolbar.root.querySelector('[data-tool-id="font"]').classList.contains('bubble-slot--hidden'),
-      false,
-    );
     assert.equal(
       bubble.toolbar.root.querySelector('[data-tool-id="rows-menu"]').classList.contains('bubble-slot--hidden'),
       false,

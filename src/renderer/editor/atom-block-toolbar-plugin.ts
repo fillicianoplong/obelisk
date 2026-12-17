@@ -2,7 +2,7 @@ import { Plugin } from 'prosemirror-state';
 import { BubbleToolbar, bubbleButton } from '../blocks/bubble/bubble-toolbar.js';
 import { bubbleToolbarVisible } from './editor-chrome-state.js';
 import { editorChromeState } from './editor-chrome-plugin.js';
-import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
+import { syncBlockBubbleChrome, blockHostForToolbar } from '../blocks/bubble/floating-block-bubble.js';
 import { deleteSelectedBlocksCommand } from './block-move-commands.js';
 import { isNodeSelection } from './selection-kind.js';
 
@@ -34,25 +34,13 @@ export function atomBlockToolbarPlugin(): Plugin {
           return;
         }
         const show = atomBlockSelected(view.state) && bubbleToolbarVisible(editorChromeState(view), 'Block');
-        toolbar.setPortaledVisible(show);
-        if (!show) {
-          if (toolbar.root.classList.contains('bubble--docked')) {
-            parkBubble(toolbar.root);
-          }
-          return;
-        }
-        const row = doc.querySelector('[data-global-toolbar-row]');
-        toolbar.bindHost(row instanceof HTMLElement ? row : view.dom);
-        if (globalToolbarEnabled(doc)) {
-          if (!toolbar.root.isConnected) {
-            doc.body.append(toolbar.root);
-          }
-          dockBubbleRoot(toolbar.root);
-          if (row instanceof HTMLElement) {
-            toolbar.root.style.maxWidth = `${row.clientWidth}px`;
-          }
-        }
-        toolbar.layout();
+        syncBlockBubbleChrome(view, toolbar, show, {
+          blockHost: blockHostForToolbar(view),
+          onLegacyLayout: () => {
+            toolbar.bindHost(view.dom);
+            toolbar.layout();
+          },
+        });
       };
 
       sync();

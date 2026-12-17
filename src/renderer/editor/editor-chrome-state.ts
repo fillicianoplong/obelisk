@@ -90,7 +90,7 @@ export function deriveSelectionKind(state: EditorState): EditorSelectionKind {
   return 'none';
 }
 
-function caretInSharedFormatContext(state: EditorState): boolean {
+export function caretInSharedFormatContext(state: EditorState): boolean {
   const { selection } = state;
   if (tableSelectionState(state).active !== null) {
     return false;
@@ -164,9 +164,11 @@ export function deriveEditorChromeState(
   const documentFocused = editorDocumentFocused(doc, view);
   const activeToolbar = deriveActiveToolbar(view, tableToolbarSuppressed);
   const headerActive = headerBandFieldActive(doc);
+  const globalToolbar = doc.querySelector('.shell[data-global-toolbar="on"]') !== null;
   const showBlockToolbar = activeToolbar !== null && activeToolbar !== FORMAT_BUBBLE_LABEL;
   const formatToolbarVisible = documentFocused && (
-    headerActive
+    globalToolbar
+    || headerActive
     || (caretInSharedFormatContext(view.state) && activeToolbar === FORMAT_BUBBLE_LABEL)
     || !showBlockToolbar
   );

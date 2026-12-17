@@ -1,8 +1,8 @@
 import { Plugin } from 'prosemirror-state';
 import { BubbleToolbar, bubbleButton } from '../blocks/bubble/bubble-toolbar.js';
-import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
 import { bubbleToolbarVisible } from './editor-chrome-state.js';
 import { editorChromeState } from './editor-chrome-plugin.js';
+import { syncBlockBubbleChrome, blockHostForToolbar } from '../blocks/bubble/floating-block-bubble.js';
 import { dateChipAt } from './date-time/commands.js';
 import { editorMenuCommand } from './menu-commands.js';
 
@@ -35,26 +35,14 @@ export function dateTimeBubblePlugin(): Plugin {
       const sync = () => {
         const chip = dateChipAt(view.state);
         const show = chip !== null && bubbleToolbarVisible(editorChromeState(view), 'Date and time');
-        toolbar.setPortaledVisible(show);
-        if (!show) {
-          if (toolbar.root.classList.contains('bubble--docked')) {
-            parkBubble(toolbar.root);
-          }
-          return;
-        }
-        const row = doc.querySelector('[data-global-toolbar-row]');
-        const layoutHost = row instanceof HTMLElement ? row : view.dom;
-        toolbar.bindHost(layoutHost);
-        if (globalToolbarEnabled(doc)) {
-          if (!toolbar.root.isConnected) {
-            doc.body.append(toolbar.root);
-          }
-          dockBubbleRoot(toolbar.root);
-          if (row instanceof HTMLElement) {
-            toolbar.root.style.maxWidth = `${row.clientWidth}px`;
-          }
-        }
-        toolbar.layout();
+        syncBlockBubbleChrome(view, toolbar, show, {
+          blockHost: blockHostForToolbar(view),
+          onLegacyLayout: () => {
+            const row = doc.querySelector('[data-global-toolbar-row]');
+            toolbar.bindHost(row instanceof HTMLElement ? row : view.dom);
+            toolbar.layout();
+          },
+        });
       };
 
       sync();
