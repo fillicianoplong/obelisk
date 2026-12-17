@@ -154,8 +154,8 @@ export function measureThroughStableBlock(
   caretIndex: number,
   previousLayout: PageLayout | undefined,
   previousUnits: readonly FlowUnit[],
-  tailSegments: readonly BlockSegment[],
-  tailReusable: boolean,
+  _tailSegments: readonly BlockSegment[],
+  _tailReusable: boolean,
   measureBlock: (blockIndex: number) => BlockSegment,
   contentTop: number,
   prefix: BlockSegment[],
@@ -180,26 +180,16 @@ export function measureThroughStableBlock(
       units,
       throughUnitIndex,
     ) && layout.pageCount === previousLayout.pageCount;
-    if (blockIndex >= caretIndex && breaksStable) {
-      const tail = tailReusable ? tailSegments.slice(blockIndex + 1) : [];
-      if (tail.length > 0) {
-        segments.push(...tail);
-        endCursor = tail[tail.length - 1]?.cursorAfter ?? endCursor;
-        return {
-          segments,
-          units: concatFlowUnits(segments),
-          endCursor,
-          stoppedEarly: true,
-        };
-      }
-      if (blockIndex + 1 >= blockCount) {
-        return {
-          segments,
-          units,
-          endCursor,
-          stoppedEarly: false,
-        };
-      }
+    // Do not splice cached tail segments here: their flow units were measured with an
+    // earlier stack height. After a block grows above them, DOM bands move but stale
+    // tail units would leave page gaps too short (footer/header overlap by page 3+).
+    if (blockIndex >= caretIndex && breaksStable && blockIndex + 1 >= blockCount) {
+      return {
+        segments,
+        units,
+        endCursor,
+        stoppedEarly: false,
+      };
     }
   }
 

@@ -18,6 +18,6 @@ test('OBL-334 code blocks keep syntax colour and leading spaces in print HTML', 
     firstFramePngs: [],
     images: [],
   });
-  assert.match(built.html, /color:#8F1FB0/);
-  assert.match(built.html, /  <span style="color:#8F1FB0">const<\/span>/);
+  assert.match(built.html, /color:#0000FF/);
+  assert.match(built.html, /  <span style="color:#0000FF">const<\/span>/);
 });

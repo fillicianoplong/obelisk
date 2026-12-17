@@ -7,7 +7,7 @@ export function codeHighlightPlugin(): Plugin {
     props: {
       decorations(state) {
         const decorations: Decoration[] = [];
-        state.doc.forEach((node, offset) => {
+        state.doc.descendants((node, pos) => {
           if (node.type.name !== 'code_block') {
             return;
           }
@@ -15,7 +15,7 @@ export function codeHighlightPlugin(): Plugin {
           if (language.length === 0) {
             return;
           }
-          const base = offset + 1;
+          const base = pos + 1;
           const textSize = node.textContent.length;
           for (const token of highlightCode(language, node.textContent)) {
             if (token.to <= token.from) {
