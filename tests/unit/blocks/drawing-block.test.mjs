@@ -48,37 +48,62 @@ test('default drawing pad has vector stroke storage', () => {
   assert.ok(body.height > 0);
 });
 
-test('insert-drawing command adds a canvas block', async () => {
+test('insert-drawing command adds a drawing block', async () => {
   const { blockGapCaretState } = await loadRenderer(new URL('../../../src/renderer/editor/block-gap-caret.ts', import.meta.url));
-  const { insertCanvasCommand } = await loadRenderer(new URL('../../../src/renderer/blocks/canvas/commands.ts', import.meta.url));
+  const { insertDrawingCommand } = commands;
   let state = createTabEditorState();
-  const cmd = insertCanvasCommand('ink');
+  const cmd = insertDrawingCommand();
   assert.ok(cmd(state, (transaction) => { state = state.apply(transaction); }));
   assert.equal(state.doc.childCount, 2);
   const block = state.doc.child(1);
   assert.equal(block.type.name, 'structured_block');
-  assert.equal(block.attrs.blockType, 'canvas');
+  assert.equal(block.attrs.blockType, 'drawing');
   assert.equal(blockGapCaretState(state), null);
   const { NodeSelection } = await import('prosemirror-state');
   assert.ok(state.selection instanceof NodeSelection);
   assert.equal(state.selection.$from.index(0), 1);
 });
 
-test('slash drawing replaces the slash line with a canvas block', () => {
+test('slash drawing replaces the slash line with a drawing block', () => {
   let state = createTabEditorState();
   state = insertText(state, '/draw');
   const slashPos = 1;
-  const item = { id: 'canvas', label: 'Canvas', block: { kind: 'canvas' } };
+  const item = { id: 'drawing', label: 'Drawing', block: { kind: 'drawing' } };
   const tr = slash.applySlashMenuItem(state, slashPos, item);
   assert.ok(tr);
   const next = state.apply(tr);
   const block = next.doc.child(0);
-  assert.equal(block.attrs.blockType, 'canvas');
+  assert.equal(block.attrs.blockType, 'drawing');
   const built = mapping.documentFromEditorDoc(emptyDoc(), next.doc, newBlockId);
-  assert.equal(built.document.blocks[0].type, 'canvas');
-  const objects = built.document.blocks[0].objects;
-  assert.ok(Array.isArray(objects));
-  assert.equal(objects.length, 0);
+  assert.equal(built.document.blocks[0].type, 'drawing');
+  const strokes = built.document.blocks[0].strokes;
+  assert.ok(Array.isArray(strokes));
+  assert.equal(strokes.length, 0);
+});
+
+test('resizeCanvasFrame changes pad size without scaling canvas ink', async () => {
+  const scaleUrl = new URL('../../../src/renderer/blocks/canvas/scale-body.ts', import.meta.url);
+  const docUrl = new URL('../../../src/renderer/blocks/canvas/document.ts', import.meta.url);
+  const { resizeCanvasFrame, scaleCanvasBody } = await loadRenderer(scaleUrl);
+  const { defaultCanvasBody } = await loadRenderer(docUrl);
+  const body = {
+    ...defaultCanvasBody(200, 100),
+    objects: [{
+      kind: 'stroke',
+      id: 'stroke-1',
+      points: [{ x: 50, y: 25 }],
+      width: 2,
+      color: '#111111',
+    }],
+  };
+  const framed = resizeCanvasFrame(body, 400, 200);
+  assert.equal(framed.width, 400);
+  assert.equal(framed.height, 200);
+  assert.equal(framed.objects[0].points[0].x, 50);
+  assert.equal(framed.objects[0].points[0].y, 25);
+  const scaled = scaleCanvasBody(body, 400, 200);
+  assert.equal(scaled.objects[0].points[0].x, 100);
+  assert.equal(scaled.objects[0].points[0].y, 50);
 });
 
 test('drawing strokes round-trip through encode and decode', async () => {

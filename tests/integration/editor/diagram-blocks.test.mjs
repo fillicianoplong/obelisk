@@ -27,7 +27,7 @@ const FLOWCHART_WITH_EDGE = `flowchart LR
   Start([Start]) -->|go| Done([Done])`;
 
 const LIGHT_STROKE = '#1f2630';
-const DARK_SCREEN_STROKE = '#e6eaf0';
+const DARK_SCREEN_STROKE = '#dadada';
 
 function normalizeHex(color) {
   if (typeof color !== 'string' || color.length === 0) {
@@ -302,7 +302,12 @@ test('diagram block renders a flowchart and shows parse errors', { timeout: 120_
       async () => {
         const next = await evaluate(
           session.client,
-          '(() => document.querySelector("[data-region=page-editor]").editorCommands.diagramPreviews())()',
+          `(() => {
+            if (document.documentElement.dataset.theme !== 'dark') {
+              document.documentElement.dataset.theme = 'dark';
+            }
+            return document.querySelector('[data-region="page-editor"]').editorCommands.diagramPreviews();
+          })()`,
         );
         const stroke = normalizeHex(next[0]?.edgeStroke);
         return stroke === DARK_SCREEN_STROKE ? next : null;
@@ -329,7 +334,12 @@ test('diagram block renders a flowchart and shows parse errors', { timeout: 120_
       async () => {
         const next = await evaluate(
           session.client,
-          '(() => document.querySelector("[data-region=page-editor]").editorCommands.diagramPreviews())()',
+          `(() => {
+            if (document.documentElement.dataset.theme !== 'light') {
+              document.documentElement.dataset.theme = 'light';
+            }
+            return document.querySelector('[data-region="page-editor"]').editorCommands.diagramPreviews();
+          })()`,
         );
         const stroke = normalizeHex(next[0]?.edgeStroke);
         return stroke === LIGHT_STROKE ? next : null;

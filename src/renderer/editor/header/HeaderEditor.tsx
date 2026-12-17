@@ -90,6 +90,17 @@ function placeHeaderCaretNow(view: EditorView): void {
       // An unplaced caret still gets another try on the next frame.
     }
   }
+  const page = view.dom.ownerDocument.querySelector<HTMLElement>('[data-region="page-editor"]');
+  const active = view.dom.ownerDocument.activeElement;
+  if (
+    page !== null
+    && active instanceof HTMLElement
+    && active !== view.dom
+    && !view.dom.contains(active)
+    && (active === page || page.contains(active))
+  ) {
+    active.blur();
+  }
   if (view.dom.ownerDocument.activeElement !== view.dom) {
     view.dom.focus({ preventScroll: true });
   }
@@ -101,6 +112,27 @@ function placeHeaderCaretNow(view: EditorView): void {
     const point = view.domAtPos(view.state.selection.head);
     const domSelection = view.dom.ownerDocument.getSelection();
     domSelection?.setBaseAndExtent(point.node, point.offset, point.node, point.offset);
+    if (domSelection !== null) {
+      const $head = view.state.doc.resolve(view.state.selection.head);
+      if ($head.parent.isTextblock) {
+        const blockDom = view.nodeDOM($head.before($head.depth));
+        if (blockDom instanceof HTMLElement) {
+          let paintable = false;
+          const range = domSelection.rangeCount > 0 ? domSelection.getRangeAt(0) : null;
+          if (range !== null) {
+            for (const rect of range.getClientRects()) {
+              if (rect.height >= 4) {
+                paintable = true;
+                break;
+              }
+            }
+          }
+          if (!paintable) {
+            domSelection.setBaseAndExtent(blockDom, 0, blockDom, 0);
+          }
+        }
+      }
+    }
   } catch {
     // The line is not in the DOM yet. A later focus retry paints it.
   }

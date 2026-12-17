@@ -26,7 +26,7 @@ import { scheduleFrame } from '../bubble/schedule-frame.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
 import { CanvasGraphicsToolbar } from './toolbar.js';
 import { CanvasStage } from './stage.js';
-import { scaleCanvasBody } from './scale-body.js';
+import { resizeCanvasFrame } from './scale-body.js';
 import './canvas.css';
 import '../structured/structured-frame.css';
 import '../bubble/bubble.css';
@@ -135,11 +135,6 @@ export class CanvasBlockView implements NodeView {
         this.frameHost.style.setProperty('--canvas-frame-height', `${size.height}px`);
         this.frameHost.style.marginTop = this.liveOffsetTop !== 0 ? `${this.liveOffsetTop}px` : '';
         this.frameHost.style.marginLeft = this.liveOffsetLeft !== 0 ? `${this.liveOffsetLeft}px` : '';
-        const body = this.bodyFromNode();
-        if (body !== null && (body.width !== size.width || body.height !== size.height)) {
-          const scaled = scaleCanvasBody(body, size.width, size.height);
-          this.stage.sync({ ...scaled, id: body.id }, this.node);
-        }
       },
       onCommit: (size) => {
         const body = this.bodyFromNode();
@@ -150,9 +145,12 @@ export class CanvasBlockView implements NodeView {
         this.liveOffsetLeft = 0;
         this.frameHost.style.marginTop = '';
         this.frameHost.style.marginLeft = '';
-        this.commitBody({ ...scaleCanvasBody(body, size.width, size.height), id: body.id });
+        const framed = { ...resizeCanvasFrame(body, size.width, size.height), id: body.id };
+        this.commitBody(framed);
+        this.stage.sync(framed, this.node);
       },
       cornerLocksAspect: false,
+      columnMaxWidthPx: () => structuredColumnWidthPx(this.dom, DEFAULT_DRAWING_WIDTH),
     });
 
     this.bindSelect();
@@ -239,7 +237,7 @@ export class CanvasBlockView implements NodeView {
     const columnPx = structuredColumnWidthPx(this.dom, DEFAULT_DRAWING_WIDTH);
     if (body.width < columnPx - 4 && body.objects.length === 0) {
       const nextWidth = Math.min(MAX_SIZE, columnPx);
-      body = { ...scaleCanvasBody({ ...body, width: nextWidth }, nextWidth, body.height), id: body.id };
+      body = { ...body, width: nextWidth, id: body.id };
     }
     this.stage.sync(body, node);
     this.toolbar.syncMode();

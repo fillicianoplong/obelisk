@@ -73,28 +73,37 @@ function chooseSlash(view, word) {
   dispatchEditorKeyDown(view, 'Enter');
 }
 
-test('/image removes the trigger and inserts a canvas block', async () => {
+test('/image removes the trigger and opens the image dialog', async () => {
   const { slashMenuState } = await loadRenderer(slashUrl);
+  const { EDITOR_SHELL_COMMAND } = await loadRenderer(shellCmdUrl);
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
+  const win = view.dom.ownerDocument.defaultView;
+  let shellCommand = null;
+  const onShell = (event) => {
+    shellCommand = event.detail.command;
+  };
+  win.addEventListener(EDITOR_SHELL_COMMAND, onShell);
   try {
     chooseSlash(view, 'image');
     assert.equal(slashMenuState(view.state).open, false);
-    assert.equal(view.state.doc.child(0).attrs.blockType, 'canvas');
+    assert.equal(shellCommand, 'insert-image-dialog');
+    assert.equal(view.state.doc.child(0).type.name, 'paragraph');
     assert.equal(view.state.doc.textContent, '');
   } finally {
+    win.removeEventListener(EDITOR_SHELL_COMMAND, onShell);
     view.destroy();
     restore();
   }
 });
 
-test('/signature removes the trigger and inserts a canvas block', async () => {
+test('/signature removes the trigger and inserts a signature block', async () => {
   const { slashMenuState } = await loadRenderer(slashUrl);
   const { view, restore } = await editorViewFromBlocks([paragraph()]);
   try {
     chooseSlash(view, 'signature');
     assert.equal(slashMenuState(view.state).open, false);
     const block = view.state.doc.child(0);
-    assert.equal(block.attrs.blockType, 'canvas');
+    assert.equal(block.attrs.blockType, 'signature');
     assert.equal(view.state.doc.childCount, 1);
   } finally {
     view.destroy();

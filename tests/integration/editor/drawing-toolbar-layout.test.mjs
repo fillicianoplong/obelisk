@@ -26,13 +26,13 @@ const READY = `(() => {
 })()`;
 
 const CANVAS_TOP = `(() => {
-  const block = document.querySelector('.canvas-block');
-  const surface = block?.querySelector('.canvas-objects-stage');
+  const block = document.querySelector('.drawing-block');
+  const surface = block?.querySelector('.drawing-pad-host');
   const globalOn = document.querySelector('.shell[data-global-toolbar="on"]') !== null;
   const rowToolbar = globalOn
-    ? document.querySelector('[data-global-toolbar-row] .bubble[aria-label="Graphics"]')
+    ? document.querySelector('[data-global-toolbar-row] .bubble[aria-label="Drawing tools"]')
     : null;
-  const inlineToolbar = block?.querySelector(':scope > .canvas-toolbar-row .bubble, :scope .bubble[aria-label="Graphics"]');
+  const inlineToolbar = block?.querySelector(':scope > .drawing-toolbar.bubble, :scope .bubble[aria-label="Drawing tools"]');
   const selected = block.classList.contains('ProseMirror-selectednode');
   const rowActive = rowToolbar instanceof HTMLElement && rowToolbar.classList.contains('bubble--shown');
   const toolbar = rowActive
@@ -96,12 +96,15 @@ async function launchApp(t) {
     editor.editorCommands.runMenuCommand('insert-drawing');
   })()`,
   );
-  await sleep(250);
+  await waitFor(
+    launchSession.child,
+    async () => {
+      const next = await evaluate(client, CANVAS_TOP);
+      return next?.toolbarDisplay === 'flex' && next.selectedNode ? next : null;
+    },
+    8_000,
+  );
   return client;
-}
-
-async function mouseMove(client, x, y) {
-  await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
 }
 
 test.before(async (t) => {
@@ -115,28 +118,10 @@ test(
     const client = launchSession.client;
     assert.ok(client, 'electron client missing');
 
-    await evaluate(
-      client,
-      `(() => {
-      const editor = document.querySelector('[data-region="page-editor"]');
-      editor.focus();
-    })()`,
-    );
-    await mouseMove(client, 1200, 700);
-    await sleep(200);
-    await evaluate(
-      client,
-      `(() => {
-      const view = document.querySelector('[data-region="page-editor"]')?.editorView;
-      if (view) {
-        view.updateState(view.state);
-      }
-      return true;
-    })()`,
-    );
     const selected = await evaluate(client, CANVAS_TOP);
     assert.ok(selected, 'graphics canvas is missing');
     assert.equal(selected.toolbarDisplay, 'flex', 'graphics toolbar should be visible when the canvas is inserted');
+    assert.equal(selected.selectedNode, true, 'graphics canvas should stay selected after insert');
     const paragraphPoint = await evaluate(
       client,
       `(() => {
@@ -166,7 +151,14 @@ test(
       });
       await sleep(200);
     }
-    const atRest = await evaluate(client, CANVAS_TOP);
+    const atRest = await waitFor(
+      launchSession.child,
+      async () => {
+        const next = await evaluate(client, CANVAS_TOP);
+        return next && !next.selectedNode && next.toolbarDisplay === 'none' ? next : null;
+      },
+      8_000,
+    );
     assert.ok(atRest, 'graphics canvas is missing at rest');
     assert.equal(atRest.selectedNode, false, 'graphics canvas should not stay selected after a text click');
     assert.equal(atRest.toolbarDisplay, 'none', 'graphics toolbar should hide when the canvas is not selected');
@@ -175,7 +167,7 @@ test(
     const surfacePoint = await evaluate(
       client,
       `(() => {
-      const surface = document.querySelector('.canvas-block .canvas-objects-stage');
+      const surface = document.querySelector('.drawing-block .drawing-pad-host');
       if (!surface) return null;
       surface.scrollIntoView({ block: 'center', inline: 'nearest' });
       const rect = surface.getBoundingClientRect();
@@ -201,9 +193,14 @@ test(
       buttons: 0,
       clickCount: 1,
     });
-    await sleep(250);
-
-    const focused = await evaluate(client, CANVAS_TOP);
+    const focused = await waitFor(
+      launchSession.child,
+      async () => {
+        const next = await evaluate(client, CANVAS_TOP);
+        return next?.toolbarDisplay === 'flex' && next.selectedNode ? next : null;
+      },
+      8_000,
+    );
     assert.ok(focused, 'drawing block is missing after focus');
     assert.equal(focused.selectedNode, true, 'drawing block should be selected after surface click');
     assert.equal(focused.toolbarDisplay, 'flex', 'toolbar should be visible when focused');

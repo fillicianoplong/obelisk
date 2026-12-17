@@ -623,6 +623,7 @@ export class ImageBlockView implements NodeView {
       this.resizeStartHeightIn = startHeight;
       this.resizeLiveWidthIn = image.width;
       this.resizeLiveHeightIn = startHeight;
+      this.frame.classList.add('image-block-frame--resize-preview');
       try {
         handle.setPointerCapture(event.pointerId);
       } catch {
@@ -657,18 +658,16 @@ export class ImageBlockView implements NodeView {
       }
       this.resizeLiveWidthIn = nextW;
       this.resizeLiveHeightIn = nextH;
-      const image = parseImagePayload(this.node.attrs);
-      if (image !== null) {
-        const asset = activeImageStore().get(image.sha256);
-        this.applyLayout(image, asset, nextW, nextH);
-        this.syncToolbarPlacement();
-      }
+      this.frame.style.width = zoomedInches(nextW);
+      this.frame.style.height = zoomedInches(nextH);
+      this.frame.style.aspectRatio = '';
     });
     handle.addEventListener('pointerup', (event) => {
       if (this.resizeHandle !== handleId) {
         return;
       }
       this.resizeHandle = null;
+      this.frame.classList.remove('image-block-frame--resize-preview');
       try {
         handle.releasePointerCapture(event.pointerId);
       } catch {
@@ -681,6 +680,7 @@ export class ImageBlockView implements NodeView {
         return;
       }
       this.resizeHandle = null;
+      this.frame.classList.remove('image-block-frame--resize-preview');
       void this.render(this.node);
     });
     handle.addEventListener('keydown', (event) => {

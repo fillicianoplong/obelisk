@@ -80,12 +80,7 @@ export function createCanvasNode(
   });
 }
 
-const CANVAS_MENU_INSERT_IDS = new Set([
-  'insert-canvas',
-  'insert-drawing',
-  'insert-diagram',
-  'insert-signature',
-]);
+const CANVAS_MENU_INSERT_IDS = new Set(['insert-canvas']);
 
 export function canvasMenuCommand(menuId: string): Command | null {
   if (CANVAS_MENU_INSERT_IDS.has(menuId)) {

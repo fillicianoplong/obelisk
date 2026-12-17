@@ -25,6 +25,9 @@ import { createImageNode, imageBlockJsonFromAttrs } from '../../blocks/image/com
 import { diagramBlockJsonFromAttrs, diagramPayloadEqual } from '../../blocks/diagram/commands.js';
 import { diagramPayloadFromBlock } from '../../blocks/diagram/document.js';
 import { createCanvasNode, canvasBlockJsonFromAttrs } from '../../blocks/canvas/commands.js';
+import { createDiagramNode } from '../../blocks/diagram/commands.js';
+import { createDrawingNode } from '../../blocks/drawing/commands.js';
+import { createSignatureNode } from '../../blocks/signature/commands.js';
 import { canvasBlockFromDocument } from '../../blocks/canvas/document.js';
 import { canvasBodyFromLegacyBlock } from '../../blocks/canvas/legacy.js';
 import { drawingBlockJsonFromAttrs } from '../../blocks/drawing/commands.js';
@@ -258,11 +261,14 @@ export function blockNodeFromJson(block: JsonObject, schema: Schema = editorSche
   if (type === 'canvas') {
     return createCanvasNode(schema, canvasBodyFromLegacyBlock(block) ?? canvasBlockFromDocument(block), blockId);
   }
-  if (type === 'diagram' || type === 'drawing' || type === 'signature') {
-    const legacyBody = canvasBodyFromLegacyBlock(block);
-    if (legacyBody !== null) {
-      return createCanvasNode(schema, legacyBody, blockId);
-    }
+  if (type === 'diagram') {
+    return createDiagramNode(schema, block, blockId);
+  }
+  if (type === 'drawing') {
+    return createDrawingNode(schema, block, blockId);
+  }
+  if (type === 'signature') {
+    return createSignatureNode(schema, block, blockId);
   }
   if (type === 'columns') {
     return createColumnsNode(schema, block, blockId);

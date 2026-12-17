@@ -6,7 +6,6 @@ import {
   DEFAULT_INK,
   DEFAULT_PEN_SIZE,
   isHighlighterStroke,
-  scaleStrokes,
   type DrawingTool,
   type PenWidthKey,
 } from '../../../shared/drawing/strokes.js';
@@ -148,16 +147,14 @@ export class DrawingBlockView implements NodeView {
         if (drawing === null) {
           return;
         }
-        const strokes = scaleStrokes(
-          drawing.strokes,
-          drawing.width,
-          drawing.height,
-          size.width,
-          size.height,
-        );
-        this.commitDrawing({ strokes, width: size.width, height: size.height });
+        this.commitDrawing({
+          strokes: drawing.strokes,
+          width: size.width,
+          height: size.height,
+        });
       },
-      cornerLocksAspect: true,
+      cornerLocksAspect: false,
+      columnMaxWidthPx: () => structuredColumnWidthPx(this.dom, DEFAULT_DRAWING_WIDTH),
     });
     this.bindSelectNode();
     this.bindSurface();
