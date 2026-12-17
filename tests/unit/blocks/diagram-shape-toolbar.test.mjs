@@ -45,5 +45,5 @@ test('signature insert menu command does not auto-open the shell dialog', async 
   const source = await readFile(path.join(root, 'src/renderer/blocks/signature/commands.ts'), 'utf8');
   const menu = source.slice(source.indexOf("menuId === 'insert-signature'"), source.indexOf("menuId === 'signature-change'"));
   assert.doesNotMatch(menu, /requestShellCommand/);
-  assert.match(menu, /view\.focus\(\)/);
+  assert.match(menu, /insertSignaturePlaceholderCommand/);
 });

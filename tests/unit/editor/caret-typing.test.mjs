@@ -109,13 +109,13 @@ test('inserting a table focuses the first cell; diagrams keep a gap caret', asyn
     caretAtEndOfFirstBlock(view);
     const slashPos = view.state.selection.from;
     const slashState = view.state.apply(view.state.tr.insertText('/diagram', slashPos));
-    const tr = applySlashMenuItem(slashState, slashPos, { id: 'canvas', label: 'Canvas', block: { kind: 'canvas' } });
+    const tr = applySlashMenuItem(slashState, slashPos, { id: 'diagram', label: 'Diagram', block: { kind: 'diagram' } });
     assert.ok(tr);
     const next = slashState.apply(tr);
-    const canvasAt = [...Array(next.doc.childCount)].findIndex((_, index) => (
-      next.doc.child(index).attrs.blockType === 'canvas'
+    const diagramAt = [...Array(next.doc.childCount)].findIndex((_, index) => (
+      next.doc.child(index).attrs.blockType === 'diagram'
     ));
-    assert.ok(canvasAt >= 0);
+    assert.ok(diagramAt >= 0);
     assert.ok(next.selection instanceof NodeSelection);
     assert.equal(next.doc.childCount, 2);
   } finally {

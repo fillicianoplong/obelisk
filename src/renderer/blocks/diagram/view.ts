@@ -18,6 +18,7 @@ import { ShapeDiagramSession } from './canvas-editor.js';
 import { DiagramBubble } from './diagram-bubble.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
 import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
+import { structuredColumnWidthPx } from '../structured/content-width.js';
 import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
@@ -157,6 +158,7 @@ class MermaidDiagramView implements NodeView {
         );
       },
       cornerLocksAspect: false,
+      columnMaxWidthPx: () => structuredColumnWidthPx(this.dom, DIAGRAM_CANVAS_MAX),
     });
     this.setMode('display');
     this.render(node);

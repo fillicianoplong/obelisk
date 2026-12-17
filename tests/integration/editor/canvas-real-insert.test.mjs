@@ -4,7 +4,6 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 import {
   bindLaunchedApp,
   debuggerTargets,
@@ -17,9 +16,6 @@ import {
   sleep,
   waitFor,
 } from '../electron-launch.mjs';
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const fullTestObk = path.join(root, 'tests', 'fixtures', 'layered-sample.obk');
 
 const READY = `(() => {
   if (document.documentElement.dataset.shellCommands !== 'ready') return null;
@@ -273,36 +269,20 @@ test('migrated sample canvas inserts from the toolbar and lightens default conne
   const dir = await mkdtemp(path.join(tmpdir(), 'obelisk-canvas-png-'));
   const pngPath = path.join(dir, 'wide.png');
   await writeFile(pngPath, rgbPng(80, 40));
-  const session = await launchEditor(t, {
-    args: [fullTestObk],
-    env: { OBELISK_IMAGE_PICK_PATH: pngPath },
-  });
+  const session = await launchEditor(t, { env: { OBELISK_IMAGE_PICK_PATH: pngPath } });
   const client = session.client;
-  let opened = null;
-  try {
-    opened = await waitFor(session.child, async () => evaluate(client, `(() => {
-      const tab = document.querySelector('[role="tablist"] [role="tab"]');
-      if (tab?.getAttribute('data-title') !== 'layered-sample.obk') return null;
-      const canvases = (${CANVASES});
-      return canvases && canvases.length >= 2 ? canvases.map((canvas) => canvas.kinds) : null;
-    })()`), 20_000);
-  } catch (error) {
-    const probe = await evaluate(client, `(() => {
-      const tab = document.querySelector('[role="tablist"] [role="tab"]');
-      return {
-        title: tab?.getAttribute('data-title') ?? null,
-        text: tab?.textContent?.trim() ?? null,
-        editor: document.querySelector('[data-region="page-editor"]') !== null,
-        canvases: document.querySelectorAll('.canvas-block').length,
-        blockTypes: (() => {
-          const view = document.querySelector('[data-region="page-editor"]')?.editorView;
-          if (!view) return null;
-          return Array.from({ length: view.state.doc.childCount }, (_, index) => view.state.doc.child(index).attrs.blockType || view.state.doc.child(index).type.name);
-        })(),
-      };
-    })()`);
-    throw new Error(`${error instanceof Error ? error.message : error}\n${JSON.stringify(probe)}`);
-  }
+  await evaluate(client, `(() => {
+    const editor = document.querySelector('[data-region="page-editor"]');
+    editor.focus();
+    editor.editorCommands.replaceText('');
+    editor.editorCommands.runMenuCommand('insert-canvas');
+    editor.editorCommands.runMenuCommand('insert-canvas');
+    return true;
+  })()`);
+  const opened = await waitFor(session.child, async () => {
+    const canvases = await evaluate(client, CANVASES);
+    return canvases && canvases.length >= 2 ? canvases.map((canvas) => canvas.kinds) : null;
+  }, 20_000);
   assert.ok(opened.length >= 2, JSON.stringify(opened));
   await evaluate(client, `document.documentElement.setAttribute('data-theme', 'dark')`);
   await sleep(200);

@@ -55,6 +55,50 @@ test('structured frame resize exposes corner and edge handles', async () => {
   detach();
 });
 
+test('pointercancel removes structured-frame-resizing and reverts preview', async () => {
+  const { attachStructuredFrameResize } = await loadRenderer(frameUrl);
+  let committed = null;
+  let lastPreview = null;
+  const host = document.createElement('div');
+  document.body.append(host);
+  Object.defineProperty(host, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => ({
+      top: 100,
+      left: 40,
+      bottom: 200,
+      right: 240,
+      width: 200,
+      height: 100,
+    }),
+  });
+  const detach = attachStructuredFrameResize({
+    host,
+    minWidth: 80,
+    maxWidth: 800,
+    minHeight: 60,
+    maxHeight: 600,
+    readSize: () => ({ width: 200, height: 100 }),
+    onPreview: (size) => {
+      lastPreview = size;
+    },
+    onCommit: (size) => {
+      committed = size;
+    },
+  });
+  const south = host.querySelector('.structured-frame-s');
+  assert.ok(south instanceof HTMLElement);
+  south.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+  assert.ok(host.classList.contains('structured-frame-resizing'));
+  south.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientY: 250 }));
+  assert.equal(lastPreview.height, 150);
+  south.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }));
+  assert.ok(!host.classList.contains('structured-frame-resizing'));
+  assert.equal(committed, null);
+  assert.deepEqual(lastPreview, { width: 200, height: 100, offsetTop: 0, offsetLeft: 0 });
+  detach();
+});
+
 test('north edge frame resize keeps bottom fixed via offsetTop preview', async () => {
   const { attachStructuredFrameResize } = await loadRenderer(frameUrl);
   let preview = null;

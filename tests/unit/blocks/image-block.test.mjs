@@ -140,7 +140,7 @@ test('Insert > Image uses the main-process image picker', async () => {
 });
 
 test('slash image removes the typed filter', () => {
-  const item = { id: 'canvas', label: 'Canvas', block: { kind: 'canvas' } };
+  const item = { id: 'image', label: 'Image', block: null, command: 'insert-image-dialog' };
   const base = createTabEditorState();
   const state = base.apply(base.tr.insertText('/image'));
   const tr = slash.applySlashMenuItem(state, 1, item, undefined);
@@ -173,11 +173,9 @@ test('picked bytes enter the tab store and mapping emits an image block', () => 
     state.doc,
     newBlockId,
   );
-  const canvas = built.document.blocks.find((block) => block.type === 'canvas');
-  assert.ok(canvas);
-  const imageObject = canvas.objects?.find((object) => object.kind === 'image');
-  assert.ok(imageObject);
-  assert.equal(imageObject.sha256, hash);
+  const imageBlock = built.document.blocks.find((block) => block.type === 'image');
+  assert.ok(imageBlock);
+  assert.equal(imageBlock.sha256, hash);
   assert.match(IMAGE_INSERT_TOO_LARGE, /not inserted/);
 });
 
