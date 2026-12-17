@@ -13,6 +13,7 @@ import {
   freePort,
   launchWithSandboxFallback,
   openCdp,
+  captureScreenshot,
   sleep,
   waitFor,
 } from '../electron-launch.mjs';
@@ -426,9 +427,8 @@ async function expectHeaderCaret(client, session, label) {
     return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
   })()`);
   let painted = false;
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const image = await client.send('Page.captureScreenshot', {
-      format: 'png',
+  try {
+    const image = await captureScreenshot(client, {
       clip: {
         x: clip.x,
         y: clip.y,
@@ -436,12 +436,11 @@ async function expectHeaderCaret(client, session, label) {
         height: Math.max(1, clip.height),
         scale: 1,
       },
+      timeoutMs: 6_000,
     });
-    if (pngHasCaretBar(Buffer.from(image.data, 'base64'))) {
-      painted = true;
-      break;
-    }
-    await sleep(140);
+    painted = pngHasCaretBar(Buffer.from(image.data, 'base64'));
+  } catch {
+    painted = false;
   }
   assert.equal(painted, true, `${label} header band has no visible caret`);
   return probe;
