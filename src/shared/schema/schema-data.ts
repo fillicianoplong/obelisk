@@ -1680,6 +1680,16 @@ export const documentSchema: JsonSchema = {
           "minLength": 1,
           "maxLength": 40
         },
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
         "x1": {
           "type": "number",
           "minimum": 0,

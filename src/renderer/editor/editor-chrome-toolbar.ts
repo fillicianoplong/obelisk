@@ -122,6 +122,9 @@ export function diagramBlockSelected(view: EditorView): boolean {
   if (active instanceof Element) {
     const block = active.closest('.diagram-block');
     if (block instanceof HTMLElement && block.contains(active)) {
+      if (active.closest('.diagram-inline-text') !== null) {
+        return true;
+      }
       if (block.classList.contains('diagram-shape-embedded') || block.closest('.canvas-block') !== null) {
         return false;
       }
@@ -142,7 +145,7 @@ function canvasBlockSelected(view: EditorView): boolean {
   if (active instanceof HTMLElement) {
     const block = active.closest('.canvas-block');
     if (block instanceof HTMLElement && view.dom.contains(block)) {
-      return active.closest('.canvas-objects-stage, .canvas-object-shell, .canvas-ink-surface, .drawing-surface, .canvas-diagram-host') !== null
+      return active.closest('.canvas-inline-text, .canvas-objects-stage, .canvas-object-shell, .canvas-ink-surface, .drawing-surface, .canvas-diagram-host') !== null
         || active.closest('[data-global-toolbar-row] .bubble[aria-label="Graphics"]') !== null;
     }
   }

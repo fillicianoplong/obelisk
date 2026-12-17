@@ -107,6 +107,7 @@ const electronTestFiles = [
   path.join('tests', 'integration', 'editor', 'equation-blocks.test.mjs'),
   path.join('tests', 'integration', 'editor', 'formula-hostile.test.mjs'),
   path.join('tests', 'integration', 'editor', 'diagram-blocks.test.mjs'),
+  path.join('tests', 'integration', 'editor', 'diagram-shape-edit.test.mjs'),
   path.join('tests', 'integration', 'editor', 'columns-page-break.test.mjs'),
   path.join('tests', 'integration', 'editor', 'columns-guides-single-page.test.mjs'),
   path.join('tests', 'integration', 'editor', 'columns-typing.test.mjs'),
