@@ -8,6 +8,7 @@ import type {
 } from '../../shared/schema/types.js';
 import type { JsonObject } from '../../shared/ipc/types.js';
 import { highlightCode, type CodeTokenKind } from '../editor/code-highlight.js';
+import { EXPORT_CODE_COLORS } from '../../shared/export/code-colors.js';
 import { allowedLinkAddress } from './link.js';
 import { INDENT_STEP_IN } from '../../shared/schema/limits.js';
 import { cellPlainText } from '../blocks/table/cell-text.js';
@@ -25,19 +26,9 @@ const CODE_BG = '#F4F6F9';
 const CODE_FONT = "Consolas, 'Courier New', monospace";
 const SYMBOL_FONT = 'Segoe UI Symbol';
 const CODE_FONT_SIZE = '10pt';
-const CODE_COLORS: Record<CodeTokenKind, string> = {
-  keyword: '#8F1FB0',
-  type: '#116E85',
-  string: '#A31515',
-  number: '#0B6B45',
-  comment: '#55754A',
-  preprocessor: '#8A5A00',
-  function: '#6E551F',
-  punctuation: '#5B6574',
-  property: '#0B5CAD',
-  tag: '#0B4FA8',
-  attribute: '#0B6A8A',
-};
+const CODE_COLORS: Record<CodeTokenKind, string> = Object.fromEntries(
+  Object.entries(EXPORT_CODE_COLORS).map(([kind, hex]) => [kind, `#${hex}`]),
+) as Record<CodeTokenKind, string>;
 
 function escapeHtml(text: string): string {
   return text

@@ -151,7 +151,7 @@ test('OBL-304: Copy to clipboard keeps Word formatting for mixed blocks', { time
   assert.match(html, /color: #c62828|#C62828/i);
   assert.match(html, /<ol[^>]*>/);
   assert.match(html, /Step one/);
-  assert.match(html, /<span style="color: #8F1FB0; font-family: Consolas/);
+  assert.match(html, /<span style="color: #0000FF; font-family: Consolas/);
   assert.match(html, /const<\/span>/);
   assert.match(html, /<td[^>]*background-color: #F4F6F9/);
   assert.match(html, /<input type="checkbox" checked[^>]*style="/);

@@ -190,6 +190,7 @@
   display: block;
 }
 
+/* Token hues: VS Code Light+ / Dark+ via --color-code-* in tokens.css */
 .page-sheet pre[data-code-block] .code-token-keyword {
   color: var(--color-code-keyword);
 }
