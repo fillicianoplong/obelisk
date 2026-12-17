@@ -710,6 +710,8 @@
       "properties": {
         "kind": { "const": "connector" },
         "id": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "from": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "to": { "type": "string", "minLength": 1, "maxLength": 40 },
         "x1": { "type": "number", "minimum": 0, "maximum": 8000 },
         "y1": { "type": "number", "minimum": 0, "maximum": 8000 },
         "x2": { "type": "number", "minimum": 0, "maximum": 8000 },
