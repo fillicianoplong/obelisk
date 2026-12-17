@@ -54,3 +54,29 @@ test('paginationWidgetPos places list page gaps inside the list item', async () 
   const widgetPos = paginationWidgetPos(doc, secondItemPos);
   assert.equal(widgetPos, secondItemPos + 1);
 });
+
+test('paginateFlow moves a list item to the next page when its first line would overlap the footer', async () => {
+  const { paginateFlow, textAreaHeight } = await loadRenderer(paginateUrl);
+  const limit = textAreaHeight(box());
+  const lineHeight = 24;
+  const fill = limit - lineHeight * 2;
+  const units = [
+    { pos: 1, blockPos: 0, height: fill, kind: 'line', startsBlock: true },
+    {
+      pos: 40,
+      blockPos: 0,
+      height: lineHeight * 4,
+      kind: 'line',
+      startsBlock: false,
+      listItemInternal: true,
+      listItemFirstLine: true,
+      listItemPos: 38,
+      listItemFitsOnePage: true,
+      listItemHeight: lineHeight * 4,
+    },
+  ];
+  const layout = paginateFlow(units, box());
+  assert.ok(layout.spacers.length >= 1);
+  const spacerPos = layout.spacers[0].pos;
+  assert.equal(spacerPos, 38, 'page gap belongs before the list item, not inside it');
+});

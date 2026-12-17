@@ -50,16 +50,35 @@ export class EquationBlockView implements NodeView {
       event.preventDefault();
       event.stopPropagation();
       this.selectEquationBlock();
-      this.openDialog();
     });
     this.dom.addEventListener('dblclick', (event) => {
+      if (event.button !== 0) {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
+      this.selectEquationBlock();
       this.openDialog();
     });
     if (payloadWantsEditing(node)) {
-      queueMicrotask(() => this.openDialog());
+      queueMicrotask(() => this.beginPendingInitialEdit());
     }
+  }
+
+  /** Open the editor once after insert (`editing` payload); do not reopen on later remounts. */
+  private beginPendingInitialEdit(): void {
+    if (!payloadWantsEditing(this.node)) {
+      return;
+    }
+    this.clearEditingFlag();
+    this.openDialog();
+  }
+
+  private clearEditingFlag(): void {
+    if (!payloadWantsEditing(this.node)) {
+      return;
+    }
+    this.writeLatex(this.currentLatex(), false);
   }
 
   selectNode(): void {
@@ -139,6 +158,7 @@ export class EquationBlockView implements NodeView {
       onApply: (next) => {
         this.dialogOpen = false;
         if (next.trim().length === 0) {
+          this.clearEditingFlag();
           return;
         }
         this.writeLatex(next, false);

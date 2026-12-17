@@ -314,6 +314,34 @@ function enterAfterSelectedBlock(): Command {
     if (nestedColumnFieldIsActive(view)) {
       return false;
     }
+    const domSel = view?.dom.ownerDocument.getSelection() ?? null;
+    if (domSel === null) {
+      // Fall through to ProseMirror selection checks.
+    } else if (domSel.rangeCount > 0 && !domSel.isCollapsed) {
+      return false;
+    } else if (domSel.rangeCount > 0 && view !== undefined) {
+      const range = domSel.getRangeAt(0);
+      const textHost = range.startContainer instanceof Text
+        ? range.startContainer.parentElement
+        : range.startContainer instanceof Element
+          ? range.startContainer
+          : null;
+      if (textHost instanceof HTMLElement) {
+        const block = textHost.closest('p, h1, h2, h3, h4, h5, h6, li, blockquote, td');
+        if (block !== null && view.dom.contains(block)) {
+          const found = view.posAtDOM(block, 0);
+          if (typeof found === 'number') {
+            const clickedIndex = view.state.doc.resolve(found).index(0);
+            if (
+              state.selection instanceof NodeSelection
+              && state.selection.$anchor.index(0) !== clickedIndex
+            ) {
+              return false;
+            }
+          }
+        }
+      }
+    }
     if (!(state.selection instanceof NodeSelection) || state.selection.$anchor.depth !== 0) {
       return false;
     }

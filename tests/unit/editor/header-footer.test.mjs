@@ -9,7 +9,7 @@ const applyUrl = new URL('../../../src/renderer/shell/menus/apply.ts', import.me
 const stateUrl = new URL('../../../src/renderer/editor/state.ts', import.meta.url);
 
 test('page fields show each page number, roman numerals, page of n, and the page count', async () => {
-  const { pageFieldText, romanNumeral, reservedMarginIn } = await loadRenderer(fieldUrl);
+  const { pageFieldText, romanNumeral, reservedMarginIn, textEndsWithPagePrefix } = await loadRenderer(fieldUrl);
   assert.equal(pageFieldText('page', 'decimal', 1, 3), '1');
   assert.equal(pageFieldText('page', 'decimal', 2, 3), '2');
   assert.equal(pageFieldText('page', 'decimal', 3, 3), '3');
@@ -19,6 +19,9 @@ test('page fields show each page number, roman numerals, page of n, and the page
   assert.equal(pageFieldText('page', 'roman', 3, 4), 'iii');
   assert.equal(pageFieldText('page', 'page-of-n', 1, 4), 'Page 1 of 4');
   assert.equal(pageFieldText('page', 'page-of-n', 2, 4), 'Page 2 of 4');
+  assert.equal(pageFieldText('page', 'page-of-n', 2, 4, { suppressPagePrefix: true }), '2 of 4');
+  assert.equal(textEndsWithPagePrefix('Draft Page '), true);
+  assert.equal(textEndsWithPagePrefix('Draft '), false);
   assert.equal(pageFieldText('pages', 'decimal', 2, 4), '4');
   assert.equal(reservedMarginIn(1, 0, 100), 1);
   assert.equal(reservedMarginIn(0.5, 0, 100), 0.5);

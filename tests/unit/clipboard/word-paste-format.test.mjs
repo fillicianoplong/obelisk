@@ -50,7 +50,7 @@ test('copied code HTML pastes back as a code block', async () => {
     language: 'javascript',
     text: '  const value = 1;\n',
   }]);
-  assert.match(html, /<span style="color: #8F1FB0; font-family: Consolas/);
+  assert.match(html, /<span style="color: #0000FF; font-family: Consolas/);
   assert.match(html, /<td[^>]*background-color: #F4F6F9/);
   const result = await sanitizePaste({ html, text: 'const value = 1;', plain: false }, { ids: ids(), parseHtml });
   const code = result.blocks.find((block) => block.type === 'code');
