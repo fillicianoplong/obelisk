@@ -351,7 +351,7 @@ File the plan in Jira using the mapping below. Planned dates go on the epics onl
 
 | File | Role |
 |---|---|
-| `docs/IMPLEMENTATION_PLAN.md` | Source text of this plan. |
+| `docs/PLAN.md` | Source text of this plan. |
 | `docs/Plong_Obelisk_Implementation_Plan.docx` | Word copy in the project house style. |
 | `docs/out/Plong_Obelisk_Implementation_Plan.pdf` | PDF copy. |
 

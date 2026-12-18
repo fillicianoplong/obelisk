@@ -67,7 +67,7 @@ npm test
 
 `npm test` builds the app and runs the unit and integration tests, then prints line coverage against the 80% target.
 
-GitHub Actions runs these checks on Windows for every pull request and every push to main. It also takes UI screenshots and builds the dev MSIX. [Testing](docs/testing.md) has the full list of what's checked.
+GitHub Actions runs these checks on Windows for every pull request and every push to main. It also takes UI screenshots and builds the dev MSIX. [Testing](docs/TESTING.md) has the full list of what's checked.
 
 ## Dev MSIX
 
@@ -79,7 +79,7 @@ npm run package:msix
 npm run check:fuses -- dist/msix/Obelisk-Dev.msix
 ```
 
-`package:msix` packs an x64 MSIX, signs it with a self-signed dev certificate, and embeds `packaging/icons/obelisk.ico`; trust the certificate once as administrator, then install, launch, and remove the package as a standard user ([Packaging](docs/packaging.md) covers the icon, `resources.pri`, and the certificate).
+`package:msix` packs an x64 MSIX, signs it with a self-signed dev certificate, and embeds `packaging/icons/obelisk.ico`; trust the certificate once as administrator, then install, launch, and remove the package as a standard user ([Packaging](docs/OPERATIONS.md) covers the icon, `resources.pri`, and the certificate).
 
 In an administrator PowerShell, from `dist/msix`:
 
@@ -103,16 +103,16 @@ Get-AppxPackage -Name Obelisk.Dev | Remove-AppxPackage
 
 ## Settings for now
 
-Until [Settings (#60)](https://github.com/fillicianoplong/obelisk/issues/60) replaces it, the theme is `%APPDATA%\Obelisk\settings.json`. The value is `light`, `dark`, or `system`, and `system` is the default. Edit the file, then start Obelisk again. The dev MSIX path and the file shape are in [Settings for now](docs/packaging.md#settings-for-now).
+Until [Settings (#60)](https://github.com/fillicianoplong/obelisk/issues/60) replaces it, the theme is `%APPDATA%\Obelisk\settings.json`. The value is `light`, `dark`, or `system`, and `system` is the default. Edit the file, then start Obelisk again. The dev MSIX path and the file shape are in [Settings for now](docs/OPERATIONS.md#settings-for-now).
 
 ## Documentation
 
 - [Software Requirements Specification](docs/SRS.md) (version 1.3; also as [Word](docs/Plong_Obelisk_SRS.docx) and [PDF](docs/out/Plong_Obelisk_SRS.pdf))
 - [Architecture (design document)](docs/ARCHITECTURE.md) (version 1.3; also as [Word](docs/Plong_Obelisk_Architecture.docx) and [PDF](docs/out/Plong_Obelisk_Architecture.pdf))
-- [Implementation Plan](docs/IMPLEMENTATION_PLAN.md) (version 1.0; also as [Word](docs/Plong_Obelisk_Implementation_Plan.docx) and [PDF](docs/out/Plong_Obelisk_Implementation_Plan.pdf))
+- [Implementation Plan](docs/PLAN.md) (version 1.0; also as [Word](docs/Plong_Obelisk_Implementation_Plan.docx) and [PDF](docs/out/Plong_Obelisk_Implementation_Plan.pdf))
 - [Diagrams](docs/diagrams/) (PlantUML sources, rendered in [docs/images](docs/images/))
-- [Packaging](docs/packaging.md)
-- [Testing](docs/testing.md)
+- [Packaging](docs/OPERATIONS.md)
+- [Testing](docs/TESTING.md)
 - [Changelog](CHANGELOG.md)
 
 ## License
