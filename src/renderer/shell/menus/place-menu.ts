@@ -9,9 +9,13 @@ export function readMenuViewport(win: Window): { width: number; height: number }
   const visual = win.visualViewport;
   const widths = [win.innerWidth, root.clientWidth];
   const heights = [win.innerHeight, root.clientHeight];
-  if (visual !== null) {
-    widths.push(visual.width);
-    heights.push(visual.height);
+  if (visual !== null && visual !== undefined) {
+    if (typeof visual.width === 'number' && visual.width > 0) {
+      widths.push(visual.width);
+    }
+    if (typeof visual.height === 'number' && visual.height > 0) {
+      heights.push(visual.height);
+    }
   }
   const width = Math.min(...widths.filter((value) => value > 0));
   const height = Math.min(...heights.filter((value) => value > 0));
