@@ -188,6 +188,8 @@ export function drawingRedoCommand(): Command {
 
 export function drawingMenuCommand(menuId: string): Command | null {
   switch (menuId) {
+    case 'insert-drawing':
+      return insertDrawingCommand();
     case 'drawing-clear':
       return drawingClearCommand();
     case 'drawing-reset-size':
@@ -202,6 +204,9 @@ export function drawingMenuCommand(menuId: string): Command | null {
 }
 
 export function drawingCommandEnabled(state: EditorState, menuId: string): boolean {
+  if (menuId === 'insert-drawing') {
+    return insertDrawingCommand()(state);
+  }
   if (menuId.startsWith('drawing-')) {
     const command = drawingMenuCommand(menuId);
     return command !== null ? command(state) : false;

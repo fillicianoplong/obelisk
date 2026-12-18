@@ -99,8 +99,47 @@ function stubAnimationFrame(window) {
   };
 }
 
+function stubMutationObserver(window) {
+  if (typeof globalThis.MutationObserver === 'function') {
+    return;
+  }
+  class MutationObserver {
+    constructor(callback) {
+      this.callback = callback;
+    }
+
+    observe() {}
+
+    disconnect() {}
+
+    takeRecords() {
+      return [];
+    }
+  }
+  window.MutationObserver = MutationObserver;
+  globalThis.MutationObserver = MutationObserver;
+}
+
+function stubMatchMedia(window) {
+  if (typeof window.matchMedia === 'function') {
+    return;
+  }
+  window.matchMedia = () => ({
+    matches: false,
+    media: '',
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent() {
+      return false;
+    },
+  });
+}
+
 function stubEditorViewport(window) {
   stubAnimationFrame(window);
+  stubMatchMedia(window);
   if (typeof window.innerHeight !== 'number') {
     window.innerHeight = 768;
   }
@@ -329,6 +368,7 @@ function stubHtmlDocumentImplementation(document) {
 
 export function prepareEditorDom(document, window) {
   stubConstructableStyleSheets(window, document);
+  stubMutationObserver(window);
   stubEditorViewport(window);
   wireDocumentSelection(document, window);
   stubHtmlDocumentImplementation(document);

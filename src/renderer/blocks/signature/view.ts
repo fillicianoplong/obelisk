@@ -12,7 +12,8 @@ import { isStoredSha256 } from '../../../shared/images/asset.js';
 import { activeImageStore } from '../image/assets.js';
 import { DEFAULT_SIGNATURE_WIDTH, parseSignaturePayload } from './document.js';
 import { SignatureBubble } from './signature-bubble.js';
-import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { presentFloatingBlockBubble } from '../bubble/floating-block-bubble.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { blockGapCaretAfterBlock } from '../../editor/block-gap-caret.js';
@@ -48,8 +49,6 @@ export class SignatureBlockView implements NodeView {
   private objectUrl: string | null = null;
 
   private detachFrameResize: (() => void) | null = null;
-
-  private liveWidthIn = DEFAULT_SIGNATURE_WIDTH;
 
   private liveHeightIn: number | null = null;
 
@@ -106,13 +105,6 @@ export class SignatureBlockView implements NodeView {
           height: heightIn * pxPerIn(),
         };
       },
-      onPreview: (size) => {
-        const px = pxPerIn();
-        this.liveWidthIn = size.width / px;
-        this.liveHeightIn = size.height / px;
-        this.wrap.style.width = zoomedInches(this.liveWidthIn);
-        this.figure.style.height = zoomedInches(this.liveHeightIn);
-      },
       onCommit: (size) => {
         const px = pxPerIn();
         this.liveHeightIn = null;
@@ -121,7 +113,8 @@ export class SignatureBlockView implements NodeView {
           this.view.dispatch.bind(this.view),
         );
       },
-      cornerLocksAspect: false,
+      aspectMode: 'media-default',
+      columnSnapHost: this.dom,
     });
     this.dom.addEventListener(
       'mousedown',
@@ -191,7 +184,6 @@ export class SignatureBlockView implements NodeView {
       return;
     }
     applyStructuredBlockLayoutStyles(this.dom, { align: signature.align });
-    this.liveWidthIn = signature.width;
     this.wrap.style.width = zoomedInches(signature.width);
     const asset = activeImageStore().get(signature.sha256);
     const heightIn = signature.height ?? (asset !== undefined && asset.pixelWidth > 0
@@ -293,12 +285,7 @@ export class SignatureBlockView implements NodeView {
     this.bubble.toolbar.root.classList.add('bubble--portaled');
     this.bubble.toolbar.setPortaledVisible(true);
     if (globalToolbarEnabled(doc)) {
-      dockBubbleRoot(this.bubble.toolbar.root);
-      const row = doc.querySelector('[data-global-toolbar-row]');
-      if (row instanceof HTMLElement) {
-        this.bubble.toolbar.root.style.maxWidth = `${row.clientWidth}px`;
-      }
-      this.bubble.toolbar.layout();
+      presentFloatingBlockBubble(this.bubble.toolbar, this.dom);
       syncGlobalBlockToolbar(this.view);
     }
   }

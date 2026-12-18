@@ -104,6 +104,20 @@
   display: block;
 }
 
+.image-resize-outline {
+  border: 1px solid var(--color-accent);
+  box-sizing: border-box;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  z-index: 2;
+}
+
+.image-block-frame--resizing > :not(.image-resize-outline):not(.image-resize-handle) {
+  visibility: hidden;
+}
+
 .image-resize-handle:focus-visible {
   outline: var(--size-focus-ring) solid var(--color-text-primary);
   outline-offset: 2px;
@@ -330,6 +344,17 @@
 .image-block.ProseMirror-selectednode.image-block--draw-mode > .bubble:not(.image-drawing-toolbar),
 .image-block.image-block--draw-mode > .bubble:not(.image-drawing-toolbar) {
   display: flex;
+}
+
+.image-block-frame.image-block-frame--resize-preview {
+  outline: 1px solid var(--color-text-primary);
+  outline-offset: -1px;
+}
+
+.image-block-frame.image-block-frame--resize-preview .image-block-figure,
+.image-block-frame.image-block-frame--resize-preview .image-toolbar,
+.image-block-frame.image-block-frame--resize-preview .image-drawing-toolbar {
+  visibility: hidden;
 }
 
 .image-block--empty .image-block-frame {

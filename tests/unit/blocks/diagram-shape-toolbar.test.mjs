@@ -6,6 +6,12 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
+test('embedded diagram toolbar does not register a second Select button', async () => {
+  const source = await readFile(path.join(root, 'src/renderer/blocks/diagram/diagram-bubble.ts'), 'utf8');
+  assert.match(source, /if \(this\.ownsToolbar\) \{[\s\S]*tool-select/);
+  assert.match(source, /hostToolbar\?:/);
+});
+
 test('shape diagram canvas Enter inserts a paragraph below the block', async () => {
   const source = await readFile(path.join(root, 'src/renderer/blocks/diagram/canvas-editor.ts'), 'utf8');
   assert.match(source, /enterAfterSelectedBlockCommand/);
@@ -45,5 +51,5 @@ test('signature insert menu command does not auto-open the shell dialog', async 
   const source = await readFile(path.join(root, 'src/renderer/blocks/signature/commands.ts'), 'utf8');
   const menu = source.slice(source.indexOf("menuId === 'insert-signature'"), source.indexOf("menuId === 'signature-change'"));
   assert.doesNotMatch(menu, /requestShellCommand/);
-  assert.match(menu, /view\.focus\(\)/);
+  assert.match(menu, /insertSignaturePlaceholderCommand/);
 });

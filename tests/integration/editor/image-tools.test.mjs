@@ -173,10 +173,18 @@ test('FR-50: dragging a corner resizes width within the column', { timeout: 60_0
         imgHeightAuto: img?.style.height === 'auto',
       };
     })()`);
-    const afterPayload = await evaluate(client, IMAGE_PAYLOAD);
     assert.equal(resized.ok, true, resized.reason);
-    assert.ok(afterPayload.width > startWidth - 0.01);
-    assert.equal(resized.imgHeightAuto, true);
+    const payloadAfter = await waitForImagePayload(
+      client,
+      (payload) => payload.width > startWidth + 0.1,
+      'wider image payload',
+    );
+    const naturalRatio = 200 / 320;
+    const startHeight = imageBefore.height ?? imageBefore.width * naturalRatio;
+    const endHeight = payloadAfter.height ?? payloadAfter.width * naturalRatio;
+    const startRatio = startHeight / imageBefore.width;
+    const afterRatio = endHeight / payloadAfter.width;
+    assert.ok(Math.abs(afterRatio - startRatio) < 0.02, JSON.stringify({ startRatio, afterRatio }));
     assert.ok(
       resized.orientWidth?.endsWith('in') || resized.orientWidth === '100%',
       resized.orientWidth,

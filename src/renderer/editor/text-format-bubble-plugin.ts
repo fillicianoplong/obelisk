@@ -1,70 +1,12 @@
 import { Plugin } from 'prosemirror-state';
-import { colorPickerOpen } from '../blocks/bubble/color-swatch-menu.js';
-import type { EditorState } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
-import { tableSelectionState } from '../blocks/table/selection.js';
 import { BubbleToolbar } from '../blocks/bubble/bubble-toolbar.js';
 import { registerSharedTextFormatTools, syncSharedTextFormatTools } from '../blocks/bubble/shared-text-format-tools.js';
 import { dockBubbleRoot, globalToolbarEnabled, parkBubble } from '../blocks/bubble/global-toolbar-dock.js';
-import { syncGlobalBlockToolbar } from './global-block-toolbar-plugin.js';
 import { caretBlockIndex } from './block-handle-plugin.js';
 import { editorMenuCommand } from './menu-commands.js';
 import { runWithSynchronousEditorUpdate } from './flush.js';
-import { isNodeSelection, isTextSelection } from './selection-kind.js';
-import { preferredToolbarLabel } from './global-block-toolbar-plugin.js';
-
-const FORMAT_BUBBLE_LABEL = 'Document formatting';
-
-function caretInCodeBlock(state: EditorState): boolean {
-  const { selection } = state;
-  if (isNodeSelection(selection)) {
-    return selection.node.type.spec.code === true;
-  }
-  return isTextSelection(selection) && selection.$from.parent.type.spec.code === true;
-}
-
-function caretInSharedFormatContext(state: EditorState): boolean {
-  const { selection } = state;
-  if (tableSelectionState(state).active !== null || caretInCodeBlock(state)) {
-    return false;
-  }
-  if (isNodeSelection(selection)) {
-    if (selection.node.type.name === 'structured_block') {
-      return false;
-    }
-    return selection.node.isTextblock;
-  }
-  if (!isTextSelection(selection)) {
-    return false;
-  }
-  return selection.$from.parent.isTextblock;
-}
-
-function documentFocused(doc: Document, view: EditorView): boolean {
-  if (colorPickerOpen(doc)) {
-    return true;
-  }
-  if (typeof doc.hasFocus === 'function' && doc.hasFocus()) {
-    return true;
-  }
-  const active = doc.activeElement;
-  if (active instanceof HTMLElement && active.closest('[data-header-editor="true"], .page-band-editor') !== null) {
-    return true;
-  }
-  if (active !== null && typeof active === 'object' && 'closest' in active && typeof active.closest === 'function') {
-    const row = doc.querySelector('[data-global-toolbar-row]');
-    if (row instanceof HTMLElement && row.contains(active)) {
-      return true;
-    }
-    if (active.closest('[data-region="menu-bar"]') !== null) {
-      return true;
-    }
-    if (view.dom.contains(active)) {
-      return true;
-    }
-  }
-  return view.hasFocus();
-}
+import { bubbleToolbarVisible, FORMAT_BUBBLE_LABEL } from './editor-chrome-state.js';
+import { editorChromeState } from './editor-chrome-plugin.js';
 
 export function textFormatBubblePlugin(): Plugin {
   return new Plugin({
@@ -127,17 +69,8 @@ export function textFormatBubblePlugin(): Plugin {
         if (!view.dom.isConnected) {
           return;
         }
-        const owner = preferredToolbarLabel(view);
-        const focused = documentFocused(doc, view);
-        const showBlockToolbar = owner !== null && owner !== FORMAT_BUBBLE_LABEL;
-        const headerFieldActive = doc.querySelector('[data-band-editing="true"]') !== null
-          || (doc.activeElement instanceof HTMLElement
-            && doc.activeElement.closest('[data-header-editor="true"], .page-band-editor') !== null);
-        const show = focused && (
-          headerFieldActive
-          || (caretInSharedFormatContext(view.state) && owner === FORMAT_BUBBLE_LABEL)
-          || (!showBlockToolbar)
-        );
+        const chrome = editorChromeState(view);
+        const show = bubbleToolbarVisible(chrome, FORMAT_BUBBLE_LABEL);
         toolbar.setPortaledVisible(show);
         if (!show) {
           if (toolbar.root.classList.contains('bubble--docked')) {
@@ -152,7 +85,12 @@ export function textFormatBubblePlugin(): Plugin {
           if (!toolbar.root.isConnected) {
             doc.body.append(toolbar.root);
           }
-          syncGlobalBlockToolbar(view);
+          if (!toolbar.root.classList.contains('bubble--docked')) {
+            dockBubbleRoot(toolbar.root);
+          }
+          if (row instanceof HTMLElement) {
+            toolbar.root.style.maxWidth = `${row.clientWidth}px`;
+          }
         } else {
           dockBubbleRoot(toolbar.root);
           if (row instanceof HTMLElement) {
@@ -163,10 +101,6 @@ export function textFormatBubblePlugin(): Plugin {
         syncSharedTextFormatTools(toolbar.root, view.state);
       };
 
-      const onFocusIn = () => {
-        sync();
-      };
-      doc.addEventListener('focusin', onFocusIn);
       sync();
 
       return {
@@ -175,7 +109,6 @@ export function textFormatBubblePlugin(): Plugin {
         },
         destroy() {
           doc.removeEventListener('mouseup', onToolbarMouseUp, true);
-          doc.removeEventListener('focusin', onFocusIn);
           toolbar.destroy();
           toolbar.root.remove();
         },

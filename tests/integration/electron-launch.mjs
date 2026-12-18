@@ -471,6 +471,55 @@ export async function evaluateOnSession(port, session, expression) {
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
+const NUDGE_PAINT = `(() => new Promise((resolve) => {
+  requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)));
+}))()`;
+
+/** Wait until a renderer expression returns a value accepted by `accept`. */
+export async function waitForExpression(child, client, expression, accept, timeoutMs = STEP_TIMEOUT_MS) {
+  return waitFor(child, async () => {
+    const value = await evaluate(client, expression);
+    return accept(value) ? value : null;
+  }, timeoutMs);
+}
+
+/** Capture a PNG from a hidden integration window; nudges paint before each attempt. */
+export async function captureScreenshot(client, options = {}) {
+  const {
+    format = 'png',
+    clip,
+    timeoutMs = STEP_TIMEOUT_MS,
+    captureBeyondViewport = false,
+  } = options;
+  const params = {
+    format,
+    fromSurface: true,
+    captureBeyondViewport,
+    ...(clip ? { clip } : {}),
+  };
+  const deadline = Date.now() + timeoutMs;
+  let lastNote = 'empty screenshot';
+  while (Date.now() < deadline) {
+    await evaluate(client, NUDGE_PAINT);
+    try {
+      const shot = await client.send('Page.captureScreenshot', params);
+      const bytes = shot?.data ? Buffer.from(shot.data, 'base64') : Buffer.alloc(0);
+      if (bytes.length > 100) {
+        return shot;
+      }
+      lastNote = `screenshot too small (${bytes.length} bytes)`;
+    } catch (error) {
+      lastNote = error instanceof Error ? error.message : String(error);
+    }
+    const pause = Math.min(200, Math.max(25, deadline - Date.now()));
+    if (pause <= 0) {
+      break;
+    }
+    await sleep(pause);
+  }
+  throw new Error(`captureScreenshot failed (${lastNote})`);
+}
+
 export async function waitFor(child, check, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   let lastNote = 'not ready';

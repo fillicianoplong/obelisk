@@ -6,7 +6,6 @@ import {
   DEFAULT_INK,
   DEFAULT_PEN_SIZE,
   isHighlighterStroke,
-  scaleStrokes,
   type DrawingTool,
   type PenWidthKey,
 } from '../../../shared/drawing/strokes.js';
@@ -15,8 +14,11 @@ import { enterAfterSelectedBlockCommand, landCaretAfterExitBlock } from '../../e
 import { renderStrokeElement } from '../../../shared/drawing/render.js';
 import { blockStartPos } from '../table/position.js';
 import { DEFAULT_DRAWING_WIDTH, parseDrawingPayload } from './document.js';
-import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
-import { structuredColumnWidthPx } from '../structured/content-width.js';
+import {
+  attachComplexBlockHeightResize,
+  COMPLEX_BLOCK_MIN_HEIGHT_PX,
+} from '../structured/frame-resize-handles.js';
+import { clampComplexBlockHeightPx } from '../structured/block-resize.js';
 import '../structured/structured-frame.css';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
 import { drawingBlockFromAttrs, drawingMenuCommand } from './commands.js';
@@ -28,17 +30,15 @@ import { DrawingToolbar } from './toolbar.js';
 import { bindStrokeSurface } from './stroke-surface.js';
 import './drawing.css';
 import '../bubble/bubble.css';
-import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { presentFloatingBlockBubble } from '../bubble/floating-block-bubble.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { syncBlockFocusRing, bubbleInteractionTarget } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { drawingPassesHoverEvent } from './hover-events.js';
 
-const MIN_DRAWING_HEIGHT = 120;
 const MAX_DRAWING_HEIGHT = 8000;
-const MIN_DRAWING_WIDTH = 120;
-const MAX_DRAWING_WIDTH = 8000;
 
 const DRAWING_PAD_STROKE_OPTIONS = { useDocumentColors: true } as const;
 
@@ -75,10 +75,6 @@ export class DrawingBlockView implements NodeView {
   private padHost: HTMLElement;
 
   private detachFrameResize: (() => void) | null = null;
-
-  private expandedPadOnce = false;
-
-  private livePadWidth = 0;
 
   private livePadHeight = 0;
 
@@ -123,41 +119,28 @@ export class DrawingBlockView implements NodeView {
     this.padHost.className = 'drawing-pad-host structured-content-frame';
     this.padHost.append(frame);
     this.dom.append(this.toolbar, this.padHost);
-    this.detachFrameResize = attachStructuredFrameResize({
+    this.detachFrameResize = attachComplexBlockHeightResize({
       host: this.padHost,
-      minWidth: MIN_DRAWING_WIDTH,
-      maxWidth: MAX_DRAWING_WIDTH,
-      minHeight: MIN_DRAWING_HEIGHT,
+      columnSnapHost: this.dom,
+      columnWidthFallbackPx: DEFAULT_DRAWING_WIDTH,
+      minHeight: COMPLEX_BLOCK_MIN_HEIGHT_PX,
       maxHeight: MAX_DRAWING_HEIGHT,
-      readSize: () => {
+      readHeight: () => {
         const drawing = this.drawingData();
-        const width = drawing?.width ?? this.livePadWidth;
         const height = drawing?.height ?? this.livePadHeight;
-        return {
-          width: width > 0 ? width : MIN_DRAWING_WIDTH,
-          height: height > 0 ? height : MIN_DRAWING_HEIGHT,
-        };
+        return clampComplexBlockHeightPx(
+          height > 0 ? height : COMPLEX_BLOCK_MIN_HEIGHT_PX,
+          MAX_DRAWING_HEIGHT,
+        );
       },
-      onPreview: (size) => {
-        this.livePadWidth = size.width;
-        this.livePadHeight = size.height;
-        this.applyPreviewFrame(size.width, size.height);
-      },
-      onCommit: (size) => {
+      onCommit: (height, columnWidth) => {
         const drawing = this.drawingData();
         if (drawing === null) {
           return;
         }
-        const strokes = scaleStrokes(
-          drawing.strokes,
-          drawing.width,
-          drawing.height,
-          size.width,
-          size.height,
-        );
-        this.commitDrawing({ strokes, width: size.width, height: size.height });
+        this.livePadHeight = height;
+        this.commitDrawing({ width: columnWidth, height });
       },
-      cornerLocksAspect: true,
     });
     this.bindSelectNode();
     this.bindSurface();
@@ -248,7 +231,7 @@ export class DrawingBlockView implements NodeView {
     this.drawingToolbar.sync();
   }
 
-  private commitDrawing(next: { strokes: Stroke[]; width?: number; height?: number }): void {
+  private commitDrawing(next: { strokes?: Stroke[]; width?: number; height?: number }): void {
     const blockIndex = this.blockIndex();
     const drawing = this.drawingData();
     if (blockIndex === null || drawing === null) {
@@ -256,7 +239,7 @@ export class DrawingBlockView implements NodeView {
     }
     const merged = {
       ...drawing,
-      strokes: next.strokes,
+      strokes: next.strokes ?? drawing.strokes,
       width: next.width ?? drawing.width,
       height: next.height ?? drawing.height,
     };
@@ -269,9 +252,10 @@ export class DrawingBlockView implements NodeView {
     this.view.dispatch(tr);
   }
 
-  private applyPreviewFrame(width: number, height: number): void {
-    this.padHost.style.width = `min(${width}px, 100%)`;
-    this.padHost.style.height = `${height}px`;
+  private applyPreviewFrame(_width: number, height: number): void {
+    const safeHeight = clampComplexBlockHeightPx(height, MAX_DRAWING_HEIGHT);
+    this.padHost.style.width = '100%';
+    this.padHost.style.height = `${safeHeight}px`;
     this.padFrame.style.width = '100%';
     this.padFrame.style.height = '100%';
     this.surface.style.width = '100%';
@@ -308,30 +292,8 @@ export class DrawingBlockView implements NodeView {
       ));
     }
     this.svg.insertBefore(strokeLayer, this.liveLayer);
-    this.applyPreviewSize(drawing.width, drawing.height);
-  }
-
-  private clampDrawingWidth(width: number): number {
-    return Math.min(MAX_DRAWING_WIDTH, Math.max(MIN_DRAWING_WIDTH, Math.round(width)));
-  }
-
-  private maybeExpandToColumnWidth(): void {
-    if (this.expandedPadOnce) {
-      return;
-    }
-    const drawing = this.drawingData();
-    if (drawing === null || drawing.strokes.length > 0) {
-      return;
-    }
-    const columnPx = structuredColumnWidthPx(this.dom, DEFAULT_DRAWING_WIDTH);
-    const target = this.clampDrawingWidth(columnPx);
-    if (target <= drawing.width + 2) {
-      return;
-    }
-    if (drawing.width < DEFAULT_DRAWING_WIDTH || drawing.width < target - 4) {
-      this.expandedPadOnce = true;
-      this.commitDrawing({ strokes: drawing.strokes, width: target, height: drawing.height });
-    }
+    const heightPx = clampComplexBlockHeightPx(drawing.height, MAX_DRAWING_HEIGHT);
+    this.applyPreviewSize(drawing.width, heightPx);
   }
 
   private blockStartSelectionPos(): number | null {
@@ -468,15 +430,9 @@ export class DrawingBlockView implements NodeView {
     }
     this.dom.dataset.blockId = drawing.id;
     applyStructuredBlockLayoutStyles(this.dom, { align: drawing.align, indents: drawing.indents });
-    this.livePadWidth = drawing.width;
-    this.livePadHeight = drawing.height;
-    this.applyPreviewFrame(drawing.width, drawing.height);
+    this.livePadHeight = clampComplexBlockHeightPx(drawing.height, MAX_DRAWING_HEIGHT);
     this.renderStrokes();
     this.syncToolbar();
-    const win = this.view.dom.ownerDocument.defaultView;
-    if (win !== null) {
-      win.requestAnimationFrame(() => this.maybeExpandToColumnWidth());
-    }
   }
 
   update(node: ProseNode): boolean {
@@ -547,12 +503,7 @@ export class DrawingBlockView implements NodeView {
     this.toolbar.classList.add('bubble--shown', 'bubble--portaled');
     const doc = this.view.dom.ownerDocument;
     if (globalToolbarEnabled(doc)) {
-      dockBubbleRoot(this.toolbar);
-      const row = doc.querySelector('[data-global-toolbar-row]');
-      if (row instanceof HTMLElement) {
-        this.toolbar.style.maxWidth = `${row.clientWidth}px`;
-      }
-      this.toolbar.dispatchEvent(new Event('obelisk-bubble-layout', { bubbles: false }));
+      presentFloatingBlockBubble(this.drawingToolbar.bubble, this.dom);
       syncGlobalBlockToolbar(this.view);
     }
     this.scheduleToolbarSync();

@@ -33,6 +33,11 @@ import { installThemeIpc } from './window/install-theme-ipc.js';
 import { applyMinimumWindowSize, defaultWindowSize, minimumWindowSize } from './window/minimum.js';
 import { activateThemeSource, frameForNativeTheme, watchThemeFrame } from './window/theme.js';
 import {
+  integrationTestWindow,
+  integrationTestWindowOnScreen,
+  INTEGRATION_TEST_OFFSCREEN,
+} from './integration-test-window.js';
+import {
   handleRendererProcessGone,
   installMainProcessLifecycle,
   markProcessQuitting,
@@ -132,6 +137,15 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
     minHeight: minimum.height,
     title: APP_NAME,
     backgroundColor: frame.backgroundColor,
+  ...(integrationTestWindow()
+    ? {
+      show: false,
+      paintWhenInitiallyHidden: true,
+      skipTaskbar: true,
+      x: integrationTestWindowOnScreen() ? 0 : INTEGRATION_TEST_OFFSCREEN.x,
+      y: integrationTestWindowOnScreen() ? 0 : INTEGRATION_TEST_OFFSCREEN.y,
+    }
+    : {}),
     ...windowsFrame,
     ...(windowIcon ? { icon: windowIcon } : {}),
     preloadPath,
@@ -225,6 +239,18 @@ function createWindow(theme: ThemeSetting, zoom: ZoomPreset, view: AppDocumentVi
       window.webContents.send(THEME_CHANGED_CHANNEL, message);
     },
   });
+
+  if (integrationTestWindow()) {
+    window.once('ready-to-show', () => {
+      if (window.isDestroyed()) {
+        return;
+      }
+      if (!integrationTestWindowOnScreen()) {
+        window.setPosition(INTEGRATION_TEST_OFFSCREEN.x, INTEGRATION_TEST_OFFSCREEN.y);
+      }
+      window.showInactive();
+    });
+  }
 
   void window.loadURL(APP_START_URL);
 }

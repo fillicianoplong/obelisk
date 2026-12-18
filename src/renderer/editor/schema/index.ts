@@ -5,6 +5,7 @@ import { foreignBlockSpec } from './foreign.js';
 import { structuredBlockSpec } from '../../blocks/structured/schema.js';
 import { headingSpec } from './heading.js';
 import { dateChipSpec } from './date-chip.js';
+import { inlineFormulaSpec } from './inline-formula.js';
 import { inlineSpecs } from './inline.js';
 import { listNodeSpecs } from './lists.js';
 import { pageBreakSpec } from './page-break.js';
@@ -41,6 +42,7 @@ export const editorSchema = new Schema({
     foreign_block: foreignBlockSpec,
     structured_block: structuredBlockSpec,
     date_chip: dateChipSpec,
+    inline_formula: inlineFormulaSpec,
     ...inlineSpecs,
   },
   marks: markSpecs,

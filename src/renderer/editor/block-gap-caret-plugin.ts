@@ -72,6 +72,9 @@ export function blockGapCaretPlugin(): Plugin {
           return false;
         }
         if (event.key === 'Enter' && !event.shiftKey) {
+          if (!selectionMatchesGapBlock(view.state.tr, gap.blockIndex)) {
+            return false;
+          }
           event.preventDefault();
           view.dispatch(insertParagraphAfterGapBlock(view.state, gap.blockIndex));
           resetPageFocusToPointer(view.dom);

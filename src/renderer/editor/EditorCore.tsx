@@ -10,7 +10,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } fr
 import 'prosemirror-view/style/prosemirror.css';
 import './editor.css';
 import { DOCUMENT_LABEL } from '../shell/focus/regions.js';
-import { bindPageFocus, pageFocusRestoresCaret, suppressPageFocusRing } from '../shell/page-focus.js';
+import { bindPageFocus, suppressPageFocusRing } from '../shell/page-focus.js';
 import { editorSchema } from './schema.js';
 import { runWithSynchronousEditorUpdate } from './flush.js';
 import {
@@ -58,6 +58,7 @@ import {
   watchSelectionDrag,
 } from './select-word.js';
 import {
+  blockGripSelectionActive,
   blockSelectionIsActive,
   blockHandlePluginKey,
   emptyBlockHandleState,
@@ -125,10 +126,11 @@ import {
 } from '../blocks/signature/commands.js';
 import {
   applyCanvasSignatureAssetCommand,
-  canvasBlockIndexForInsert,
+  selectedCanvasBlockIndex,
 } from '../blocks/canvas/commands.js';
 import { parseSignaturePayload } from '../blocks/signature/document.js';
 import { structuredNodeViews } from '../blocks/image/view.js';
+import { InlineFormulaView } from '../blocks/equation/inline-view.js';
 import { codeBlockNodeView } from '../blocks/code/view.js';
 import type { TabViewScroll } from '../shell/tabs/view-scroll.js';
 
@@ -162,6 +164,46 @@ interface EditorCoreProps {
 function writeReportedCaret(view: EditorView): void {
   const caret = paragraphCaret(view.state);
   view.dom.setAttribute('data-editor-caret', `${caret.paragraph}:${caret.offset}`);
+}
+
+function domCaretHasPaintableRect(view: EditorView): boolean {
+  const domSelection = view.dom.ownerDocument.getSelection();
+  if (domSelection === null || domSelection.rangeCount === 0) {
+    return false;
+  }
+  const range = domSelection.getRangeAt(0);
+  if (!view.dom.contains(range.startContainer)) {
+    return false;
+  }
+  for (const rect of range.getClientRects()) {
+    if (rect.height >= 4) {
+      return true;
+    }
+  }
+  if (!domSelection.isCollapsed) {
+    const box = range.getBoundingClientRect();
+    return box.height >= 4;
+  }
+  return false;
+}
+
+function repairEmptyTextblockDomCaret(view: EditorView, domSelection: globalThis.Selection): void {
+  if (!view.state.selection.empty) {
+    return;
+  }
+  const $head = view.state.doc.resolve(view.state.selection.head);
+  if (!$head.parent.isTextblock) {
+    return;
+  }
+  const blockDom = view.nodeDOM($head.before($head.depth));
+  if (!(blockDom instanceof HTMLElement)) {
+    return;
+  }
+  try {
+    domSelection.setBaseAndExtent(blockDom, 0, blockDom, 0);
+  } catch {
+    // Keep the range ProseMirror chose.
+  }
 }
 
 function selectionFromEditorDom(view: EditorView): TextSelection | null {
@@ -592,7 +634,7 @@ function installEditorCommands(
       activeImageStore().put(asset);
       let applied = false;
       runWithSynchronousEditorUpdate(() => {
-        if (!replace && canvasBlockIndexForInsert(view.state) !== null) {
+        if (!replace && selectedCanvasBlockIndex(view.state) !== null) {
           applied = applyCanvasSignatureAssetCommand(asset)(view.state, dispatch, view);
           return;
         }
@@ -871,10 +913,17 @@ export function EditorCore({
       onChangeRef.current(ownedTabId, next);
     };
 
+    const headerEditorOwnsFocus = (doc: Document): boolean => {
+      const header = doc.querySelector('[data-header-editor="true"]');
+      const active = doc.activeElement;
+      return header instanceof HTMLElement
+        && active instanceof HTMLElement
+        && (active === header || header.contains(active));
+    };
+
     const placeSelectionInDom = (editorView: EditorView) => {
-      // While the header editor is open, painting the page selection here
-      // pulls the DOM caret out of the header before the user can type.
-      if (editorView.dom.ownerDocument.querySelector('[data-header-editor="true"]') !== null) {
+      // Only skip when the header band actually owns focus, not when it is mounted.
+      if (headerEditorOwnsFocus(editorView.dom.ownerDocument)) {
         return;
       }
       const active = editorView.dom.ownerDocument.activeElement;
@@ -885,7 +934,7 @@ export function EditorCore({
         return;
       }
       const live = selectionFromEditorDom(editorView);
-      if (live?.eq(editorView.state.selection)) {
+      if (live?.eq(editorView.state.selection) && domCaretHasPaintableRect(editorView)) {
         return;
       }
       const domSelection = editorView.dom.ownerDocument.getSelection();
@@ -896,6 +945,9 @@ export function EditorCore({
       const head = editorView.domAtPos(editorView.state.selection.head);
       placing = true;
       domSelection.setBaseAndExtent(anchor.node, anchor.offset, head.node, head.offset);
+      if (!domCaretHasPaintableRect(editorView)) {
+        repairEmptyTextblockDomCaret(editorView, domSelection);
+      }
       placing = false;
     };
 
@@ -944,6 +996,7 @@ export function EditorCore({
       nodeViews: {
         ...structuredNodeViews(),
         code_block: (node) => codeBlockNodeView(node),
+        inline_formula: (node, view) => new InlineFormulaView(node, view),
       },
       attributes: {
         'aria-label': DOCUMENT_LABEL,
@@ -959,10 +1012,9 @@ export function EditorCore({
         // that selection would drop the blocks before Ctrl+C or Ctrl+X.
         if (
           !placing
-          && blockSelectionIsActive(view.state)
+          && blockGripSelectionActive(view.state)
           && transaction.selectionSet
           && !transaction.docChanged
-          && !(transaction.selection instanceof NodeSelection && transaction.selection.$anchor.depth === 0)
           && !transaction.getMeta('pointer')
           && transaction.getMeta('uiEvent') == null
           && transaction.getMeta('composition') == null
@@ -1076,6 +1128,20 @@ export function EditorCore({
         },
         mouseup(upView, event) {
           wordClicks.onPointerUp(upView, event);
+          if (event.button === 0) {
+            queueMicrotask(() => {
+              if (upView.isDestroyed || upView.dom.ownerDocument.activeElement !== upView.dom) {
+                return;
+              }
+              if (headerEditorOwnsFocus(upView.dom.ownerDocument)) {
+                return;
+              }
+              upView.dom.classList.remove('ProseMirror-hideselection');
+              if (!blockSelectionIsActive(upView.state)) {
+                placeSelectionInDom(upView);
+              }
+            });
+          }
           return false;
         },
         click(clickView, event) {
@@ -1111,19 +1177,22 @@ export function EditorCore({
           return false;
         },
         focus() {
-          // Chromium can park the caret at an edge when the page is focused again.
-          // Put the stored caret back for a keyboard move and for Open or Save.
-          if (!pageFocusRestoresCaret() || blockSelectionIsActive(view.state)) {
+          if (headerEditorOwnsFocus(view.dom.ownerDocument) || blockSelectionIsActive(view.state)) {
             return false;
           }
           const restore = () => {
-            if (view.isDestroyed || !pageFocusRestoresCaret()) {
+            if (view.isDestroyed || view.dom.ownerDocument.activeElement !== view.dom) {
               return;
             }
-            if (view.dom.ownerDocument.activeElement !== view.dom) {
+            if (headerEditorOwnsFocus(view.dom.ownerDocument)) {
               return;
             }
-            placeSelectionInDom(view);
+            view.dom.classList.remove('ProseMirror-hideselection');
+            // Pointer clicks update the PM selection before focus, but Chromium
+            // often leaves no painted caret until the DOM range is placed.
+            if (!blockSelectionIsActive(view.state)) {
+              placeSelectionInDom(view);
+            }
           };
           restore();
           queueMicrotask(restore);

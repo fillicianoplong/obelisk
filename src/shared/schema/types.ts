@@ -372,6 +372,8 @@ export interface CanvasShapeObject {
 export interface CanvasConnectorObject {
   kind: "connector";
   id: string;
+  from?: string;
+  to?: string;
   x1: number;
   y1: number;
   x2: number;

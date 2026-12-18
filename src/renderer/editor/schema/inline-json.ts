@@ -148,6 +148,13 @@ export function inlineRunsFromFragment(fragment: ProseNode['content']): JsonObje
       });
       return;
     }
+    if (child.type.name === 'inline_formula') {
+      runs.push({
+        type: 'inlineFormula',
+        latex: String(child.attrs.latex ?? ''),
+      });
+      return;
+    }
     if (child.type.name === 'hard_break') {
       runs.push({ type: 'text', text: '\n' });
       return;
@@ -223,6 +230,15 @@ export function inlineContentFromJson(content: JsonValue | undefined, schema: Sc
       nodes.push(schema.nodes.date_chip.create({
         dateTime: record.dateTime,
         format,
+      }));
+    }
+    if (
+      record.type === 'inlineFormula'
+      && typeof record.latex === 'string'
+      && schema.nodes.inline_formula !== undefined
+    ) {
+      nodes.push(schema.nodes.inline_formula.create({
+        latex: record.latex,
       }));
     }
   }

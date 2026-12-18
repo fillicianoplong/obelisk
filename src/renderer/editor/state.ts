@@ -40,11 +40,13 @@ import { enterAfterSelectedBlockCommand, structuredBlockCaretKeymap } from './st
 import { structuredBlockCaretPlugin } from './structured-block-caret-plugin.js';
 import { textFormatBubblePlugin } from './text-format-bubble-plugin.js';
 import { dateTimeBubblePlugin } from './date-time-bubble-plugin.js';
+import { editorChromePlugin } from './editor-chrome-plugin.js';
 import { globalBlockToolbarPlugin } from './global-block-toolbar-plugin.js';
 import { equationBubblePlugin } from './equation-bubble-plugin.js';
 import { columnsBubblePlugin } from './columns-bubble-plugin.js';
 import { atomBlockToolbarPlugin } from './atom-block-toolbar-plugin.js';
 import { drawingPointerSelectionPlugin } from '../blocks/drawing/pointer-selection-plugin.js';
+import { inlineShapeTextGuardPlugin } from '../blocks/diagram/inline-shape-text.js';
 import { textPointerDragPlugin } from './text-pointer-drag-plugin.js';
 import { columnsPlainTextFromNode } from '../blocks/columns/text.js';
 import { formatDateTime } from '../../shared/date-time/format.js';
@@ -131,6 +133,7 @@ export function createTabEditorState(doc?: Node): EditorState {
       blockGapCaretPlugin(),
       textPointerDragPlugin(),
       checklistClickPlugin(),
+      editorChromePlugin(),
       textFormatBubblePlugin(),
       dateTimeBubblePlugin(),
       codeHighlightPlugin(),
@@ -140,6 +143,7 @@ export function createTabEditorState(doc?: Node): EditorState {
       atomBlockToolbarPlugin(),
       globalBlockToolbarPlugin(),
       drawingPointerSelectionPlugin(),
+      inlineShapeTextGuardPlugin(),
     ],
   });
 }
@@ -154,6 +158,8 @@ function textblockPlainText(node: import('prosemirror-model').Node): string {
         String(child.attrs.dateTime),
         String(child.attrs.format) as DateChipFormat,
       );
+    } else if (child.type.name === 'inline_formula') {
+      text += String(child.attrs.latex ?? '');
     }
   });
   return text;

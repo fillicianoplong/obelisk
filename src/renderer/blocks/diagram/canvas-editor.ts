@@ -36,10 +36,15 @@ import {
   type DiagramShape,
   type ShapeKind,
 } from '../../../shared/diagram/shape-model.js';
+import { appendConnectorLabelPill } from './connector-label-svg.js';
 import { blockGapCaretAfterBlock, clearBlockGapCaret } from '../../editor/block-gap-caret.js';
 import { enterAfterSelectedBlockCommand } from '../../editor/structured-block-caret.js';
 import { applyStructuredBlockLayoutStyles } from '../structured/block-layout-payload.js';
-import { attachStructuredFrameResize } from '../structured/frame-resize-handles.js';
+import {
+  attachComplexBlockHeightResize,
+  COMPLEX_BLOCK_MIN_HEIGHT_PX,
+} from '../structured/frame-resize-handles.js';
+import { clampComplexBlockHeightPx } from '../structured/block-resize.js';
 import {
   DEFAULT_DIAGRAM_GRID,
   diagramFrameHeightPx,
@@ -47,16 +52,17 @@ import {
   type DiagramBlockPayload,
   type DiagramGridSettings,
 } from './document.js';
-import { updateDiagramFrameSizeCommand } from './commands.js';
+import { updateDiagramComplexHeightCommand } from './commands.js';
 import {
   DIAGRAM_CANVAS_MAX,
-  DIAGRAM_CANVAS_MIN,
+  DIAGRAM_CANVAS_WIDTH,
 } from '../../../shared/diagram/shape-model.js';
 import '../structured/structured-frame.css';
 import { blockStartPos } from '../table/position.js';
 import { bubbleInteractionTarget, syncBlockFocusRing } from '../bubble/block-focus.js';
 import { colorPickerOpen } from '../bubble/color-swatch-menu.js';
-import { dockBubbleRoot, globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { globalToolbarEnabled } from '../bubble/global-toolbar-dock.js';
+import { presentFloatingBlockBubble } from '../bubble/floating-block-bubble.js';
 import { syncGlobalBlockToolbar } from '../../editor/global-block-toolbar-plugin.js';
 import { blockGripSelectionActive } from '../../editor/block-handle-plugin.js';
 import { deleteSelectedBlocksCommand } from '../../editor/block-move-commands.js';
@@ -215,37 +221,29 @@ export class ShapeDiagramSession {
       this.dom.append(this.contentFrame);
       this.dom.classList.add('diagram-shape-embedded');
     }
-    this.detachFrameResize = attachStructuredFrameResize({
+    this.detachFrameResize = attachComplexBlockHeightResize({
       host: this.contentFrame,
-      minWidth: DIAGRAM_CANVAS_MIN,
-      maxWidth: DIAGRAM_CANVAS_MAX,
-      minHeight: DIAGRAM_CANVAS_MIN,
+      columnSnapHost: this.dom,
+      columnWidthFallbackPx: DIAGRAM_CANVAS_WIDTH,
+      minHeight: COMPLEX_BLOCK_MIN_HEIGHT_PX,
       maxHeight: DIAGRAM_CANVAS_MAX,
-      readSize: () => {
+      readHeight: () => {
         const payload = parseDiagramPayload(this.node.attrs);
         if (payload === null) {
-          return { width: DIAGRAM_CANVAS_MIN, height: DIAGRAM_CANVAS_MIN };
+          return COMPLEX_BLOCK_MIN_HEIGHT_PX;
         }
-        return {
-          width: diagramFrameWidthPx(payload),
-          height: diagramFrameHeightPx(payload),
-        };
+        return clampComplexBlockHeightPx(diagramFrameHeightPx(payload), DIAGRAM_CANVAS_MAX);
       },
-      onPreview: (size) => {
-        this.contentFrame.style.width = `min(${size.width}px, 100%)`;
-        this.contentFrame.style.height = `${size.height}px`;
-      },
-      onCommit: (size) => {
+      onCommit: (height, columnWidth) => {
         if (this.embedded !== null) {
-          this.embedded.commitFrameSize(size.width, size.height);
+          this.embedded.commitFrameSize(columnWidth, height);
           return;
         }
-        updateDiagramFrameSizeCommand(size.width, size.height)(
+        updateDiagramComplexHeightCommand(height, columnWidth)(
           this.view.state,
           this.view.dispatch.bind(this.view),
         );
       },
-      cornerLocksAspect: false,
     });
 
     this.onPointerDown = (event) => this.pointerDown(event);
@@ -269,7 +267,12 @@ export class ShapeDiagramSession {
     this.textEditor.addEventListener('beforeinput', (event) => {
       event.stopPropagation();
     });
-    this.textEditor.addEventListener('blur', () => this.commitTextEdit());
+    this.textEditor.addEventListener('input', () => {
+      if (this.textTarget !== null) {
+        this.render();
+      }
+    });
+    this.textEditor.addEventListener('blur', () => this.scheduleTextBlurCommit());
     this.onKeyDown = (event) => this.onEditorKey(event);
     host.addEventListener('keydown', this.onKeyDown);
     host.addEventListener('pointerdown', (event) => {
@@ -299,11 +302,17 @@ export class ShapeDiagramSession {
       if (target === this.textEditor || this.textEditor.contains(target)) {
         return;
       }
-      this.view.focus();
+      if (this.view.dom.ownerDocument.activeElement === this.textEditor) {
+        return;
+      }
       this.activate();
     };
+    this.dom.addEventListener('mousedown', (event) => {
+      if (event.button === 0 && event.target instanceof HTMLElement && event.target.closest('.diagram-canvas-host') !== null) {
+        event.stopPropagation();
+      }
+    }, true);
     this.dom.addEventListener('mousedown', onBlockMouse, true);
-    this.dom.addEventListener('mouseup', onBlockMouse, true);
     view.dom.addEventListener('keydown', this.onKeyDown, true);
     this.render();
   }
@@ -317,6 +326,9 @@ export class ShapeDiagramSession {
       return false;
     }
     this.node = node;
+    if (this.textTarget !== null) {
+      return true;
+    }
     const selection = this.view.state.selection;
     const pos = this.selectionPos();
     const blockIndex = this.blockIndex();
@@ -346,6 +358,28 @@ export class ShapeDiagramSession {
 
   stopEvent(event: Event): boolean {
     if (event instanceof KeyboardEvent) {
+      const active = this.view.dom.ownerDocument.activeElement;
+      if (active === this.textEditor || this.textTarget !== null) {
+        return true;
+      }
+      const target = event.target;
+      if (target instanceof Node && (target === this.textEditor || this.textEditor.contains(target))) {
+        return true;
+      }
+      if (this.nodeIsSelected()) {
+        const key = event.key;
+        if (
+          key === 'Delete'
+          || key === 'Backspace'
+          || (key === 'Enter' && !event.shiftKey)
+          || key === 'ArrowUp'
+          || key === 'ArrowDown'
+          || key === 'ArrowLeft'
+          || key === 'ArrowRight'
+        ) {
+          return true;
+        }
+      }
       return false;
     }
     if (bubbleInteractionTarget(event.target)) {
@@ -803,6 +837,25 @@ export class ShapeDiagramSession {
     }
   }
 
+  private scheduleTextBlurCommit(): void {
+    const win = this.view.dom.ownerDocument.defaultView;
+    const run = (): void => {
+      if (this.textTarget === null) {
+        return;
+      }
+      const active = this.view.dom.ownerDocument.activeElement;
+      if (active === this.textEditor) {
+        return;
+      }
+      this.commitTextEdit();
+    };
+    if (win !== null && typeof win.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(run);
+      return;
+    }
+    setTimeout(run, 0);
+  }
+
   private commitTextEdit(): void {
     if (this.skipTextCommit || this.textTarget === null) {
       this.textEditor.hidden = true;
@@ -958,18 +1011,40 @@ export class ShapeDiagramSession {
       line.setAttribute('marker-start', `url(#${this.markerId})`);
     }
     group.append(line);
-    if (connector.label.length > 0) {
-      const text = document.createElementNS(SVG_NS, 'text');
-      text.setAttribute('x', String(geometry.labelX));
-      text.setAttribute('y', String(geometry.labelY));
-      text.setAttribute('fill', connector.stroke);
-      text.setAttribute('font-size', '13');
-      text.setAttribute('text-anchor', 'middle');
-      text.setAttribute('dominant-baseline', 'middle');
-      text.textContent = connector.label;
-      group.append(text);
+    const labelText = this.connectorLabelText(connector);
+    if (labelText.length > 0) {
+      appendConnectorLabelPill(
+        group,
+        geometry.labelX,
+        geometry.labelY,
+        labelText,
+        connector.stroke,
+        this.diagramSurfaceColor(),
+      );
     }
     return group;
+  }
+
+  private connectorLabelText(connector: DiagramConnector): string {
+    if (this.textTarget?.kind === 'connector' && this.textTarget.id === connector.id) {
+      return this.textEditor.value;
+    }
+    return connector.label;
+  }
+
+  private diagramSurfaceColor(): string {
+    const value = this.dom.ownerDocument.defaultView
+      ?.getComputedStyle(this.dom)
+      .getPropertyValue('--color-surface-page');
+    const trimmed = value?.trim();
+    return trimmed !== undefined && trimmed.length > 0 ? trimmed : '#ffffff';
+  }
+
+  private shapeLabelText(shape: DiagramShape): string {
+    if (this.textTarget?.kind === 'shape' && this.textTarget.id === shape.id) {
+      return this.textEditor.value;
+    }
+    return shape.text;
   }
 
   private shapeNode(shape: DiagramShape): SVGGElement {
@@ -1006,7 +1081,8 @@ export class ShapeDiagramSession {
         return unexpected;
       }
     }
-    if (shape.text.length > 0) {
+    const label = this.shapeLabelText(shape);
+    if (label.length > 0) {
       const text = document.createElementNS(SVG_NS, 'text');
       text.setAttribute('x', String(shape.x + shape.width / 2));
       text.setAttribute('y', String(shape.y + shape.height / 2));
@@ -1014,7 +1090,7 @@ export class ShapeDiagramSession {
       text.setAttribute('font-size', '14');
       text.setAttribute('text-anchor', 'middle');
       text.setAttribute('dominant-baseline', 'middle');
-      text.textContent = shape.text;
+      text.textContent = label;
       group.append(text);
     }
     return group;
@@ -1241,13 +1317,7 @@ export class ShapeDiagramSession {
     if (!globalToolbarEnabled(doc)) {
       return;
     }
-    dockBubbleRoot(this.bubble.toolbar.root);
-    const row = doc.querySelector('[data-global-toolbar-row]');
-    if (row instanceof HTMLElement) {
-      this.bubble.bindHost(row);
-      this.bubble.toolbar.root.style.maxWidth = `${row.clientWidth}px`;
-    }
-    this.bubble.toolbar.layout();
+    presentFloatingBlockBubble(this.bubble.toolbar, this.dom);
     this.bubble.syncTool(this.tool);
     this.bubble.syncColors(this.colors);
     syncGlobalBlockToolbar(this.view);

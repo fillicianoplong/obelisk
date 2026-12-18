@@ -57,6 +57,7 @@ export class CanvasGraphicsToolbar {
     });
     this.selectBtn.addEventListener('click', () => {
       this.callbacks.setMode('select');
+      this.callbacks.diagram.setTool('select');
       this.syncMode();
     });
     this.bubble.register({ id: 'canvas-select', node: this.selectBtn });

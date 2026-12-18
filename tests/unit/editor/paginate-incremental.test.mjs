@@ -114,7 +114,7 @@ test('pageBreaksStableForPrefix compares spacer keys through a cut', async () =>
   assert.equal(pageBreaksStableForPrefix(layout, units, reshaped, [line(1, 400, true), line(40, 100)], 1), false);
 });
 
-test('measureThroughStableBlock reuses cached tail when breaks stabilize', async () => {
+test('measureThroughStableBlock remeasures tail after caret block changes', async () => {
   const { measureThroughStableBlock } = await loadRenderer(incrementalUrl);
   const { paginateFlow } = await loadRenderer(paginateUrl);
   const page = box();
@@ -155,8 +155,8 @@ test('measureThroughStableBlock reuses cached tail when breaks stabilize', async
     0,
     prefix,
   );
-  assert.equal(measureCalls, 1);
-  assert.equal(result.stoppedEarly, true);
+  assert.equal(measureCalls, 2);
+  assert.equal(result.stoppedEarly, false);
   assert.equal(result.units.length, previousUnits.length);
 });
 
