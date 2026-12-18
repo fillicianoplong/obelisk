@@ -41,7 +41,7 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
-- `assets/sample-document/full-test.obk` and `TEST-CHECKLIST.md` for full manual regression of every block type.
+- `assets/sample-document/full-test.obk` and `CHECKLIST.md` for full manual regression of every block type.
 - Ctrl+click on a block handle adds that block to a disjoint selection, and the same move and clipboard commands apply to the selected blocks.
 
 ### Changed
