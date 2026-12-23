@@ -144,15 +144,13 @@
 
 
 .context-menu-host {
-  align-self: start;
   height: auto;
-  justify-self: start;
   left: var(--context-menu-left, 0);
   pointer-events: auto;
   position: fixed;
   top: var(--context-menu-top, 0);
   width: max-content;
-  z-index: 30;
+  z-index: var(--z-index-menu);
 }
 
 .context-menu-host .menu-panel--root {
